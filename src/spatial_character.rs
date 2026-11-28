@@ -53,7 +53,9 @@ pub(crate) fn compose_rgba_layers(
 
     let mut output = vec![0; pixel_count];
     for layer in layers {
-        for (destination, source) in output.chunks_exact_mut(4).zip(layer.pixels.chunks_exact(4)) {
+        let (destination_pixels, _) = output.as_chunks_mut::<4>();
+        let (source_pixels, _) = layer.pixels.as_chunks::<4>();
+        for (destination, source) in destination_pixels.iter_mut().zip(source_pixels.iter()) {
             let source_alpha = u32::from(source[3]);
             if source_alpha == 0 {
                 continue;
@@ -86,6 +88,7 @@ pub(crate) fn compose_rgba_layers(
 
 /// Use an authored RGBA layer when it matches the shared atlas byte contract;
 /// otherwise generate the same slot's geometric placeholder.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn authored_or_placeholder_layer_pixels(
     width: u32,
     height: u32,
@@ -200,7 +203,7 @@ fn draw_placeholder_shape(
     match slot.to_ascii_lowercase().as_str() {
         "body" => {
             rect(11, 19, 21, 36);
-            let step = if walking && frame % 2 == 0 { 1 } else { 0 };
+            let step = if walking && frame.is_multiple_of(2) { 1 } else { 0 };
             rect(12 - step, 34, 16 - step, 46);
             rect(17 + step, 34, 21 + step, 46);
         }
