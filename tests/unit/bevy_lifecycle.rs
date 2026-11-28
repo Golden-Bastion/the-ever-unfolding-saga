@@ -785,6 +785,48 @@ fn creation_appearance_slots_follow_the_portrait_view_order() {
     assert!(!crate::character_appearance::appearance_slot_has_none_choice("body"));
 }
 
+#[test]
+fn character_creation_exposes_spatial_anatomy_without_adding_portrait_layers() {
+    let mut arms = crate::content::CharacterPartContent {
+        id: "spatial.arms.base".into(),
+        slot: "arms".into(),
+        selection: crate::content::CharacterPartSelection::SpatialAppearance,
+        asset: String::new(),
+        spatial_asset: None,
+        spatial_placeholder_color: Some([166, 119, 91, 255]),
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
+        weight: 1,
+        layer: 5,
+        requires_tags: Vec::new(),
+        excludes_tags: Vec::new(),
+    };
+    let mut legs = arms.clone();
+    legs.id = "spatial.legs.base".into();
+    legs.slot = "legs".into();
+    let mut body = arms.clone();
+    body.id = "portrait.body.base".into();
+    body.slot = "body".into();
+    body.selection = crate::content::CharacterPartSelection::Appearance;
+    body.asset = "body.png".into();
+    body.spatial_placeholder_color = None;
+
+    let slots = creation_appearance_slots(vec![body, arms.clone(), legs.clone()]);
+    let order = slots.iter().map(|slot| slot.name.as_str()).collect::<Vec<_>>();
+    assert_eq!(order, vec!["body", "arms", "legs"]);
+
+    let lifecycle = LifecycleState {
+        appearance_slots: slots,
+        ..LifecycleState::default()
+    };
+    let selected = selected_appearance_part_ids(&lifecycle);
+    assert!(selected.contains(&arms.id));
+    assert!(selected.contains(&legs.id));
+    let portrait = creation_appearance_portrait(&lifecycle);
+    assert_eq!(portrait.layers.len(), 1);
+    assert_eq!(portrait.layers[0].slot, "body");
+}
+
 #[derive(Resource, Clone, Copy)]
 struct RetainedLoadScreenFixture {
     root: Entity,
