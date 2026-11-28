@@ -404,4 +404,12 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
         .iter()
         .filter(|layer| layer.slot == "arms" || layer.slot == "legs")
         .all(|layer| layer.asset.is_none()));
+
+    let legacy_layers = resolve_character_spatial_layers(
+        &parts,
+        &["body.one".into()],
+        &[],
+    );
+    assert!(legacy_layers.iter().any(|layer| layer.id == "spatial.arms.base"));
+    assert!(legacy_layers.iter().any(|layer| layer.id == "spatial.legs.base"));
 }
