@@ -97,7 +97,11 @@ fn selectable_player_parts(
 ) -> BTreeMap<String, Vec<&CharacterPartContent>> {
     let mut slots = BTreeMap::<String, Vec<&CharacterPartContent>>::new();
     for part in parts.iter().filter(|part| {
-        !part.id.trim().is_empty() && !part.asset.trim().is_empty() && part.requires_tags.is_empty()
+        !part.id.trim().is_empty()
+            && !part.asset.trim().is_empty()
+            && part.requires_tags.is_empty()
+            && part.requires_conditions.is_empty()
+            && part.excludes_conditions.is_empty()
     }) {
         slots.entry(part.slot.clone()).or_default().push(part);
     }
@@ -122,44 +126,77 @@ pub(crate) struct CharacterSpatialLayer {
 pub(crate) fn resolve_character_spatial_layers(
     parts: &[CharacterPartContent],
     selected_ids: &[String],
+    condition_names: &[String],
 ) -> Vec<CharacterSpatialLayer> {
-    let by_id = parts
-        .iter()
-        .map(|part| (part.id.as_str(), part))
-        .collect::<std::collections::HashMap<_, _>>();
-    resolve_character_portrait(parts, selected_ids)
-        .into_iter()
-        .filter_map(|layer| {
-            let part = by_id.get(layer.id.as_str())?;
-            Some(CharacterSpatialLayer {
-                id: layer.id,
-                slot: layer.slot.clone(),
-                asset: part.spatial_asset.clone(),
-                layer: layer.layer,
-                placeholder_color: part
-                    .spatial_placeholder_color
-                    .unwrap_or_else(|| spatial_placeholder_color(&part.slot)),
-            })
-        })
-        .collect()
+    let mut selected = resolve_character_portrait(parts, selected_ids);
+    selected.extend(resolve_condition_overlays(parts, condition_names));
+    spatial_layers_from_portrait(parts, selected)
 }
 
 pub(crate) fn generate_character_spatial_layers(
     parts: &[CharacterPartContent],
     seed: u64,
     appearance_tags: &[String],
+    condition_names: &[String],
+) -> Vec<CharacterSpatialLayer> {
+    let mut selected = generate_character_portrait(parts, seed, appearance_tags);
+    selected.extend(resolve_condition_overlays(parts, condition_names));
+    spatial_layers_from_portrait(parts, selected)
+}
+
+fn resolve_condition_overlays(
+    parts: &[CharacterPartContent],
+    condition_names: &[String],
+) -> Vec<CharacterPortraitLayer> {
+    let conditions = condition_names.iter().map(String::as_str).collect::<HashSet<_>>();
+    let mut overlays = parts
+        .iter()
+        .filter(|part| {
+            (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
+                && part.weight > 0
+                && !part.id.trim().is_empty()
+                && !part.asset.trim().is_empty()
+                && part.requires_tags.is_empty()
+                && part
+                    .requires_conditions
+                    .iter()
+                    .all(|condition| conditions.contains(condition.as_str()))
+                && part
+                    .excludes_conditions
+                    .iter()
+                    .all(|condition| !conditions.contains(condition.as_str()))
+        })
+        .map(|part| CharacterPortraitLayer {
+            id: part.id.clone(),
+            slot: part.slot.clone(),
+            asset: part.asset.clone(),
+            layer: part.layer,
+        })
+        .collect::<Vec<_>>();
+    overlays.sort_by(|left, right| {
+        left.layer
+            .cmp(&right.layer)
+            .then_with(|| left.slot.cmp(&right.slot))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    overlays
+}
+
+fn spatial_layers_from_portrait(
+    parts: &[CharacterPartContent],
+    selected: Vec<CharacterPortraitLayer>,
 ) -> Vec<CharacterSpatialLayer> {
     let by_id = parts
         .iter()
         .map(|part| (part.id.as_str(), part))
         .collect::<std::collections::HashMap<_, _>>();
-    generate_character_portrait(parts, seed, appearance_tags)
+    let mut layers = selected
         .into_iter()
         .filter_map(|layer| {
             let part = by_id.get(layer.id.as_str())?;
             Some(CharacterSpatialLayer {
                 id: layer.id,
-                slot: layer.slot.clone(),
+                slot: layer.slot,
                 asset: part.spatial_asset.clone(),
                 layer: layer.layer,
                 placeholder_color: part
@@ -167,7 +204,14 @@ pub(crate) fn generate_character_spatial_layers(
                     .unwrap_or_else(|| spatial_placeholder_color(&part.slot)),
             })
         })
-        .collect()
+        .collect::<Vec<_>>();
+    layers.sort_by(|left, right| {
+        left.layer
+            .cmp(&right.layer)
+            .then_with(|| left.slot.cmp(&right.slot))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    layers
 }
 
 fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
@@ -200,7 +244,12 @@ pub(crate) fn generate_character_portrait(
     let mut slots: BTreeMap<String, Vec<&CharacterPartContent>> = BTreeMap::new();
 
     for part in parts {
-        if part.weight == 0 || part.id.trim().is_empty() || part.asset.trim().is_empty() {
+        if part.weight == 0
+            || part.id.trim().is_empty()
+            || part.asset.trim().is_empty()
+            || !part.requires_conditions.is_empty()
+            || !part.excludes_conditions.is_empty()
+        {
             continue;
         }
         slots.entry(part.slot.clone()).or_default().push(part);
