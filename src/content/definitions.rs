@@ -160,6 +160,12 @@ pub struct CharacterPartContent {
     /// The renderer can also derive a restrained default colour from the slot.
     #[serde(default)]
     pub spatial_placeholder_color: Option<[u8; 4]>,
+    /// Exact authoritative character-condition names that enable this spatial overlay.
+    #[serde(default)]
+    pub requires_conditions: Vec<String>,
+    /// Exact authoritative character-condition names that suppress this spatial overlay.
+    #[serde(default)]
+    pub excludes_conditions: Vec<String>,
     #[serde(default = "default_character_part_weight")]
     pub weight: u32,
     #[serde(default)]
@@ -477,6 +483,11 @@ impl CampaignContent {
             }
             if part.weight == 0 {
                 issues.push(format!("character part {} has zero weight", part.id));
+            }
+            for condition in part.requires_conditions.iter().chain(part.excludes_conditions.iter()) {
+                if condition.trim().is_empty() {
+                    issues.push(format!("character part {} has an empty condition selector", part.id));
+                }
             }
             if !is_valid_character_part_asset(&part.asset) {
                 issues.push(format!(
