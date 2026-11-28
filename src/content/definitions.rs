@@ -168,6 +168,7 @@ pub struct CharacterPartContent {
     #[serde(default)]
     pub selection: CharacterPartSelection,
     /// PNG asset path resolved through the mod-aware asset loader for portraits.
+    /// Empty only for SpatialAppearance entries, which are excluded from portraits.
     pub asset: String,
     /// Optional directional animation atlas used by the spatial character compositor.
     /// Portrait-only parts remain valid when this is absent.
