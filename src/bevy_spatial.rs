@@ -1378,7 +1378,7 @@ fn spawn_spatial_actor(
             sprite,
             Transform::from_xyz(
                 projected.x,
-                projected.y + visual_kind.ground_contact_offset(),
+                projected.y + assets.player_animation_config.frame_height() as f32 * 0.5,
                 depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
             ),
         ));
