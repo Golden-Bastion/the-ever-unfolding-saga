@@ -233,6 +233,7 @@ fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
         "headgear" | "armour" => [93, 101, 111, 255],
         "accessory" | "cloak" => [105, 48, 48, 255],
         "weapon" | "shield" | "equipment" => [147, 139, 119, 255],
+        value if value.starts_with("condition") || value.starts_with("injury") => [142, 62, 55, 255],
         _ => [105, 105, 105, 255],
     }
 }
