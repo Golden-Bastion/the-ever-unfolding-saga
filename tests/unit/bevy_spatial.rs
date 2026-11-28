@@ -2619,3 +2619,26 @@ fn surface_detail_variation_is_stable_for_a_tile_and_changes_with_position() {
         surface_detail_hash(GridPosition { x: 33, y: 24 }, sample)
     );
 }
+
+#[test]
+fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
+    let layer = CharacterSpatialLayer {
+        id: "body.base".into(),
+        slot: "body".into(),
+        asset: None,
+        layer: 10,
+        placeholder_color: [70, 80, 90, 255],
+    };
+    let config = PlayerAnimationConfig::default();
+    let first = spatial_character_cache_key(std::slice::from_ref(&layer), config);
+    let second = spatial_character_cache_key(std::slice::from_ref(&layer), config);
+    assert_eq!(first, second);
+
+    let mut changed = layer.clone();
+    changed.placeholder_color = [71, 80, 90, 255];
+    assert_ne!(first, spatial_character_cache_key(&[changed], config));
+
+    let mut authored = layer;
+    authored.asset = Some("spatial/characters/body/base.png".into());
+    assert_ne!(first, spatial_character_cache_key(&[authored], config));
+}

@@ -7,10 +7,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 
+use bevy::asset::RenderAssetUsages;
 use bevy::camera::Viewport;
 use bevy::ecs::system::SystemParam;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::{Justify, LineBreak, TextLayout};
 use bevy::ui::{Pressed, UiTransform};
 use bevy::ui_widgets::Button;
@@ -19,6 +21,10 @@ use bevy::window::PrimaryWindow;
 use crate::bevy_lifecycle::{LifecyclePhase, LifecycleState};
 use crate::bevy_presentation::{
     self, BevyScreenRoot, GameplayInputQueue, NavigationState, ScreenId, UiButtonActivation,
+};
+use crate::character_appearance::{
+    actor_appearance_seed, generate_character_spatial_layers, resolve_character_spatial_layers,
+    CharacterSpatialLayer,
 };
 use crate::geography::climate::{self, Biome};
 use crate::geography::frontier;
@@ -46,6 +52,9 @@ use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 use crate::spatial_animation::{
     PlayerAnimation, PlayerAnimationConfig, PLAYER_ANIMATION_MANIFEST_REFERENCE,
     PLAYER_ANIMATION_SHEET_REFERENCE,
+};
+use crate::spatial_character::{
+    authored_or_placeholder_layer_pixels, compose_rgba_layers, RgbaLayer,
 };
 
 const TILE_HALF_WIDTH: f32 = 24.0;
@@ -271,6 +280,16 @@ struct SpatialRenderAssets {
     player_animation_layout: Option<Handle<TextureAtlasLayout>>,
     player_animation_config: PlayerAnimationConfig,
 }
+
+#[derive(Resource, Default)]
+struct SpatialCharacterCompositionCache {
+    composed: HashMap<Vec<String>, Handle<Image>>,
+    source_assets: HashMap<String, Handle<Image>>,
+    unavailable_assets: HashSet<String>,
+}
+
+#[derive(Component)]
+struct SpatialActorAnimation(PlayerAnimation);
 
 #[derive(Component, Clone, Copy)]
 enum SpatialAction {
@@ -747,6 +766,7 @@ pub(crate) fn install(app: &mut App) {
     app.add_message::<SpatialInteractionRequest>()
         .init_resource::<SpatialExplorationState>()
         .init_resource::<SpatialJoystickState>()
+        .init_resource::<SpatialCharacterCompositionCache>()
         .init_resource::<CelestialArtAssets>()
         .add_systems(
             Startup,
@@ -767,6 +787,7 @@ pub(crate) fn install(app: &mut App) {
                 update_spatial_control_feedback,
                 refresh_spatial_investigation_control,
                 render_spatial_screen,
+                advance_spatial_actor_animations,
                 sync_spatial_time_presentation,
                 sync_spatial_interaction_wheel,
                 update_spatial_wheel_anchor,
@@ -1172,18 +1193,16 @@ fn setup_spatial_render_assets(
                 None
             }
         });
-    let player_animation_layout = player_animation_image.as_ref().map(|_| {
-        atlas_layouts.add(TextureAtlasLayout::from_grid(
-            UVec2::new(
-                player_animation_config.frame_width(),
-                player_animation_config.frame_height(),
-            ),
-            player_animation_config.columns(),
-            player_animation_config.rows(),
-            None,
-            None,
-        ))
-    });
+    let player_animation_layout = Some(atlas_layouts.add(TextureAtlasLayout::from_grid(
+        UVec2::new(
+            player_animation_config.frame_width(),
+            player_animation_config.frame_height(),
+        ),
+        player_animation_config.columns(),
+        player_animation_config.rows(),
+        None,
+        None,
+    )));
     let passage_image = load_spatial_image(&mut images, "spatial/passage.png");
     let poi_image = load_spatial_image(&mut images, "icons/ui/investigate.png");
     let actor_fallback_image = player_image
@@ -1329,6 +1348,7 @@ fn spawn_spatial_actor(
     map: &LocalMap,
     position: GridPosition,
     visual_kind: SpatialActorVisualKind,
+    animated_image: Option<Handle<Image>>,
     assets: &SpatialRenderAssets,
 ) {
     let image = match visual_kind {
@@ -1338,11 +1358,37 @@ fn spawn_spatial_actor(
             assets.corpse_actor_image.clone()
         }
     };
+    let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
+    let projected = map_to_world(grid_position, Some(map));
+    if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
+        let animation = PlayerAnimation::new(assets.player_animation_config);
+        let mut sprite = Sprite::from_atlas_image(
+            image,
+            TextureAtlas {
+                layout,
+                index: animation.frame_index(),
+            },
+        );
+        sprite.custom_size = Some(Vec2::new(
+            assets.player_animation_config.frame_width() as f32,
+            assets.player_animation_config.frame_height() as f32,
+        ));
+        commands.spawn((
+            SpatialWorldEntity,
+            SpatialActorEntity,
+            SpatialActorAnimation(animation),
+            sprite,
+            Transform::from_xyz(
+                projected.x,
+                projected.y + assets.player_animation_config.frame_height() as f32 * 0.5,
+                depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
+            ),
+        ));
+        return;
+    }
     let Some(image) = image else {
         return;
     };
-    let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world(grid_position, Some(map));
     let mut sprite = Sprite::from_image(image);
     sprite.custom_size = Some(visual_kind.sprite_size());
     sprite.color = visual_kind.tint();
@@ -1356,6 +1402,152 @@ fn spawn_spatial_actor(
             depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
         ),
     ));
+}
+
+const MAX_CACHED_SPATIAL_CHARACTER_ATLASES: usize = 128;
+
+fn stable_appearance_actor_id(value: &str) -> u64 {
+    value.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+fn spatial_character_cache_key(
+    layers: &[CharacterSpatialLayer],
+    config: PlayerAnimationConfig,
+) -> Vec<String> {
+    let mut key = vec![format!(
+        "atlas:{}x{}:{}x{}",
+        config.frame_width(),
+        config.frame_height(),
+        config.columns(),
+        config.rows()
+    )];
+    key.extend(layers.iter().map(|layer| {
+        format!(
+            "{}:{}:{}:{}:{:?}",
+            layer.id,
+            layer.slot,
+            layer.layer,
+            layer.asset.as_deref().unwrap_or("placeholder"),
+            layer.placeholder_color
+        )
+    }));
+    key
+}
+
+fn composed_spatial_character_image(
+    layers: &[CharacterSpatialLayer],
+    config: PlayerAnimationConfig,
+    images: &mut Assets<Image>,
+    cache: &mut SpatialCharacterCompositionCache,
+) -> Option<Handle<Image>> {
+    if layers.is_empty() {
+        return None;
+    }
+    let key = spatial_character_cache_key(layers, config);
+    if let Some(image) = cache.composed.get(&key) {
+        return Some(image.clone());
+    }
+
+    let (width, height) = config.sheet_dimensions();
+    let mut pixel_layers = Vec::with_capacity(layers.len());
+    for layer in layers {
+        let authored_pixels = layer.asset.as_deref().and_then(|reference| {
+            let handle = if let Some(handle) = cache.source_assets.get(reference) {
+                Some(handle.clone())
+            } else {
+                match crate::asset_loading::load_image_from_data(images, reference) {
+                    Ok(handle) => {
+                        cache.source_assets.insert(reference.to_string(), handle.clone());
+                        Some(handle)
+                    }
+                    Err(error) => {
+                        if cache.unavailable_assets.insert(reference.to_string()) {
+                            warn!(
+                                "Could not load spatial character layer {} ({}): {}; using a geometric placeholder",
+                                layer.id, reference, error
+                            );
+                        }
+                        None
+                    }
+                }
+            }?;
+            let image = images.get(&handle)?;
+            let size = image.texture_descriptor.size;
+            if size.width != width
+                || size.height != height
+                || image.texture_descriptor.format != TextureFormat::Rgba8UnormSrgb
+            {
+                if cache.unavailable_assets.insert(reference.to_string()) {
+                    warn!(
+                        "Spatial character layer {} must be a {}x{} RGBA8 sRGB atlas; using a geometric placeholder",
+                        layer.id, width, height
+                    );
+                }
+                return None;
+            }
+            image
+                .data
+                .as_ref()
+                .filter(|data| data.len() == (width * height * 4) as usize)
+                .cloned()
+        });
+        let pixels = authored_or_placeholder_layer_pixels(
+            width,
+            height,
+            config.frame_width(),
+            config.frame_height(),
+            config.columns(),
+            config.rows(),
+            &layer.slot,
+            layer.placeholder_color,
+            authored_pixels,
+        )
+        .ok()?;
+        pixel_layers.push(RgbaLayer {
+            id: layer.id.clone(),
+            slot: layer.slot.clone(),
+            layer: layer.layer,
+            width,
+            height,
+            pixels,
+        });
+    }
+    let pixels = compose_rgba_layers(width, height, pixel_layers).ok()?;
+    let mut image = Image::new(
+        Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = bevy::image::ImageSampler::nearest();
+    let handle = images.add(image);
+    if cache.composed.len() < MAX_CACHED_SPATIAL_CHARACTER_ATLASES {
+        cache.composed.insert(key, handle.clone());
+    }
+    Some(handle)
+}
+
+fn advance_spatial_actor_animations(
+    time: Res<Time>,
+    navigation: Res<NavigationState>,
+    mut actors: Query<(&mut Sprite, &mut SpatialActorAnimation)>,
+) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        return;
+    }
+    let delta = time.delta_secs();
+    for (mut sprite, mut animation) in &mut actors {
+        if let Some(atlas) = sprite.texture_atlas.as_mut() {
+            atlas.index = animation.0.advance(delta);
+        }
+    }
 }
 
 fn load_player_animation_config() -> PlayerAnimationConfig {
@@ -1375,8 +1567,13 @@ fn load_player_animation_config() -> PlayerAnimationConfig {
     }
 }
 
-fn spatial_player_sprite_size(assets: &SpatialRenderAssets) -> Vec2 {
-    if assets.player_animation_image.is_some() && assets.player_animation_layout.is_some() {
+fn spatial_player_sprite_size(
+    assets: &SpatialRenderAssets,
+    composed_animation_available: bool,
+) -> Vec2 {
+    if (assets.player_animation_image.is_some() || composed_animation_available)
+        && assets.player_animation_layout.is_some()
+    {
         Vec2::new(
             assets.player_animation_config.frame_width() as f32,
             assets.player_animation_config.frame_height() as f32,
@@ -2688,7 +2885,6 @@ fn update_spatial_world(
     };
     let position = session_position(&state);
     let target = map_to_world(position, Some(map));
-    let player_sprite_size = spatial_player_sprite_size(&assets);
     for (tile, mut sprite) in &mut tiles {
         let terrain = map.terrain_at(tile.0).unwrap_or(Terrain::Wall);
         let discovered = map.is_tile_discovered(tile.0);
@@ -2751,6 +2947,14 @@ fn update_spatial_world(
             .unwrap_or_else(|| terrain_tint(Terrain::Wall, discovered, state.biome));
     }
     for (mut transform, mut sprite) in &mut player {
+        let player_sprite_size = if sprite.texture_atlas.is_some() {
+            Vec2::new(
+                assets.player_animation_config.frame_width() as f32,
+                assets.player_animation_config.frame_height() as f32,
+            )
+        } else {
+            Vec2::new(PLAYER_SPRITE_WIDTH, PLAYER_SPRITE_HEIGHT)
+        };
         transform.translation.x = target.x;
         transform.translation.y = target.y + player_sprite_size.y * 0.5;
         transform.translation.z = depth_for_position(position) + PLAYER_DEPTH_OFFSET;
@@ -2778,6 +2982,8 @@ fn render_spatial_screen(
     gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     assets: Res<SpatialRenderAssets>,
     celestial_art: Res<CelestialArtAssets>,
+    mut images: ResMut<Assets<Image>>,
+    mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
     mut state: ResMut<SpatialExplorationState>,
     roots: Query<Entity, With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
@@ -2986,7 +3192,7 @@ fn render_spatial_screen(
             cave_exit_atlas_index(visual_kind),
         ) {
             (Some(image), Some(layout), Some(index)) => {
-                let sprite_size = spatial_player_sprite_size(&assets);
+                let sprite_size = spatial_player_sprite_size(&assets, false);
                 let mut sprite = Sprite::from_atlas_image(image, TextureAtlas { layout, index });
                 sprite.custom_size = Some(sprite_size);
                 Some((sprite, sprite_size))
@@ -3063,6 +3269,19 @@ fn render_spatial_screen(
     }
 
     let game = lifecycle.session.as_ref().map(|session| &session.state);
+    let content = game.and_then(|game| game.campaign_content.as_ref());
+    let character_parts = content
+        .map(|content| content.character_parts.as_slice())
+        .unwrap_or(&[]);
+    let world_seed = game
+        .map(|game| {
+            game.world
+                .generation
+                .map(|generation| generation.seed)
+                .unwrap_or(game.world.id)
+        })
+        .unwrap_or_default();
+
     for placement in &map.interactables {
         let exists = if state.sandbox_mode {
             state
@@ -3087,7 +3306,36 @@ fn render_spatial_screen(
             SpatialEntityKind::Npc => SpatialActorVisualKind::Npc,
             SpatialEntityKind::Corpse => SpatialActorVisualKind::Corpse,
         };
-        spawn_spatial_actor(&mut commands, map, placement.position, visual_kind, &assets);
+        let animated_image = if placement.kind == SpatialEntityKind::Npc {
+            game.and_then(|game| game.npcs.iter().find(|npc| npc.id == placement.entity_id))
+                .and_then(|npc| {
+                    let tags = content
+                        .map(|content| content.appearance_tags_for(&npc.name))
+                        .unwrap_or(&[]);
+                    let layers = generate_character_spatial_layers(
+                        character_parts,
+                        actor_appearance_seed(world_seed, npc.id),
+                        tags,
+                        &[],
+                    );
+                    composed_spatial_character_image(
+                        &layers,
+                        assets.player_animation_config,
+                        &mut images,
+                        &mut composition_cache,
+                    )
+                })
+        } else {
+            None
+        };
+        spawn_spatial_actor(
+            &mut commands,
+            map,
+            placement.position,
+            visual_kind,
+            animated_image,
+            &assets,
+        );
     }
 
     for encounter in &map.encounters {
@@ -3095,14 +3343,60 @@ fn render_spatial_screen(
             SpatialEncounterStatus::Active => SpatialActorVisualKind::HostileEncounter,
             SpatialEncounterStatus::Defeated => SpatialActorVisualKind::DefeatedEncounter,
         };
-        spawn_spatial_actor(&mut commands, map, encounter.position, visual_kind, &assets);
+        let animated_image = if encounter.status == SpatialEncounterStatus::Active {
+            let layers = generate_character_spatial_layers(
+                character_parts,
+                actor_appearance_seed(world_seed, stable_appearance_actor_id(&encounter.id)),
+                &[],
+                &[],
+            );
+            composed_spatial_character_image(
+                &layers,
+                assets.player_animation_config,
+                &mut images,
+                &mut composition_cache,
+            )
+        } else {
+            None
+        };
+        spawn_spatial_actor(
+            &mut commands,
+            map,
+            encounter.position,
+            visual_kind,
+            animated_image,
+            &assets,
+        );
     }
 
     let player_ground_position = session_position(&state);
     let player_position = map_to_world(player_ground_position, Some(map));
-    let player_sprite_size = spatial_player_sprite_size(&assets);
+    let composed_player_image = game.and_then(|game| {
+        let content = game.campaign_content.as_ref()?;
+        let condition_names = game
+            .character
+            .conditions
+            .iter()
+            .map(|condition| condition.name.clone())
+            .collect::<Vec<_>>();
+        let layers = resolve_character_spatial_layers(
+            &content.character_parts,
+            &game.character.appearance_parts,
+            &condition_names,
+        );
+        composed_spatial_character_image(
+            &layers,
+            assets.player_animation_config,
+            &mut images,
+            &mut composition_cache,
+        )
+    });
+    let player_animation_image = composed_player_image
+        .clone()
+        .or_else(|| assets.player_animation_image.clone());
+    let player_sprite_size = spatial_player_sprite_size(&assets, composed_player_image.is_some());
     let player_sprite = match (
-        assets.player_animation_image.clone(),
+        player_animation_image,
         assets.player_animation_layout.clone(),
     ) {
         (Some(image), Some(layout)) => {

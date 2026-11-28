@@ -4,6 +4,17 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.41: Modular animated character foundation
+
+- Extended the stable-ID character-part catalogue with optional spatial atlases, placeholder colours, and explicit appearance/condition/explicit selection modes.
+- Added renderer-neutral deterministic RGBA source-over composition and generated geometric placeholder layers aligned to the existing 32×48, 6×8 directional idle/walk atlas contract.
+- Reused player appearance selections and deterministic NPC/hostile identities in spatial rendering; condition overlays now follow exact authoritative character condition names.
+- Added bounded composed-atlas caching, mod-aware spatial asset loading, dimension/format fallback, and retained whole-character sprite fallbacks.
+- Documented the placeholder-first visual-development policy and moved authored environmental/character art into the non-blocking backlog (#561). Equipment-state and corpse-snapshot integration is tracked separately in #562.
+- Added tests for deterministic layer selection, explicit/condition modes, alpha composition, atlas alignment, placeholder generation, mod overrides, and invalid references.
+- Implemented in [PR #563](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/563); equipment/corpse state follow-up is #562.
+- Bumped Rust and Android metadata to 0.53.41.
+
 ### v0.53.40: Realistic gameplay audio integration
 
 - Connected spatial movement to Verdandi's Realistic footstep generator. Footsteps are paced by distance travelled and selected from local terrain/biome, including shallow-water splashes.

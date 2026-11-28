@@ -12,7 +12,12 @@ fn part(
     CharacterPartContent {
         id: id.into(),
         slot: slot.into(),
+        selection: Default::default(),
         asset: format!("characters/parts/{id}.png"),
+        spatial_asset: None,
+        spatial_placeholder_color: None,
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight,
         layer,
         requires_tags: requires.iter().map(|tag| (*tag).into()).collect(),
@@ -192,5 +197,119 @@ fn player_portrait_defaults_and_missing_parts_are_stable() {
             .map(|layer| layer.id.as_str())
             .collect::<Vec<_>>(),
         vec!["face.a", "hair.a"]
+    );
+}
+
+#[test]
+fn spatial_layers_reuse_explicit_player_selection_and_placeholder_defaults() {
+    let mut body = part("body.one", "body", 1, 10, &[], &[]);
+    body.spatial_placeholder_color = Some([1, 2, 3, 255]);
+    body.spatial_asset = Some("spatial/characters/body/base.png".into());
+    let parts = vec![body, part("face.one", "face", 1, 20, &[], &[])];
+    let layers = resolve_character_spatial_layers(
+        &parts,
+        &["body.one".to_string(), "face.one".to_string()],
+        &[],
+    );
+    assert_eq!(
+        layers
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one", "face.one"]
+    );
+    assert_eq!(layers[0].placeholder_color, [1, 2, 3, 255]);
+    assert_eq!(
+        layers[0].asset.as_deref(),
+        Some("spatial/characters/body/base.png")
+    );
+    assert_ne!(layers[1].placeholder_color, [1, 2, 3, 255]);
+    assert!(layers[1].asset.is_none());
+}
+
+#[test]
+fn spatial_npc_layers_are_deterministic_and_reuse_the_portrait_selection() {
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        part("face.one", "face", 1, 20, &[], &[]),
+        part("headgear.one", "headgear", 1, 30, &[], &[]),
+    ];
+    let first = generate_character_spatial_layers(&parts, 1234, &[], &[]);
+    let second = generate_character_spatial_layers(&parts, 1234, &[], &[]);
+    assert_eq!(first, second);
+    assert_eq!(
+        first
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        generate_character_portrait(&parts, 1234, &[])
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn condition_overlays_follow_authoritative_condition_names_and_can_be_removed() {
+    let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.selection = crate::content::CharacterPartSelection::Condition;
+    wound.requires_conditions = vec!["Wounded".into()];
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), wound];
+    let healthy = resolve_character_spatial_layers(&parts, &["body.one".into()], &[]);
+    assert_eq!(
+        healthy
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one"]
+    );
+    let injured =
+        resolve_character_spatial_layers(&parts, &["body.one".into()], &["Wounded".into()]);
+    assert_eq!(
+        injured
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one", "condition.wound"]
+    );
+}
+
+#[test]
+fn condition_overlays_do_not_change_portrait_appearance_selection() {
+    let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.selection = crate::content::CharacterPartSelection::Condition;
+    wound.requires_conditions = vec!["Wounded".into()];
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), wound];
+    let portrait = generate_character_portrait(&parts, 55, &[]);
+    assert_eq!(
+        portrait
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one"]
+    );
+}
+
+#[test]
+fn explicit_spatial_parts_are_never_randomized() {
+    let mut weapon = part("weapon.sword", "weapon", 1, 50, &[], &[]);
+    weapon.selection = crate::content::CharacterPartSelection::Explicit;
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), weapon];
+    let generated = generate_character_portrait(&parts, 9, &[]);
+    assert_eq!(
+        generated
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one"]
+    );
+    let explicitly_selected =
+        resolve_character_spatial_layers(&parts, &["body.one".into(), "weapon.sword".into()], &[]);
+    assert_eq!(
+        explicitly_selected
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one", "weapon.sword"]
     );
 }

@@ -145,13 +145,42 @@ pub struct NpcContent {
     pub appearance_tags: Vec<String>,
 }
 
-/// A reusable transparent illustration layer selected by the portrait generator.
+/// Controls how a reusable character part enters a spatial composition.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterPartSelection {
+    /// Weighted deterministic appearance selection for players/NPCs.
+    #[default]
+    Appearance,
+    /// Automatically selected only while its exact condition selectors match.
+    Condition,
+    /// Never randomized; selected only by an authoritative explicit ID list.
+    Explicit,
+}
+
+/// A reusable portrait or spatial character layer selected by its declared mode.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharacterPartContent {
     pub id: String,
     pub slot: String,
-    /// PNG asset path resolved through the mod-aware asset loader.
+    #[serde(default)]
+    pub selection: CharacterPartSelection,
+    /// PNG asset path resolved through the mod-aware asset loader for portraits.
     pub asset: String,
+    /// Optional directional animation atlas used by the spatial character compositor.
+    /// Portrait-only parts remain valid when this is absent.
+    #[serde(default)]
+    pub spatial_asset: Option<String>,
+    /// Optional RGBA placeholder colour used until a spatial atlas is authored.
+    /// The renderer can also derive a restrained default colour from the slot.
+    #[serde(default)]
+    pub spatial_placeholder_color: Option<[u8; 4]>,
+    /// Exact authoritative character-condition names that enable this spatial overlay.
+    #[serde(default)]
+    pub requires_conditions: Vec<String>,
+    /// Exact authoritative character-condition names that suppress this spatial overlay.
+    #[serde(default)]
+    pub excludes_conditions: Vec<String>,
     #[serde(default = "default_character_part_weight")]
     pub weight: u32,
     #[serde(default)]
@@ -470,9 +499,66 @@ impl CampaignContent {
             if part.weight == 0 {
                 issues.push(format!("character part {} has zero weight", part.id));
             }
+            for condition in part
+                .requires_conditions
+                .iter()
+                .chain(part.excludes_conditions.iter())
+            {
+                if condition.trim().is_empty() {
+                    issues.push(format!(
+                        "character part {} has an empty condition selector",
+                        part.id
+                    ));
+                }
+            }
+            if part.selection == CharacterPartSelection::Condition
+                && part.requires_conditions.is_empty()
+                && part.excludes_conditions.is_empty()
+            {
+                issues.push(format!(
+                    "character part {} uses condition selection without condition selectors",
+                    part.id
+                ));
+            }
+            if part.selection != CharacterPartSelection::Condition
+                && (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
+            {
+                issues.push(format!(
+                    "character part {} defines condition selectors without condition selection",
+                    part.id
+                ));
+            }
+            if part.selection != CharacterPartSelection::Appearance
+                && (!part.requires_tags.is_empty() || !part.excludes_tags.is_empty())
+            {
+                issues.push(format!(
+                    "character part {} uses appearance tags with a non-appearance selection mode",
+                    part.id
+                ));
+            }
+            if part.requires_conditions.iter().any(|required| {
+                part.excludes_conditions
+                    .iter()
+                    .any(|excluded| required == excluded)
+            }) {
+                issues.push(format!(
+                    "character part {} both requires and excludes the same condition",
+                    part.id
+                ));
+            }
             if !is_valid_character_part_asset(&part.asset) {
                 issues.push(format!(
-                    "character part {} has an invalid PNG asset reference",
+                    "character part {} has an invalid portrait PNG asset reference",
+                    part.id
+                ));
+            }
+            if part
+                .spatial_asset
+                .as_deref()
+                .is_some_and(|asset| !is_valid_character_part_asset(asset))
+            {
+                issues.push(format!(
+                    "character part {} has an invalid spatial PNG asset reference",
                     part.id
                 ));
             }

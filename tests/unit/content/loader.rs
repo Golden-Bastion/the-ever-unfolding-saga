@@ -160,7 +160,12 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     base.character_parts.push(CharacterPartContent {
         id: "portrait.face.base".into(),
         slot: "face".into(),
+        selection: Default::default(),
         asset: "characters/parts/face/base.png".into(),
+        spatial_asset: None,
+        spatial_placeholder_color: None,
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight: 2,
         layer: 10,
         requires_tags: Vec::new(),
@@ -171,6 +176,11 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
         id: "portrait.face.base".into(),
         slot: "face".into(),
         asset: "characters/parts/face/modded.png".into(),
+        spatial_asset: Some("spatial/characters/face/ashen.png".into()),
+        spatial_placeholder_color: Some([80, 90, 100, 255]),
+        selection: Default::default(),
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight: 5,
         layer: 10,
         requires_tags: vec!["human".into()],
@@ -179,7 +189,12 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     incoming.character_parts.push(CharacterPartContent {
         id: "portrait.hair.long".into(),
         slot: "hair".into(),
+        selection: Default::default(),
         asset: "characters/parts/hair/long.png".into(),
+        spatial_asset: None,
+        spatial_placeholder_color: None,
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight: 1,
         layer: 20,
         requires_tags: Vec::new(),
@@ -194,8 +209,74 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
         .find(|part| part.id == "portrait.face.base")
         .unwrap();
     assert_eq!(face.asset, "characters/parts/face/modded.png");
+    assert_eq!(
+        face.spatial_asset.as_deref(),
+        Some("spatial/characters/face/ashen.png")
+    );
+    assert_eq!(face.spatial_placeholder_color, Some([80, 90, 100, 255]));
+    assert_eq!(
+        face.selection,
+        crate::content::CharacterPartSelection::Appearance
+    );
     assert_eq!(face.weight, 5);
     assert_eq!(face.requires_tags, vec!["human"]);
+}
+
+#[test]
+fn legacy_character_parts_default_to_appearance_selection() {
+    let content = default_campaign_content();
+    assert!(!content.character_parts.is_empty());
+    assert!(content
+        .character_parts
+        .iter()
+        .all(|part| part.selection == crate::content::CharacterPartSelection::Appearance));
+}
+
+#[test]
+fn spatial_character_asset_references_are_validated_separately_from_portrait_assets() {
+    let mut content = default_campaign_content();
+    let part = content
+        .character_parts
+        .first_mut()
+        .expect("base campaign has character parts");
+    let part_id = part.id.clone();
+    part.spatial_asset = Some("../outside.png".into());
+    assert!(content.validate().iter().any(|issue| {
+        issue.contains(&part_id) && issue.contains("invalid spatial PNG asset reference")
+    }));
+}
+
+#[test]
+fn contradictory_character_condition_selectors_are_rejected() {
+    let mut content = default_campaign_content();
+    let part = content
+        .character_parts
+        .first_mut()
+        .expect("base campaign has character parts");
+    let part_id = part.id.clone();
+    part.selection = crate::content::CharacterPartSelection::Condition;
+    part.requires_conditions = vec!["Wounded".into()];
+    part.excludes_conditions = vec!["Wounded".into()];
+    assert!(content
+        .validate()
+        .iter()
+        .any(|issue| { issue.contains(&part_id) && issue.contains("both requires and excludes") }));
+}
+
+#[test]
+fn non_appearance_character_parts_cannot_use_appearance_tag_selectors() {
+    let mut content = default_campaign_content();
+    let part = content
+        .character_parts
+        .first_mut()
+        .expect("base campaign has character parts");
+    let part_id = part.id.clone();
+    part.selection = crate::content::CharacterPartSelection::Explicit;
+    part.requires_tags = vec!["human".into()];
+    assert!(content.validate().iter().any(|issue| {
+        issue.contains(&part_id)
+            && issue.contains("appearance tags with a non-appearance selection mode")
+    }));
 }
 
 #[test]
