@@ -15,6 +15,8 @@ fn part(
         asset: format!("characters/parts/{id}.png"),
         spatial_asset: None,
         spatial_placeholder_color: None,
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight,
         layer,
         requires_tags: requires.iter().map(|tag| (*tag).into()).collect(),
