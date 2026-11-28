@@ -101,6 +101,8 @@ The existing 32×48 player frame and 6×8 directional idle/walk atlas remain the
 
 ## Migration approach
 
+Artwork production is a separate, non-blocking track. Gameplay and systems milestones must establish their content and presentation contracts and remain usable with flat-colour, labelled, geometric, procedural, or generic placeholders. Missing final art is never a reason to delay system implementation or release-readiness work. The deferred production inventory is maintained in [the visual asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561); replace placeholders incrementally as original, properly licensed assets become available.
+
 - Keep visual assets optional during the transition where practical.
 - Replace ASCII pieces incrementally rather than requiring a complete art set before visual improvements can ship.
 - Preserve text-only fallbacks where useful, especially for content without a finished asset.
