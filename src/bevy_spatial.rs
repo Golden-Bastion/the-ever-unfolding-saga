@@ -3281,6 +3281,7 @@ fn render_spatial_screen(
                         character_parts,
                         actor_appearance_seed(world_seed, npc.id),
                         tags,
+                        &[],
                     );
                     composed_spatial_character_image(
                         &layers,
@@ -3312,6 +3313,7 @@ fn render_spatial_screen(
                 character_parts,
                 actor_appearance_seed(world_seed, stable_appearance_actor_id(&encounter.id)),
                 &[],
+                &[],
             );
             composed_spatial_character_image(
                 &layers,
@@ -3339,6 +3341,7 @@ fn render_spatial_screen(
         let layers = resolve_character_spatial_layers(
             &content.character_parts,
             &game.character.appearance_parts,
+            &game.character.conditions.iter().map(|condition| condition.name.clone()).collect::<Vec<_>>(),
         );
         composed_spatial_character_image(
             &layers,
