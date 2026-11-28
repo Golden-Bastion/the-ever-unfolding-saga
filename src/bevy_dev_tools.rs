@@ -265,7 +265,10 @@ fn initialize(mut state: ResMut<DeveloperToolsState>) {
 
 fn build_slots(parts: Vec<CharacterPartContent>) -> Vec<CharacterLabSlot> {
     let mut grouped = BTreeMap::<String, Vec<CharacterPartContent>>::new();
-    for part in parts {
+    for part in parts.into_iter().filter(|part| {
+        part.selection != crate::content::CharacterPartSelection::SpatialAppearance
+            && !part.asset.trim().is_empty()
+    }) {
         grouped.entry(part.slot.clone()).or_default().push(part);
     }
 
