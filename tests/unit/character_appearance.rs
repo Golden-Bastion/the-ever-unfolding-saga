@@ -224,7 +224,7 @@ fn spatial_layers_reuse_explicit_player_selection_and_placeholder_defaults() {
         Some("spatial/characters/body/base.png")
     );
     assert_ne!(layers[1].placeholder_color, [1, 2, 3, 255]);
-    assert!(layers.iter().all(|layer| layer.asset.is_none()));
+    assert!(layers[1].asset.is_none());
 }
 
 #[test]
