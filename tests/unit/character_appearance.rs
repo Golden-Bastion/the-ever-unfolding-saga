@@ -323,14 +323,23 @@ fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
     let mut legs = part("spatial.legs.base", "legs", 1, 5, &[], &[]);
     legs.selection = crate::content::CharacterPartSelection::SpatialAppearance;
     legs.asset.clear();
+    let mut alternate_arms = arms.clone();
+    alternate_arms.id = "spatial.arms.variant".into();
     let parts = vec![
         part("body.one", "body", 1, 10, &[], &[]),
         part("face.one", "face", 1, 20, &[], &[]),
         arms,
+        alternate_arms,
         legs,
     ];
 
     let portrait = generate_character_portrait(&parts, 77, &[]);
+    let portrait_without_spatial_parts = generate_character_portrait(
+        &[part("body.one", "body", 1, 10, &[], &[]), part("face.one", "face", 1, 20, &[], &[])],
+        77,
+        &[],
+    );
+    assert_eq!(portrait, portrait_without_spatial_parts);
     assert_eq!(
         portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
         vec!["body.one", "face.one"]
@@ -364,10 +373,23 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
             "spatial.legs.base"
         ]
     );
-    let layers = resolve_character_spatial_layers(&parts, &defaults, &[]);
+    let mut alternate_arms = arms.clone();
+    alternate_arms.id = "spatial.arms.variant".into();
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        arms,
+        alternate_arms,
+        legs,
+    ];
+    let selected = vec![
+        "body.one".into(),
+        "spatial.arms.variant".into(),
+        "spatial.legs.base".into(),
+    ];
+    let layers = resolve_character_spatial_layers(&parts, &selected, &[]);
     assert_eq!(
         layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
-        vec!["spatial.arms.base", "spatial.legs.base", "body.one"]
+        vec!["spatial.arms.variant", "spatial.legs.base", "body.one"]
     );
     assert!(layers.iter().filter(|layer| layer.slot == "arms" || layer.slot == "legs")
         .all(|layer| layer.asset.is_none()));
