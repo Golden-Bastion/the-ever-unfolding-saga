@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.42: Modular character anatomy layers
+
+- Added a dedicated `spatial_appearance` selection mode for anatomy that belongs in spatial actors but not dialogue portraits.
+- Expanded the bundled catalogue with independent arms and legs layers; the existing body placeholder now represents the torso rather than duplicating the legs.
+- Added deterministic NPC anatomy selection on a separate seed stream, preserving existing portrait choices; player anatomy IDs are explicit and persisted through character creation.
+- Kept all anatomy layers on the shared 32×48 directional idle/walk atlas, common ground baseline, mod-aware asset contract, and generated placeholder fallback.
+- Added validation and tests for portrait isolation, stable player/NPC selection, layer ordering, anatomy geometry, and creation-screen selection.
+- Bumped Rust and Android metadata to 0.53.42.
+
 ### v0.53.41: Modular animated character foundation
 
 - Extended the stable-ID character-part catalogue with optional spatial atlases, placeholder colours, and explicit appearance/condition/explicit selection modes.
