@@ -1870,7 +1870,7 @@ fn render_creation_content(
             bevy_presentation::spawn_muted_label(
                 commands,
                 content,
-                "Choose the portrait layers that define your traveller. This appearance is saved with the character; NPC portraits remain independently generated.",
+                "Choose the portrait and spatial appearance layers that define your traveller. Arms and legs are spatial-only placeholders and do not alter dialogue portraits.",
             );
             let preview = commands
                 .spawn(Node {
