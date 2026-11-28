@@ -499,7 +499,11 @@ impl CampaignContent {
             if part.weight == 0 {
                 issues.push(format!("character part {} has zero weight", part.id));
             }
-            for condition in part.requires_conditions.iter().chain(part.excludes_conditions.iter()) {
+            for condition in part
+                .requires_conditions
+                .iter()
+                .chain(part.excludes_conditions.iter())
+            {
                 if condition.trim().is_empty() {
                     issues.push(format!(
                         "character part {} has an empty condition selector",
