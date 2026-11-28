@@ -118,6 +118,8 @@ src/
 │   ├── coast.rs             # shoreline adjacency and direction masks derived from elevation
 │   └── climate.rs           # deterministic surface climate and biome classification
 ├── spatial.rs               # renderer-neutral local-map model and deterministic generation
+├── spatial_animation.rs     # shared directional idle/walk animation contract and playback state
+├── spatial_character.rs     # renderer-neutral RGBA layer composition and geometric placeholders
 ├── persistence.rs           # save/load and migrations
 ├── input.rs                 # frontend-neutral semantic interaction events
 └── rng.rs                   # deterministic/random generation helpers
