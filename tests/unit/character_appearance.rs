@@ -341,7 +341,7 @@ fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
     assert_eq!(first, second);
     assert_eq!(
         first.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
-        vec!["body.one", "spatial.arms.base", "spatial.legs.base", "face.one"]
+        vec!["spatial.arms.base", "spatial.legs.base", "body.one", "face.one"]
     );
 }
 
