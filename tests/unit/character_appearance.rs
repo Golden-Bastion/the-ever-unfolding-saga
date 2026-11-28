@@ -313,3 +313,62 @@ fn explicit_spatial_parts_are_never_randomized() {
         vec!["body.one", "weapon.sword"]
     );
 }
+
+
+#[test]
+fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
+    let mut arms = part("spatial.arms.base", "arms", 1, 5, &[], &[]);
+    arms.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    arms.asset.clear();
+    let mut legs = part("spatial.legs.base", "legs", 1, 5, &[], &[]);
+    legs.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    legs.asset.clear();
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        part("face.one", "face", 1, 20, &[], &[]),
+        arms,
+        legs,
+    ];
+
+    let portrait = generate_character_portrait(&parts, 77, &[]);
+    assert_eq!(
+        portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        vec!["body.one", "face.one"]
+    );
+
+    let first = generate_character_spatial_layers(&parts, 77, &[], &[]);
+    let second = generate_character_spatial_layers(&parts, 77, &[], &[]);
+    assert_eq!(first, second);
+    assert_eq!(
+        first.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        vec!["body.one", "spatial.arms.base", "spatial.legs.base", "face.one"]
+    );
+}
+
+#[test]
+fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
+    let mut arms = part("spatial.arms.base", "arms", 1, 5, &[], &[]);
+    arms.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    arms.asset.clear();
+    let mut legs = part("spatial.legs.base", "legs", 1, 5, &[], &[]);
+    legs.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    legs.asset.clear();
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), arms, legs];
+
+    let defaults = default_character_appearance_ids(&parts);
+    assert_eq!(
+        defaults,
+        vec![
+            "body.one",
+            "spatial.arms.base",
+            "spatial.legs.base"
+        ]
+    );
+    let layers = resolve_character_spatial_layers(&parts, &defaults, &[]);
+    assert_eq!(
+        layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        vec!["spatial.arms.base", "spatial.legs.base", "body.one"]
+    );
+    assert!(layers.iter().filter(|layer| layer.slot == "arms" || layer.slot == "legs")
+        .all(|layer| layer.asset.is_none()));
+}
