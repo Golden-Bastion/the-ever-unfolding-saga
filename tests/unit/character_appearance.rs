@@ -205,6 +205,7 @@ fn player_portrait_defaults_and_missing_parts_are_stable() {
 fn spatial_layers_reuse_explicit_player_selection_and_placeholder_defaults() {
     let mut body = part("body.one", "body", 1, 10, &[], &[]);
     body.spatial_placeholder_color = Some([1, 2, 3, 255]);
+    body.spatial_asset = Some("spatial/characters/body/base.png".into());
     let parts = vec![body, part("face.one", "face", 1, 20, &[], &[])];
     let layers = resolve_character_spatial_layers(
         &parts,
@@ -216,6 +217,7 @@ fn spatial_layers_reuse_explicit_player_selection_and_placeholder_defaults() {
         vec!["body.one", "face.one"]
     );
     assert_eq!(layers[0].placeholder_color, [1, 2, 3, 255]);
+    assert_eq!(layers[0].asset.as_deref(), Some("spatial/characters/body/base.png"));
     assert_ne!(layers[1].placeholder_color, [1, 2, 3, 255]);
     assert!(layers.iter().all(|layer| layer.asset.is_none()));
 }
