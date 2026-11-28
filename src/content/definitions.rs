@@ -486,8 +486,21 @@ impl CampaignContent {
             }
             for condition in part.requires_conditions.iter().chain(part.excludes_conditions.iter()) {
                 if condition.trim().is_empty() {
-                    issues.push(format!("character part {} has an empty condition selector", part.id));
+                    issues.push(format!(
+                        "character part {} has an empty condition selector",
+                        part.id
+                    ));
                 }
+            }
+            if part.requires_conditions.iter().any(|required| {
+                part.excludes_conditions
+                    .iter()
+                    .any(|excluded| required == excluded)
+            }) {
+                issues.push(format!(
+                    "character part {} both requires and excludes the same condition",
+                    part.id
+                ));
             }
             if !is_valid_character_part_asset(&part.asset) {
                 issues.push(format!(
@@ -495,7 +508,11 @@ impl CampaignContent {
                     part.id
                 ));
             }
-            if part.spatial_asset.as_deref().is_some_and(|asset| !is_valid_character_part_asset(asset)) {
+            if part
+                .spatial_asset
+                .as_deref()
+                .is_some_and(|asset| !is_valid_character_part_asset(asset))
+            {
                 issues.push(format!(
                     "character part {} has an invalid spatial PNG asset reference",
                     part.id
