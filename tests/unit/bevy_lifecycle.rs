@@ -787,7 +787,7 @@ fn creation_appearance_slots_follow_the_portrait_view_order() {
 
 #[test]
 fn character_creation_exposes_spatial_anatomy_without_adding_portrait_layers() {
-    let mut arms = crate::content::CharacterPartContent {
+    let arms = crate::content::CharacterPartContent {
         id: "spatial.arms.base".into(),
         slot: "arms".into(),
         selection: crate::content::CharacterPartSelection::SpatialAppearance,
