@@ -65,3 +65,44 @@ fn placeholder_generation_rejects_zero_and_overflowing_dimensions() {
     assert!(placeholder_layer_atlas(0, 48, 6, 8, "body", [1, 2, 3, 255]).is_err());
     assert!(placeholder_layer_atlas(u32::MAX, 48, 6, 8, "body", [1, 2, 3, 255]).is_err());
 }
+
+
+#[test]
+fn missing_or_malformed_authored_layers_use_geometric_placeholders() {
+    let missing = authored_or_placeholder_layer_pixels(
+        192, 384, 32, 48, 6, 8, "body", [70, 80, 90, 255], None,
+    )
+    .unwrap();
+    let malformed = authored_or_placeholder_layer_pixels(
+        192,
+        384,
+        32,
+        48,
+        6,
+        8,
+        "body",
+        [70, 80, 90, 255],
+        Some(vec![0, 1, 2]),
+    )
+    .unwrap();
+    assert_eq!(missing, malformed);
+    assert!(missing.chunks_exact(4).any(|pixel| pixel[3] != 0));
+}
+
+#[test]
+fn valid_authored_rgba_layers_are_preserved() {
+    let authored = vec![9; 192 * 384 * 4];
+    let resolved = authored_or_placeholder_layer_pixels(
+        192,
+        384,
+        32,
+        48,
+        6,
+        8,
+        "body",
+        [70, 80, 90, 255],
+        Some(authored.clone()),
+    )
+    .unwrap();
+    assert_eq!(resolved, authored);
+}
