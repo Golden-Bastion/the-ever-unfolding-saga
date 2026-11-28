@@ -210,9 +210,10 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
 fn spatial_character_asset_references_are_validated_separately_from_portrait_assets() {
     let mut content = default_campaign_content();
     let part = content.character_parts.first_mut().expect("base campaign has character parts");
+    let part_id = part.id.clone();
     part.spatial_asset = Some("../outside.png".into());
     assert!(content.validate().iter().any(|issue| {
-        issue.contains(&part.id) && issue.contains("invalid spatial PNG asset reference")
+        issue.contains(&part_id) && issue.contains("invalid spatial PNG asset reference")
     }));
 }
 
