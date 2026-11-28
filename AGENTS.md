@@ -157,6 +157,15 @@ The project is intended to support authored content and procedural content.
 
 Do not create placeholder content that accidentally becomes a permanent architectural dependency.
 
+### Placeholder-first visual development
+
+- Artwork production is a separate, non-blocking track. Do not treat missing, unfinished, or low-fidelity artwork as a prerequisite for gameplay, systems, architecture, integration, or release-readiness work.
+- Every visual/content system must define its data contract, asset references, dimensions, alignment, animation/occlusion rules, validation, and runtime integration independently of the availability of final artwork.
+- Use practical placeholders whenever authored assets are unavailable: flat colours, labels, geometric shapes, procedural silhouettes, existing generic assets, or text fallbacks.
+- A system may be considered functionally complete when its behaviour and presentation contracts work with placeholders. Do not keep functional roadmap items open solely for visual polish or missing assets.
+- Record outstanding authored assets, provenance, licensing, and replacement needs in the dedicated non-blocking artwork backlog. Replace placeholders incrementally when assets become available; do not make that backlog a dependency of unrelated development.
+- Do not distort gameplay architecture, persistence, simulation, or renderer-neutral models to accommodate temporary placeholder art.
+
 ## 10. Roadmap, documentation, and versioning
 
 After completing work:
