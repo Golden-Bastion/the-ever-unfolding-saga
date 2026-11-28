@@ -47,8 +47,8 @@ fn geometric_placeholder_obeys_the_shared_directional_atlas_dimensions() {
     let body = placeholder_layer_atlas(32, 48, 6, 8, "body", [70, 80, 90, 255]).unwrap();
     assert_eq!((body.width, body.height), (192, 384));
     assert_eq!(body.pixels.len(), 192 * 384 * 4);
-    assert!(body.pixels.chunks_exact(4).any(|pixel| pixel[3] != 0));
-    assert!(body.pixels.chunks_exact(4).any(|pixel| pixel[3] == 0));
+    assert!(body.pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0));
+    assert!(body.pixels.as_chunks::<4>().0.iter().any(|pixel| pixel[3] == 0));
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn missing_or_malformed_authored_layers_use_geometric_placeholders() {
     )
     .unwrap();
     assert_eq!(missing, malformed);
-    assert!(missing.chunks_exact(4).any(|pixel| pixel[3] != 0));
+    assert!(missing.as_chunks::<4>().0.iter().any(|pixel| pixel[3] != 0));
 }
 
 #[test]
