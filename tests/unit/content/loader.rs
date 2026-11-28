@@ -175,7 +175,6 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     incoming.character_parts.push(CharacterPartContent {
         id: "portrait.face.base".into(),
         slot: "face".into(),
-        selection: Default::default(),
         asset: "characters/parts/face/modded.png".into(),
         spatial_asset: Some("spatial/characters/face/ashen.png".into()),
         spatial_placeholder_color: Some([80, 90, 100, 255]),
