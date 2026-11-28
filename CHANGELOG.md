@@ -12,6 +12,7 @@ This file records completed work in the current unreleased development line. Old
 - Added bounded composed-atlas caching, mod-aware spatial asset loading, dimension/format fallback, and retained whole-character sprite fallbacks.
 - Documented the placeholder-first visual-development policy and moved authored environmental/character art into the non-blocking backlog (#561). Equipment-state and corpse-snapshot integration is tracked separately in #562.
 - Added tests for deterministic layer selection, explicit/condition modes, alpha composition, atlas alignment, placeholder generation, mod overrides, and invalid references.
+- Implemented in [PR #563](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/563); equipment/corpse state follow-up is #562.
 - Bumped Rust and Android metadata to 0.53.41.
 
 ### v0.53.40: Realistic gameplay audio integration
