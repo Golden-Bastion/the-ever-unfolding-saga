@@ -179,6 +179,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
         asset: "characters/parts/face/modded.png".into(),
         spatial_asset: Some("spatial/characters/face/ashen.png".into()),
         spatial_placeholder_color: Some([80, 90, 100, 255]),
+        selection: crate::content::CharacterPartSelection::Explicit,
         requires_conditions: Vec::new(),
         excludes_conditions: Vec::new(),
         weight: 5,
@@ -211,6 +212,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     assert_eq!(face.asset, "characters/parts/face/modded.png");
     assert_eq!(face.spatial_asset.as_deref(), Some("spatial/characters/face/ashen.png"));
     assert_eq!(face.spatial_placeholder_color, Some([80, 90, 100, 255]));
+    assert_eq!(face.selection, crate::content::CharacterPartSelection::Explicit);
     assert_eq!(face.weight, 5);
     assert_eq!(face.requires_tags, vec!["human"]);
 }
@@ -231,6 +233,7 @@ fn contradictory_character_condition_selectors_are_rejected() {
     let mut content = default_campaign_content();
     let part = content.character_parts.first_mut().expect("base campaign has character parts");
     let part_id = part.id.clone();
+    part.selection = crate::content::CharacterPartSelection::Condition;
     part.requires_conditions = vec!["Wounded".into()];
     part.excludes_conditions = vec!["Wounded".into()];
     assert!(content.validate().iter().any(|issue| {
