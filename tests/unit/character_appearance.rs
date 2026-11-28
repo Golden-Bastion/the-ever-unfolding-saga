@@ -208,6 +208,7 @@ fn spatial_layers_reuse_explicit_player_selection_and_placeholder_defaults() {
     let layers = resolve_character_spatial_layers(
         &parts,
         &["body.one".to_string(), "face.one".to_string()],
+        &[],
     );
     assert_eq!(layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one", "face.one"]);
     assert_eq!(layers[0].placeholder_color, [1, 2, 3, 255]);
@@ -222,9 +223,37 @@ fn spatial_npc_layers_are_deterministic_and_reuse_the_portrait_selection() {
         part("face.one", "face", 1, 20, &[], &[]),
         part("headgear.one", "headgear", 1, 30, &[], &[]),
     ];
-    let first = generate_character_spatial_layers(&parts, 1234, &[]);
-    let second = generate_character_spatial_layers(&parts, 1234, &[]);
+    let first = generate_character_spatial_layers(&parts, 1234, &[], &[]);
+    let second = generate_character_spatial_layers(&parts, 1234, &[], &[]);
     assert_eq!(first, second);
     assert_eq!(first.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
         generate_character_portrait(&parts, 1234, &[]).iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>());
+}
+
+
+#[test]
+fn condition_overlays_follow_authoritative_condition_names_and_can_be_removed() {
+    let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.requires_conditions = vec!["Wounded".into()];
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        wound,
+    ];
+    let healthy = resolve_character_spatial_layers(&parts, &["body.one".into()], &[]);
+    assert_eq!(healthy.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one"]);
+    let injured = resolve_character_spatial_layers(
+        &parts,
+        &["body.one".into()],
+        &["Wounded".into()],
+    );
+    assert_eq!(injured.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one", "condition.wound"]);
+}
+
+#[test]
+fn condition_overlays_do_not_change_portrait_appearance_selection() {
+    let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.requires_conditions = vec!["Wounded".into()];
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), wound];
+    let portrait = generate_character_portrait(&parts, 55, &[]);
+    assert_eq!(portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one"]);
 }
