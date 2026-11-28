@@ -53,7 +53,9 @@ use crate::spatial_animation::{
     PlayerAnimation, PlayerAnimationConfig, PLAYER_ANIMATION_MANIFEST_REFERENCE,
     PLAYER_ANIMATION_SHEET_REFERENCE,
 };
-use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas, RgbaLayer};
+use crate::spatial_character::{
+    authored_or_placeholder_layer_pixels, compose_rgba_layers, RgbaLayer,
+};
 
 const TILE_HALF_WIDTH: f32 = 24.0;
 const TILE_HALF_HEIGHT: f32 = 12.0;
@@ -1483,22 +1485,18 @@ fn composed_spatial_character_image(
                 .filter(|data| data.len() == (width * height * 4) as usize)
                 .cloned()
         });
-        let pixels = authored_pixels.unwrap_or_else(|| {
-            placeholder_layer_atlas(
-                config.frame_width(),
-                config.frame_height(),
-                config.columns(),
-                config.rows(),
-                &layer.slot,
-                layer.placeholder_color,
-            )
-            .ok()
-            .map(|placeholder| placeholder.pixels)
-            .unwrap_or_default()
-        });
-        if pixels.len() != (width * height * 4) as usize {
-            continue;
-        }
+        let pixels = authored_or_placeholder_layer_pixels(
+            width,
+            height,
+            config.frame_width(),
+            config.frame_height(),
+            config.columns(),
+            config.rows(),
+            &layer.slot,
+            layer.placeholder_color,
+            authored_pixels,
+        )
+        .ok()?;
         pixel_layers.push(RgbaLayer {
             id: layer.id.clone(),
             slot: layer.slot.clone(),
