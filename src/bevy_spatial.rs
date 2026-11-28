@@ -1419,18 +1419,22 @@ fn composed_spatial_character_image(
     if layers.is_empty() {
         return None;
     }
-    let key = layers
-        .iter()
-        .map(|layer| {
-            format!(
-                "{}:{}:{}:{:?}",
-                layer.id,
-                layer.layer,
-                layer.asset.as_deref().unwrap_or("placeholder"),
-                layer.placeholder_color
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut key = vec![format!(
+        "atlas:{}x{}:{}x{}",
+        config.frame_width(),
+        config.frame_height(),
+        config.columns(),
+        config.rows()
+    )];
+    key.extend(layers.iter().map(|layer| {
+        format!(
+            "{}:{}:{}:{:?}",
+            layer.id,
+            layer.layer,
+            layer.asset.as_deref().unwrap_or("placeholder"),
+            layer.placeholder_color
+        )
+    }));
     if let Some(image) = cache.composed.get(&key) {
         return Some(image.clone());
     }
