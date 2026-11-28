@@ -196,7 +196,10 @@ fn resolve_spatial_appearance(
     parts: &[CharacterPartContent],
     selected_ids: &[String],
 ) -> Vec<CharacterPortraitLayer> {
-    let selected_ids = selected_ids.iter().map(String::as_str).collect::<HashSet<_>>();
+    let selected_ids = selected_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     selectable_spatial_appearance_parts(parts)
         .into_iter()
         .filter_map(|(slot, candidates)| {

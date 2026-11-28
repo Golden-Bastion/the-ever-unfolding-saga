@@ -124,7 +124,6 @@ fn valid_authored_rgba_layers_are_preserved() {
     assert_eq!(resolved, authored);
 }
 
-
 #[test]
 fn anatomical_placeholder_slots_have_independent_footprints() {
     let body = placeholder_layer_atlas(32, 48, 6, 8, "body", [70, 80, 90, 255]).unwrap();

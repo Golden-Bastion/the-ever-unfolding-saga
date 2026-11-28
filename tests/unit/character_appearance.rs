@@ -314,7 +314,6 @@ fn explicit_spatial_parts_are_never_randomized() {
     );
 }
 
-
 #[test]
 fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
     let mut arms = part("spatial.arms.base", "arms", 1, 5, &[], &[]);
@@ -338,11 +337,13 @@ fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
         part("body.one", "body", 1, 10, &[], &[]),
         part("face.one", "face", 1, 20, &[], &[]),
     ];
-    let portrait_without_spatial_parts =
-        generate_character_portrait(&portrait_parts, 77, &[]);
+    let portrait_without_spatial_parts = generate_character_portrait(&portrait_parts, 77, &[]);
     assert_eq!(portrait, portrait_without_spatial_parts);
     assert_eq!(
-        portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        portrait
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
         vec!["body.one", "face.one"]
     );
 
@@ -397,7 +398,10 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
     ];
     let layers = resolve_character_spatial_layers(&parts, &selected, &[]);
     assert_eq!(
-        layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        layers
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
         vec!["spatial.arms.variant", "spatial.legs.base", "body.one"]
     );
     assert!(layers
@@ -405,11 +409,11 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
         .filter(|layer| layer.slot == "arms" || layer.slot == "legs")
         .all(|layer| layer.asset.is_none()));
 
-    let legacy_layers = resolve_character_spatial_layers(
-        &parts,
-        &["body.one".into()],
-        &[],
-    );
-    assert!(legacy_layers.iter().any(|layer| layer.id == "spatial.arms.base"));
-    assert!(legacy_layers.iter().any(|layer| layer.id == "spatial.legs.base"));
+    let legacy_layers = resolve_character_spatial_layers(&parts, &["body.one".into()], &[]);
+    assert!(legacy_layers
+        .iter()
+        .any(|layer| layer.id == "spatial.arms.base"));
+    assert!(legacy_layers
+        .iter()
+        .any(|layer| layer.id == "spatial.legs.base"));
 }

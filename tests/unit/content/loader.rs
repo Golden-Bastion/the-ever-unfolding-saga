@@ -508,7 +508,15 @@ fn mod_events_can_reference_definitions_from_other_mods() {
 fn default_campaign_includes_reusable_character_parts_and_assets() {
     let content = default_campaign_content();
 
-    for slot in ["body", "face", "hair", "headgear", "accessory", "arms", "legs"] {
+    for slot in [
+        "body",
+        "face",
+        "hair",
+        "headgear",
+        "accessory",
+        "arms",
+        "legs",
+    ] {
         assert!(
             content.character_parts.iter().any(|part| part.slot == slot),
             "missing bundled character-part slot: {slot}",

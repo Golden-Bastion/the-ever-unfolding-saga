@@ -812,7 +812,10 @@ fn character_creation_exposes_spatial_anatomy_without_adding_portrait_layers() {
     body.spatial_placeholder_color = None;
 
     let slots = creation_appearance_slots(vec![body, arms.clone(), legs.clone()]);
-    let order = slots.iter().map(|slot| slot.name.as_str()).collect::<Vec<_>>();
+    let order = slots
+        .iter()
+        .map(|slot| slot.name.as_str())
+        .collect::<Vec<_>>();
     assert_eq!(order, vec!["body", "arms", "legs"]);
 
     let lifecycle = LifecycleState {
