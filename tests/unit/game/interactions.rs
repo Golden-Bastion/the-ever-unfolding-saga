@@ -103,6 +103,7 @@ fn dialogue_uses_the_players_selected_portrait_and_keeps_npc_generation_seeded()
         crate::content::CharacterPartContent {
             id: "face.default".into(),
             slot: "face".into(),
+        selection: Default::default(),
             asset: "characters/parts/face-default.png".into(),
             spatial_asset: None,
             spatial_placeholder_color: None,
@@ -116,6 +117,7 @@ fn dialogue_uses_the_players_selected_portrait_and_keeps_npc_generation_seeded()
         crate::content::CharacterPartContent {
             id: "face.player".into(),
             slot: "face".into(),
+        selection: Default::default(),
             asset: "characters/parts/face-player.png".into(),
             spatial_asset: None,
             spatial_placeholder_color: None,
@@ -129,6 +131,7 @@ fn dialogue_uses_the_players_selected_portrait_and_keeps_npc_generation_seeded()
         crate::content::CharacterPartContent {
             id: "hair.default".into(),
             slot: "hair".into(),
+        selection: Default::default(),
             asset: "characters/parts/hair-default.png".into(),
             spatial_asset: None,
             spatial_placeholder_color: None,
@@ -142,6 +145,7 @@ fn dialogue_uses_the_players_selected_portrait_and_keeps_npc_generation_seeded()
         crate::content::CharacterPartContent {
             id: "hair.player".into(),
             slot: "hair".into(),
+        selection: Default::default(),
             asset: "characters/parts/hair-player.png".into(),
             spatial_asset: None,
             spatial_placeholder_color: None,
