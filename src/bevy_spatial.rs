@@ -1428,8 +1428,9 @@ fn composed_spatial_character_image(
     )];
     key.extend(layers.iter().map(|layer| {
         format!(
-            "{}:{}:{}:{:?}",
+            "{}:{}:{}:{}:{:?}",
             layer.id,
+            layer.slot,
             layer.layer,
             layer.asset.as_deref().unwrap_or("placeholder"),
             layer.placeholder_color
