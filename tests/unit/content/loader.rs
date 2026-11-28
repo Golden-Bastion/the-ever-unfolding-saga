@@ -241,6 +241,18 @@ fn contradictory_character_condition_selectors_are_rejected() {
 }
 
 #[test]
+fn non_appearance_character_parts_cannot_use_appearance_tag_selectors() {
+    let mut content = default_campaign_content();
+    let part = content.character_parts.first_mut().expect("base campaign has character parts");
+    let part_id = part.id.clone();
+    part.selection = crate::content::CharacterPartSelection::Explicit;
+    part.requires_tags = vec!["human".into()];
+    assert!(content.validate().iter().any(|issue| {
+        issue.contains(&part_id) && issue.contains("appearance tags with a non-appearance selection mode")
+    }));
+}
+
+#[test]
 fn legacy_encounter_definitions_receive_safe_default_spawn_metadata() {
     let legacy = serde_json::json!({
         "location_name": "Old Shrine",
