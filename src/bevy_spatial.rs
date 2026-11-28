@@ -1512,7 +1512,9 @@ fn composed_spatial_character_image(
     image.sampler = bevy::image::ImageSampler::nearest();
     let handle = images.add(image);
     if cache.composed.len() >= MAX_CACHED_SPATIAL_CHARACTER_ATLASES {
-        cache.composed.clear();
+        for (_, cached) in cache.composed.drain() {
+            let _ = images.remove(cached.id());
+        }
     }
     cache.composed.insert(key, handle.clone());
     Some(handle)
