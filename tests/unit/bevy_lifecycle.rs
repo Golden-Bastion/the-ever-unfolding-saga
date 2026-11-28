@@ -761,6 +761,8 @@ fn creation_appearance_slots_follow_the_portrait_view_order() {
             id: format!("{slot}.default"),
             slot: slot.into(),
             asset: format!("{slot}.png"),
+            spatial_asset: None,
+            spatial_placeholder_color: None,
             weight: 1,
             layer: 1,
             requires_tags: Vec::new(),
