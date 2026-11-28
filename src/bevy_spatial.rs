@@ -1416,19 +1416,6 @@ fn spatial_character_cache_key(
     layers: &[CharacterSpatialLayer],
     config: PlayerAnimationConfig,
 ) -> Vec<String> {
-    let key = spatial_character_cache_key(layers, config);
-    key
-}
-
-fn composed_spatial_character_image(
-    layers: &[CharacterSpatialLayer],
-    config: PlayerAnimationConfig,
-    images: &mut Assets<Image>,
-    cache: &mut SpatialCharacterCompositionCache,
-) -> Option<Handle<Image>> {
-    if layers.is_empty() {
-        return None;
-    }
     let mut key = vec![format!(
         "atlas:{}x{}:{}x{}",
         config.frame_width(),
@@ -1446,6 +1433,19 @@ fn composed_spatial_character_image(
             layer.placeholder_color
         )
     }));
+    key
+}
+
+fn composed_spatial_character_image(
+    layers: &[CharacterSpatialLayer],
+    config: PlayerAnimationConfig,
+    images: &mut Assets<Image>,
+    cache: &mut SpatialCharacterCompositionCache,
+) -> Option<Handle<Image>> {
+    if layers.is_empty() {
+        return None;
+    }
+    let key = spatial_character_cache_key(layers, config);
     if let Some(image) = cache.composed.get(&key) {
         return Some(image.clone());
     }
