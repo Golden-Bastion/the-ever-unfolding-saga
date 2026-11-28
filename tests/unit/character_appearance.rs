@@ -254,6 +254,7 @@ fn condition_overlays_follow_authoritative_condition_names_and_can_be_removed() 
 #[test]
 fn condition_overlays_do_not_change_portrait_appearance_selection() {
     let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.selection = crate::content::CharacterPartSelection::Condition;
     wound.requires_conditions = vec!["Wounded".into()];
     let parts = vec![part("body.one", "body", 1, 10, &[], &[]), wound];
     let portrait = generate_character_portrait(&parts, 55, &[]);
