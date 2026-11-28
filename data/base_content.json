@@ -608,6 +608,34 @@
       "asset": "characters/parts/accessory/fur_collar.png",
       "weight": 1,
       "layer": 15
+    },
+    {
+      "id": "spatial.anatomy.arms",
+      "slot": "arms",
+      "selection": "spatial_appearance",
+      "asset": "",
+      "spatial_placeholder_color": [
+        166,
+        119,
+        91,
+        255
+      ],
+      "weight": 1,
+      "layer": 5
+    },
+    {
+      "id": "spatial.anatomy.legs",
+      "slot": "legs",
+      "selection": "spatial_appearance",
+      "asset": "",
+      "spatial_placeholder_color": [
+        166,
+        119,
+        91,
+        255
+      ],
+      "weight": 1,
+      "layer": 5
     }
   ]
 }
