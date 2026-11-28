@@ -107,6 +107,81 @@ fn selectable_player_parts(
     slots
 }
 
+/// A selected character layer prepared for spatial composition. The portrait
+/// asset remains independent from the optional animated atlas; absent atlases
+/// are represented by a generated geometric placeholder colour.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CharacterSpatialLayer {
+    pub id: String,
+    pub slot: String,
+    pub asset: Option<String>,
+    pub layer: i32,
+    pub placeholder_color: [u8; 4],
+}
+
+pub(crate) fn resolve_character_spatial_layers(
+    parts: &[CharacterPartContent],
+    selected_ids: &[String],
+) -> Vec<CharacterSpatialLayer> {
+    let by_id = parts
+        .iter()
+        .map(|part| (part.id.as_str(), part))
+        .collect::<std::collections::HashMap<_, _>>();
+    resolve_character_portrait(parts, selected_ids)
+        .into_iter()
+        .filter_map(|layer| {
+            let part = by_id.get(layer.id.as_str())?;
+            Some(CharacterSpatialLayer {
+                id: layer.id,
+                slot: layer.slot.clone(),
+                asset: part.spatial_asset.clone(),
+                layer: layer.layer,
+                placeholder_color: part
+                    .spatial_placeholder_color
+                    .unwrap_or_else(|| spatial_placeholder_color(&part.slot)),
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn generate_character_spatial_layers(
+    parts: &[CharacterPartContent],
+    seed: u64,
+    appearance_tags: &[String],
+) -> Vec<CharacterSpatialLayer> {
+    let by_id = parts
+        .iter()
+        .map(|part| (part.id.as_str(), part))
+        .collect::<std::collections::HashMap<_, _>>();
+    generate_character_portrait(parts, seed, appearance_tags)
+        .into_iter()
+        .filter_map(|layer| {
+            let part = by_id.get(layer.id.as_str())?;
+            Some(CharacterSpatialLayer {
+                id: layer.id,
+                slot: layer.slot.clone(),
+                asset: part.spatial_asset.clone(),
+                layer: layer.layer,
+                placeholder_color: part
+                    .spatial_placeholder_color
+                    .unwrap_or_else(|| spatial_placeholder_color(&part.slot)),
+            })
+        })
+        .collect()
+}
+
+fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
+    match slot.to_ascii_lowercase().as_str() {
+        "body" | "torso" | "legs" => [78, 86, 96, 255],
+        "face" | "skin" | "head" => [166, 119, 91, 255],
+        "hair" => [42, 39, 39, 255],
+        "headgear" | "armour" => [93, 101, 111, 255],
+        "accessory" | "cloak" => [105, 48, 48, 255],
+        "weapon" | "shield" | "equipment" => [147, 139, 119, 255],
+        _ => [105, 105, 105, 255],
+    }
+}
+
 pub(crate) fn actor_appearance_seed(world_seed: u64, actor_id: u64) -> u64 {
     let mixed = world_seed ^ actor_id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA076_1D64_78BD_642F;
     DeterministicRng::new(mixed).next_u64()
