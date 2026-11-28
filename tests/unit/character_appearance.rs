@@ -12,6 +12,7 @@ fn part(
     CharacterPartContent {
         id: id.into(),
         slot: slot.into(),
+        selection: Default::default(),
         asset: format!("characters/parts/{id}.png"),
         spatial_asset: None,
         spatial_placeholder_color: None,
