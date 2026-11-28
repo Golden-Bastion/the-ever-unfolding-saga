@@ -544,7 +544,15 @@ fn select_creation_tab(
 fn creation_appearance_slots(parts: Vec<CharacterPartContent>) -> Vec<CreationAppearanceSlot> {
     let mut grouped = BTreeMap::<String, Vec<CharacterPartContent>>::new();
     for part in parts.into_iter().filter(|part| {
-        !part.id.trim().is_empty() && !part.asset.trim().is_empty() && part.requires_tags.is_empty()
+        !part.id.trim().is_empty()
+            && (part.selection == crate::content::CharacterPartSelection::SpatialAppearance
+                || !part.asset.trim().is_empty())
+            && matches!(
+                part.selection,
+                crate::content::CharacterPartSelection::Appearance
+                    | crate::content::CharacterPartSelection::SpatialAppearance
+            )
+            && part.requires_tags.is_empty()
     }) {
         grouped.entry(part.slot.clone()).or_default().push(part);
     }
@@ -616,6 +624,7 @@ fn creation_appearance_portrait(lifecycle: &LifecycleState) -> CharacterPortrait
         .appearance_slots
         .iter()
         .filter_map(|slot| slot.parts.get(slot.selected_part))
+        .filter(|part| !part.asset.trim().is_empty())
         .map(|part| CharacterPortraitLayerView {
             id: part.id.clone(),
             slot: part.slot.clone(),
