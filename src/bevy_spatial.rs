@@ -9,10 +9,10 @@ use std::fs;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::Viewport;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::ecs::system::SystemParam;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::{Justify, LineBreak, TextLayout};
 use bevy::ui::{Pressed, UiTransform};
 use bevy::ui_widgets::Button;
@@ -1194,15 +1194,15 @@ fn setup_spatial_render_assets(
             }
         });
     let player_animation_layout = Some(atlas_layouts.add(TextureAtlasLayout::from_grid(
-            UVec2::new(
-                player_animation_config.frame_width(),
-                player_animation_config.frame_height(),
-            ),
-            player_animation_config.columns(),
-            player_animation_config.rows(),
-            None,
-            None,
-        )));
+        UVec2::new(
+            player_animation_config.frame_width(),
+            player_animation_config.frame_height(),
+        ),
+        player_animation_config.columns(),
+        player_animation_config.rows(),
+        None,
+        None,
+    )));
     let passage_image = load_spatial_image(&mut images, "spatial/passage.png");
     let poi_image = load_spatial_image(&mut images, "icons/ui/investigate.png");
     let actor_fallback_image = player_image

@@ -25,7 +25,8 @@ pub(crate) fn compose_rgba_layers(
     let pixel_count = width
         .checked_mul(height)
         .and_then(|count| count.checked_mul(4))
-        .ok_or_else(|| "character atlas dimensions overflow".to_string())? as usize;
+        .ok_or_else(|| "character atlas dimensions overflow".to_string())?
+        as usize;
     for layer in &layers {
         if layer.width != width || layer.height != height {
             return Err(format!(
@@ -52,10 +53,7 @@ pub(crate) fn compose_rgba_layers(
 
     let mut output = vec![0; pixel_count];
     for layer in layers {
-        for (destination, source) in output
-            .chunks_exact_mut(4)
-            .zip(layer.pixels.chunks_exact(4))
-        {
+        for (destination, source) in output.chunks_exact_mut(4).zip(layer.pixels.chunks_exact(4)) {
             let source_alpha = u32::from(source[3]);
             if source_alpha == 0 {
                 continue;
@@ -67,8 +65,7 @@ pub(crate) fn compose_rgba_layers(
 
             let destination_alpha = u32::from(destination[3]);
             let inverse_source_alpha = 255 - source_alpha;
-            let output_alpha = source_alpha
-                + destination_alpha * inverse_source_alpha / 255;
+            let output_alpha = source_alpha + destination_alpha * inverse_source_alpha / 255;
             if output_alpha == 0 {
                 continue;
             }
@@ -103,18 +100,13 @@ pub(crate) fn authored_or_placeholder_layer_pixels(
     let expected_bytes = width
         .checked_mul(height)
         .and_then(|count| count.checked_mul(4))
-        .ok_or_else(|| "character layer dimensions overflow".to_string())? as usize;
+        .ok_or_else(|| "character layer dimensions overflow".to_string())?
+        as usize;
     if let Some(pixels) = authored_pixels.filter(|pixels| pixels.len() == expected_bytes) {
         return Ok(pixels);
     }
-    let placeholder = placeholder_layer_atlas(
-        frame_width,
-        frame_height,
-        columns,
-        rows,
-        slot,
-        color,
-    )?;
+    let placeholder =
+        placeholder_layer_atlas(frame_width, frame_height, columns, rows, slot, color)?;
     if placeholder.width != width || placeholder.height != height {
         return Err(format!(
             "placeholder layer is {}x{}, expected {}x{}",
@@ -146,7 +138,8 @@ pub(crate) fn placeholder_layer_atlas(
     let byte_count = width
         .checked_mul(height)
         .and_then(|count| count.checked_mul(4))
-        .ok_or_else(|| "placeholder atlas byte count overflows".to_string())? as usize;
+        .ok_or_else(|| "placeholder atlas byte count overflows".to_string())?
+        as usize;
     let mut pixels = vec![0; byte_count];
 
     for row in 0..rows {

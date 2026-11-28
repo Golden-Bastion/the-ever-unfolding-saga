@@ -760,7 +760,7 @@ fn creation_appearance_slots_follow_the_portrait_view_order() {
         .map(|slot| crate::content::CharacterPartContent {
             id: format!("{slot}.default"),
             slot: slot.into(),
-        selection: Default::default(),
+            selection: Default::default(),
             asset: format!("{slot}.png"),
             spatial_asset: None,
             spatial_placeholder_color: None,

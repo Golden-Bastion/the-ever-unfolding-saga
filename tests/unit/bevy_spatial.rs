@@ -2620,7 +2620,6 @@ fn surface_detail_variation_is_stable_for_a_tile_and_changes_with_position() {
     );
 }
 
-
 #[test]
 fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
     let layer = CharacterSpatialLayer {
@@ -2637,15 +2636,9 @@ fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
 
     let mut changed = layer.clone();
     changed.placeholder_color = [71, 80, 90, 255];
-    assert_ne!(
-        first,
-        spatial_character_cache_key(&[changed], config)
-    );
+    assert_ne!(first, spatial_character_cache_key(&[changed], config));
 
     let mut authored = layer;
     authored.asset = Some("spatial/characters/body/base.png".into());
-    assert_ne!(
-        first,
-        spatial_character_cache_key(&[authored], config)
-    );
+    assert_ne!(first, spatial_character_cache_key(&[authored], config));
 }

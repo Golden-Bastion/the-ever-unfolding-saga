@@ -66,11 +66,18 @@ fn placeholder_generation_rejects_zero_and_overflowing_dimensions() {
     assert!(placeholder_layer_atlas(u32::MAX, 48, 6, 8, "body", [1, 2, 3, 255]).is_err());
 }
 
-
 #[test]
 fn missing_or_malformed_authored_layers_use_geometric_placeholders() {
     let missing = authored_or_placeholder_layer_pixels(
-        192, 384, 32, 48, 6, 8, "body", [70, 80, 90, 255], None,
+        192,
+        384,
+        32,
+        48,
+        6,
+        8,
+        "body",
+        [70, 80, 90, 255],
+        None,
     )
     .unwrap();
     let malformed = authored_or_placeholder_layer_pixels(
