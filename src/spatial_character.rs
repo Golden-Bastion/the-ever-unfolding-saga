@@ -203,7 +203,11 @@ fn draw_placeholder_shape(
     match slot.to_ascii_lowercase().as_str() {
         "body" => {
             rect(11, 19, 21, 36);
-            let step = if walking && frame.is_multiple_of(2) { 1 } else { 0 };
+            let step = if walking && frame.is_multiple_of(2) {
+                1
+            } else {
+                0
+            };
             rect(12 - step, 34, 16 - step, 46);
             rect(17 + step, 34, 21 + step, 46);
         }
