@@ -160,6 +160,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     base.character_parts.push(CharacterPartContent {
         id: "portrait.face.base".into(),
         slot: "face".into(),
+        selection: Default::default(),
         asset: "characters/parts/face/base.png".into(),
         spatial_asset: None,
         spatial_placeholder_color: None,
@@ -174,6 +175,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     incoming.character_parts.push(CharacterPartContent {
         id: "portrait.face.base".into(),
         slot: "face".into(),
+        selection: Default::default(),
         asset: "characters/parts/face/modded.png".into(),
         spatial_asset: Some("spatial/characters/face/ashen.png".into()),
         spatial_placeholder_color: Some([80, 90, 100, 255]),
@@ -187,6 +189,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     incoming.character_parts.push(CharacterPartContent {
         id: "portrait.hair.long".into(),
         slot: "hair".into(),
+        selection: Default::default(),
         asset: "characters/parts/hair/long.png".into(),
         spatial_asset: None,
         spatial_placeholder_color: None,
