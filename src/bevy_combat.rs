@@ -268,7 +268,7 @@ fn activate_current_selection(
                     WeaponImpactKind::Block,
                     ImpactMaterial::Shield,
                     0.52,
-                    seed ^ 0x4755_4152_44,
+                    seed ^ 0x0047_5541_5244,
                 ),
                 _ => {}
             }
@@ -277,7 +277,7 @@ fn activate_current_selection(
                     DamageEffectKind::BluntTrauma,
                     0.52,
                     0.38,
-                    seed ^ 0x4849_5450_4C41_59,
+                    seed ^ 0x0048_4954_504C_4159,
                 );
             }
             if matches!(
@@ -290,7 +290,7 @@ fn activate_current_selection(
                 audio_events.weapon_handling(
                     WeaponHandlingKind::Sheathe,
                     WeaponHandlingMaterial::Metal,
-                    seed ^ 0x5348_4541_5448_45,
+                    seed ^ 0x0053_4845_4154_4845,
                 );
             }
             apply_step(combat_state, navigation, step);
