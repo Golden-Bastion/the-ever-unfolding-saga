@@ -1416,7 +1416,23 @@ fn spatial_character_cache_key(
     layers: &[CharacterSpatialLayer],
     config: PlayerAnimationConfig,
 ) -> Vec<String> {
-    let key = spatial_character_cache_key(layers, config);
+    let mut key = vec![format!(
+        "atlas:{}x{}:{}x{}",
+        config.frame_width(),
+        config.frame_height(),
+        config.columns(),
+        config.rows()
+    )];
+    key.extend(layers.iter().map(|layer| {
+        format!(
+            "{}:{}:{}:{}:{:?}",
+            layer.id,
+            layer.slot,
+            layer.layer,
+            layer.asset.as_deref().unwrap_or("placeholder"),
+            layer.placeholder_color
+        )
+    }));
     key
 }
 
