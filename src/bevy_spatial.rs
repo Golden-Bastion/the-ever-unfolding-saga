@@ -2881,7 +2881,6 @@ fn update_spatial_world(
     };
     let position = session_position(&state);
     let target = map_to_world(position, Some(map));
-    let player_sprite_size = spatial_player_sprite_size(&assets);
     for (tile, mut sprite) in &mut tiles {
         let terrain = map.terrain_at(tile.0).unwrap_or(Terrain::Wall);
         let discovered = map.is_tile_discovered(tile.0);
@@ -2944,6 +2943,14 @@ fn update_spatial_world(
             .unwrap_or_else(|| terrain_tint(Terrain::Wall, discovered, state.biome));
     }
     for (mut transform, mut sprite) in &mut player {
+        let player_sprite_size = if sprite.texture_atlas.is_some() {
+            Vec2::new(
+                assets.player_animation_config.frame_width() as f32,
+                assets.player_animation_config.frame_height() as f32,
+            )
+        } else {
+            Vec2::new(PLAYER_SPRITE_WIDTH, PLAYER_SPRITE_HEIGHT)
+        };
         transform.translation.x = target.x;
         transform.translation.y = target.y + player_sprite_size.y * 0.5;
         transform.translation.z = depth_for_position(position) + PLAYER_DEPTH_OFFSET;
