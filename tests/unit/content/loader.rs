@@ -178,7 +178,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
         asset: "characters/parts/face/modded.png".into(),
         spatial_asset: Some("spatial/characters/face/ashen.png".into()),
         spatial_placeholder_color: Some([80, 90, 100, 255]),
-        selection: crate::content::CharacterPartSelection::Explicit,
+        selection: Default::default(),
         requires_conditions: Vec::new(),
         excludes_conditions: Vec::new(),
         weight: 5,
@@ -211,7 +211,7 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
     assert_eq!(face.asset, "characters/parts/face/modded.png");
     assert_eq!(face.spatial_asset.as_deref(), Some("spatial/characters/face/ashen.png"));
     assert_eq!(face.spatial_placeholder_color, Some([80, 90, 100, 255]));
-    assert_eq!(face.selection, crate::content::CharacterPartSelection::Explicit);
+    assert_eq!(face.selection, crate::content::CharacterPartSelection::Appearance);
     assert_eq!(face.weight, 5);
     assert_eq!(face.requires_tags, vec!["human"]);
 }
