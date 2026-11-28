@@ -334,11 +334,12 @@ fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
     ];
 
     let portrait = generate_character_portrait(&parts, 77, &[]);
-    let portrait_without_spatial_parts = generate_character_portrait(
-        &[part("body.one", "body", 1, 10, &[], &[]), part("face.one", "face", 1, 20, &[], &[])],
-        77,
-        &[],
-    );
+    let portrait_parts = [
+        part("body.one", "body", 1, 10, &[], &[]),
+        part("face.one", "face", 1, 20, &[], &[]),
+    ];
+    let portrait_without_spatial_parts =
+        generate_character_portrait(&portrait_parts, 77, &[]);
     assert_eq!(portrait, portrait_without_spatial_parts);
     assert_eq!(
         portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
@@ -376,9 +377,9 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
     assert_eq!(
         defaults,
         vec![
-            "body.one",
-            "spatial.arms.base",
-            "spatial.legs.base"
+            "body.one".to_string(),
+            "spatial.arms.base".to_string(),
+            "spatial.legs.base".to_string(),
         ]
     );
     let mut alternate_arms = arms.clone();
@@ -399,6 +400,8 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
         layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
         vec!["spatial.arms.variant", "spatial.legs.base", "body.one"]
     );
-    assert!(layers.iter().filter(|layer| layer.slot == "arms" || layer.slot == "legs")
+    assert!(layers
+        .iter()
+        .filter(|layer| layer.slot == "arms" || layer.slot == "legs")
         .all(|layer| layer.asset.is_none()));
 }
