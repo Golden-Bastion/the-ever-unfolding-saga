@@ -3228,6 +3228,14 @@ fn render_spatial_screen(
     }
 
     let game = lifecycle.session.as_ref().map(|session| &session.state);
+    let content = game.and_then(|game| game.campaign_content.as_ref());
+    let character_parts = content
+        .map(|content| content.character_parts.as_slice())
+        .unwrap_or(&[]);
+    let world_seed = game
+        .map(|game| game.world.generation.map(|generation| generation.seed).unwrap_or(game.world.id))
+        .unwrap_or_default();
+
     for placement in &map.interactables {
         let exists = if state.sandbox_mode {
             state
@@ -3252,7 +3260,35 @@ fn render_spatial_screen(
             SpatialEntityKind::Npc => SpatialActorVisualKind::Npc,
             SpatialEntityKind::Corpse => SpatialActorVisualKind::Corpse,
         };
-        spawn_spatial_actor(&mut commands, map, placement.position, visual_kind, &assets);
+        let animated_image = if placement.kind == SpatialEntityKind::Npc {
+            game.and_then(|game| game.npcs.iter().find(|npc| npc.id == placement.entity_id))
+                .and_then(|npc| {
+                    let tags = content
+                        .map(|content| content.appearance_tags_for(&npc.name))
+                        .unwrap_or(&[]);
+                    let layers = generate_character_spatial_layers(
+                        character_parts,
+                        actor_appearance_seed(world_seed, npc.id),
+                        tags,
+                    );
+                    composed_spatial_character_image(
+                        &layers,
+                        assets.player_animation_config,
+                        &mut images,
+                        &mut composition_cache,
+                    )
+                })
+        } else {
+            None
+        };
+        spawn_spatial_actor(
+            &mut commands,
+            map,
+            placement.position,
+            visual_kind,
+            animated_image,
+            &assets,
+        );
     }
 
     for encounter in &map.encounters {
@@ -3260,14 +3296,52 @@ fn render_spatial_screen(
             SpatialEncounterStatus::Active => SpatialActorVisualKind::HostileEncounter,
             SpatialEncounterStatus::Defeated => SpatialActorVisualKind::DefeatedEncounter,
         };
-        spawn_spatial_actor(&mut commands, map, encounter.position, visual_kind, &assets);
+        let animated_image = if encounter.status == SpatialEncounterStatus::Active {
+            let layers = generate_character_spatial_layers(
+                character_parts,
+                actor_appearance_seed(world_seed, stable_appearance_actor_id(&encounter.id)),
+                &[],
+            );
+            composed_spatial_character_image(
+                &layers,
+                assets.player_animation_config,
+                &mut images,
+                &mut composition_cache,
+            )
+        } else {
+            None
+        };
+        spawn_spatial_actor(
+            &mut commands,
+            map,
+            encounter.position,
+            visual_kind,
+            animated_image,
+            &assets,
+        );
     }
 
     let player_ground_position = session_position(&state);
     let player_position = map_to_world(player_ground_position, Some(map));
-    let player_sprite_size = spatial_player_sprite_size(&assets);
+    let composed_player_image = game.and_then(|game| {
+        let content = game.campaign_content.as_ref()?;
+        let layers = resolve_character_spatial_layers(
+            &content.character_parts,
+            &game.character.appearance_parts,
+        );
+        composed_spatial_character_image(
+            &layers,
+            assets.player_animation_config,
+            &mut images,
+            &mut composition_cache,
+        )
+    });
+    let player_animation_image = composed_player_image
+        .clone()
+        .or_else(|| assets.player_animation_image.clone());
+    let player_sprite_size = spatial_player_sprite_size(&assets, composed_player_image.is_some());
     let player_sprite = match (
-        assets.player_animation_image.clone(),
+        player_animation_image,
         assets.player_animation_layout.clone(),
     ) {
         (Some(image), Some(layout)) => {
