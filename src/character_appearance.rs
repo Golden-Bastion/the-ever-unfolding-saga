@@ -113,6 +113,7 @@ fn selectable_player_parts(
         !part.id.trim().is_empty()
             && !part.asset.trim().is_empty()
             && part.requires_tags.is_empty()
+            && part.excludes_tags.is_empty()
             && part.selection == crate::content::CharacterPartSelection::Appearance
             && part.requires_conditions.is_empty()
             && part.excludes_conditions.is_empty()
@@ -162,7 +163,10 @@ fn resolve_condition_overlays(
     parts: &[CharacterPartContent],
     condition_names: &[String],
 ) -> Vec<CharacterPortraitLayer> {
-    let conditions = condition_names.iter().map(String::as_str).collect::<HashSet<_>>();
+    let conditions = condition_names
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let mut overlays = BTreeMap::<String, CharacterPortraitLayer>::new();
     let mut candidates = parts
         .iter()
@@ -191,12 +195,14 @@ fn resolve_condition_overlays(
             .then_with(|| left.id.cmp(&right.id))
     });
     for part in candidates {
-        overlays.entry(part.slot.clone()).or_insert_with(|| CharacterPortraitLayer {
-            id: part.id.clone(),
-            slot: part.slot.clone(),
-            asset: part.asset.clone(),
-            layer: part.layer,
-        });
+        overlays
+            .entry(part.slot.clone())
+            .or_insert_with(|| CharacterPortraitLayer {
+                id: part.id.clone(),
+                slot: part.slot.clone(),
+                asset: part.asset.clone(),
+                layer: part.layer,
+            });
     }
     let mut overlays = overlays.into_values().collect::<Vec<_>>();
     overlays.sort_by(|left, right| {
