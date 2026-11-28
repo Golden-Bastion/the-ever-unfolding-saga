@@ -231,12 +231,12 @@ fn draw_placeholder_shape(
             rect(18, 21, 21, 29);
         }
         "arms" | "gloves" => {
-            let shift = if walking && frame % 2 == 0 { 1 } else { 0 };
+            let shift = if walking && frame.is_multiple_of(2) { 1 } else { 0 };
             rect(7 + shift, 21, 11 + shift, 34);
             rect(21 - shift, 21, 25 - shift, 34);
         }
         "legs" => {
-            let step = if walking && frame % 2 == 0 { 1 } else { 0 };
+            let step = if walking && frame.is_multiple_of(2) { 1 } else { 0 };
             rect(12 - step, 34, 16 - step, 46);
             rect(17 + step, 34, 21 + step, 46);
         }
