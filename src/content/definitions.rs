@@ -524,6 +524,14 @@ impl CampaignContent {
                     part.id
                 ));
             }
+            if part.selection != CharacterPartSelection::Appearance
+                && (!part.requires_tags.is_empty() || !part.excludes_tags.is_empty())
+            {
+                issues.push(format!(
+                    "character part {} uses appearance tags with a non-appearance selection mode",
+                    part.id
+                ));
+            }
             if part.requires_conditions.iter().any(|required| {
                 part.excludes_conditions
                     .iter()
