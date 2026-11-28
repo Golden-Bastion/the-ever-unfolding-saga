@@ -1402,6 +1402,14 @@ fn spawn_spatial_actor(
     ));
 }
 
+const MAX_CACHED_SPATIAL_CHARACTER_ATLASES: usize = 128;
+
+fn stable_appearance_actor_id(value: &str) -> u64 {
+    value.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
 fn composed_spatial_character_image(
     layers: &[CharacterSpatialLayer],
     config: PlayerAnimationConfig,
@@ -1499,6 +1507,9 @@ fn composed_spatial_character_image(
     );
     image.sampler = bevy::image::ImageSampler::nearest();
     let handle = images.add(image);
+    if cache.composed.len() >= MAX_CACHED_SPATIAL_CHARACTER_ATLASES {
+        cache.composed.clear();
+    }
     cache.composed.insert(key, handle.clone());
     Some(handle)
 }
