@@ -1412,6 +1412,14 @@ fn stable_appearance_actor_id(value: &str) -> u64 {
     })
 }
 
+fn spatial_character_cache_key(
+    layers: &[CharacterSpatialLayer],
+    config: PlayerAnimationConfig,
+) -> Vec<String> {
+    let key = spatial_character_cache_key(layers, config);
+    key
+}
+
 fn composed_spatial_character_image(
     layers: &[CharacterSpatialLayer],
     config: PlayerAnimationConfig,
