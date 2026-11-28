@@ -145,11 +145,26 @@ pub struct NpcContent {
     pub appearance_tags: Vec<String>,
 }
 
+/// Controls how a reusable character part enters a spatial composition.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CharacterPartSelection {
+    /// Weighted deterministic appearance selection for players/NPCs.
+    #[default]
+    Appearance,
+    /// Automatically selected only while its exact condition selectors match.
+    Condition,
+    /// Never randomized; selected only by an authoritative explicit ID list.
+    Explicit,
+}
+
 /// A reusable transparent illustration layer selected by the portrait generator.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharacterPartContent {
     pub id: String,
     pub slot: String,
+    #[serde(default)]
+    pub selection: CharacterPartSelection,
     /// PNG asset path resolved through the mod-aware asset loader for portraits.
     pub asset: String,
     /// Optional directional animation atlas used by the spatial character compositor.
@@ -491,6 +506,23 @@ impl CampaignContent {
                         part.id
                     ));
                 }
+            }
+            if part.selection == CharacterPartSelection::Condition
+                && part.requires_conditions.is_empty()
+                && part.excludes_conditions.is_empty()
+            {
+                issues.push(format!(
+                    "character part {} uses condition selection without condition selectors",
+                    part.id
+                ));
+            }
+            if part.selection != CharacterPartSelection::Condition
+                && (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
+            {
+                issues.push(format!(
+                    "character part {} defines condition selectors without condition selection",
+                    part.id
+                ));
             }
             if part.requires_conditions.iter().any(|required| {
                 part.excludes_conditions
