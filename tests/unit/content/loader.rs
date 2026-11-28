@@ -224,6 +224,18 @@ fn spatial_character_asset_references_are_validated_separately_from_portrait_ass
 }
 
 #[test]
+fn contradictory_character_condition_selectors_are_rejected() {
+    let mut content = default_campaign_content();
+    let part = content.character_parts.first_mut().expect("base campaign has character parts");
+    let part_id = part.id.clone();
+    part.requires_conditions = vec!["Wounded".into()];
+    part.excludes_conditions = vec!["Wounded".into()];
+    assert!(content.validate().iter().any(|issue| {
+        issue.contains(&part_id) && issue.contains("both requires and excludes")
+    }));
+}
+
+#[test]
 fn legacy_encounter_definitions_receive_safe_default_spawn_metadata() {
     let legacy = serde_json::json!({
         "location_name": "Old Shrine",
