@@ -75,7 +75,8 @@ pub(crate) fn compose_rgba_layers(
             for channel in 0..3 {
                 let source_premultiplied = u32::from(source[channel]) * source_alpha;
                 let destination_premultiplied =
-                    u32::from(destination[channel]) * destination_alpha * inverse_source_alpha / 255;
+                    u32::from(destination[channel]) * destination_alpha * inverse_source_alpha
+                        / 255;
                 destination[channel] = ((source_premultiplied + destination_premultiplied)
                     / output_alpha)
                     .min(255) as u8;
