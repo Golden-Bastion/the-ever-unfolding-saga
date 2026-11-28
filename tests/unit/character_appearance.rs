@@ -235,6 +235,7 @@ fn spatial_npc_layers_are_deterministic_and_reuse_the_portrait_selection() {
 #[test]
 fn condition_overlays_follow_authoritative_condition_names_and_can_be_removed() {
     let mut wound = part("condition.wound", "condition_wound", 1, 40, &[], &[]);
+    wound.selection = crate::content::CharacterPartSelection::Condition;
     wound.requires_conditions = vec!["Wounded".into()];
     let parts = vec![
         part("body.one", "body", 1, 10, &[], &[]),
@@ -257,4 +258,20 @@ fn condition_overlays_do_not_change_portrait_appearance_selection() {
     let parts = vec![part("body.one", "body", 1, 10, &[], &[]), wound];
     let portrait = generate_character_portrait(&parts, 55, &[]);
     assert_eq!(portrait.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one"]);
+}
+
+
+#[test]
+fn explicit_spatial_parts_are_never_randomized() {
+    let mut weapon = part("weapon.sword", "weapon", 1, 50, &[], &[]);
+    weapon.selection = crate::content::CharacterPartSelection::Explicit;
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), weapon];
+    let generated = generate_character_portrait(&parts, 9, &[]);
+    assert_eq!(generated.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one"]);
+    let explicitly_selected = resolve_character_spatial_layers(
+        &parts,
+        &["body.one".into(), "weapon.sword".into()],
+        &[],
+    );
+    assert_eq!(explicitly_selected.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(), vec!["body.one", "weapon.sword"]);
 }
