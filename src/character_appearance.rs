@@ -100,6 +100,7 @@ fn selectable_player_parts(
         !part.id.trim().is_empty()
             && !part.asset.trim().is_empty()
             && part.requires_tags.is_empty()
+            && part.selection == crate::content::CharacterPartSelection::Appearance
             && part.requires_conditions.is_empty()
             && part.excludes_conditions.is_empty()
     }) {
@@ -153,7 +154,8 @@ fn resolve_condition_overlays(
     let mut candidates = parts
         .iter()
         .filter(|part| {
-            (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
+            part.selection == crate::content::CharacterPartSelection::Condition
+                && (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
                 && part.weight > 0
                 && !part.id.trim().is_empty()
                 && !part.asset.trim().is_empty()
@@ -259,6 +261,7 @@ pub(crate) fn generate_character_portrait(
         if part.weight == 0
             || part.id.trim().is_empty()
             || part.asset.trim().is_empty()
+            || part.selection != crate::content::CharacterPartSelection::Appearance
             || !part.requires_conditions.is_empty()
             || !part.excludes_conditions.is_empty()
         {
