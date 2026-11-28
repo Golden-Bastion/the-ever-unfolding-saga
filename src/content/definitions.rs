@@ -158,7 +158,7 @@ pub enum CharacterPartSelection {
     Explicit,
 }
 
-/// A reusable transparent illustration layer selected by the portrait generator.
+/// A reusable portrait or spatial character layer selected by its declared mode.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CharacterPartContent {
     pub id: String,
