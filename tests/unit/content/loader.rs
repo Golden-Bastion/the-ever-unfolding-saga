@@ -217,6 +217,16 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
 }
 
 #[test]
+fn legacy_character_parts_default_to_appearance_selection() {
+    let content = default_campaign_content();
+    assert!(!content.character_parts.is_empty());
+    assert!(content
+        .character_parts
+        .iter()
+        .all(|part| part.selection == crate::content::CharacterPartSelection::Appearance));
+}
+
+#[test]
 fn spatial_character_asset_references_are_validated_separately_from_portrait_assets() {
     let mut content = default_campaign_content();
     let part = content.character_parts.first_mut().expect("base campaign has character parts");
