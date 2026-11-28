@@ -515,6 +515,11 @@ fn default_campaign_includes_reusable_character_parts_and_assets() {
         );
     }
 
+    let default_appearance =
+        crate::character_appearance::default_character_appearance_ids(&content.character_parts);
+    assert!(default_appearance.contains(&"spatial.anatomy.arms".to_string()));
+    assert!(default_appearance.contains(&"spatial.anatomy.legs".to_string()));
+
     for part in &content.character_parts {
         if part.selection == CharacterPartSelection::SpatialAppearance {
             assert!(part.asset.is_empty());
