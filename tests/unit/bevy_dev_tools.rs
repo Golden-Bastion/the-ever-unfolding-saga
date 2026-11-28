@@ -6,6 +6,7 @@ fn part(id: &str, slot: &str, layer: i32) -> CharacterPartContent {
     CharacterPartContent {
         id: id.to_string(),
         slot: slot.to_string(),
+        selection: Default::default(),
         asset: format!("portraits/{id}.png"),
         spatial_asset: None,
         spatial_placeholder_color: None,
@@ -708,6 +709,7 @@ fn cycling_a_character_lab_slot_part_also_selects_that_slot() {
         CharacterPartContent {
             id: id.into(),
             slot: slot.into(),
+        selection: Default::default(),
             asset: format!("{id}.png"),
             spatial_asset: None,
             spatial_placeholder_color: None,
@@ -778,6 +780,7 @@ fn character_lab_slots_follow_the_portrait_view_order() {
         .map(|slot| CharacterPartContent {
             id: format!("{slot}.default"),
             slot: slot.into(),
+        selection: Default::default(),
             asset: format!("{slot}.png"),
             spatial_asset: None,
             spatial_placeholder_color: None,
