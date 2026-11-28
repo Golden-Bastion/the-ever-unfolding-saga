@@ -149,7 +149,8 @@ fn resolve_condition_overlays(
     condition_names: &[String],
 ) -> Vec<CharacterPortraitLayer> {
     let conditions = condition_names.iter().map(String::as_str).collect::<HashSet<_>>();
-    let mut overlays = parts
+    let mut overlays = BTreeMap::<String, CharacterPortraitLayer>::new();
+    let mut candidates = parts
         .iter()
         .filter(|part| {
             (!part.requires_conditions.is_empty() || !part.excludes_conditions.is_empty())
@@ -157,6 +158,7 @@ fn resolve_condition_overlays(
                 && !part.id.trim().is_empty()
                 && !part.asset.trim().is_empty()
                 && part.requires_tags.is_empty()
+                && part.excludes_tags.is_empty()
                 && part
                     .requires_conditions
                     .iter()
@@ -166,13 +168,22 @@ fn resolve_condition_overlays(
                     .iter()
                     .all(|condition| !conditions.contains(condition.as_str()))
         })
-        .map(|part| CharacterPortraitLayer {
+        .collect::<Vec<_>>();
+    candidates.sort_by(|left, right| {
+        left.layer
+            .cmp(&right.layer)
+            .then_with(|| left.slot.cmp(&right.slot))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    for part in candidates {
+        overlays.entry(part.slot.clone()).or_insert_with(|| CharacterPortraitLayer {
             id: part.id.clone(),
             slot: part.slot.clone(),
             asset: part.asset.clone(),
             layer: part.layer,
-        })
-        .collect::<Vec<_>>();
+        });
+    }
+    let mut overlays = overlays.into_values().collect::<Vec<_>>();
     overlays.sort_by(|left, right| {
         left.layer
             .cmp(&right.layer)
