@@ -156,7 +156,7 @@ pub enum CharacterPartSelection {
     Condition,
     /// Never randomized; selected only by an authoritative explicit ID list.
     Explicit,
-    /// Weighted deterministic selection for spatial anatomy layers with no portrait asset.
+    /// Spatial-only anatomy: player IDs are explicit; NPCs use weighted deterministic selection.
     SpatialAppearance,
 }
 
