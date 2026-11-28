@@ -150,8 +150,16 @@ pub struct NpcContent {
 pub struct CharacterPartContent {
     pub id: String,
     pub slot: String,
-    /// PNG asset path resolved through the mod-aware asset loader.
+    /// PNG asset path resolved through the mod-aware asset loader for portraits.
     pub asset: String,
+    /// Optional directional animation atlas used by the spatial character compositor.
+    /// Portrait-only parts remain valid when this is absent.
+    #[serde(default)]
+    pub spatial_asset: Option<String>,
+    /// Optional RGBA placeholder colour used until a spatial atlas is authored.
+    /// The renderer can also derive a restrained default colour from the slot.
+    #[serde(default)]
+    pub spatial_placeholder_color: Option<[u8; 4]>,
     #[serde(default = "default_character_part_weight")]
     pub weight: u32,
     #[serde(default)]
@@ -472,7 +480,13 @@ impl CampaignContent {
             }
             if !is_valid_character_part_asset(&part.asset) {
                 issues.push(format!(
-                    "character part {} has an invalid PNG asset reference",
+                    "character part {} has an invalid portrait PNG asset reference",
+                    part.id
+                ));
+            }
+            if part.spatial_asset.as_deref().is_some_and(|asset| !is_valid_character_part_asset(asset)) {
+                issues.push(format!(
+                    "character part {} has an invalid spatial PNG asset reference",
                     part.id
                 ));
             }
