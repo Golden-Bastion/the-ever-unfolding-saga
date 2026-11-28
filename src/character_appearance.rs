@@ -337,7 +337,7 @@ fn spatial_layers_from_portrait(
 fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
     match slot.to_ascii_lowercase().as_str() {
         "body" | "torso" => [78, 86, 96, 255],
-        "arms" | "legs" | "skin" | "hands" => [166, 119, 91, 255],
+        "arms" | "legs" => [166, 119, 91, 255],
         "face" | "skin" | "head" => [166, 119, 91, 255],
         "hair" => [42, 39, 39, 255],
         "headgear" | "armour" => [93, 101, 111, 255],
