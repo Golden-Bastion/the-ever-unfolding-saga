@@ -87,6 +87,43 @@ pub(crate) fn compose_rgba_layers(
     Ok(output)
 }
 
+/// Use an authored RGBA layer when it matches the shared atlas byte contract;
+/// otherwise generate the same slot's geometric placeholder.
+pub(crate) fn authored_or_placeholder_layer_pixels(
+    width: u32,
+    height: u32,
+    frame_width: u32,
+    frame_height: u32,
+    columns: u32,
+    rows: u32,
+    slot: &str,
+    color: [u8; 4],
+    authored_pixels: Option<Vec<u8>>,
+) -> Result<Vec<u8>, String> {
+    let expected_bytes = width
+        .checked_mul(height)
+        .and_then(|count| count.checked_mul(4))
+        .ok_or_else(|| "character layer dimensions overflow".to_string())? as usize;
+    if let Some(pixels) = authored_pixels.filter(|pixels| pixels.len() == expected_bytes) {
+        return Ok(pixels);
+    }
+    let placeholder = placeholder_layer_atlas(
+        frame_width,
+        frame_height,
+        columns,
+        rows,
+        slot,
+        color,
+    )?;
+    if placeholder.width != width || placeholder.height != height {
+        return Err(format!(
+            "placeholder layer is {}x{}, expected {}x{}",
+            placeholder.width, placeholder.height, width, height
+        ));
+    }
+    Ok(placeholder.pixels)
+}
+
 /// Generate a clearly provisional geometric layer aligned to the shared
 /// directional atlas. The same contract works before any authored layer art exists.
 pub(crate) fn placeholder_layer_atlas(
