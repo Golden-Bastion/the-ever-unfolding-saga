@@ -212,7 +212,7 @@ fn draw_placeholder_shape(
         }
         "weapon" => rect(24, 17, 26, 39),
         "shield" => rect(5, 22, 10, 35),
-        "condition" | "injury" => {
+        value if value.starts_with("condition") || value.starts_with("injury") => {
             rect(18, 23, 20, 26);
             rect(13, 30, 15, 32);
         }
