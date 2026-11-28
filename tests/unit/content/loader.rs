@@ -177,6 +177,8 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
         asset: "characters/parts/face/modded.png".into(),
         spatial_asset: Some("spatial/characters/face/ashen.png".into()),
         spatial_placeholder_color: Some([80, 90, 100, 255]),
+        requires_conditions: Vec::new(),
+        excludes_conditions: Vec::new(),
         weight: 5,
         layer: 10,
         requires_tags: vec!["human".into()],
