@@ -19,12 +19,12 @@ use bevy::ui_widgets::Button;
 use bevy::window::PrimaryWindow;
 
 use crate::bevy_lifecycle::{LifecyclePhase, LifecycleState};
+use crate::bevy_presentation::{
+    self, BevyScreenRoot, GameplayInputQueue, NavigationState, ScreenId, UiButtonActivation,
+};
 use crate::character_appearance::{
     actor_appearance_seed, generate_character_spatial_layers, resolve_character_spatial_layers,
     CharacterSpatialLayer,
-};
-use crate::bevy_presentation::{
-    self, BevyScreenRoot, GameplayInputQueue, NavigationState, ScreenId, UiButtonActivation,
 };
 use crate::geography::climate::{self, Biome};
 use crate::geography::frontier;
@@ -1453,7 +1453,10 @@ fn composed_spatial_character_image(
                     }
                     Err(error) => {
                         if cache.unavailable_assets.insert(reference.to_string()) {
-                            warn!("Could not load spatial character layer {} ({}): {}; using a geometric placeholder", layer.id, reference, error);
+                            warn!(
+                                "Could not load spatial character layer {} ({}): {}; using a geometric placeholder",
+                                layer.id, reference, error
+                            );
                         }
                         None
                     }
@@ -1466,11 +1469,18 @@ fn composed_spatial_character_image(
                 || image.texture_descriptor.format != TextureFormat::Rgba8UnormSrgb
             {
                 if cache.unavailable_assets.insert(reference.to_string()) {
-                    warn!("Spatial character layer {} must be a {}x{} RGBA8 sRGB atlas; using a geometric placeholder", layer.id, width, height);
+                    warn!(
+                        "Spatial character layer {} must be a {}x{} RGBA8 sRGB atlas; using a geometric placeholder",
+                        layer.id, width, height
+                    );
                 }
                 return None;
             }
-            image.data.as_ref().filter(|data| data.len() == (width * height * 4) as usize).cloned()
+            image
+                .data
+                .as_ref()
+                .filter(|data| data.len() == (width * height * 4) as usize)
+                .cloned()
         });
         let pixels = authored_pixels.unwrap_or_else(|| {
             placeholder_layer_atlas(
@@ -1553,7 +1563,10 @@ fn load_player_animation_config() -> PlayerAnimationConfig {
     }
 }
 
-fn spatial_player_sprite_size(assets: &SpatialRenderAssets, composed_animation_available: bool) -> Vec2 {
+fn spatial_player_sprite_size(
+    assets: &SpatialRenderAssets,
+    composed_animation_available: bool,
+) -> Vec2 {
     if (assets.player_animation_image.is_some() || composed_animation_available)
         && assets.player_animation_layout.is_some()
     {
@@ -3250,7 +3263,12 @@ fn render_spatial_screen(
         .map(|content| content.character_parts.as_slice())
         .unwrap_or(&[]);
     let world_seed = game
-        .map(|game| game.world.generation.map(|generation| generation.seed).unwrap_or(game.world.id))
+        .map(|game| {
+            game.world
+                .generation
+                .map(|generation| generation.seed)
+                .unwrap_or(game.world.id)
+        })
         .unwrap_or_default();
 
     for placement in &map.interactables {
@@ -3344,10 +3362,16 @@ fn render_spatial_screen(
     let player_position = map_to_world(player_ground_position, Some(map));
     let composed_player_image = game.and_then(|game| {
         let content = game.campaign_content.as_ref()?;
+        let condition_names = game
+            .character
+            .conditions
+            .iter()
+            .map(|condition| condition.name.clone())
+            .collect::<Vec<_>>();
         let layers = resolve_character_spatial_layers(
             &content.character_parts,
             &game.character.appearance_parts,
-            &game.character.conditions.iter().map(|condition| condition.name.clone()).collect::<Vec<_>>(),
+            &condition_names,
         );
         composed_spatial_character_image(
             &layers,
