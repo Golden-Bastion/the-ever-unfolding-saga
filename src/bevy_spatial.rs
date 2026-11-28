@@ -3188,7 +3188,7 @@ fn render_spatial_screen(
             cave_exit_atlas_index(visual_kind),
         ) {
             (Some(image), Some(layout), Some(index)) => {
-                let sprite_size = spatial_player_sprite_size(&assets);
+                let sprite_size = spatial_player_sprite_size(&assets, false);
                 let mut sprite = Sprite::from_atlas_image(image, TextureAtlas { layout, index });
                 sprite.custom_size = Some(sprite_size);
                 Some((sprite, sprite_size))
