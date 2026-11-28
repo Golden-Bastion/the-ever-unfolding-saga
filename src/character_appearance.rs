@@ -83,6 +83,19 @@ pub(crate) fn resolve_character_portrait(
             layer: chosen.layer,
         });
     }
+    for part in parts.iter().filter(|part| {
+        part.selection == crate::content::CharacterPartSelection::Explicit
+            && selected_ids.contains(part.id.as_str())
+            && !part.id.trim().is_empty()
+            && !part.asset.trim().is_empty()
+    }) {
+        selected.push(CharacterPortraitLayer {
+            id: part.id.clone(),
+            slot: part.slot.clone(),
+            asset: part.asset.clone(),
+            layer: part.layer,
+        });
+    }
     selected.sort_by(|left, right| {
         left.layer
             .cmp(&right.layer)
