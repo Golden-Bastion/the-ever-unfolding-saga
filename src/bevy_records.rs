@@ -342,12 +342,11 @@ fn selection_count(records_state: &RecordScreenState, lifecycle: &LifecycleState
                 character_view.available_deductions.len(),
             )
         }
-        RecordScreen::InventoryDetail => records::build_inventory_detail_view(
-            &session.state,
-            records_state.detail_index,
-        )
-        .map(|view| if view.equipment_slot.is_some() { 2 } else { 1 })
-        .unwrap_or(1),
+        RecordScreen::InventoryDetail => {
+            records::build_inventory_detail_view(&session.state, records_state.detail_index)
+                .map(|view| if view.equipment_slot.is_some() { 2 } else { 1 })
+                .unwrap_or(1)
+        }
         RecordScreen::MeditationResult | RecordScreen::ChronicleDetail => 1,
         RecordScreen::QuestDetail => {
             let view = records::build_quest_view_for(&session.state, records_state.detail_index);
@@ -477,10 +476,9 @@ fn activate(
                 }
             },
             RecordScreen::InventoryDetail => {
-                if let Some(view) = records::build_inventory_detail_view(
-                    &session.state,
-                    records_state.detail_index,
-                ) {
+                if let Some(view) =
+                    records::build_inventory_detail_view(&session.state, records_state.detail_index)
+                {
                     if records_state.selected == 0 {
                         if view.equipped {
                             if records::unequip_item(&mut session.state, view.item.id) {
@@ -1210,29 +1208,15 @@ fn render_inventory_detail(
                 .entity(action)
                 .insert(bevy_presentation::UiSelected);
         }
-        let back = bevy_presentation::spawn_action_button(
-            commands,
-            panel,
-            1,
-            "back",
-            "Back to inventory",
-        );
+        let back =
+            bevy_presentation::spawn_action_button(commands, panel, 1, "back", "Back to inventory");
         if selected == 1 {
-            commands
-                .entity(back)
-                .insert(bevy_presentation::UiSelected);
+            commands.entity(back).insert(bevy_presentation::UiSelected);
         }
     } else {
-        let back = bevy_presentation::spawn_action_button(
-            commands,
-            panel,
-            0,
-            "back",
-            "Back to inventory",
-        );
-        commands
-            .entity(back)
-            .insert(bevy_presentation::UiSelected);
+        let back =
+            bevy_presentation::spawn_action_button(commands, panel, 0, "back", "Back to inventory");
+        commands.entity(back).insert(bevy_presentation::UiSelected);
     }
     if let Some(message) = message {
         bevy_presentation::spawn_muted_label(commands, panel, message);

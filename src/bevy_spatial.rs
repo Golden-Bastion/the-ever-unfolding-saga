@@ -3354,7 +3354,11 @@ fn render_spatial_screen(
                     )
                 }),
             SpatialEntityKind::Corpse => game
-                .and_then(|game| game.corpses.iter().find(|corpse| corpse.id == placement.entity_id))
+                .and_then(|game| {
+                    game.corpses
+                        .iter()
+                        .find(|corpse| corpse.id == placement.entity_id)
+                })
                 .and_then(|corpse| {
                     let layers = resolve_character_spatial_snapshot_layers(
                         character_parts,
@@ -3423,11 +3427,8 @@ fn render_spatial_screen(
             &game.character.appearance_parts,
             &game.character.equipped_items,
         );
-        let layers = resolve_character_spatial_layers(
-            &content.character_parts,
-            &part_ids,
-            &condition_names,
-        );
+        let layers =
+            resolve_character_spatial_layers(&content.character_parts, &part_ids, &condition_names);
         composed_spatial_character_image(
             &layers,
             assets.player_animation_config,

@@ -1179,10 +1179,9 @@ fn location_archetype_mod_overrides_preserve_omitted_base_values() {
 
 #[test]
 fn echoes_of_depth_equipment_definitions_merge_with_their_explicit_spatial_parts() {
-    let mod_content: CampaignContent = serde_json::from_str(include_str!(
-        "../../../data/mods/echoes_depth/content.json"
-    ))
-    .expect("Echoes of Depth content should deserialize");
+    let mod_content: CampaignContent =
+        serde_json::from_str(include_str!("../../../data/mods/echoes_depth/content.json"))
+            .expect("Echoes of Depth content should deserialize");
     assert_eq!(mod_content.equipment_items.len(), 2);
 
     let mut base = default_campaign_content();
@@ -1198,7 +1197,11 @@ fn echoes_of_depth_equipment_definitions_merge_with_their_explicit_spatial_parts
     );
 
     for (item_name, definition_id, slot) in [
-        ("Stagebound Mask", "equipment.item.stagebound_mask", "headgear"),
+        (
+            "Stagebound Mask",
+            "equipment.item.stagebound_mask",
+            "headgear",
+        ),
         ("Ashen Pick", "equipment.item.ashen_pick", "weapon"),
     ] {
         let definition = base
@@ -1238,6 +1241,10 @@ fn equipment_mappings_reject_unknown_or_non_explicit_character_parts() {
         character_part_ids: vec!["portrait.headgear.hood".into()],
     });
     let issues = content.validate();
-    assert!(issues.iter().any(|issue| issue.contains("references unknown character part")));
-    assert!(issues.iter().any(|issue| issue.contains("must reference explicit character parts")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("references unknown character part")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("must reference explicit character parts")));
 }

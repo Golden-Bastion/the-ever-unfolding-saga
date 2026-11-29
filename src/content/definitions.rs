@@ -708,10 +708,7 @@ impl CampaignContent {
                 ));
             }
             if equipment.slot.trim().is_empty() {
-                issues.push(format!(
-                    "equipment item {} has an empty slot",
-                    equipment.id
-                ));
+                issues.push(format!("equipment item {} has an empty slot", equipment.id));
             }
             if equipment.character_part_ids.is_empty() {
                 issues.push(format!(

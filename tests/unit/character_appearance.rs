@@ -424,7 +424,14 @@ fn equipped_spatial_only_layers_keep_stable_ids_and_placeholders_without_mod_ass
     weapon.selection = crate::content::CharacterPartSelection::Explicit;
     weapon.asset.clear();
     weapon.spatial_placeholder_color = Some([147, 139, 119, 255]);
-    let mut mask = part("equipment.layer.stagebound_mask", "headgear", 1, 50, &[], &[]);
+    let mut mask = part(
+        "equipment.layer.stagebound_mask",
+        "headgear",
+        1,
+        50,
+        &[],
+        &[],
+    );
     mask.selection = crate::content::CharacterPartSelection::Explicit;
     mask.asset.clear();
     mask.spatial_placeholder_color = Some([93, 101, 111, 255]);
@@ -452,16 +459,16 @@ fn equipped_spatial_only_layers_keep_stable_ids_and_placeholders_without_mod_ass
             "equipment.layer.stagebound_mask"
         ]
     );
-    let snapshot = snapshot_character_appearance(
-        &parts,
-        &["body.one".into()],
-        &equipped,
-        &["Wounded".into()],
-    );
+    let snapshot =
+        snapshot_character_appearance(&parts, &["body.one".into()], &equipped, &["Wounded".into()]);
     assert_eq!(snapshot.part_ids, part_ids);
     assert_eq!(snapshot.condition_names, vec!["Wounded"]);
     assert_eq!(
-        snapshot.layers.iter().map(|layer| layer.id.as_str()).collect::<Vec<_>>(),
+        snapshot
+            .layers
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
         vec![
             "body.one",
             "equipment.layer.ashen_pick",

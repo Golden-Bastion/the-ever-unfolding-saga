@@ -1430,7 +1430,10 @@ impl Character {
         if equipped.definition_id.trim().is_empty()
             || equipped.slot.trim().is_empty()
             || equipped.character_part_ids.is_empty()
-            || equipped.character_part_ids.iter().any(|id| id.trim().is_empty())
+            || equipped
+                .character_part_ids
+                .iter()
+                .any(|id| id.trim().is_empty())
         {
             return Err("That equipment definition is incomplete.");
         }
@@ -1438,13 +1441,10 @@ impl Character {
         let previous = self
             .equipped_items
             .iter()
-            .find(|current| {
-                current.slot == equipped.slot || current.item_id == equipped.item_id
-            })
+            .find(|current| current.slot == equipped.slot || current.item_id == equipped.item_id)
             .cloned();
-        self.equipped_items.retain(|current| {
-            current.slot != equipped.slot && current.item_id != equipped.item_id
-        });
+        self.equipped_items
+            .retain(|current| current.slot != equipped.slot && current.item_id != equipped.item_id);
         self.equipped_items.push(equipped);
         self.equipped_items.sort_by(|left, right| {
             left.slot

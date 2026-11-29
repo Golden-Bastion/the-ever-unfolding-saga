@@ -78,13 +78,11 @@ fn looted_corpses_keep_spatial_actor_placements_without_becoming_searchable() {
         crate::interaction_actions::discover_available_interactions(
             &map,
             &game,
-            (
-                f32::from(map.entry.x) + 0.5,
-                f32::from(map.entry.y) + 0.5
-            )
+            (f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5)
         )
         .iter()
-        .all(|interaction| interaction.target != crate::interaction_actions::InteractionTarget::Corpse(807)),
+        .all(|interaction| interaction.target
+            != crate::interaction_actions::InteractionTarget::Corpse(807)),
         "looted corpses remain visible but cannot be searched again"
     );
 }

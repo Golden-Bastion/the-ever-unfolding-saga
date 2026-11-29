@@ -86,20 +86,18 @@ pub(crate) fn build_inventory_detail_view(
         .equipped_items
         .iter()
         .find(|equipped| equipped.item_id == item.id);
-    let equipment_slot = equipped
-        .map(|equipped| equipped.slot.clone())
-        .or_else(|| {
-            state
-                .campaign_content
-                .as_ref()
-                .and_then(|content| {
-                    content
-                        .equipment_items
-                        .iter()
-                        .find(|definition| definition.item_name == item.name)
-                })
-                .map(|definition| definition.slot.clone())
-        });
+    let equipment_slot = equipped.map(|equipped| equipped.slot.clone()).or_else(|| {
+        state
+            .campaign_content
+            .as_ref()
+            .and_then(|content| {
+                content
+                    .equipment_items
+                    .iter()
+                    .find(|definition| definition.item_name == item.name)
+            })
+            .map(|definition| definition.slot.clone())
+    });
     Some(InventoryDetailView {
         item: item_view(item, equipped.is_some()),
         position: selected + 1,

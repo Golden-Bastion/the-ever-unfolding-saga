@@ -6,9 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::content::CharacterPartContent;
-use crate::model::{
-    CharacterAppearanceLayerSnapshot, CharacterAppearanceSnapshot, EquippedItem,
-};
+use crate::model::{CharacterAppearanceLayerSnapshot, CharacterAppearanceSnapshot, EquippedItem};
 use crate::rng::DeterministicRng;
 
 /// Slots that may deliberately contain no portrait layer. Keep this convention

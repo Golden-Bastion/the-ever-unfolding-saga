@@ -1,15 +1,8 @@
 use super::*;
-use crate::content::{
-    CharacterPartContent, CharacterPartSelection, EquipmentItemContent,
-};
+use crate::content::{CharacterPartContent, CharacterPartSelection, EquipmentItemContent};
 use crate::model::{create_new_state, GameState, Item, WorldMode};
 
-fn add_weapon_mapping(
-    state: &mut GameState,
-    item_name: &str,
-    definition_id: &str,
-    part_id: &str,
-) {
+fn add_weapon_mapping(state: &mut GameState, item_name: &str, definition_id: &str, part_id: &str) {
     let content = state
         .campaign_content
         .as_mut()
@@ -90,18 +83,22 @@ fn inventory_items_are_not_equipped_until_an_explicit_action() {
     );
 
     let inventory = build_inventory_view(&state);
-    assert!(inventory
-        .items
-        .iter()
-        .find(|item| item.id == 701)
-        .unwrap()
-        .equipped);
-    assert!(!inventory
-        .items
-        .iter()
-        .find(|item| item.id == 702)
-        .unwrap()
-        .equipped);
+    assert!(
+        inventory
+            .items
+            .iter()
+            .find(|item| item.id == 701)
+            .unwrap()
+            .equipped
+    );
+    assert!(
+        !inventory
+            .items
+            .iter()
+            .find(|item| item.id == 702)
+            .unwrap()
+            .equipped
+    );
     let detail = build_inventory_detail_view(&state, 0).expect("pick detail should resolve");
     assert!(detail.equipped);
     assert_eq!(detail.equipment_slot.as_deref(), Some("weapon"));

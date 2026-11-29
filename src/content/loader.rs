@@ -140,9 +140,11 @@ fn merge_campaign_content(base: &mut CampaignContent, incoming: CampaignContent)
     merge_vec_by_key(&mut base.item_visuals, incoming.item_visuals, |entry| {
         entry.item_name.clone()
     });
-    merge_vec_by_key(&mut base.equipment_items, incoming.equipment_items, |entry| {
-        entry.id.clone()
-    });
+    merge_vec_by_key(
+        &mut base.equipment_items,
+        incoming.equipment_items,
+        |entry| entry.id.clone(),
+    );
 }
 
 fn merge_encounters(base: &mut Vec<EncounterContent>, incoming: Vec<EncounterContent>) {
