@@ -55,7 +55,7 @@ use crate::spatial_animation::{
     PLAYER_ANIMATION_SHEET_REFERENCE,
 };
 use crate::spatial_character::{
-    authored_or_placeholder_layer_pixels, compose_rgba_layers, RgbaLayer,
+    authored_or_placeholder_layer_pixels, compose_rgba_layers, BoundedLruCache, RgbaLayer,
 };
 
 const TILE_HALF_WIDTH: f32 = 24.0;
@@ -282,11 +282,54 @@ struct SpatialRenderAssets {
     player_animation_config: PlayerAnimationConfig,
 }
 
-#[derive(Resource, Default)]
+#[derive(Clone)]
+struct CachedSpatialCharacterAtlas {
+    image: Handle<Image>,
+    rgba_bytes: usize,
+}
+
+#[derive(Default)]
+struct SpatialCharacterCompositionProfile {
+    composition_requests: u64,
+    requested_layers_total: u64,
+    requested_layers_max: u64,
+    cache_hits: u64,
+    cache_misses: u64,
+    compositions: u64,
+    evictions: u64,
+    failures: u64,
+    composition_time_micros_total: u64,
+    composition_time_micros_max: u64,
+}
+
+impl SpatialCharacterCompositionProfile {
+    fn record_duration(&mut self, duration: std::time::Duration) {
+        let micros = duration.as_micros().min(u128::from(u64::MAX)) as u64;
+        self.composition_time_micros_total =
+            self.composition_time_micros_total.saturating_add(micros);
+        self.composition_time_micros_max = self.composition_time_micros_max.max(micros);
+    }
+}
+
+#[derive(Resource)]
 struct SpatialCharacterCompositionCache {
-    composed: HashMap<Vec<String>, Handle<Image>>,
+    composed: BoundedLruCache<Vec<String>, CachedSpatialCharacterAtlas>,
     source_assets: HashMap<String, Handle<Image>>,
     unavailable_assets: HashSet<String>,
+    cached_rgba_bytes: usize,
+    profile: SpatialCharacterCompositionProfile,
+}
+
+impl Default for SpatialCharacterCompositionCache {
+    fn default() -> Self {
+        Self {
+            composed: BoundedLruCache::new(MAX_CACHED_SPATIAL_CHARACTER_ATLASES),
+            source_assets: HashMap::new(),
+            unavailable_assets: HashSet::new(),
+            cached_rgba_bytes: 0,
+            profile: SpatialCharacterCompositionProfile::default(),
+        }
+    }
 }
 
 #[derive(Component)]
@@ -1470,11 +1513,22 @@ fn composed_spatial_character_image(
     if layers.is_empty() {
         return None;
     }
+    let requested_layers = layers.len() as u64;
+    cache.profile.composition_requests = cache.profile.composition_requests.saturating_add(1);
+    cache.profile.requested_layers_total = cache
+        .profile
+        .requested_layers_total
+        .saturating_add(requested_layers);
+    cache.profile.requested_layers_max = cache.profile.requested_layers_max.max(requested_layers);
     let key = spatial_character_cache_key(layers, config);
-    if let Some(image) = cache.composed.get(&key) {
-        return Some(image.clone());
+    let cached_image = cache.composed.get(&key).map(|cached| cached.image.clone());
+    if let Some(image) = cached_image {
+        cache.profile.cache_hits = cache.profile.cache_hits.saturating_add(1);
+        return Some(image);
     }
 
+    cache.profile.cache_misses = cache.profile.cache_misses.saturating_add(1);
+    let composition_started = std::time::Instant::now();
     let (width, height) = config.sheet_dimensions();
     let mut pixel_layers = Vec::with_capacity(layers.len());
     for layer in layers {
@@ -1518,7 +1572,7 @@ fn composed_spatial_character_image(
                 .filter(|data| data.len() == (width * height * 4) as usize)
                 .cloned()
         });
-        let pixels = authored_or_placeholder_layer_pixels(
+        let pixels = match authored_or_placeholder_layer_pixels(
             width,
             height,
             config.frame_width(),
@@ -1528,8 +1582,14 @@ fn composed_spatial_character_image(
             &layer.slot,
             layer.placeholder_color,
             authored_pixels,
-        )
-        .ok()?;
+        ) {
+            Ok(pixels) => pixels,
+            Err(_) => {
+                cache.profile.failures = cache.profile.failures.saturating_add(1);
+                cache.profile.record_duration(composition_started.elapsed());
+                return None;
+            }
+        };
         pixel_layers.push(RgbaLayer {
             id: layer.id.clone(),
             slot: layer.slot.clone(),
@@ -1539,7 +1599,15 @@ fn composed_spatial_character_image(
             pixels,
         });
     }
-    let pixels = compose_rgba_layers(width, height, pixel_layers).ok()?;
+    let pixels = match compose_rgba_layers(width, height, pixel_layers) {
+        Ok(pixels) => pixels,
+        Err(_) => {
+            cache.profile.failures = cache.profile.failures.saturating_add(1);
+            cache.profile.record_duration(composition_started.elapsed());
+            return None;
+        }
+    };
+    let rgba_bytes = pixels.len();
     let mut image = Image::new(
         Extent3d {
             width,
@@ -1553,9 +1621,23 @@ fn composed_spatial_character_image(
     );
     image.sampler = bevy::image::ImageSampler::nearest();
     let handle = images.add(image);
-    if cache.composed.len() < MAX_CACHED_SPATIAL_CHARACTER_ATLASES {
-        cache.composed.insert(key, handle.clone());
+    cache.profile.compositions = cache.profile.compositions.saturating_add(1);
+    cache.profile.record_duration(composition_started.elapsed());
+
+    let (removed, was_evicted) = cache.composed.insert(
+        key,
+        CachedSpatialCharacterAtlas {
+            image: handle.clone(),
+            rgba_bytes,
+        },
+    );
+    if let Some(removed) = removed {
+        cache.cached_rgba_bytes = cache.cached_rgba_bytes.saturating_sub(removed.rgba_bytes);
     }
+    if was_evicted {
+        cache.profile.evictions = cache.profile.evictions.saturating_add(1);
+    }
+    cache.cached_rgba_bytes = cache.cached_rgba_bytes.saturating_add(rgba_bytes);
     Some(handle)
 }
 
@@ -3036,6 +3118,7 @@ fn render_spatial_screen(
     if !state.dirty {
         return;
     }
+    composition_cache.profile = SpatialCharacterCompositionProfile::default();
     // Full scene builds use the current time; subsequent clock changes update
     // only the marked sky and atmosphere presentation entities.
     state.last_world_time = world_time;
@@ -3436,6 +3519,24 @@ fn render_spatial_screen(
             &mut composition_cache,
         )
     });
+    let profile = std::mem::take(&mut composition_cache.profile);
+    info!(
+        "Spatial character composition profile: cache_entries={}/{} cached_rgba_bytes={} (~{:.2} MiB CPU), requests={} requested_layers_total={} requested_layers_max={} hits={} misses={} compositions={} evictions={} failures={} compose_total_us={} compose_max_us={}",
+        composition_cache.composed.len(),
+        composition_cache.composed.capacity(),
+        composition_cache.cached_rgba_bytes,
+        composition_cache.cached_rgba_bytes as f64 / 1_048_576.0,
+        profile.composition_requests,
+        profile.requested_layers_total,
+        profile.requested_layers_max,
+        profile.cache_hits,
+        profile.cache_misses,
+        profile.compositions,
+        profile.evictions,
+        profile.failures,
+        profile.composition_time_micros_total,
+        profile.composition_time_micros_max,
+    );
     let player_animation_image = composed_player_image
         .clone()
         .or_else(|| assets.player_animation_image.clone());

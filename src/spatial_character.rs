@@ -3,6 +3,93 @@
 //! This module owns pixel composition only. It has no Bevy, filesystem, gameplay,
 //! or persistence dependencies; callers resolve assets and cache the resulting atlas.
 
+use std::collections::HashMap;
+use std::hash::Hash;
+
+/// A fixed-capacity least-recently-used cache.
+///
+/// A monotonic access stamp avoids duplicating potentially large keys in a
+/// secondary queue. The bounded entry set is scanned only when an insertion
+/// must evict an item.
+pub(crate) struct BoundedLruCache<K, V> {
+    capacity: usize,
+    access_stamp: u64,
+    entries: HashMap<K, (V, u64)>,
+}
+
+impl<K, V> BoundedLruCache<K, V>
+where
+    K: Eq + Hash + Clone,
+{
+    pub(crate) fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            access_stamp: 0,
+            entries: HashMap::with_capacity(capacity),
+        }
+    }
+
+    fn next_access_stamp(&mut self) -> u64 {
+        self.access_stamp = self.access_stamp.saturating_add(1);
+        self.access_stamp
+    }
+
+    pub(crate) fn get(&mut self, key: &K) -> Option<&V> {
+        if !self.entries.contains_key(key) {
+            return None;
+        }
+
+        let stamp = self.next_access_stamp();
+        let (value, last_used) = self.entries.get_mut(key)?;
+        *last_used = stamp;
+        Some(value)
+    }
+
+    /// Return the removed value and whether it was evicted for capacity.
+    pub(crate) fn insert(&mut self, key: K, value: V) -> (Option<V>, bool) {
+        if self.capacity == 0 {
+            return (None, false);
+        }
+
+        let stamp = self.next_access_stamp();
+        if let Some((cached, last_used)) = self.entries.get_mut(&key) {
+            *last_used = stamp;
+            return (Some(std::mem::replace(cached, value)), false);
+        }
+
+        let evicted = if self.entries.len() >= self.capacity {
+            let mut oldest: Option<(K, u64)> = None;
+            for (candidate, (_, last_used)) in &self.entries {
+                let replace_oldest = match &oldest {
+                    Some((_, oldest_stamp)) => last_used < oldest_stamp,
+                    None => true,
+                };
+                if replace_oldest {
+                    oldest = Some((candidate.clone(), *last_used));
+                }
+            }
+            oldest.and_then(|(oldest_key, _)| {
+                self.entries.remove(&oldest_key).map(|(removed, _)| removed)
+            })
+        } else {
+            None
+        };
+
+        self.entries.insert(key, (value, stamp));
+        debug_assert!(self.entries.len() <= self.capacity);
+        let was_evicted = evicted.is_some();
+        (evicted, was_evicted)
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub(crate) fn capacity(&self) -> usize {
+        self.capacity
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RgbaLayer {
     pub id: String,

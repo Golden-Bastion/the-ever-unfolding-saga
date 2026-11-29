@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.47: LRU-bounded spatial character cache and profiling
+
+- Replaced the fill-once character atlas cache with a 128-entry least-recently-used cache. Cache hits refresh recency, and new appearance combinations can evict stale lookup entries after the cache reaches capacity.
+- Kept cache eviction separate from active actor presentation: sprites already using a composed atlas retain their own image handles until their scene entities are removed.
+- Added per-scene diagnostics for composition requests and requested layer counts, cache hits/misses, successful compositions, evictions, failures, cache occupancy, estimated resident RGBA bytes, and total/maximum CPU composition time.
+- Added renderer-neutral regression tests for least-recently-used eviction, recency refresh on reads, replacement behavior, and zero-capacity handling.
+- Documented a repeatable desktop/Android profiling procedure. Actual representative device measurements remain outstanding and are still required before increasing the number of character layers or effects.
+- Bumped Rust and Android metadata to 0.53.47.
+
 ### v0.53.46: Authoritative equipment and corpse appearance snapshots
 
 - Added persistent equipped-item references keyed to existing inventory instance IDs, with one item per authored slot and replace/unequip behavior that never duplicates or deletes the underlying inventory item.
