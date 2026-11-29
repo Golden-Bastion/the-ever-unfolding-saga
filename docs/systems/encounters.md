@@ -35,9 +35,17 @@ An actor within its configured detection range can see the player through the sh
 
 When line of sight is lost, awareness changes to `searching`. The actor continues toward its last-known position, then returns to `unaware` after reaching an adjacent tile or finding no valid path. If the player is seen again, the actor resumes pursuit and refreshes the remembered position. Pursuit and searching may carry an actor beyond its original home leash; after forgetting the player, it uses local pathfinding to return to a valid tile inside that leash before ordinary roaming resumes. A temporarily blocked return path is retried on later decision intervals.
 
+## Lifecycle and deferred updates
+
+Defeat is terminal by default. A defeated encounter record remains in its local map, retains its identity and spawn-group reservation, and is never revived, healed, rerolled, or replaced merely because time passes, the map is re-entered, or campaign/mod content changes. This keeps cleared threats cleared and avoids an implicit farming loop.
+
+A later threat is a new authored world event, not a respawn of the old record. It must use a separately eligible spawn group or another explicit encounter-creation event, producing a new persistent identity while leaving defeated records intact. There is no automatic timed respawn or replenishment policy in this system.
+
+An inactive local map receives no roaming simulation. The persisted next-action deadline remains authoritative. On the first later active local update, each due active roaming actor receives at most one decision, regardless of how many intervals elapsed while the map was inactive. Its next deadline is then scheduled from the current world minute plus its configured interval. Missed movements are not replayed, and no background movement history is fabricated. Subsequent decisions continue at normal intervals while the local exploration clock advances.
+
 ## Persistence and compatibility
 
-The existing `SpatialEncounter` record stores the behaviour snapshot, home position, awareness state, last-known player tile, next decision time, and current position. These fields are serialized with the local map and copied back to authoritative world persistence as the local simulation changes.
+The existing `SpatialEncounter` record stores the behaviour snapshot, home position, awareness state, last-known player tile, next decision time, and current position. These fields are serialized with the local map and copied back to authoritative world persistence as the local simulation changes. Defeated status and spawn-group reservation are persisted with the same record.
 
 Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions remain absent, and the next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
 
@@ -46,8 +54,9 @@ Older encounter records deserialize with stationary behaviour and unaware state.
 This implementation is intentionally local and bounded:
 
 - No cross-location or region-scale roaming.
-- No respawning, encounter replenishment, or new defeat/aftermath lifecycle rules.
-- No background/off-screen actor simulation or catch-up scheduling.
+- No automatic respawning or replenishment; new encounters require an explicitly eligible authored group or encounter event.
+- No background/off-screen movement simulation; reactivation uses one bounded deferred decision per due actor, not catch-up replay.
+- No general-purpose aftermath, corpse-decay, or detached-part lifecycle.
 - No generic NPC personality, social knowledge, group coordination, orders, or reactions by unrelated actors.
 - No autonomous real-time combat. Encounter engagement and resolution continue through the existing turn-based system.
 

@@ -388,7 +388,8 @@ fn a_newly_eligible_spawn_group_can_materialize_without_resetting_existing_recor
     ));
     assert_eq!(map.encounters.len(), 1);
     let initial_record = map.encounters[0].clone();
-    map.encounters[0].current_hp -= 3;
+    map.encounters[0].current_hp = 0;
+    map.encounters[0].status = crate::spatial::SpatialEncounterStatus::Defeated;
 
     state.world.day = 2;
     assert!(ensure_spatial_encounter_on_entry(
@@ -400,12 +401,93 @@ fn a_newly_eligible_spawn_group_can_materialize_without_resetting_existing_recor
         .iter()
         .find(|encounter| encounter.id == initial_record.id)
         .unwrap();
-    assert_eq!(restored_initial.current_hp, initial_record.current_hp - 3);
+    assert_eq!(restored_initial.current_hp, 0);
+    assert_eq!(
+        restored_initial.status,
+        crate::spatial::SpatialEncounterStatus::Defeated,
+        "a defeated spawn group must remain defeated rather than respawning"
+    );
     assert_eq!(restored_initial.enemy_name, initial_record.enemy_name);
     assert!(map
         .encounters
         .iter()
         .any(|encounter| encounter.enemy_name == "Returning Stalker"));
+}
+
+#[test]
+fn roaming_encounters_apply_only_one_deferred_step_after_long_absence() {
+    let (mut state, _, _, _) = fixture();
+    let mut map = open_floor_map();
+    add_test_encounter(&mut map);
+    let original_position = map.encounters[0].position;
+    let original_deadline = world_minute(&state.world).saturating_add(2);
+    map.encounters[0].behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 1,
+        roaming_radius: 4,
+        action_interval_minutes: 2,
+    };
+    map.encounters[0].next_action_at_minute = original_deadline;
+
+    // The location is inactive while authoritative world time advances.
+    // Re-entering does not replay every missed movement interval.
+    state.world.day = state.world.day.saturating_add(100);
+    let reentry_minute = world_minute(&state.world);
+    assert!(reentry_minute > original_deadline.saturating_add(1_000));
+
+    let mut reloaded_map = map.clone();
+    let player_position = reloaded_map.entry;
+    assert!(advance_local_encounters(
+        &state,
+        &mut reloaded_map,
+        player_position
+    ));
+    let updated = &reloaded_map.encounters[0];
+    assert_eq!(
+        original_position.manhattan_distance(updated.position),
+        1,
+        "reactivation should apply at most one cardinal movement step"
+    );
+    assert_eq!(
+        updated.next_action_at_minute,
+        reentry_minute + 2,
+        "the next deadline should be scheduled from current world time"
+    );
+
+    let after_first_step = reloaded_map.encounters[0].clone();
+    assert!(
+        !advance_local_encounters(&state, &mut reloaded_map, player_position),
+        "a second update at the same world time must not replay missed decisions"
+    );
+    assert_eq!(reloaded_map.encounters[0], after_first_step);
+}
+
+#[test]
+fn defeated_roaming_encounters_do_not_receive_deferred_updates() {
+    let (mut state, _, _, _) = fixture();
+    let mut map = open_floor_map();
+    add_test_encounter(&mut map);
+    let encounter = &mut map.encounters[0];
+    encounter.behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 1,
+        roaming_radius: 4,
+        action_interval_minutes: 1,
+    };
+    encounter.current_hp = 0;
+    encounter.status = crate::spatial::SpatialEncounterStatus::Defeated;
+    encounter.awareness = EncounterAwareness::Searching;
+    encounter.last_known_player_position = Some(GridPosition { x: 14, y: 10 });
+    encounter.next_action_at_minute = 0;
+    let defeated_snapshot = map.encounters[0].clone();
+
+    state.world.day = state.world.day.saturating_add(100);
+    let player_position = map.entry;
+    assert!(
+        !advance_local_encounters(&state, &mut map, player_position),
+        "defeated actors must not re-enter the active decision loop"
+    );
+    assert_eq!(map.encounters[0], defeated_snapshot);
 }
 
 #[test]
