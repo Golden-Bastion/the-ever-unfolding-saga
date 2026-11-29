@@ -13,7 +13,7 @@ This file records completed work in the current unreleased development line. Old
 - Added return-home pathfinding after pursuit/search so actors that leave their roaming leash recover before wandering resumes.
 - Defined terminal-by-default lifecycle: defeated records retain their spawn-group reservation, while later threats require separate authored encounter groups/events. Inactive maps defer roaming; reactivation applies at most one due decision per actor and reschedules from current world time without catch-up replay.
 - Added a roaming Rootbound Stalker profile and regression coverage for save compatibility, pathfinding, deterministic roaming, perception, pursuit/search, mod override precedence, and content validation.
-- Kept respawning, cross-location roaming, general NPC decision-making, and real-time spatial combat outside this increment.
+- Kept automatic respawn/replenishment, cross-location roaming, general NPC decision-making, and real-time spatial combat outside this increment.
 - Bumped Rust and Android metadata to 0.53.43.
 
 ### v0.53.42: Modular character anatomy layers

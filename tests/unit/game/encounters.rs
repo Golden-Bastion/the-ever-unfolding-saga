@@ -454,7 +454,7 @@ fn roaming_encounters_apply_only_one_deferred_step_after_long_absence() {
         "the next deadline should be scheduled from current world time"
     );
 
-    let after_first_step = updated.clone();
+    let after_first_step = reloaded_map.encounters[0].clone();
     assert!(
         !advance_local_encounters(&state, &mut reloaded_map, player_position),
         "a second update at the same world time must not replay missed decisions"
@@ -479,7 +479,7 @@ fn defeated_roaming_encounters_do_not_receive_deferred_updates() {
     encounter.awareness = EncounterAwareness::Searching;
     encounter.last_known_player_position = Some(GridPosition { x: 14, y: 10 });
     encounter.next_action_at_minute = 0;
-    let defeated_snapshot = encounter.clone();
+    let defeated_snapshot = map.encounters[0].clone();
 
     state.world.day = state.world.day.saturating_add(100);
     let player_position = map.entry;
