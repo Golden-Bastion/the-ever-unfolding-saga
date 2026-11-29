@@ -23,6 +23,9 @@ pub struct CampaignContent {
     pub atmospheres: Vec<LocationAtmosphere>,
     #[serde(default)]
     pub item_visuals: Vec<ItemVisualContent>,
+    /// Stable item-to-slot mappings for explicit character appearance layers.
+    #[serde(default)]
+    pub equipment_items: Vec<EquipmentItemContent>,
     #[serde(default)]
     pub events: Vec<EventContent>,
     #[serde(skip)]
@@ -304,6 +307,17 @@ pub struct LocationAtmosphere {
 pub struct ItemVisualContent {
     pub item_name: String,
     pub art: String,
+}
+
+/// Authoritative equipment identity and the explicit character layers it applies.
+/// Item names are used only to associate existing runtime reward definitions;
+/// equipped saves retain this stable ID and the selected part IDs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EquipmentItemContent {
+    pub id: String,
+    pub item_name: String,
+    pub slot: String,
+    pub character_part_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -637,7 +651,10 @@ impl CampaignContent {
                         part.id
                     ));
                 }
-            } else if !is_valid_character_part_asset(&part.asset) {
+            } else if !(part.selection == CharacterPartSelection::Explicit
+                && part.asset.trim().is_empty())
+                && !is_valid_character_part_asset(&part.asset)
+            {
                 issues.push(format!(
                     "character part {} has an invalid portrait PNG asset reference",
                     part.id
@@ -666,6 +683,72 @@ impl CampaignContent {
                 .map(|entry| entry.item_name.as_str()),
             &mut issues,
         );
+        validate_unique_ids(
+            "equipment item definition",
+            self.equipment_items.iter().map(|entry| entry.id.as_str()),
+            &mut issues,
+        );
+        validate_unique_ids(
+            "equipment item name",
+            self.equipment_items
+                .iter()
+                .map(|entry| entry.item_name.as_str()),
+            &mut issues,
+        );
+        let character_parts_by_id = self
+            .character_parts
+            .iter()
+            .map(|part| (part.id.as_str(), part))
+            .collect::<HashMap<_, _>>();
+        for equipment in &self.equipment_items {
+            if equipment.item_name.trim().is_empty() {
+                issues.push(format!(
+                    "equipment item {} has an empty item name",
+                    equipment.id
+                ));
+            }
+            if equipment.slot.trim().is_empty() {
+                issues.push(format!(
+                    "equipment item {} has an empty slot",
+                    equipment.id
+                ));
+            }
+            if equipment.character_part_ids.is_empty() {
+                issues.push(format!(
+                    "equipment item {} has no character part mappings",
+                    equipment.id
+                ));
+            }
+            let mut seen_parts = HashSet::new();
+            for part_id in &equipment.character_part_ids {
+                if part_id.trim().is_empty() || !seen_parts.insert(part_id.as_str()) {
+                    issues.push(format!(
+                        "equipment item {} contains an empty or repeated character part ID",
+                        equipment.id
+                    ));
+                    continue;
+                }
+                let Some(part) = character_parts_by_id.get(part_id.as_str()) else {
+                    issues.push(format!(
+                        "equipment item {} references unknown character part {}",
+                        equipment.id, part_id
+                    ));
+                    continue;
+                };
+                if part.selection != CharacterPartSelection::Explicit {
+                    issues.push(format!(
+                        "equipment item {} must reference explicit character parts; {} is not explicit",
+                        equipment.id, part_id
+                    ));
+                }
+                if part.slot != equipment.slot {
+                    issues.push(format!(
+                        "equipment item {} uses slot {} but character part {} uses slot {}",
+                        equipment.id, equipment.slot, part_id, part.slot
+                    ));
+                }
+            }
+        }
         validate_unique_ids(
             "event",
             self.events.iter().map(|entry| entry.id.as_str()),

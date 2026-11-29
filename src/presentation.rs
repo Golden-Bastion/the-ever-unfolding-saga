@@ -89,6 +89,7 @@ pub(crate) struct ItemView {
     pub id: u64,
     pub name: String,
     pub description: String,
+    pub equipped: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -284,6 +285,8 @@ pub(crate) struct InventoryDetailView {
     pub position: usize,
     pub total: usize,
     pub art: Option<String>,
+    pub equipment_slot: Option<String>,
+    pub equipped: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

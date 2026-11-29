@@ -4,11 +4,12 @@ use crate::presentation::{ItemView, RemainsEntryView, RemainsResultView, Remains
 use std::mem;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-fn item_view(item: &Item) -> ItemView {
+fn item_view(item: &Item, equipped: bool) -> ItemView {
     ItemView {
         id: item.id,
         name: item.name.clone(),
         description: item.description.clone(),
+        equipped,
     }
 }
 
@@ -29,7 +30,19 @@ pub(crate) fn build_remains_view_for_bevy(state: &GameState) -> RemainsView {
             former_name: corpse.former_name.clone(),
             former_title: corpse.former_title.clone(),
             scavenged: corpse.scavenged,
-            items: corpse.inventory.iter().map(item_view).collect(),
+            items: corpse
+                .inventory
+                .iter()
+                .map(|item| {
+                    item_view(
+                        item,
+                        corpse
+                            .equipped_items
+                            .iter()
+                            .any(|equipped| equipped.item_id == item.id),
+                    )
+                })
+                .collect(),
         })
         .collect();
     RemainsView {
@@ -59,13 +72,19 @@ pub(crate) fn search_remains_for_bevy(
         .map(|location| location.name.clone())
         .unwrap_or_else(|| "this place".to_string());
 
-    let (former_name, former_title, items, corpse_id) = {
+    let (former_name, former_title, equipped_item_ids, items, corpse_id) = {
         let corpse = &mut state.corpses[corpse_index];
+        let equipped_item_ids = corpse
+            .equipped_items
+            .iter()
+            .map(|equipped| equipped.item_id)
+            .collect::<HashSet<_>>();
         let items = mem::take(&mut corpse.inventory);
         corpse.scavenged = true;
         (
             corpse.former_name.clone(),
             corpse.former_title.clone(),
+            equipped_item_ids,
             items,
             corpse.id,
         )
@@ -88,7 +107,10 @@ pub(crate) fn search_remains_for_bevy(
     }
 
     let item_names: Vec<String> = items.iter().map(|item| item.name.clone()).collect();
-    let recovered_items = items.iter().map(item_view).collect::<Vec<_>>();
+    let recovered_items = items
+        .iter()
+        .map(|item| item_view(item, equipped_item_ids.contains(&item.id)))
+        .collect::<Vec<_>>();
     for item in &items {
         interactions::grant_reward_reputation(state, item);
     }
@@ -196,6 +218,24 @@ pub(crate) fn mark_character_dead(state: &mut GameState, cause: String, location
 fn create_corpse(state: &mut GameState, epitaph: String) -> Corpse {
     let corpse_id = state.world.allocate_id();
     let location_id = state.character.location_id;
+    let condition_names = state
+        .character
+        .conditions
+        .iter()
+        .map(|condition| condition.name.clone())
+        .collect::<Vec<_>>();
+    let parts = state
+        .campaign_content
+        .as_ref()
+        .map(|content| content.character_parts.as_slice())
+        .unwrap_or(&[]);
+    let appearance = crate::character_appearance::snapshot_character_appearance(
+        parts,
+        &state.character.appearance_parts,
+        &state.character.equipped_items,
+        &condition_names,
+    );
+    let equipped_items = mem::take(&mut state.character.equipped_items);
     let inventory = mem::take(&mut state.character.inventory);
     Corpse {
         id: corpse_id,
@@ -204,6 +244,8 @@ fn create_corpse(state: &mut GameState, epitaph: String) -> Corpse {
         location_id,
         turn_of_death: state.character.turn,
         inventory,
+        equipped_items,
+        appearance,
         epitaph,
         scavenged: false,
     }
