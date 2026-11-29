@@ -544,7 +544,15 @@ fn select_creation_tab(
 fn creation_appearance_slots(parts: Vec<CharacterPartContent>) -> Vec<CreationAppearanceSlot> {
     let mut grouped = BTreeMap::<String, Vec<CharacterPartContent>>::new();
     for part in parts.into_iter().filter(|part| {
-        !part.id.trim().is_empty() && !part.asset.trim().is_empty() && part.requires_tags.is_empty()
+        !part.id.trim().is_empty()
+            && (part.selection == crate::content::CharacterPartSelection::SpatialAppearance
+                || !part.asset.trim().is_empty())
+            && matches!(
+                part.selection,
+                crate::content::CharacterPartSelection::Appearance
+                    | crate::content::CharacterPartSelection::SpatialAppearance
+            )
+            && part.requires_tags.is_empty()
     }) {
         grouped.entry(part.slot.clone()).or_default().push(part);
     }
@@ -616,6 +624,7 @@ fn creation_appearance_portrait(lifecycle: &LifecycleState) -> CharacterPortrait
         .appearance_slots
         .iter()
         .filter_map(|slot| slot.parts.get(slot.selected_part))
+        .filter(|part| !part.asset.trim().is_empty())
         .map(|part| CharacterPortraitLayerView {
             id: part.id.clone(),
             slot: part.slot.clone(),
@@ -1861,7 +1870,7 @@ fn render_creation_content(
             bevy_presentation::spawn_muted_label(
                 commands,
                 content,
-                "Choose the portrait layers that define your traveller. This appearance is saved with the character; NPC portraits remain independently generated.",
+                "Choose the portrait and spatial appearance layers that define your traveller. Arms and legs are spatial-only placeholders and do not alter dialogue portraits; NPC portraits remain independently generated.",
             );
             let preview = commands
                 .spawn(Node {

@@ -1027,7 +1027,9 @@ pub(crate) fn portrait_slot_order_rank(slot: &str) -> u8 {
         "face" => 2,
         "accessory" => 3,
         "body" => 4,
-        _ => 5,
+        "arms" => 5,
+        "legs" => 6,
+        _ => 7,
     }
 }
 

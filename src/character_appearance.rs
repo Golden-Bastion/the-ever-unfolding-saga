@@ -45,10 +45,16 @@ pub(crate) struct CharacterPortraitLayer {
 /// Stable, non-random defaults used for new players and saves created before
 /// player appearance selection existed. One valid part is chosen per slot.
 pub(crate) fn default_character_appearance_ids(parts: &[CharacterPartContent]) -> Vec<String> {
-    selectable_player_parts(parts)
+    let mut selected = selectable_player_parts(parts)
         .values()
         .filter_map(|candidates| candidates.first().map(|part| part.id.clone()))
-        .collect()
+        .collect::<Vec<_>>();
+    selected.extend(
+        selectable_spatial_appearance_parts(parts)
+            .values()
+            .filter_map(|candidates| candidates.first().map(|part| part.id.clone())),
+    );
+    selected
 }
 
 /// Resolve a player's explicitly selected part IDs without invoking NPC portrait
@@ -144,6 +150,7 @@ pub(crate) fn resolve_character_spatial_layers(
     condition_names: &[String],
 ) -> Vec<CharacterSpatialLayer> {
     let mut selected = resolve_character_portrait(parts, selected_ids);
+    selected.extend(resolve_spatial_appearance(parts, selected_ids));
     selected.extend(resolve_condition_overlays(parts, condition_names));
     spatial_layers_from_portrait(parts, selected)
 }
@@ -155,8 +162,92 @@ pub(crate) fn generate_character_spatial_layers(
     condition_names: &[String],
 ) -> Vec<CharacterSpatialLayer> {
     let mut selected = generate_character_portrait(parts, seed, appearance_tags);
+    selected.extend(generate_spatial_appearance(
+        parts,
+        seed ^ 0xD1B5_4A32_D192_ED03,
+    ));
     selected.extend(resolve_condition_overlays(parts, condition_names));
     spatial_layers_from_portrait(parts, selected)
+}
+
+fn selectable_spatial_appearance_parts(
+    parts: &[CharacterPartContent],
+) -> BTreeMap<String, Vec<&CharacterPartContent>> {
+    let mut slots = BTreeMap::<String, Vec<&CharacterPartContent>>::new();
+    for part in parts.iter().filter(|part| {
+        part.selection == crate::content::CharacterPartSelection::SpatialAppearance
+            && !part.id.trim().is_empty()
+            && part.asset.trim().is_empty()
+            && part.weight > 0
+            && part.requires_tags.is_empty()
+            && part.excludes_tags.is_empty()
+            && part.requires_conditions.is_empty()
+            && part.excludes_conditions.is_empty()
+    }) {
+        slots.entry(part.slot.clone()).or_default().push(part);
+    }
+    for candidates in slots.values_mut() {
+        candidates.sort_by(|left, right| left.id.cmp(&right.id));
+    }
+    slots
+}
+
+fn resolve_spatial_appearance(
+    parts: &[CharacterPartContent],
+    selected_ids: &[String],
+) -> Vec<CharacterPortraitLayer> {
+    let selected_ids = selected_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
+    selectable_spatial_appearance_parts(parts)
+        .into_iter()
+        .filter_map(|(slot, candidates)| {
+            let chosen = candidates
+                .iter()
+                .find(|part| selected_ids.contains(part.id.as_str()))
+                .copied()
+                .or_else(|| candidates.first().copied())?;
+            Some(CharacterPortraitLayer {
+                id: chosen.id.clone(),
+                slot,
+                asset: String::new(),
+                layer: chosen.layer,
+            })
+        })
+        .collect()
+}
+
+fn generate_spatial_appearance(
+    parts: &[CharacterPartContent],
+    seed: u64,
+) -> Vec<CharacterPortraitLayer> {
+    let mut rng = DeterministicRng::new(seed);
+    selectable_spatial_appearance_parts(parts)
+        .into_iter()
+        .filter_map(|(slot, candidates)| {
+            let total_weight = candidates.iter().fold(0_u64, |total, part| {
+                total.saturating_add(u64::from(part.weight))
+            });
+            if total_weight == 0 {
+                return None;
+            }
+            let mut draw = rng.next_u64() % total_weight;
+            for candidate in &candidates {
+                let weight = u64::from(candidate.weight);
+                if draw < weight {
+                    return Some(CharacterPortraitLayer {
+                        id: candidate.id.clone(),
+                        slot,
+                        asset: String::new(),
+                        layer: candidate.layer,
+                    });
+                }
+                draw -= weight;
+            }
+            None
+        })
+        .collect()
 }
 
 fn resolve_condition_overlays(
@@ -248,7 +339,8 @@ fn spatial_layers_from_portrait(
 
 fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
     match slot.to_ascii_lowercase().as_str() {
-        "body" | "torso" | "legs" => [78, 86, 96, 255],
+        "body" | "torso" => [78, 86, 96, 255],
+        "arms" | "legs" => [166, 119, 91, 255],
         "face" | "skin" | "head" => [166, 119, 91, 255],
         "hair" => [42, 39, 39, 255],
         "headgear" | "armour" => [93, 101, 111, 255],

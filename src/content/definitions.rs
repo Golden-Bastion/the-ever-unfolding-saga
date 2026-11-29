@@ -156,6 +156,8 @@ pub enum CharacterPartSelection {
     Condition,
     /// Never randomized; selected only by an authoritative explicit ID list.
     Explicit,
+    /// Spatial-only anatomy: player IDs are explicit; NPCs use weighted deterministic selection.
+    SpatialAppearance,
 }
 
 /// A reusable portrait or spatial character layer selected by its declared mode.
@@ -166,6 +168,7 @@ pub struct CharacterPartContent {
     #[serde(default)]
     pub selection: CharacterPartSelection,
     /// PNG asset path resolved through the mod-aware asset loader for portraits.
+    /// Empty only for SpatialAppearance entries, which are excluded from portraits.
     pub asset: String,
     /// Optional directional animation atlas used by the spatial character compositor.
     /// Portrait-only parts remain valid when this is absent.
@@ -546,7 +549,14 @@ impl CampaignContent {
                     part.id
                 ));
             }
-            if !is_valid_character_part_asset(&part.asset) {
+            if part.selection == CharacterPartSelection::SpatialAppearance {
+                if !part.asset.trim().is_empty() {
+                    issues.push(format!(
+                        "spatial-only character part {} must not define a portrait asset",
+                        part.id
+                    ));
+                }
+            } else if !is_valid_character_part_asset(&part.asset) {
                 issues.push(format!(
                     "character part {} has an invalid portrait PNG asset reference",
                     part.id

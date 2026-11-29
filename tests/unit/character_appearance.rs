@@ -313,3 +313,107 @@ fn explicit_spatial_parts_are_never_randomized() {
         vec!["body.one", "weapon.sword"]
     );
 }
+
+#[test]
+fn spatial_only_anatomy_is_deterministic_and_does_not_change_portraits() {
+    let mut arms = part("spatial.arms.base", "arms", 1, 5, &[], &[]);
+    arms.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    arms.asset.clear();
+    let mut legs = part("spatial.legs.base", "legs", 1, 5, &[], &[]);
+    legs.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    legs.asset.clear();
+    let mut alternate_arms = arms.clone();
+    alternate_arms.id = "spatial.arms.variant".into();
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        part("face.one", "face", 1, 20, &[], &[]),
+        arms,
+        alternate_arms,
+        legs,
+    ];
+
+    let portrait = generate_character_portrait(&parts, 77, &[]);
+    let portrait_parts = [
+        part("body.one", "body", 1, 10, &[], &[]),
+        part("face.one", "face", 1, 20, &[], &[]),
+    ];
+    let portrait_without_spatial_parts = generate_character_portrait(&portrait_parts, 77, &[]);
+    assert_eq!(portrait, portrait_without_spatial_parts);
+    assert_eq!(
+        portrait
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one", "face.one"]
+    );
+
+    let first = generate_character_spatial_layers(&parts, 77, &[], &[]);
+    let second = generate_character_spatial_layers(&parts, 77, &[], &[]);
+    assert_eq!(first, second);
+    assert_eq!(first.len(), 4);
+    assert!(first.iter().any(|layer| {
+        layer.slot == "arms"
+            && ["spatial.arms.base", "spatial.arms.variant"].contains(&layer.id.as_str())
+    }));
+    assert!(first.iter().any(|layer| layer.id == "spatial.legs.base"));
+    assert!(first.iter().any(|layer| layer.id == "body.one"));
+    assert!(first.iter().any(|layer| layer.id == "face.one"));
+}
+
+#[test]
+fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
+    let mut arms = part("spatial.arms.base", "arms", 1, 5, &[], &[]);
+    arms.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    arms.asset.clear();
+    let mut legs = part("spatial.legs.base", "legs", 1, 5, &[], &[]);
+    legs.selection = crate::content::CharacterPartSelection::SpatialAppearance;
+    legs.asset.clear();
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        arms.clone(),
+        legs.clone(),
+    ];
+
+    let defaults = default_character_appearance_ids(&parts);
+    assert_eq!(
+        defaults,
+        vec![
+            "body.one".to_string(),
+            "spatial.arms.base".to_string(),
+            "spatial.legs.base".to_string(),
+        ]
+    );
+    let mut alternate_arms = arms.clone();
+    alternate_arms.id = "spatial.arms.variant".into();
+    let parts = vec![
+        part("body.one", "body", 1, 10, &[], &[]),
+        arms,
+        alternate_arms,
+        legs,
+    ];
+    let selected = vec![
+        "body.one".into(),
+        "spatial.arms.variant".into(),
+        "spatial.legs.base".into(),
+    ];
+    let layers = resolve_character_spatial_layers(&parts, &selected, &[]);
+    assert_eq!(
+        layers
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["spatial.arms.variant", "spatial.legs.base", "body.one"]
+    );
+    assert!(layers
+        .iter()
+        .filter(|layer| layer.slot == "arms" || layer.slot == "legs")
+        .all(|layer| layer.asset.is_none()));
+
+    let legacy_layers = resolve_character_spatial_layers(&parts, &["body.one".into()], &[]);
+    assert!(legacy_layers
+        .iter()
+        .any(|layer| layer.id == "spatial.arms.base"));
+    assert!(legacy_layers
+        .iter()
+        .any(|layer| layer.id == "spatial.legs.base"));
+}

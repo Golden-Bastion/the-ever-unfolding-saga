@@ -63,11 +63,17 @@ fn geometric_placeholder_obeys_the_shared_directional_atlas_dimensions() {
 
 #[test]
 fn walking_placeholder_geometry_changes_across_directional_frames() {
-    let body = placeholder_layer_atlas(32, 48, 6, 8, "body", [70, 80, 90, 255]).unwrap();
-    let frame_bytes = 32 * 48 * 4;
-    let first_walk = &body.pixels[frame_bytes * 32..frame_bytes * 33];
-    let second_walk = &body.pixels[frame_bytes * 33..frame_bytes * 34];
-    assert_ne!(first_walk, second_walk);
+    let legs = placeholder_layer_atlas(32, 48, 6, 8, "legs", [166, 119, 91, 255]).unwrap();
+    let frame = |column: usize| {
+        let mut pixels = Vec::with_capacity(32 * 48 * 4);
+        for y in (5 * 48)..(6 * 48) {
+            let start = ((y * legs.width as usize) + (column * 32)) * 4;
+            pixels.extend_from_slice(&legs.pixels[start..start + 32 * 4]);
+        }
+        pixels
+    };
+
+    assert_ne!(frame(0), frame(1));
 }
 
 #[test]
@@ -122,4 +128,22 @@ fn valid_authored_rgba_layers_are_preserved() {
     )
     .unwrap();
     assert_eq!(resolved, authored);
+}
+
+#[test]
+fn anatomical_placeholder_slots_have_independent_footprints() {
+    let body = placeholder_layer_atlas(32, 48, 6, 8, "body", [70, 80, 90, 255]).unwrap();
+    let arms = placeholder_layer_atlas(32, 48, 6, 8, "arms", [166, 119, 91, 255]).unwrap();
+    let legs = placeholder_layer_atlas(32, 48, 6, 8, "legs", [166, 119, 91, 255]).unwrap();
+    let alpha = |atlas: &RgbaLayer, x: usize, y: usize| {
+        let offset = (y * atlas.width as usize + x) * 4;
+        atlas.pixels[offset + 3]
+    };
+
+    assert_eq!(alpha(&body, 16, 25), 255);
+    assert_eq!(alpha(&body, 14, 40), 0);
+    assert_eq!(alpha(&arms, 8, 25), 255);
+    assert_eq!(alpha(&arms, 16, 25), 0);
+    assert_eq!(alpha(&legs, 14, 40), 255);
+    assert_eq!(alpha(&legs, 8, 25), 0);
 }

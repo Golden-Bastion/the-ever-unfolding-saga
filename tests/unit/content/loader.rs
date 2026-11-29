@@ -225,11 +225,20 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
 #[test]
 fn legacy_character_parts_default_to_appearance_selection() {
     let content = default_campaign_content();
-    assert!(!content.character_parts.is_empty());
-    assert!(content
+    let portrait_part = content
         .character_parts
         .iter()
-        .all(|part| part.selection == crate::content::CharacterPartSelection::Appearance));
+        .find(|part| part.selection != crate::content::CharacterPartSelection::SpatialAppearance)
+        .expect("base campaign should include a portrait part");
+    let mut legacy = serde_json::to_value(portrait_part).unwrap();
+    legacy.as_object_mut().unwrap().remove("selection");
+
+    let decoded: crate::content::CharacterPartContent =
+        serde_json::from_value(legacy).expect("legacy character parts should deserialize");
+    assert_eq!(
+        decoded.selection,
+        crate::content::CharacterPartSelection::Appearance
+    );
 }
 
 #[test]
@@ -508,14 +517,33 @@ fn mod_events_can_reference_definitions_from_other_mods() {
 fn default_campaign_includes_reusable_character_parts_and_assets() {
     let content = default_campaign_content();
 
-    for slot in ["body", "face", "hair", "headgear", "accessory"] {
+    for slot in [
+        "body",
+        "face",
+        "hair",
+        "headgear",
+        "accessory",
+        "arms",
+        "legs",
+    ] {
         assert!(
             content.character_parts.iter().any(|part| part.slot == slot),
             "missing bundled character-part slot: {slot}",
         );
     }
 
+    let default_appearance =
+        crate::character_appearance::default_character_appearance_ids(&content.character_parts);
+    assert!(default_appearance.contains(&"spatial.anatomy.arms".to_string()));
+    assert!(default_appearance.contains(&"spatial.anatomy.legs".to_string()));
+
     for part in &content.character_parts {
+        if part.selection == CharacterPartSelection::SpatialAppearance {
+            assert!(part.asset.is_empty());
+            assert!(part.spatial_asset.is_none());
+            assert!(part.spatial_placeholder_color.is_some());
+            continue;
+        }
         let path = std::path::Path::new("data/assets").join(&part.asset);
         assert!(
             path.is_file(),
@@ -523,6 +551,32 @@ fn default_campaign_includes_reusable_character_parts_and_assets() {
             path.display(),
         );
     }
+}
+
+#[test]
+fn spatial_only_character_parts_accept_placeholder_only_assets() {
+    let content = default_campaign_content();
+    let spatial_parts = content
+        .character_parts
+        .iter()
+        .filter(|part| part.selection == CharacterPartSelection::SpatialAppearance)
+        .collect::<Vec<_>>();
+    assert_eq!(spatial_parts.len(), 2);
+    assert!(spatial_parts.iter().any(|part| part.slot == "arms"));
+    assert!(spatial_parts.iter().any(|part| part.slot == "legs"));
+    assert!(content.validate().is_empty());
+
+    let mut invalid = content;
+    let part = invalid
+        .character_parts
+        .iter_mut()
+        .find(|part| part.selection == CharacterPartSelection::SpatialAppearance)
+        .unwrap();
+    part.asset = "characters/parts/should-not-be-a-portrait.png".into();
+    assert!(invalid
+        .validate()
+        .iter()
+        .any(|issue| issue.contains("must not define a portrait asset")));
 }
 
 #[test]
