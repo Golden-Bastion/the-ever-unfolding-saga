@@ -19,7 +19,14 @@ use crate::presentation::{
     QuestLogView, QuestView,
 };
 
-const CHARACTER_TAB_LABELS: [&str; 5] = ["General", "Reputation", "Inventory", "Quests", "Journal"];
+const CHARACTER_TAB_LABELS: [&str; 6] = [
+    "General",
+    "Reputation",
+    "Inventory",
+    "Quests",
+    "Journal",
+    "Casebook",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CharacterTab {
@@ -28,15 +35,17 @@ enum CharacterTab {
     Inventory,
     Quests,
     Journal,
+    Casebook,
 }
 
 impl CharacterTab {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::General,
         Self::Reputation,
         Self::Inventory,
         Self::Quests,
         Self::Journal,
+        Self::Casebook,
     ];
 
     fn from_index(index: usize) -> Option<Self> {
@@ -50,6 +59,7 @@ impl CharacterTab {
             Self::Inventory => 2,
             Self::Quests => 3,
             Self::Journal => 4,
+            Self::Casebook => 5,
         }
     }
 
@@ -63,12 +73,14 @@ fn character_tab_back_index(
     inventory_count: usize,
     quest_count: usize,
     chronicle_count: usize,
+    deduction_count: usize,
 ) -> usize {
     match tab {
         CharacterTab::General | CharacterTab::Reputation => 0,
         CharacterTab::Inventory => inventory_count,
         CharacterTab::Quests => quest_count,
         CharacterTab::Journal => chronicle_count + 1,
+        CharacterTab::Casebook => deduction_count,
     }
 }
 
@@ -77,8 +89,15 @@ fn character_tab_selection_count(
     inventory_count: usize,
     quest_count: usize,
     chronicle_count: usize,
+    deduction_count: usize,
 ) -> usize {
-    character_tab_back_index(tab, inventory_count, quest_count, chronicle_count) + 1
+    character_tab_back_index(
+        tab,
+        inventory_count,
+        quest_count,
+        chronicle_count,
+        deduction_count,
+    ) + 1
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -320,6 +339,7 @@ fn selection_count(records_state: &RecordScreenState, lifecycle: &LifecycleState
                 inventory_count,
                 quest_count,
                 chronicle_count,
+                character_view.available_deductions.len(),
             )
         }
         RecordScreen::InventoryDetail
@@ -429,6 +449,23 @@ fn activate(
                         records_state.selected = 0;
                         records_state.message = None;
                         records_state.journal_draft.clear();
+                        records_state.dirty = true;
+                    } else {
+                        close_to_return_screen(navigation);
+                    }
+                }
+                CharacterTab::Casebook => {
+                    let view = character::build_character_sheet_view(&session.state);
+                    if let Some(deduction) = view.available_deductions.get(records_state.selected) {
+                        let id = deduction.id.clone();
+                        let title = deduction.title.clone();
+                        if character::record_deduction(&mut session.state, &id) {
+                            lifecycle_changed = true;
+                            records_state.message = Some(format!("Recorded conclusion: {title}."));
+                        } else {
+                            records_state.message =
+                                Some("Those findings no longer support that conclusion.".into());
+                        }
                         records_state.dirty = true;
                     } else {
                         close_to_return_screen(navigation);
@@ -863,6 +900,9 @@ fn render_character_hub_content(
         CharacterTab::Journal => {
             render_journal_tab(commands, hosts.list, character, history, selected);
         }
+        CharacterTab::Casebook => {
+            render_casebook_tab(commands, hosts.list, character, selected);
+        }
     }
 
     let back_index = character_tab_back_index(
@@ -870,6 +910,7 @@ fn render_character_hub_content(
         inventory.items.len(),
         quests.quests.len(),
         journal_chronicle_entries(history, character).len(),
+        character.available_deductions.len(),
     );
     let back =
         bevy_presentation::spawn_action_button(commands, hosts.footer, back_index, "back", "Back");
@@ -1147,6 +1188,77 @@ fn render_quests_tab(
     );
 }
 
+fn render_casebook_tab(
+    commands: &mut Commands,
+    parent: Entity,
+    character: &CharacterSheetView,
+    selected: usize,
+) {
+    bevy_presentation::spawn_label(commands, parent, "KNOWN EVIDENCE");
+    if character.evidence.is_empty() {
+        bevy_presentation::spawn_muted_label(
+            commands,
+            parent,
+            "No evidence has been understood by this character.",
+        );
+    } else {
+        for evidence in &character.evidence {
+            bevy_presentation::spawn_label(commands, parent, &evidence.title);
+            if !evidence.description.trim().is_empty() {
+                bevy_presentation::spawn_muted_label(commands, parent, &evidence.description);
+            }
+        }
+    }
+
+    bevy_presentation::spawn_label(commands, parent, "AVAILABLE DEDUCTIONS");
+    if character.available_deductions.is_empty() {
+        bevy_presentation::spawn_muted_label(
+            commands,
+            parent,
+            "No supported conclusions are ready to record.",
+        );
+    } else {
+        for (index, deduction) in character.available_deductions.iter().enumerate() {
+            let button = bevy_presentation::spawn_action_button(
+                commands,
+                parent,
+                index,
+                "deduction",
+                format!("Connect the evidence: {}", deduction.title),
+            );
+            if selected == index {
+                commands
+                    .entity(button)
+                    .insert(bevy_presentation::UiSelected);
+            }
+            bevy_presentation::spawn_muted_label(commands, parent, &deduction.description);
+            if !deduction.supporting_findings.is_empty() {
+                bevy_presentation::spawn_muted_label(
+                    commands,
+                    parent,
+                    format!("Based on: {}", deduction.supporting_findings.join(", ")),
+                );
+            }
+        }
+    }
+
+    bevy_presentation::spawn_label(commands, parent, "RECORDED CONCLUSIONS");
+    if character.known_conclusions.is_empty() {
+        bevy_presentation::spawn_muted_label(
+            commands,
+            parent,
+            "No conclusions have been recorded by this character.",
+        );
+    } else {
+        for conclusion in &character.known_conclusions {
+            bevy_presentation::spawn_label(commands, parent, &conclusion.title);
+            if !conclusion.description.trim().is_empty() {
+                bevy_presentation::spawn_muted_label(commands, parent, &conclusion.description);
+            }
+        }
+    }
+}
+
 fn render_journal_tab(
     commands: &mut Commands,
     parent: Entity,
@@ -1176,22 +1288,6 @@ fn render_journal_tab(
                 commands
                     .entity(button)
                     .insert(bevy_presentation::UiSelected);
-            }
-        }
-    }
-
-    bevy_presentation::spawn_label(commands, parent, "KNOWN EVIDENCE");
-    if character.evidence.is_empty() {
-        bevy_presentation::spawn_muted_label(
-            commands,
-            parent,
-            "No evidence has been understood by this character.",
-        );
-    } else {
-        for evidence in &character.evidence {
-            bevy_presentation::spawn_label(commands, parent, &evidence.title);
-            if !evidence.description.trim().is_empty() {
-                bevy_presentation::spawn_muted_label(commands, parent, &evidence.description);
             }
         }
     }

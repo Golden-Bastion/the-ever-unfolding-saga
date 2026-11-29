@@ -115,9 +115,11 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
             quest_content.reward_item_name.clone(),
         ));
 
-        if !quest_content.required_evidence_ids.is_empty() {
-            // Build the standard visit/item/encounter objectives first, then
-            // append authored evidence goals so this quest keeps every path.
+        if !quest_content.required_evidence_ids.is_empty()
+            || !quest_content.required_deduction_ids.is_empty()
+        {
+            // Build standard objectives first, then append evidence and manual
+            // conclusion goals without creating a parallel quest system.
             crate::game::quests::normalize_quest(state, quest_index);
             let evidence_objectives = quest_content
                 .required_evidence_ids
@@ -134,9 +136,25 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
                     crate::model::QuestObjective::discover_evidence(evidence_id.clone(), label)
                 })
                 .collect::<Vec<_>>();
+            let deduction_objectives = quest_content
+                .required_deduction_ids
+                .iter()
+                .map(|deduction_id| {
+                    let label = content
+                        .deductions
+                        .iter()
+                        .find(|deduction| deduction.id == *deduction_id)
+                        .map(|deduction| deduction.title.clone())
+                        .unwrap_or_else(|| deduction_id.clone());
+                    crate::model::QuestObjective::record_deduction(deduction_id.clone(), label)
+                })
+                .collect::<Vec<_>>();
             state.quests[quest_index]
                 .objectives
                 .extend(evidence_objectives);
+            state.quests[quest_index]
+                .objectives
+                .extend(deduction_objectives);
         }
         report.quests_added += 1;
     }

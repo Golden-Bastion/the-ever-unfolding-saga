@@ -1,6 +1,7 @@
 use crate::model::GameState;
 use crate::presentation::{
-    AttributesView, CharacterSheetView, CharacterView, ConditionView, EvidenceView, FactionView,
+    AttributesView, CharacterSheetView, CharacterView, ConditionView, DeductionView, EvidenceView,
+    FactionView,
 };
 
 pub(crate) fn gain_experience(state: &mut GameState, amount: u32) {
@@ -82,8 +83,134 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
                 }
             })
             .collect(),
+        known_conclusions: character
+            .known_conclusion_ids
+            .iter()
+            .map(|conclusion_id| {
+                let definition = state.campaign_content.as_ref().and_then(|content| {
+                    content
+                        .deductions
+                        .iter()
+                        .find(|deduction| deduction.id == *conclusion_id)
+                });
+                EvidenceView {
+                    id: conclusion_id.clone(),
+                    title: definition
+                        .map(|deduction| deduction.title.clone())
+                        .unwrap_or_else(|| conclusion_id.clone()),
+                    description: definition
+                        .map(|deduction| deduction.description.clone())
+                        .unwrap_or_default(),
+                }
+            })
+            .collect(),
+        available_deductions: available_deductions(state),
         notes: character.notes.clone(),
     }
+}
+
+fn deduction_is_available_to(
+    deduction: &crate::content::definitions::DeductionContent,
+    character: &crate::model::Character,
+) -> bool {
+    !character.knows_conclusion(&deduction.id)
+        && deduction
+            .requires_evidence
+            .iter()
+            .all(|required| character.knows_evidence(required))
+        && (deduction.requires_any_evidence.is_empty()
+            || deduction
+                .requires_any_evidence
+                .iter()
+                .any(|required| character.knows_evidence(required)))
+        && deduction
+            .requires_conclusions
+            .iter()
+            .all(|required| character.knows_conclusion(required))
+}
+
+fn available_deductions(state: &GameState) -> Vec<DeductionView> {
+    let Some(content) = state.campaign_content.as_ref() else {
+        return Vec::new();
+    };
+    content
+        .deductions
+        .iter()
+        .filter(|deduction| deduction_is_available_to(deduction, &state.character))
+        .map(|deduction| {
+            let mut supporting_ids = deduction.requires_evidence.clone();
+            supporting_ids.extend(
+                deduction
+                    .requires_any_evidence
+                    .iter()
+                    .filter(|required| state.character.knows_evidence(required))
+                    .cloned(),
+            );
+            supporting_ids.extend(deduction.requires_conclusions.clone());
+            let supporting_findings = supporting_ids
+                .iter()
+                .map(|id| {
+                    content
+                        .world
+                        .locations
+                        .iter()
+                        .flat_map(|location| location.spatial_discoveries.iter())
+                        .find(|evidence| evidence.id == *id)
+                        .map(|evidence| evidence.title.clone())
+                        .or_else(|| {
+                            content
+                                .deductions
+                                .iter()
+                                .find(|conclusion| conclusion.id == *id)
+                                .map(|conclusion| conclusion.title.clone())
+                        })
+                        .unwrap_or_else(|| id.clone())
+                })
+                .collect();
+            DeductionView {
+                id: deduction.id.clone(),
+                title: deduction.title.clone(),
+                description: deduction.description.clone(),
+                supporting_findings,
+            }
+        })
+        .collect()
+}
+
+/// Record a conclusion only when its authored prerequisites are currently known.
+/// The act is character-owned and immediately synchronizes matching quest goals.
+pub(crate) fn record_deduction(state: &mut GameState, deduction_id: &str) -> bool {
+    let Some(deduction) = state
+        .campaign_content
+        .as_ref()
+        .and_then(|content| {
+            content
+                .deductions
+                .iter()
+                .find(|entry| entry.id == deduction_id)
+        })
+        .cloned()
+    else {
+        return false;
+    };
+    if !deduction_is_available_to(&deduction, &state.character) {
+        return false;
+    }
+
+    let character_name = state.character.display_name();
+    let turn = state.character.turn;
+    if !state.character.record_conclusion(deduction.id.clone()) {
+        return false;
+    }
+    state.world.record_history(
+        turn,
+        format!(
+            "{} connected the evidence and recorded the conclusion '{}'.",
+            character_name, deduction.title
+        ),
+    );
+    crate::game::quests::sync_active_quests(state);
+    true
 }
 
 #[cfg(test)]

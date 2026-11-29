@@ -22,6 +22,10 @@ fn campaign_quest_templates_add_evidence_goals_without_replacing_existing_object
         quest_content.required_evidence_ids,
         vec!["poi.old_shrine.black_altar"]
     );
+    assert_eq!(
+        quest_content.required_deduction_ids,
+        vec!["deduction.old_shrine.prepared_altar"]
+    );
     let quest_id = quest_content.id.clone();
     state.campaign_content = Some(content);
 
@@ -46,6 +50,13 @@ fn campaign_quest_templates_add_evidence_goals_without_replacing_existing_object
         .expect("authored evidence should become a quest objective");
     assert_eq!(evidence.target, "poi.old_shrine.black_altar");
     assert_eq!(evidence.display_label(), "Discover Black Altar");
+    let deduction = quest
+        .objectives
+        .iter()
+        .find(|objective| objective.kind == QuestObjectiveKind::RecordDeduction)
+        .expect("authored deduction should become a quest objective");
+    assert_eq!(deduction.target, "deduction.old_shrine.prepared_altar");
+    assert_eq!(deduction.display_label(), "Conclude The Altar Was Prepared");
 }
 
 #[test]
@@ -370,4 +381,38 @@ fn acquired_items_and_location_visits_update_progress() {
         .iter()
         .filter(|objective| objective.kind == QuestObjectiveKind::VisitLocation)
         .all(|objective| objective.completed));
+}
+
+#[test]
+fn recorded_deduction_objectives_follow_the_current_characters_knowledge() {
+    let mut state = create_new_state(
+        "Deduction Quest",
+        WorldMode::New,
+        "Tester".into(),
+        "Ash Walker".into(),
+    );
+    state.quests.push(crate::model::Quest {
+        id: 910,
+        title: "Understand the rite".into(),
+        offered: true,
+        objectives: vec![crate::model::QuestObjective::record_deduction(
+            "deduction.old_shrine.prepared_altar",
+            "Prepared Altar",
+        )],
+        ..Default::default()
+    });
+
+    sync_objectives(&mut state, 0);
+    assert!(!state.quests[0].objectives[0].completed);
+    assert_eq!(
+        state.quests[0].objectives[0].display_label(),
+        "Conclude Prepared Altar"
+    );
+
+    state
+        .character
+        .record_conclusion("deduction.old_shrine.prepared_altar");
+    sync_objectives(&mut state, 0);
+    assert!(state.quests[0].objectives[0].completed);
+    assert_eq!(state.quests[0].objectives[0].progress, 1);
 }

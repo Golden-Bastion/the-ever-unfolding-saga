@@ -416,6 +416,9 @@ pub struct Character {
     /// World maps retain physical discoveries separately across lives.
     #[serde(default)]
     pub known_evidence_ids: Vec<String>,
+    /// Conclusions this character has deliberately recorded in the Casebook.
+    #[serde(default)]
+    pub known_conclusion_ids: Vec<String>,
     /// The active quest this character has chosen to follow on the World Map.
     #[serde(default)]
     pub tracked_quest_id: Option<EntityId>,
@@ -534,6 +537,7 @@ pub enum QuestObjectiveKind {
     VisitLocation,
     DefeatEnemy,
     DiscoverEvidence,
+    RecordDeduction,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -574,6 +578,12 @@ impl QuestObjective {
         objective
     }
 
+    pub fn record_deduction(deduction_id: impl Into<String>, label: impl Into<String>) -> Self {
+        let mut objective = Self::new(QuestObjectiveKind::RecordDeduction, deduction_id, 1);
+        objective.target_label = Some(label.into());
+        objective
+    }
+
     pub fn display_label(&self) -> String {
         match self.kind {
             QuestObjectiveKind::AcquireItem => format!("Acquire {}", self.target),
@@ -584,6 +594,10 @@ impl QuestObjective {
             ),
             QuestObjectiveKind::DiscoverEvidence => format!(
                 "Discover {}",
+                self.target_label.as_deref().unwrap_or(&self.target)
+            ),
+            QuestObjectiveKind::RecordDeduction => format!(
+                "Conclude {}",
                 self.target_label.as_deref().unwrap_or(&self.target)
             ),
         }
@@ -1243,6 +1257,7 @@ impl Character {
             title,
             appearance_parts: Vec::new(),
             known_evidence_ids: Vec::new(),
+            known_conclusion_ids: Vec::new(),
             tracked_quest_id: None,
             hp: 10,
             max_hp: 10,
@@ -1281,6 +1296,22 @@ impl Character {
             return false;
         }
         self.known_evidence_ids.push(evidence_id);
+        true
+    }
+
+    pub fn knows_conclusion(&self, conclusion_id: &str) -> bool {
+        self.known_conclusion_ids
+            .iter()
+            .any(|known| known == conclusion_id)
+    }
+
+    /// Record one authored conclusion for this character only.
+    pub fn record_conclusion(&mut self, conclusion_id: impl Into<String>) -> bool {
+        let conclusion_id = conclusion_id.into();
+        if conclusion_id.trim().is_empty() || self.knows_conclusion(&conclusion_id) {
+            return false;
+        }
+        self.known_conclusion_ids.push(conclusion_id);
         true
     }
 

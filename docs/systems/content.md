@@ -50,7 +50,7 @@ The local map stores the physical `discovered` and `interacted` flags. Character
 
 ## Evidence-linked quest objectives
 
-A quest template may define an optional `required_evidence_ids` array. Each ID must reference an authored spatial discovery and must be unique within that quest. Campaign seeding adds a `DiscoverEvidence` objective for each required ID, using the discovery title as its player-facing label. These objectives are appended to the quest's existing visit, item, and encounter objectives; they do not replace them. Progress follows the current character's known evidence, not the shared map's physical interaction flags.
+A quest template may define `required_evidence_ids` and `required_deduction_ids` arrays. Evidence IDs must reference authored spatial discoveries; deduction IDs must reference authored conclusions. IDs must be unique within their respective arrays. Campaign seeding adds a `DiscoverEvidence` objective for each required evidence ID and a `RecordDeduction` objective for each required deduction ID, using the authored title as its player-facing label. These objectives are appended to the quest's existing visit, item, and encounter objectives; they do not replace them. Evidence progress follows the current character's learned evidence, while deduction progress follows conclusions explicitly recorded from the Casebook. A deduction objective has no map destination because it is completed through the Casebook action rather than by visiting another location.
 
 ## Data-driven spatial encounters
 

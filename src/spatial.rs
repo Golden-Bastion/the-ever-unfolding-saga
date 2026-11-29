@@ -183,6 +183,12 @@ pub struct PointOfInterest {
     /// This is authored content metadata; learned evidence remains character-owned.
     #[serde(default)]
     pub prerequisites: Vec<String>,
+    /// At least one alternative evidence ID must be known when this is non-empty.
+    #[serde(default)]
+    pub any_prerequisites: Vec<String>,
+    /// Character-owned conclusions required before this point can be examined.
+    #[serde(default)]
+    pub conclusion_prerequisites: Vec<String>,
 }
 
 /// Campaign-authored discovery data used when a new local map is first created.
@@ -193,6 +199,8 @@ pub struct SpatialDiscoveryDefinition {
     pub title: String,
     pub description: String,
     pub prerequisites: Vec<String>,
+    pub any_prerequisites: Vec<String>,
+    pub conclusion_prerequisites: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -432,11 +440,24 @@ pub struct LocalMap {
 }
 
 impl PointOfInterest {
-    /// Whether the current character has learned every prerequisite for this clue.
-    pub fn is_available_to(&self, known_evidence_ids: &[String]) -> bool {
+    /// Whether the current character has the evidence and conclusions required by this clue.
+    pub fn is_available_to(
+        &self,
+        known_evidence_ids: &[String],
+        known_conclusion_ids: &[String],
+    ) -> bool {
         self.prerequisites
             .iter()
             .all(|required| known_evidence_ids.iter().any(|known| known == required))
+            && (self.any_prerequisites.is_empty()
+                || self
+                    .any_prerequisites
+                    .iter()
+                    .any(|required| known_evidence_ids.iter().any(|known| known == required)))
+            && self
+                .conclusion_prerequisites
+                .iter()
+                .all(|required| known_conclusion_ids.iter().any(|known| known == required))
     }
 }
 
@@ -1555,6 +1576,8 @@ pub fn generate_local_map_with_layout(
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         }],
         exits: Vec::new(),
         discovered_tiles,
@@ -2529,6 +2552,8 @@ pub fn apply_authored_spatial_discoveries(
             discovered: false,
             interacted: false,
             prerequisites: definition.prerequisites.clone(),
+            any_prerequisites: definition.any_prerequisites.clone(),
+            conclusion_prerequisites: definition.conclusion_prerequisites.clone(),
         });
     }
 

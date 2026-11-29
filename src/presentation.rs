@@ -48,6 +48,14 @@ pub(crate) struct EvidenceView {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct DeductionView {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub supporting_findings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CharacterSheetView {
     pub character: CharacterView,
     pub level: u32,
@@ -58,6 +66,10 @@ pub(crate) struct CharacterSheetView {
     pub factions: Vec<FactionView>,
     /// Evidence understood by this character, in the order it was learned.
     pub evidence: Vec<EvidenceView>,
+    /// Conclusions manually recorded by this character.
+    pub known_conclusions: Vec<EvidenceView>,
+    /// Deductions whose prerequisites are satisfied but which have not been recorded.
+    pub available_deductions: Vec<DeductionView>,
     pub notes: Vec<String>,
 }
 

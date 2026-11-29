@@ -130,6 +130,9 @@ fn merge_campaign_content(base: &mut CampaignContent, incoming: CampaignContent)
         |entry| entry.id.clone(),
     );
     merge_vec_by_key(&mut base.quests, incoming.quests, |entry| entry.id.clone());
+    merge_vec_by_key(&mut base.deductions, incoming.deductions, |entry| {
+        entry.id.clone()
+    });
     merge_encounters(&mut base.encounters, incoming.encounters);
     merge_vec_by_key(&mut base.atmospheres, incoming.atmospheres, |entry| {
         entry.location_name.clone()

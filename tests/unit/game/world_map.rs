@@ -567,3 +567,30 @@ fn map_preserves_explicit_one_way_route_direction() {
 
     assert!(!route.bidirectional);
 }
+
+#[test]
+fn tracked_deduction_objective_does_not_guess_a_spatial_destination() {
+    let mut state = test_state();
+    let mut quest = crate::model::Quest::new(
+        705,
+        "quest.deduction",
+        "Reach a Conclusion",
+        "Record a supported finding",
+        11,
+        0,
+        0,
+        "",
+        "",
+    );
+    quest.offered = true;
+    quest.objectives = vec![crate::model::QuestObjective::record_deduction(
+        "deduction.old_shrine.prepared_altar",
+        "Prepared Altar",
+    )];
+    state.quests.push(quest);
+    state.character.tracked_quest_id = Some(705);
+
+    let view = build_view(&state);
+
+    assert!(view.nodes.iter().all(|node| !node.tracked_objective));
+}

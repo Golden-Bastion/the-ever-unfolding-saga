@@ -524,6 +524,8 @@ fn generate_world_lab_session(options: WorldLabOptions) -> (LocalMap, WorldLabSc
                     title: discovery.title.clone(),
                     description: discovery.description.clone(),
                     prerequisites: discovery.requires_evidence.clone(),
+                    any_prerequisites: discovery.requires_any_evidence.clone(),
+                    conclusion_prerequisites: discovery.requires_conclusions.clone(),
                 })
                 .collect::<Vec<_>>()
         })
@@ -931,6 +933,8 @@ fn place_world_lab_point_of_interest(
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         })
     } else {
         false

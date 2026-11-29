@@ -19,6 +19,7 @@ fn empty_mod_content() -> CampaignContent {
     content.npcs.clear();
     content.character_parts.clear();
     content.quests.clear();
+    content.deductions.clear();
     content.encounters.clear();
     content.atmospheres.clear();
     content.item_visuals.clear();
@@ -597,12 +598,16 @@ fn mods_extend_and_override_spatial_discoveries_by_stable_id() {
             title: "Old Altar".into(),
             description: "Base description.".into(),
             requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
         SpatialDiscoveryContent {
             id: "poi.old_shrine.footprints".into(),
             title: "Footprints".into(),
             description: "Footprints cross the dust.".into(),
             requires_evidence: vec!["poi.old_shrine.altar".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
     ];
     base.world
@@ -618,12 +623,16 @@ fn mods_extend_and_override_spatial_discoveries_by_stable_id() {
             title: "Black Altar".into(),
             description: "A modded description.".into(),
             requires_evidence: vec!["poi.old_shrine.scratches".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
         SpatialDiscoveryContent {
             id: "poi.old_shrine.scratches".into(),
             title: "Scratches".into(),
             description: "Marks appear in the stone.".into(),
             requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
     ];
     incoming.world.locations.push(override_location);
@@ -663,39 +672,10 @@ fn mods_extend_and_override_spatial_discoveries_by_stable_id() {
 }
 
 #[test]
-fn base_campaign_links_gate_market_and_shrine_clues_into_one_investigation() {
+fn base_campaign_builds_a_branching_investigation_with_manual_conclusions() {
     let content = default_campaign_content();
-    let chain: [(&str, &str, &[&str]); 6] = [
-        ("location.ashen_gate", "poi.ashen_gate.cracked_gate", &[]),
-        (
-            "location.ashen_gate",
-            "poi.ashen_gate.dead_road",
-            &["poi.ashen_gate.cracked_gate"],
-        ),
-        (
-            "location.hollow_market",
-            "poi.hollow_market.abandoned_stall",
-            &["poi.ashen_gate.dead_road"],
-        ),
-        (
-            "location.hollow_market",
-            "poi.hollow_market.unlit_lantern",
-            &["poi.hollow_market.abandoned_stall"],
-        ),
-        (
-            "location.old_shrine",
-            "poi.old_shrine.fresh_soot",
-            &["poi.hollow_market.unlit_lantern"],
-        ),
-        (
-            "location.old_shrine",
-            "poi.old_shrine.black_altar",
-            &["poi.old_shrine.fresh_soot"],
-        ),
-    ];
-
-    for (location_id, evidence_id, prerequisites) in chain {
-        let discovery = content
+    let discovery = |location_id: &str, evidence_id: &str| {
+        content
             .world
             .locations
             .iter()
@@ -706,16 +686,71 @@ fn base_campaign_links_gate_market_and_shrine_clues_into_one_investigation() {
                     .iter()
                     .find(|discovery| discovery.id == evidence_id)
             })
-            .unwrap_or_else(|| panic!("missing authored discovery {evidence_id}"));
-        let expected = prerequisites
-            .iter()
-            .map(|id| (*id).to_string())
-            .collect::<Vec<_>>();
-        assert_eq!(
-            discovery.requires_evidence, expected,
-            "unexpected prerequisites for {evidence_id}"
-        );
-    }
+            .unwrap_or_else(|| panic!("missing authored discovery {evidence_id}"))
+    };
+
+    assert_eq!(
+        discovery("location.ashen_gate", "poi.ashen_gate.dead_road").requires_evidence,
+        vec!["poi.ashen_gate.cracked_gate"]
+    );
+    assert_eq!(
+        discovery(
+            "location.charred_watchtower",
+            "poi.charred_watchtower.rope_scars"
+        )
+        .requires_evidence,
+        vec!["poi.ashen_gate.cracked_gate"]
+    );
+    let market_lead = discovery(
+        "location.hollow_market",
+        "poi.hollow_market.abandoned_stall",
+    );
+    assert!(market_lead.requires_evidence.is_empty());
+    assert_eq!(
+        market_lead.requires_any_evidence,
+        vec![
+            "poi.ashen_gate.dead_road",
+            "poi.charred_watchtower.rope_scars"
+        ]
+    );
+    assert_eq!(
+        discovery("location.hollow_market", "poi.hollow_market.unlit_lantern").requires_evidence,
+        vec!["poi.hollow_market.abandoned_stall"]
+    );
+    assert_eq!(
+        discovery("location.old_shrine", "poi.old_shrine.fresh_soot").requires_evidence,
+        vec!["poi.hollow_market.unlit_lantern"]
+    );
+    assert_eq!(
+        discovery("location.old_shrine", "poi.old_shrine.black_altar").requires_conclusions,
+        vec!["deduction.old_shrine.wick_rite"]
+    );
+
+    let wick_rite = content
+        .deductions
+        .iter()
+        .find(|deduction| deduction.id == "deduction.old_shrine.wick_rite")
+        .expect("the first authored conclusion should exist");
+    assert_eq!(
+        wick_rite.requires_evidence,
+        vec![
+            "poi.hollow_market.unlit_lantern",
+            "poi.old_shrine.fresh_soot"
+        ]
+    );
+    let prepared_altar = content
+        .deductions
+        .iter()
+        .find(|deduction| deduction.id == "deduction.old_shrine.prepared_altar")
+        .expect("the final authored conclusion should exist");
+    assert_eq!(
+        prepared_altar.requires_evidence,
+        vec!["poi.old_shrine.black_altar"]
+    );
+    assert_eq!(
+        prepared_altar.requires_conclusions,
+        vec!["deduction.old_shrine.wick_rite"]
+    );
 
     let shrine_quest = content
         .quests
@@ -726,12 +761,117 @@ fn base_campaign_links_gate_market_and_shrine_clues_into_one_investigation() {
         shrine_quest.required_evidence_ids,
         vec!["poi.old_shrine.black_altar"]
     );
+    assert_eq!(
+        shrine_quest.required_deduction_ids,
+        vec!["deduction.old_shrine.prepared_altar"]
+    );
 
     let issues = content.validate();
     assert!(
         issues.is_empty(),
-        "the authored evidence chain should pass campaign validation: {issues:#?}"
+        "the authored investigation graph should pass campaign validation: {issues:#?}"
     );
+}
+#[test]
+fn investigation_validation_rejects_unknown_deductions_and_cycles() {
+    let mut content = default_campaign_content();
+    content.deductions = vec![
+        crate::content::definitions::DeductionContent {
+            id: "deduction.test.first".into(),
+            title: "First".into(),
+            description: "A first conclusion.".into(),
+            requires_evidence: vec!["missing.evidence".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: vec!["deduction.test.second".into()],
+        },
+        crate::content::definitions::DeductionContent {
+            id: "deduction.test.second".into(),
+            title: "Second".into(),
+            description: "A second conclusion.".into(),
+            requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: vec!["deduction.test.first".into()],
+        },
+    ];
+
+    let issues = content.validate();
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown spatial evidence")));
+    assert!(issues.iter().any(|issue| issue.contains("cycle involving")));
+}
+
+#[test]
+fn mods_extend_and_override_deductions_by_stable_id() {
+    let mut base = default_campaign_content();
+    let original_count = base.deductions.len();
+    let mut incoming = empty_mod_content();
+    incoming
+        .deductions
+        .push(crate::content::definitions::DeductionContent {
+            id: "deduction.old_shrine.wick_rite".into(),
+            title: "A Modded Rite".into(),
+            description: "A modded interpretation.".into(),
+            requires_evidence: vec!["poi.old_shrine.fresh_soot".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
+        });
+    incoming
+        .deductions
+        .push(crate::content::definitions::DeductionContent {
+            id: "deduction.mod.additional".into(),
+            title: "Another Finding".into(),
+            description: "An additional authored conclusion.".into(),
+            requires_evidence: vec!["poi.old_shrine.black_altar".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
+        });
+
+    merge_campaign_content(&mut base, incoming);
+
+    assert_eq!(base.deductions.len(), original_count + 1);
+    let overridden = base
+        .deductions
+        .iter()
+        .find(|deduction| deduction.id == "deduction.old_shrine.wick_rite")
+        .unwrap();
+    assert_eq!(overridden.title, "A Modded Rite");
+    assert!(base
+        .deductions
+        .iter()
+        .any(|deduction| deduction.id == "deduction.mod.additional"));
+}
+
+#[test]
+fn legacy_campaign_deductions_and_alternative_prerequisites_default_empty() {
+    let legacy: CampaignContent = serde_json::from_value(serde_json::json!({
+        "version": 1,
+        "world": {
+            "region": {
+                "id": "region.legacy",
+                "name": "Legacy",
+                "description": "Legacy content"
+            },
+            "locations": [{
+                "id": "location.legacy",
+                "name": "Legacy",
+                "description": "Legacy place",
+                "dangerous": false,
+                "spatial_discoveries": [{
+                    "id": "poi.legacy.clue",
+                    "title": "Old Clue",
+                    "description": "An old clue"
+                }]
+            }]
+        }
+    }))
+    .expect("legacy campaign content should deserialize");
+
+    assert!(legacy.deductions.is_empty());
+    let clue = &legacy.world.locations[0].spatial_discoveries[0];
+    assert!(clue.requires_evidence.is_empty());
+    assert!(clue.requires_any_evidence.is_empty());
+    assert!(clue.requires_conclusions.is_empty());
 }
 
 #[test]
@@ -749,18 +889,24 @@ fn invalid_spatial_discoveries_are_reported_by_content_validation() {
             title: "Missing ID".into(),
             description: "Invalid discovery.".into(),
             requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
         SpatialDiscoveryContent {
             id: "poi.old_shrine.duplicate".into(),
             title: String::new(),
             description: "Invalid discovery.".into(),
             requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
         SpatialDiscoveryContent {
             id: "poi.old_shrine.duplicate".into(),
             title: "Duplicate".into(),
             description: String::new(),
             requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
     ];
 
@@ -768,7 +914,7 @@ fn invalid_spatial_discoveries_are_reported_by_content_validation() {
     assert!(issues.iter().any(|issue| issue.contains("empty id")));
     assert!(issues
         .iter()
-        .any(|issue| issue.contains("duplicate spatial discovery id")));
+        .any(|issue| issue.contains("duplicate investigation node id")));
     assert!(issues.iter().any(|issue| issue.contains("empty title")));
     assert!(issues
         .iter()
@@ -788,6 +934,12 @@ fn quest_evidence_objectives_must_reference_known_unique_discoveries() {
         "poi.old_shrine.black_altar".into(),
         String::new(),
     ];
+    quest.required_deduction_ids = vec![
+        "deduction.old_shrine.wick_rite".into(),
+        "missing.deduction".into(),
+        "deduction.old_shrine.wick_rite".into(),
+        String::new(),
+    ];
 
     let issues = content.validate();
     assert!(issues
@@ -799,6 +951,15 @@ fn quest_evidence_objectives_must_reference_known_unique_discoveries() {
     assert!(issues
         .iter()
         .any(|issue| issue.contains("empty required evidence ID")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown deduction missing.deduction")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("repeats required deduction deduction.old_shrine.wick_rite")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("empty required deduction ID")));
 }
 
 #[test]
@@ -816,19 +977,23 @@ fn spatial_evidence_requirements_must_exist_and_form_an_acyclic_graph() {
             title: "First".into(),
             description: "First evidence.".into(),
             requires_evidence: vec!["evidence.second".into(), "missing.evidence".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
         SpatialDiscoveryContent {
             id: "evidence.second".into(),
             title: "Second".into(),
             description: "Second evidence.".into(),
             requires_evidence: vec!["evidence.first".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
         },
     ];
 
     let issues = content.validate();
     assert!(issues
         .iter()
-        .any(|issue| issue.contains("unknown evidence")));
+        .any(|issue| issue.contains("requires unknown spatial evidence missing.evidence")));
     assert!(issues.iter().any(|issue| issue.contains("contain a cycle")));
 }
 

@@ -35,6 +35,7 @@ fn seed_world_adds_missing_content_locations_and_repairs_metadata() {
         npcs: vec![],
         character_parts: vec![],
         quests: vec![],
+        deductions: vec![],
         encounters: vec![],
         atmospheres: vec![],
         item_visuals: vec![],
