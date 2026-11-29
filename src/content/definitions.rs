@@ -546,7 +546,7 @@ impl CampaignContent {
 
         let mut visited_investigation = HashSet::new();
         for node_id in investigation_graph.keys() {
-            if has_spatial_evidence_cycle(
+            if has_investigation_cycle(
                 node_id,
                 &investigation_graph,
                 &mut HashSet::new(),
@@ -1105,7 +1105,7 @@ fn validate_investigation_prerequisites(
         if !seen_conclusions.insert(prerequisite.as_str()) {
             issues.push(format!("{kind} {id} repeats conclusion prerequisite {prerequisite}"));
         }
-        if prerequisite == id {
+        if prerequisite.as_str() == id {
             issues.push(format!("{kind} {id} cannot require itself as a conclusion"));
         } else if !deduction_ids.contains(prerequisite) {
             issues.push(format!("{kind} {id} requires unknown deduction {prerequisite}"));
@@ -1113,7 +1113,7 @@ fn validate_investigation_prerequisites(
     }
 }
 
-fn has_spatial_evidence_cycle(
+fn has_investigation_cycle(
     evidence_id: &str,
     graph: &HashMap<String, Vec<String>>,
     visiting: &mut HashSet<String>,

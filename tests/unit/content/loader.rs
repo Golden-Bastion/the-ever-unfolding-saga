@@ -927,6 +927,12 @@ fn quest_evidence_objectives_must_reference_known_unique_discoveries() {
         "poi.old_shrine.black_altar".into(),
         String::new(),
     ];
+    quest.required_deduction_ids = vec![
+        "deduction.old_shrine.wick_rite".into(),
+        "missing.deduction".into(),
+        "deduction.old_shrine.wick_rite".into(),
+        String::new(),
+    ];
 
     let issues = content.validate();
     assert!(issues
@@ -938,6 +944,15 @@ fn quest_evidence_objectives_must_reference_known_unique_discoveries() {
     assert!(issues
         .iter()
         .any(|issue| issue.contains("empty required evidence ID")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown deduction missing.deduction")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("repeats required deduction deduction.old_shrine.wick_rite")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("empty required deduction ID")));
 }
 
 #[test]
