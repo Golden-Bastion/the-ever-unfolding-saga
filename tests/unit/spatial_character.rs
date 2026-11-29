@@ -64,10 +64,16 @@ fn geometric_placeholder_obeys_the_shared_directional_atlas_dimensions() {
 #[test]
 fn walking_placeholder_geometry_changes_across_directional_frames() {
     let legs = placeholder_layer_atlas(32, 48, 6, 8, "legs", [166, 119, 91, 255]).unwrap();
-    let frame_bytes = 32 * 48 * 4;
-    let first_walk = &legs.pixels[frame_bytes * 32..frame_bytes * 33];
-    let second_walk = &legs.pixels[frame_bytes * 33..frame_bytes * 34];
-    assert_ne!(first_walk, second_walk);
+    let frame = |column: usize| {
+        let mut pixels = Vec::with_capacity(32 * 48 * 4);
+        for y in (5 * 48)..(6 * 48) {
+            let start = ((y * legs.width as usize) + (column * 32)) * 4;
+            pixels.extend_from_slice(&legs.pixels[start..start + 32 * 4]);
+        }
+        pixels
+    };
+
+    assert_ne!(frame(0), frame(1));
 }
 
 #[test]
