@@ -73,6 +73,8 @@ src/
 ├── bevy_combat.rs           # combat presentation and interaction
 ├── bevy_spatial.rs          # Bevy spatial exploration rendering, movement, camera, controls, and transient ferry scenes
 ├── bevy_console.rs          # developer-console presentation and input
+├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
+├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
 ├── game.rs                  # gameplay module facade
 ├── game/
 │   ├── actions.rs           # core gameplay actions and renderer-neutral action logic
@@ -209,6 +211,8 @@ Presentation consumes authoritative state and produces frontend-independent view
 Bevy modules translate those view models into UI nodes and semantic input. `bevy_presentation.rs` owns reusable visual primitives, navigation state, and conversion from Bevy keyboard/button interaction into `InputEvent` values. Gameplay, records, interactions, combat, and console adapters consume these semantic events rather than engine-specific keyboard values in their gameplay rules. Audio presentation follows the same separation: `bevy_audio_manager.rs` resolves authoritative lifecycle, combat, and world context into Verdandi music controls and host-owned Bevy audio cues; `audio_settings.rs` persists player volume preferences without placing audio state in campaign saves.
 
 The developer console keeps its command editing, history, completion, scrolling, and view construction in `game/console_ui.rs` and `game/console.rs`; Bevy renders that `ConsoleView` without coupling the command state to a renderer.
+
+The developer-tools frontend owns isolated Character Lab, World Lab, and Benchmark Lab screens. Benchmark profile planning and statistical aggregation live in renderer-neutral `benchmark.rs`; the Bevy adapter executes bounded real workloads from the shared character compositor, local-map generator, and world-graph generator. The tool records CPU workload timings and observed application frame pacing without claiming GPU timing or whole-process memory measurements.
 
 The terminal frontend has been removed. Ratatui/crossterm are no longer application dependencies, and there is no parallel terminal screen or renderer layer in the shipped application.
 

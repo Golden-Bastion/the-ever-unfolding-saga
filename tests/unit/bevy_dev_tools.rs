@@ -845,3 +845,81 @@ fn world_lab_can_author_two_rooms_and_a_locked_interior_door() {
         .doors
         .is_empty());
 }
+
+#[test]
+fn benchmark_runner_discards_warmups_and_summarizes_each_scaling_stage() {
+    let mut run = BenchmarkRun::new(
+        BenchmarkWorkload::CharacterComposition,
+        BenchmarkProfile::Scaling,
+    );
+
+    assert!(!record_benchmark_sample(&mut run, 500, 16_000_000));
+    assert!(!record_benchmark_sample(&mut run, 450, 16_000_000));
+    assert_eq!(run.warmups_remaining, 0);
+    assert_eq!(run.workload_samples_ns.len(), 0);
+
+    for sample in 0..12 {
+        let finished = record_benchmark_sample(&mut run, 1_000 + sample, 16_000_000);
+        assert!(!finished);
+    }
+    assert_eq!(run.results.len(), 1);
+    assert_eq!(run.results[0].cpu.samples, 12);
+    assert_eq!(run.stage_index, 1);
+    assert_eq!(run.warmups_remaining, 2);
+
+    for _ in 0..2 {
+        assert!(!record_benchmark_sample(&mut run, 2_000, 16_000_000));
+    }
+    for _ in 0..12 {
+        assert!(!record_benchmark_sample(&mut run, 3_000, 16_000_000));
+    }
+    assert_eq!(run.results.len(), 2);
+    assert_eq!(run.stage_index, 2);
+
+    for _ in 0..2 {
+        assert!(!record_benchmark_sample(&mut run, 4_000, 16_000_000));
+    }
+    let mut finished = false;
+    for _ in 0..12 {
+        finished = record_benchmark_sample(&mut run, 5_000, 16_000_000);
+    }
+
+    assert!(finished);
+    assert!(run.complete);
+    assert_eq!(run.results.len(), 3);
+    assert!(run.results.iter().all(|result| {
+        result.cpu.samples == 12 && result.frame.is_some_and(|frame| frame.samples == 12)
+    }));
+}
+
+#[test]
+fn benchmark_lab_is_registered_as_a_developer_screen() {
+    let state = DeveloperToolsState::default();
+    assert!(is_developer_tool_screen(ScreenId::BenchmarkLab));
+    assert_eq!(screen_action_count(ScreenId::BenchmarkLab, &state), 5);
+    assert_eq!(screen_action_count(ScreenId::DeveloperTools, &state), 4);
+}
+
+#[test]
+fn benchmark_workloads_execute_their_real_generator_and_compositor_paths() {
+    for scale in 1..=3 {
+        assert!(execute_benchmark_workload(
+            BenchmarkWorkload::CharacterComposition,
+            scale,
+            0x5445_5553,
+        )
+        .is_ok());
+        assert!(execute_benchmark_workload(
+            BenchmarkWorkload::LocalMapGeneration,
+            scale,
+            0x5445_5553,
+        )
+        .is_ok());
+        assert!(execute_benchmark_workload(
+            BenchmarkWorkload::WorldGraphGeneration,
+            scale,
+            0x5445_5553,
+        )
+        .is_ok());
+    }
+}

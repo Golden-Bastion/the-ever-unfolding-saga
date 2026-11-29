@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.48: On-device developer Benchmark Lab
+
+- Added a Benchmark Lab to Developer Tools with repeatable Standard, Stress, and three-stage Scaling profiles.
+- Benchmarked the shared RGBA character-atlas compositor, deterministic local-map generator, and connected world-graph generator using the real runtime code paths.
+- Ran one workload sample per frame after bounded warm-up samples, avoiding a long synchronous batch that would freeze the interface.
+- Reported min/average/median/p95/max CPU timings and observed frame pacing, including average FPS and the FPS equivalent of the slowest sampled frame (not a statistically meaningful 1% low percentile).
+- Documented the distinction between workload CPU timings and application frame pacing. GPU timing, GPU memory, and total process memory remain outside the tool's measurements.
+- Added renderer-neutral tests for profile plans, selection order, and statistical aggregation.
+- Bumped Rust and Android metadata to 0.53.48.
+
 ### v0.53.47: LRU-bounded spatial character cache and profiling
 
 - Replaced the fill-once character atlas cache with a 128-entry least-recently-used cache. Cache hits refresh recency, and new appearance combinations can evict stale lookup entries after the cache reaches capacity.
