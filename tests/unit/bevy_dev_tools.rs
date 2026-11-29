@@ -846,7 +846,6 @@ fn world_lab_can_author_two_rooms_and_a_locked_interior_door() {
         .is_empty());
 }
 
-
 #[test]
 fn benchmark_runner_discards_warmups_and_summarizes_each_scaling_stage() {
     let mut run = BenchmarkRun::new(
@@ -889,8 +888,7 @@ fn benchmark_runner_discards_warmups_and_summarizes_each_scaling_stage() {
     assert!(run.complete);
     assert_eq!(run.results.len(), 3);
     assert!(run.results.iter().all(|result| {
-        result.cpu.samples == 12
-            && result.frame.is_some_and(|frame| frame.samples == 12)
+        result.cpu.samples == 12 && result.frame.is_some_and(|frame| frame.samples == 12)
     }));
 }
 
@@ -901,7 +899,6 @@ fn benchmark_lab_is_registered_as_a_developer_screen() {
     assert_eq!(screen_action_count(ScreenId::BenchmarkLab, &state), 5);
     assert_eq!(screen_action_count(ScreenId::DeveloperTools, &state), 4);
 }
-
 
 #[test]
 fn benchmark_workloads_execute_their_real_generator_and_compositor_paths() {
