@@ -601,6 +601,7 @@ fn eligible_interactions_preserve_multiple_nearby_targets_and_bindings() {
         }],
         epitaph: String::new(),
         scavenged: false,
+        ..Default::default()
     });
     for (entity_id, kind) in [
         (70, SpatialEntityKind::Npc),

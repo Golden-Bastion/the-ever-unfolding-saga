@@ -477,48 +477,47 @@ fn activate(
                 }
             },
             RecordScreen::InventoryDetail => {
-                let view = records::build_inventory_detail_view(
+                if let Some(view) = records::build_inventory_detail_view(
                     &session.state,
                     records_state.detail_index,
-                );
-                let Some(view) = view else {
-                    return_to_character(records_state, CharacterTab::Inventory);
-                    continue;
-                };
-                if records_state.selected == 0 {
-                    if view.equipped {
-                        if records::unequip_item(&mut session.state, view.item.id) {
-                            lifecycle_changed = true;
-                            records_state.message =
-                                Some(format!("Unequipped {}.", view.item.name));
-                        } else {
-                            records_state.message =
-                                Some("That item is no longer equipped.".into());
-                        }
-                    } else if view.equipment_slot.is_some() {
-                        match records::equip_item(&mut session.state, view.item.id) {
-                            Ok(previous) => {
+                ) {
+                    if records_state.selected == 0 {
+                        if view.equipped {
+                            if records::unequip_item(&mut session.state, view.item.id) {
                                 lifecycle_changed = true;
-                                records_state.message = Some(match previous {
-                                    Some(previous) => format!(
-                                        "Equipped {} in {}; {} was unequipped.",
-                                        view.item.name,
-                                        view.equipment_slot.as_deref().unwrap_or("its slot"),
-                                        previous
-                                    ),
-                                    None => format!(
-                                        "Equipped {} in {}.",
-                                        view.item.name,
-                                        view.equipment_slot.as_deref().unwrap_or("its slot")
-                                    ),
-                                });
+                                records_state.message =
+                                    Some(format!("Unequipped {}.", view.item.name));
+                            } else {
+                                records_state.message =
+                                    Some("That item is no longer equipped.".into());
                             }
-                            Err(error) => records_state.message = Some(error),
+                        } else if view.equipment_slot.is_some() {
+                            match records::equip_item(&mut session.state, view.item.id) {
+                                Ok(previous) => {
+                                    lifecycle_changed = true;
+                                    records_state.message = Some(match previous {
+                                        Some(previous) => format!(
+                                            "Equipped {} in {}; {} was unequipped.",
+                                            view.item.name,
+                                            view.equipment_slot.as_deref().unwrap_or("its slot"),
+                                            previous
+                                        ),
+                                        None => format!(
+                                            "Equipped {} in {}.",
+                                            view.item.name,
+                                            view.equipment_slot.as_deref().unwrap_or("its slot")
+                                        ),
+                                    });
+                                }
+                                Err(error) => records_state.message = Some(error),
+                            }
+                            records_state.dirty = true;
+                        } else {
+                            return_to_character(records_state, CharacterTab::Inventory);
                         }
                     } else {
                         return_to_character(records_state, CharacterTab::Inventory);
                     }
-                    records_state.dirty = true;
                 } else {
                     return_to_character(records_state, CharacterTab::Inventory);
                 }

@@ -237,11 +237,13 @@ fn spawn_inventory_rows_fixture(mut commands: Commands) {
                     id: 101,
                     name: "Iron sword".to_string(),
                     description: String::new(),
+                    equipped: false,
                 },
                 crate::presentation::ItemView {
                     id: 102,
                     name: "Wooden shield".to_string(),
                     description: String::new(),
+                    equipped: false,
                 },
             ],
             ..Default::default()
@@ -342,11 +344,13 @@ fn inventory_rows_reconcile_by_item_identity_and_reorder_in_place() {
                 id: 102,
                 name: "Repaired wooden shield".to_string(),
                 description: String::new(),
+                equipped: false,
             },
             crate::presentation::ItemView {
                 id: 103,
                 name: "Torch".to_string(),
                 description: String::new(),
+                equipped: false,
             },
         ];
         fixture.selected = 1;
