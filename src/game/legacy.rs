@@ -1,6 +1,7 @@
 use crate::game::{character, interactions, state_effects};
 use crate::model::{Corpse, GameState, Item};
 use crate::presentation::{ItemView, RemainsEntryView, RemainsResultView, RemainsView};
+use std::collections::HashSet;
 use std::mem;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -148,7 +149,7 @@ pub(crate) fn search_remains_for_bevy(
         former_name: former_name.clone(),
         former_title: former_title.clone(),
         items: recovered_items,
-        hidden_item: hidden_item.as_ref().map(item_view),
+        hidden_item: hidden_item.as_ref().map(|item| item_view(item, false)),
         notes: vec![
             "Feel like a deja-vu.".to_string(),
             "You feel as if they were once yours. Though, These items can be inherited, Their memories cannot.".to_string(),

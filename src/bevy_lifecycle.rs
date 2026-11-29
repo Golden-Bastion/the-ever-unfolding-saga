@@ -2373,6 +2373,10 @@ fn build_death_view(state: &GameState) -> DeathView {
                     id: item.id,
                     name: item.name.clone(),
                     description: item.description.clone(),
+                    equipped: corpse
+                        .equipped_items
+                        .iter()
+                        .any(|equipped| equipped.item_id == item.id),
                 })
                 .collect::<Vec<_>>()
         })

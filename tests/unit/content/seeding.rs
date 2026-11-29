@@ -39,6 +39,7 @@ fn seed_world_adds_missing_content_locations_and_repairs_metadata() {
         encounters: vec![],
         atmospheres: vec![],
         item_visuals: vec![],
+        equipment_items: vec![],
         events: vec![],
         loaded_mods: vec![],
     };

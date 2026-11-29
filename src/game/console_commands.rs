@@ -347,6 +347,7 @@ fn remove(state: &mut GameState, console: &mut ConsoleState, args: &[&str]) {
     };
     let before = state.character.inventory.len();
     state.character.inventory.retain(|item| item.id != id);
+    state.character.unequip_item(id);
     console
         .output
         .push(if state.character.inventory.len() < before {

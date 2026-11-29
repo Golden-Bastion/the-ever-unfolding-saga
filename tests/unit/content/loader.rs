@@ -23,6 +23,7 @@ fn empty_mod_content() -> CampaignContent {
     content.encounters.clear();
     content.atmospheres.clear();
     content.item_visuals.clear();
+    content.equipment_items.clear();
     content.events.clear();
     content
 }
