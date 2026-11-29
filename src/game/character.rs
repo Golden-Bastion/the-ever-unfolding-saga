@@ -1,7 +1,7 @@
-use crate::model::GameState;
+use crate::model::{GameState, WitnessReportSource, WitnessedEvent};
 use crate::presentation::{
     AttributesView, CharacterSheetView, CharacterView, ConditionView, DeductionView, EvidenceView,
-    FactionView,
+    FactionView, WitnessReportView,
 };
 
 pub(crate) fn gain_experience(state: &mut GameState, amount: u32) {
@@ -105,6 +105,30 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
             })
             .collect(),
         available_deductions: available_deductions(state),
+        witness_reports: character
+            .known_witness_reports
+            .iter()
+            .map(|report| {
+                let summary = match &report.event {
+                    WitnessedEvent::EncounterDefeated {
+                        player_name,
+                        enemy_name,
+                        location_name,
+                        ..
+                    } => format!("{player_name} defeated {enemy_name} at {location_name}."),
+                };
+                let source_label = match &report.source {
+                    WitnessReportSource::DirectSight => "Direct sight",
+                };
+                WitnessReportView {
+                    id: report.id.clone(),
+                    witness_name: report.witness_name.clone(),
+                    summary,
+                    source_label: source_label.to_string(),
+                    observed_day: (report.observed_at_minute / 1_440 + 1) as u32,
+                }
+            })
+            .collect(),
         notes: character.notes.clone(),
     }
 }

@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.45: Local witness reports and Casebook provenance
+
+- Added structured NPC-owned first-hand reports for persistent spatial encounter defeats, restricted to witnesses within eight Manhattan tiles and clear door-aware line of sight.
+- Stored witness identity, encounter/event details, location, direct-sight provenance, and absolute world observation minute on the NPC; same-location presence alone does not grant knowledge.
+- Added an explicit dialogue response to collect unshared accounts into the current character's Casebook, with source and observation day displayed. Repeat collection does not duplicate reports.
+- Kept NPC reports world-persistent while collected Casebook entries remain character-owned and are not inherited by successors; a successor may ask the original NPC for the account again.
+- Added regression coverage for range, blocked sightlines, explicit transfer, NPC persistence, successor inheritance boundaries, Casebook display, and legacy-save defaults.
+- Kept rumor propagation, contradictory/deceptive testimony, and broad NPC memory simulation deferred.
+- Bumped Rust and Android metadata to 0.53.45.
+
 ### v0.53.44: Manual investigation and Casebook deductions
 
 - Added authored, manually recordable conclusions with stable IDs and character-owned persistence; successors do not inherit a predecessor's deductions.

@@ -254,6 +254,14 @@ fn finish_victory(state: &mut GameState, encounter: &mut CombatEncounter) -> Com
     let enemy_name = encounter.enemy_name.clone();
     let character_name = state.character.display_name();
     if let Some(encounter_id) = encounter.spatial_encounter_id.as_deref() {
+        interactions::record_spatial_encounter_defeat_witnesses(
+            state,
+            encounter.location_id,
+            encounter_id,
+            &enemy_name,
+            &character_name,
+            &encounter.location_name,
+        );
         set_spatial_encounter_defeated(state, encounter.location_id, encounter_id);
     }
     if state.threat.active
