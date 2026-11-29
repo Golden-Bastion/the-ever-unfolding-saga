@@ -225,11 +225,23 @@ fn mods_extend_and_override_character_parts_by_stable_id() {
 #[test]
 fn legacy_character_parts_default_to_appearance_selection() {
     let content = default_campaign_content();
-    assert!(!content.character_parts.is_empty());
-    assert!(content
+    let portrait_part = content
         .character_parts
         .iter()
-        .all(|part| part.selection == crate::content::CharacterPartSelection::Appearance));
+        .find(|part| part.selection != crate::content::CharacterPartSelection::SpatialAppearance)
+        .expect("base campaign should include a portrait part");
+    let mut legacy = serde_json::to_value(portrait_part).unwrap();
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("selection");
+
+    let decoded: crate::content::CharacterPartContent =
+        serde_json::from_value(legacy).expect("legacy character parts should deserialize");
+    assert_eq!(
+        decoded.selection,
+        crate::content::CharacterPartSelection::Appearance
+    );
 }
 
 #[test]
