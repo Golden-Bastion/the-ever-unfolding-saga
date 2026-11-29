@@ -342,9 +342,12 @@ fn selection_count(records_state: &RecordScreenState, lifecycle: &LifecycleState
                 character_view.available_deductions.len(),
             )
         }
-        RecordScreen::InventoryDetail
-        | RecordScreen::MeditationResult
-        | RecordScreen::ChronicleDetail => 1,
+        RecordScreen::InventoryDetail => {
+            records::build_inventory_detail_view(&session.state, records_state.detail_index)
+                .map(|view| if view.equipment_slot.is_some() { 2 } else { 1 })
+                .unwrap_or(1)
+        }
+        RecordScreen::MeditationResult | RecordScreen::ChronicleDetail => 1,
         RecordScreen::QuestDetail => {
             let view = records::build_quest_view_for(&session.state, records_state.detail_index);
             if view.is_some_and(|view| !view.completed) {
@@ -473,7 +476,50 @@ fn activate(
                 }
             },
             RecordScreen::InventoryDetail => {
-                return_to_character(records_state, CharacterTab::Inventory);
+                if let Some(view) =
+                    records::build_inventory_detail_view(&session.state, records_state.detail_index)
+                {
+                    if records_state.selected == 0 {
+                        if view.equipped {
+                            if records::unequip_item(&mut session.state, view.item.id) {
+                                lifecycle_changed = true;
+                                records_state.message =
+                                    Some(format!("Unequipped {}.", view.item.name));
+                            } else {
+                                records_state.message =
+                                    Some("That item is no longer equipped.".into());
+                            }
+                            records_state.dirty = true;
+                        } else if view.equipment_slot.is_some() {
+                            match records::equip_item(&mut session.state, view.item.id) {
+                                Ok(previous) => {
+                                    lifecycle_changed = true;
+                                    records_state.message = Some(match previous {
+                                        Some(previous) => format!(
+                                            "Equipped {} in {}; {} was unequipped.",
+                                            view.item.name,
+                                            view.equipment_slot.as_deref().unwrap_or("its slot"),
+                                            previous
+                                        ),
+                                        None => format!(
+                                            "Equipped {} in {}.",
+                                            view.item.name,
+                                            view.equipment_slot.as_deref().unwrap_or("its slot")
+                                        ),
+                                    });
+                                }
+                                Err(error) => records_state.message = Some(error),
+                            }
+                            records_state.dirty = true;
+                        } else {
+                            return_to_character(records_state, CharacterTab::Inventory);
+                        }
+                    } else {
+                        return_to_character(records_state, CharacterTab::Inventory);
+                    }
+                } else {
+                    return_to_character(records_state, CharacterTab::Inventory);
+                }
             }
             RecordScreen::QuestDetail => {
                 let quest_view =
@@ -755,6 +801,8 @@ fn render_record_detail_content(
             commands,
             content,
             &records::build_inventory_detail_view(state, records_state.detail_index),
+            records_state.selected,
+            records_state.message.as_deref(),
         ),
         RecordScreen::QuestDetail => render_quest_detail(
             commands,
@@ -1011,7 +1059,11 @@ fn render_inventory_tab(
             (
                 format!("inventory:{}", item.id),
                 "item".to_string(),
-                item.name.clone(),
+                if item.equipped {
+                    format!("{} [EQUIPPED]", item.name)
+                } else {
+                    item.name.clone()
+                },
             )
         })
         .collect();
@@ -1112,6 +1164,8 @@ fn render_inventory_detail(
     commands: &mut Commands,
     panel: Entity,
     view: &Option<InventoryDetailView>,
+    selected: usize,
+    message: Option<&str>,
 ) {
     render_header(commands, panel, "Inspect the selected item.");
     let Some(view) = view else {
@@ -1137,18 +1191,36 @@ fn render_inventory_detail(
             view.item.description.clone()
         },
     );
-    if view.art.is_some() {
+    if let Some(slot) = view.equipment_slot.as_deref() {
         bevy_presentation::spawn_muted_label(
             commands,
             panel,
-            "Item art is available in the campaign content.",
+            if view.equipped {
+                format!("Equipped in {slot}.")
+            } else {
+                format!("Can be equipped in {slot}.")
+            },
         );
+        let label = if view.equipped { "Unequip" } else { "Equip" };
+        let action = bevy_presentation::spawn_action_button(commands, panel, 0, "equipment", label);
+        if selected == 0 {
+            commands
+                .entity(action)
+                .insert(bevy_presentation::UiSelected);
+        }
+        let back =
+            bevy_presentation::spawn_action_button(commands, panel, 1, "back", "Back to inventory");
+        if selected == 1 {
+            commands.entity(back).insert(bevy_presentation::UiSelected);
+        }
+    } else {
+        let back =
+            bevy_presentation::spawn_action_button(commands, panel, 0, "back", "Back to inventory");
+        commands.entity(back).insert(bevy_presentation::UiSelected);
     }
-    let button =
-        bevy_presentation::spawn_action_button(commands, panel, 0, "back", "Back to inventory");
-    commands
-        .entity(button)
-        .insert(bevy_presentation::UiSelected);
+    if let Some(message) = message {
+        bevy_presentation::spawn_muted_label(commands, panel, message);
+    }
 }
 
 fn render_quests_tab(

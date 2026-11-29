@@ -330,7 +330,9 @@ pub(crate) fn try_complete(state: &mut GameState, quest_index: usize) -> bool {
             else {
                 return false;
             };
-            consumed.push(state.character.inventory.remove(item_index));
+            let item = state.character.inventory.remove(item_index);
+            state.character.unequip_item(item.id);
+            consumed.push(item);
         }
     }
 

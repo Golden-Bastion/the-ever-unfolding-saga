@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use crate::content::CharacterPartContent;
+use crate::model::{CharacterAppearanceLayerSnapshot, CharacterAppearanceSnapshot, EquippedItem};
 use crate::rng::DeterministicRng;
 
 /// Slots that may deliberately contain no portrait layer. Keep this convention
@@ -151,6 +152,7 @@ pub(crate) fn resolve_character_spatial_layers(
 ) -> Vec<CharacterSpatialLayer> {
     let mut selected = resolve_character_portrait(parts, selected_ids);
     selected.extend(resolve_spatial_appearance(parts, selected_ids));
+    selected.extend(resolve_explicit_spatial_parts(parts, selected_ids));
     selected.extend(resolve_condition_overlays(parts, condition_names));
     spatial_layers_from_portrait(parts, selected)
 }
@@ -168,6 +170,30 @@ pub(crate) fn generate_character_spatial_layers(
     ));
     selected.extend(resolve_condition_overlays(parts, condition_names));
     spatial_layers_from_portrait(parts, selected)
+}
+
+fn resolve_explicit_spatial_parts(
+    parts: &[CharacterPartContent],
+    selected_ids: &[String],
+) -> Vec<CharacterPortraitLayer> {
+    let selected_ids = selected_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
+    parts
+        .iter()
+        .filter(|part| {
+            part.selection == crate::content::CharacterPartSelection::Explicit
+                && part.asset.trim().is_empty()
+                && selected_ids.contains(part.id.as_str())
+        })
+        .map(|part| CharacterPortraitLayer {
+            id: part.id.clone(),
+            slot: part.slot.clone(),
+            asset: String::new(),
+            layer: part.layer,
+        })
+        .collect()
 }
 
 fn selectable_spatial_appearance_parts(
@@ -337,7 +363,7 @@ fn spatial_layers_from_portrait(
     layers
 }
 
-fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
+pub(crate) fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
     match slot.to_ascii_lowercase().as_str() {
         "body" | "torso" => [78, 86, 96, 255],
         "arms" | "legs" => [166, 119, 91, 255],
@@ -351,6 +377,73 @@ fn spatial_placeholder_color(slot: &str) -> [u8; 4] {
         }
         _ => [105, 105, 105, 255],
     }
+}
+
+pub(crate) fn character_spatial_part_ids(
+    appearance_part_ids: &[String],
+    equipped_items: &[EquippedItem],
+) -> Vec<String> {
+    let mut part_ids = appearance_part_ids.to_vec();
+    for equipped in equipped_items {
+        part_ids.extend(equipped.character_part_ids.iter().cloned());
+    }
+    part_ids.sort();
+    part_ids.dedup();
+    part_ids
+}
+
+/// Capture only stable identifiers and semantic fallback metadata. Resolved asset
+/// references and renderer-owned objects are deliberately not written to saves.
+pub(crate) fn snapshot_character_appearance(
+    parts: &[CharacterPartContent],
+    appearance_part_ids: &[String],
+    equipped_items: &[EquippedItem],
+    condition_names: &[String],
+) -> CharacterAppearanceSnapshot {
+    let part_ids = character_spatial_part_ids(appearance_part_ids, equipped_items);
+    let layers = resolve_character_spatial_layers(parts, &part_ids, condition_names)
+        .into_iter()
+        .map(|layer| CharacterAppearanceLayerSnapshot {
+            id: layer.id,
+            slot: layer.slot,
+            layer: layer.layer,
+            placeholder_color: layer.placeholder_color,
+        })
+        .collect();
+    CharacterAppearanceSnapshot {
+        part_ids,
+        condition_names: condition_names.to_vec(),
+        layers,
+    }
+}
+
+/// Resolve current assets by stable ID, but retain a saved geometric placeholder
+/// whenever a former layer is no longer present in the active content snapshot.
+pub(crate) fn resolve_character_spatial_snapshot_layers(
+    parts: &[CharacterPartContent],
+    snapshot: &CharacterAppearanceSnapshot,
+) -> Vec<CharacterSpatialLayer> {
+    let mut layers = snapshot
+        .layers
+        .iter()
+        .map(|saved| {
+            let current_part = parts.iter().find(|part| part.id == saved.id);
+            CharacterSpatialLayer {
+                id: saved.id.clone(),
+                slot: saved.slot.clone(),
+                asset: current_part.and_then(|part| part.spatial_asset.clone()),
+                layer: saved.layer,
+                placeholder_color: saved.placeholder_color,
+            }
+        })
+        .collect::<Vec<_>>();
+    layers.sort_by(|left, right| {
+        left.layer
+            .cmp(&right.layer)
+            .then_with(|| left.slot.cmp(&right.slot))
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    layers
 }
 
 pub(crate) fn actor_appearance_seed(world_seed: u64, actor_id: u64) -> u64 {

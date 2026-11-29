@@ -23,6 +23,7 @@ fn empty_mod_content() -> CampaignContent {
     content.encounters.clear();
     content.atmospheres.clear();
     content.item_visuals.clear();
+    content.equipment_items.clear();
     content.events.clear();
     content
 }
@@ -1174,4 +1175,76 @@ fn location_archetype_mod_overrides_preserve_omitted_base_values() {
         market.archetype,
         Some(crate::geography::locations::LocationArchetype::Landmark)
     );
+}
+
+#[test]
+fn echoes_of_depth_equipment_definitions_merge_with_their_explicit_spatial_parts() {
+    let mod_content: CampaignContent =
+        serde_json::from_str(include_str!("../../../data/mods/echoes_depth/content.json"))
+            .expect("Echoes of Depth content should deserialize");
+    assert_eq!(mod_content.equipment_items.len(), 2);
+
+    let mut base = default_campaign_content();
+    merge_campaign_content(&mut base, mod_content);
+    let equipment_issues = base
+        .validate()
+        .into_iter()
+        .filter(|issue| issue.contains("equipment item"))
+        .collect::<Vec<_>>();
+    assert!(
+        equipment_issues.is_empty(),
+        "authored equipment mappings should validate: {equipment_issues:?}"
+    );
+
+    for (item_name, definition_id, slot) in [
+        (
+            "Stagebound Mask",
+            "equipment.item.stagebound_mask",
+            "headgear",
+        ),
+        ("Ashen Pick", "equipment.item.ashen_pick", "weapon"),
+    ] {
+        let definition = base
+            .equipment_items
+            .iter()
+            .find(|definition| definition.item_name == item_name)
+            .expect("equipment item should be authored");
+        assert_eq!(definition.id, definition_id);
+        assert_eq!(definition.slot, slot);
+        for part_id in &definition.character_part_ids {
+            let part = base
+                .character_parts
+                .iter()
+                .find(|part| &part.id == part_id)
+                .expect("equipment mapping should resolve to a stable character part");
+            assert_eq!(part.selection, CharacterPartSelection::Explicit);
+            assert!(part.asset.is_empty());
+            assert_eq!(part.slot, definition.slot);
+            assert!(part.spatial_placeholder_color.is_some());
+        }
+    }
+}
+
+#[test]
+fn equipment_mappings_reject_unknown_or_non_explicit_character_parts() {
+    let mut content = default_campaign_content();
+    content.equipment_items.push(EquipmentItemContent {
+        id: "equipment.invalid.missing_part".into(),
+        item_name: "Missing Weapon".into(),
+        slot: "weapon".into(),
+        character_part_ids: vec!["equipment.part.unknown".into()],
+    });
+    content.equipment_items.push(EquipmentItemContent {
+        id: "equipment.invalid.randomized_part".into(),
+        item_name: "Random Helmet".into(),
+        slot: "headgear".into(),
+        character_part_ids: vec!["portrait.headgear.hood".into()],
+    });
+    let issues = content.validate();
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("references unknown character part")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("must reference explicit character parts")));
 }

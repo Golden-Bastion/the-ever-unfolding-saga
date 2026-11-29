@@ -121,9 +121,9 @@ This extends the existing inheritance behavior rather than replacing it.
 
 ### Personal state that does not transfer automatically
 
-A successor begins with their own identity/background, attributes, level/experience, conditions, inventory, ambitions, and personal relationships. They do not simply inherit the previous character's levels, skills, current equipment, active quest log, faction reputation, or undisclosed personal knowledge.
+A successor begins with their own identity/background, attributes, level/experience, conditions, inventory, ambitions, and personal relationships. They do not simply inherit the previous character's levels, skills, equipped-item state, active quest log, faction reputation, or undisclosed personal knowledge. The previous equipment and its former appearance remain attached to the corpse until items are recovered.
 
-Equipment remains where it was left—in a corpse, storage, or another represented location—and can be recovered through the relevant world interactions. Retirement likewise does not duplicate a retired NPC's belongings.
+Equipment remains where it was left—in a corpse, storage, or another represented location—and can be recovered through the relevant world interactions. A corpse retains the former character's equipped item references and a renderer-neutral snapshot of the appearance layers, conditions, and placeholder metadata at death. Recovering an item returns it to the successor's inventory without silently equipping it; the successor must make their own equipment choices. Retirement likewise does not duplicate a retired NPC's belongings.
 
 Distinguish three categories as spatial and knowledge systems mature:
 

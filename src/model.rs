@@ -452,6 +452,9 @@ pub struct Character {
     /// Witness accounts this character has explicitly collected from their sources.
     #[serde(default)]
     pub known_witness_reports: Vec<WitnessReport>,
+    /// Explicit equipment references; equipped items remain in inventory.
+    #[serde(default)]
+    pub equipped_items: Vec<EquippedItem>,
     /// The active quest this character has chosen to follow on the World Map.
     #[serde(default)]
     pub tracked_quest_id: Option<EntityId>,
@@ -527,6 +530,37 @@ pub struct Item {
     pub description: String,
 }
 
+/// Authoritative equipment reference. The item remains in inventory; this record
+/// only declares that the item occupies a slot and supplies stable visual IDs.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EquippedItem {
+    pub item_id: EntityId,
+    pub definition_id: String,
+    pub slot: String,
+    #[serde(default)]
+    pub character_part_ids: Vec<String>,
+}
+
+/// Renderer-neutral semantic description retained when a character dies.
+/// Asset paths, Bevy handles, and composed image data are deliberately excluded.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct CharacterAppearanceSnapshot {
+    #[serde(default)]
+    pub part_ids: Vec<String>,
+    #[serde(default)]
+    pub condition_names: Vec<String>,
+    #[serde(default)]
+    pub layers: Vec<CharacterAppearanceLayerSnapshot>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct CharacterAppearanceLayerSnapshot {
+    pub id: String,
+    pub slot: String,
+    pub layer: i32,
+    pub placeholder_color: [u8; 4],
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Corpse {
     pub id: EntityId,
@@ -535,6 +569,12 @@ pub struct Corpse {
     pub location_id: EntityId,
     pub turn_of_death: u32,
     pub inventory: Vec<Item>,
+    /// Equipment state at death, retained for recovery/history rather than inherited.
+    #[serde(default)]
+    pub equipped_items: Vec<EquippedItem>,
+    /// Stable appearance identifiers and placeholder metadata captured at death.
+    #[serde(default)]
+    pub appearance: CharacterAppearanceSnapshot,
     pub epitaph: String,
     #[serde(default)]
     pub scavenged: bool,
@@ -1295,6 +1335,7 @@ impl Character {
             known_evidence_ids: Vec::new(),
             known_conclusion_ids: Vec::new(),
             known_witness_reports: Vec::new(),
+            equipped_items: Vec::new(),
             tracked_quest_id: None,
             hp: 10,
             max_hp: 10,
@@ -1365,6 +1406,59 @@ impl Character {
         }
         self.known_witness_reports.push(report);
         true
+    }
+
+    pub fn is_item_equipped(&self, item_id: EntityId) -> bool {
+        self.equipped_items
+            .iter()
+            .any(|equipped| equipped.item_id == item_id)
+    }
+
+    /// Equip an inventory item in its authored slot. An existing item in that
+    /// slot is unequipped but remains in inventory.
+    pub fn equip_item(
+        &mut self,
+        equipped: EquippedItem,
+    ) -> Result<Option<EquippedItem>, &'static str> {
+        if !self
+            .inventory
+            .iter()
+            .any(|item| item.id == equipped.item_id)
+        {
+            return Err("That item is not in the character's inventory.");
+        }
+        if equipped.definition_id.trim().is_empty()
+            || equipped.slot.trim().is_empty()
+            || equipped.character_part_ids.is_empty()
+            || equipped
+                .character_part_ids
+                .iter()
+                .any(|id| id.trim().is_empty())
+        {
+            return Err("That equipment definition is incomplete.");
+        }
+
+        let previous = self
+            .equipped_items
+            .iter()
+            .find(|current| current.slot == equipped.slot || current.item_id == equipped.item_id)
+            .cloned();
+        self.equipped_items
+            .retain(|current| current.slot != equipped.slot && current.item_id != equipped.item_id);
+        self.equipped_items.push(equipped);
+        self.equipped_items.sort_by(|left, right| {
+            left.slot
+                .cmp(&right.slot)
+                .then_with(|| left.item_id.cmp(&right.item_id))
+        });
+        Ok(previous)
+    }
+
+    pub fn unequip_item(&mut self, item_id: EntityId) -> bool {
+        let original_len = self.equipped_items.len();
+        self.equipped_items
+            .retain(|equipped| equipped.item_id != item_id);
+        original_len != self.equipped_items.len()
     }
 
     pub fn effective_might(&self) -> i32 {

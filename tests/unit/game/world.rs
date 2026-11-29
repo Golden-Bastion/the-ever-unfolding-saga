@@ -3,6 +3,57 @@ use crate::model::{WorldGenerationMetadata, WorldMode};
 use crate::procedural::{generate_world, place_authored_content, WorldGenerationConfig};
 
 #[test]
+fn loaded_equipment_references_are_validated_for_characters_and_corpses() {
+    let mut state = crate::model::create_new_state(
+        "Equipment Validation",
+        WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
+    state.character.inventory.push(crate::model::Item {
+        id: 900,
+        name: "Iron Sabre".into(),
+        description: "A test weapon.".into(),
+    });
+    state.character.equipped_items = vec![
+        crate::model::EquippedItem {
+            item_id: 900,
+            definition_id: "equipment.item.iron_sabre".into(),
+            slot: "weapon".into(),
+            character_part_ids: vec!["equipment.layer.iron_sabre".into()],
+        },
+        crate::model::EquippedItem {
+            item_id: 901,
+            definition_id: "equipment.item.unknown".into(),
+            slot: "weapon".into(),
+            character_part_ids: vec!["equipment.layer.unknown".into()],
+        },
+    ];
+    state.corpses.push(crate::model::Corpse {
+        id: 902,
+        equipped_items: vec![crate::model::EquippedItem {
+            item_id: 903,
+            definition_id: "equipment.item.missing".into(),
+            slot: "headgear".into(),
+            character_part_ids: vec!["equipment.layer.missing".into()],
+        }],
+        ..Default::default()
+    });
+
+    let warnings = validate_loaded_state(&state);
+
+    assert!(warnings.iter().any(|warning| {
+        warning.contains("character equipment references missing inventory item 901")
+    }));
+    assert!(warnings.iter().any(|warning| {
+        warning.contains("character has more than one equipped item in slot weapon")
+    }));
+    assert!(warnings.iter().any(|warning| {
+        warning.contains("corpse 902 equipment references missing inventory item 903")
+    }));
+}
+
+#[test]
 fn generated_world_bootstrap_populates_generated_entities() {
     let content = load_campaign_content();
     let seed = 9090;

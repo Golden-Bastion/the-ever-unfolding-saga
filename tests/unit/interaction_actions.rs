@@ -232,6 +232,7 @@ fn discovery_filters_stale_npcs_and_unsearchable_remains() {
         inventory: Vec::new(),
         epitaph: String::new(),
         scavenged: false,
+        ..Default::default()
     });
     map.interactables = vec![
         crate::spatial::SpatialEntityPlacement {

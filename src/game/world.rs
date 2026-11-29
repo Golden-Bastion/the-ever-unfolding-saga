@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use crate::content::load_campaign_content;
-use crate::model::{Faction, GameState, Npc, Quest};
+use crate::model::{EquippedItem, Faction, GameState, Item, Npc, Quest};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct CampaignSeedReport {
@@ -173,8 +175,62 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
     report
 }
 
+fn validate_equipment_references(
+    owner: &str,
+    inventory: &[Item],
+    equipped_items: &[EquippedItem],
+    warnings: &mut Vec<String>,
+) {
+    let inventory_ids = inventory.iter().map(|item| item.id).collect::<HashSet<_>>();
+    let mut equipped_item_ids = HashSet::new();
+    let mut equipped_slots = HashSet::new();
+
+    for equipped in equipped_items {
+        if !inventory_ids.contains(&equipped.item_id) {
+            warnings.push(format!(
+                "{owner} equipment references missing inventory item {}",
+                equipped.item_id
+            ));
+        }
+        if !equipped_item_ids.insert(equipped.item_id) {
+            warnings.push(format!(
+                "{owner} equips item {} more than once",
+                equipped.item_id
+            ));
+        }
+        if equipped.slot.trim().is_empty() {
+            warnings.push(format!("{owner} has equipment with an empty slot"));
+        } else if !equipped_slots.insert(equipped.slot.as_str()) {
+            warnings.push(format!(
+                "{owner} has more than one equipped item in slot {}",
+                equipped.slot
+            ));
+        }
+        if equipped.definition_id.trim().is_empty() || equipped.character_part_ids.is_empty() {
+            warnings.push(format!(
+                "{owner} equipment item {} has an incomplete definition",
+                equipped.item_id
+            ));
+        }
+    }
+}
+
 pub(crate) fn validate_loaded_state(state: &GameState) -> Vec<String> {
     let mut warnings = Vec::new();
+    validate_equipment_references(
+        "character",
+        &state.character.inventory,
+        &state.character.equipped_items,
+        &mut warnings,
+    );
+    for corpse in &state.corpses {
+        validate_equipment_references(
+            &format!("corpse {}", corpse.id),
+            &corpse.inventory,
+            &corpse.equipped_items,
+            &mut warnings,
+        );
+    }
     if !state.character.alive && state.character.hp > 0 {
         warnings.push("character is marked dead while still having HP".to_string());
     }

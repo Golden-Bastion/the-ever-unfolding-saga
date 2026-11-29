@@ -23,7 +23,8 @@ use crate::bevy_presentation::{
     self, BevyScreenRoot, GameplayInputQueue, NavigationState, ScreenId, UiButtonActivation,
 };
 use crate::character_appearance::{
-    actor_appearance_seed, generate_character_spatial_layers, resolve_character_spatial_layers,
+    actor_appearance_seed, character_spatial_part_ids, generate_character_spatial_layers,
+    resolve_character_spatial_layers, resolve_character_spatial_snapshot_layers,
     CharacterSpatialLayer,
 };
 use crate::geography::climate::{self, Biome};
@@ -1091,7 +1092,7 @@ fn sync_map_interactable_placements(map: &mut LocalMap, game: &GameState, locati
         .chain(
             game.corpses
                 .iter()
-                .filter(|corpse| corpse.location_id == location_id && !corpse.inventory.is_empty())
+                .filter(|corpse| corpse.location_id == location_id)
                 .map(|corpse| (corpse.id, SpatialEntityKind::Corpse)),
         )
         .collect::<Vec<_>>();
@@ -1363,29 +1364,51 @@ fn spawn_spatial_actor(
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
     let projected = map_to_world(grid_position, Some(map));
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
-        let animation = PlayerAnimation::new(assets.player_animation_config);
         let mut sprite = Sprite::from_atlas_image(
             image,
             TextureAtlas {
                 layout,
-                index: animation.frame_index(),
+                index: if visual_kind == SpatialActorVisualKind::Corpse {
+                    0
+                } else {
+                    PlayerAnimation::new(assets.player_animation_config).frame_index()
+                },
             },
         );
         sprite.custom_size = Some(Vec2::new(
             assets.player_animation_config.frame_width() as f32,
             assets.player_animation_config.frame_height() as f32,
         ));
-        commands.spawn((
-            SpatialWorldEntity,
-            SpatialActorEntity,
-            SpatialActorAnimation(animation),
-            sprite,
-            Transform::from_xyz(
-                projected.x,
-                projected.y + assets.player_animation_config.frame_height() as f32 * 0.5,
-                depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
-            ),
-        ));
+        if visual_kind == SpatialActorVisualKind::Corpse {
+            // Keep a corpse static and subdued. The first atlas frame supplies
+            // the former character's equipment silhouette; this is not a
+            // substitute for a future authored downed-pose animation.
+            sprite.color = Color::srgb(0.58, 0.55, 0.53);
+            commands.spawn((
+                SpatialWorldEntity,
+                SpatialActorEntity,
+                sprite,
+                Transform::from_xyz(
+                    projected.x,
+                    projected.y + assets.player_animation_config.frame_width() as f32 * 0.5,
+                    depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
+                )
+                .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+            ));
+        } else {
+            let animation = PlayerAnimation::new(assets.player_animation_config);
+            commands.spawn((
+                SpatialWorldEntity,
+                SpatialActorEntity,
+                SpatialActorAnimation(animation),
+                sprite,
+                Transform::from_xyz(
+                    projected.x,
+                    projected.y + assets.player_animation_config.frame_height() as f32 * 0.5,
+                    depth_for_position(grid_position) + PLAYER_DEPTH_OFFSET - 0.005,
+                ),
+            ));
+        }
         return;
     }
     let Some(image) = image else {
@@ -3300,7 +3323,6 @@ fn render_spatial_screen(
                 SpatialEntityKind::Corpse => game.corpses.iter().any(|corpse| {
                     corpse.id == placement.entity_id
                         && corpse.location_id == game.character.location_id
-                        && !corpse.inventory.is_empty()
                 }),
             })
         };
@@ -3311,8 +3333,9 @@ fn render_spatial_screen(
             SpatialEntityKind::Npc => SpatialActorVisualKind::Npc,
             SpatialEntityKind::Corpse => SpatialActorVisualKind::Corpse,
         };
-        let animated_image = if placement.kind == SpatialEntityKind::Npc {
-            game.and_then(|game| game.npcs.iter().find(|npc| npc.id == placement.entity_id))
+        let animated_image = match placement.kind {
+            SpatialEntityKind::Npc => game
+                .and_then(|game| game.npcs.iter().find(|npc| npc.id == placement.entity_id))
                 .and_then(|npc| {
                     let tags = content
                         .map(|content| content.appearance_tags_for(&npc.name))
@@ -3329,9 +3352,25 @@ fn render_spatial_screen(
                         &mut images,
                         &mut composition_cache,
                     )
+                }),
+            SpatialEntityKind::Corpse => game
+                .and_then(|game| {
+                    game.corpses
+                        .iter()
+                        .find(|corpse| corpse.id == placement.entity_id)
                 })
-        } else {
-            None
+                .and_then(|corpse| {
+                    let layers = resolve_character_spatial_snapshot_layers(
+                        character_parts,
+                        &corpse.appearance,
+                    );
+                    composed_spatial_character_image(
+                        &layers,
+                        assets.player_animation_config,
+                        &mut images,
+                        &mut composition_cache,
+                    )
+                }),
         };
         spawn_spatial_actor(
             &mut commands,
@@ -3384,11 +3423,12 @@ fn render_spatial_screen(
             .iter()
             .map(|condition| condition.name.clone())
             .collect::<Vec<_>>();
-        let layers = resolve_character_spatial_layers(
-            &content.character_parts,
+        let part_ids = character_spatial_part_ids(
             &game.character.appearance_parts,
-            &condition_names,
+            &game.character.equipped_items,
         );
+        let layers =
+            resolve_character_spatial_layers(&content.character_parts, &part_ids, &condition_names);
         composed_spatial_character_image(
             &layers,
             assets.player_animation_config,

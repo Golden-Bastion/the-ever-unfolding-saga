@@ -417,3 +417,104 @@ fn player_defaults_and_explicit_ids_include_spatial_only_anatomy() {
         .iter()
         .any(|layer| layer.id == "spatial.legs.base"));
 }
+
+#[test]
+fn equipped_spatial_only_layers_keep_stable_ids_and_placeholders_without_mod_assets() {
+    let mut weapon = part("equipment.layer.ashen_pick", "weapon", 1, 45, &[], &[]);
+    weapon.selection = crate::content::CharacterPartSelection::Explicit;
+    weapon.asset.clear();
+    weapon.spatial_placeholder_color = Some([147, 139, 119, 255]);
+    let mut mask = part(
+        "equipment.layer.stagebound_mask",
+        "headgear",
+        1,
+        50,
+        &[],
+        &[],
+    );
+    mask.selection = crate::content::CharacterPartSelection::Explicit;
+    mask.asset.clear();
+    mask.spatial_placeholder_color = Some([93, 101, 111, 255]);
+    let parts = vec![part("body.one", "body", 1, 10, &[], &[]), weapon, mask];
+    let equipped = vec![
+        crate::model::EquippedItem {
+            item_id: 42,
+            definition_id: "equipment.item.ashen_pick".into(),
+            slot: "weapon".into(),
+            character_part_ids: vec!["equipment.layer.ashen_pick".into()],
+        },
+        crate::model::EquippedItem {
+            item_id: 43,
+            definition_id: "equipment.item.stagebound_mask".into(),
+            slot: "headgear".into(),
+            character_part_ids: vec!["equipment.layer.stagebound_mask".into()],
+        },
+    ];
+    let part_ids = character_spatial_part_ids(&["body.one".into()], &equipped);
+    assert_eq!(
+        part_ids,
+        vec![
+            "body.one",
+            "equipment.layer.ashen_pick",
+            "equipment.layer.stagebound_mask"
+        ]
+    );
+    let snapshot =
+        snapshot_character_appearance(&parts, &["body.one".into()], &equipped, &["Wounded".into()]);
+    assert_eq!(snapshot.part_ids, part_ids);
+    assert_eq!(snapshot.condition_names, vec!["Wounded"]);
+    assert_eq!(
+        snapshot
+            .layers
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "body.one",
+            "equipment.layer.ashen_pick",
+            "equipment.layer.stagebound_mask"
+        ]
+    );
+    let restored_without_mod_content = resolve_character_spatial_snapshot_layers(&[], &snapshot);
+    assert_eq!(
+        restored_without_mod_content
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "body.one",
+            "equipment.layer.ashen_pick",
+            "equipment.layer.stagebound_mask"
+        ]
+    );
+
+    let replacement_body = part("body.new_catalogue_default", "body", 1, 10, &[], &[]);
+    let updated_catalogue = vec![replacement_body, parts[1].clone(), parts[2].clone()];
+    let restored_with_changed_catalogue =
+        resolve_character_spatial_snapshot_layers(&updated_catalogue, &snapshot);
+    assert_eq!(
+        restored_with_changed_catalogue
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "body.one",
+            "equipment.layer.ashen_pick",
+            "equipment.layer.stagebound_mask"
+        ],
+        "a corpse must keep the exact layers recorded at death rather than adopting new defaults"
+    );
+    let missing_body = restored_with_changed_catalogue
+        .iter()
+        .find(|layer| layer.id == "body.one")
+        .expect("the former body layer should remain represented");
+    assert!(missing_body.asset.is_none());
+    assert_eq!(
+        restored_without_mod_content
+            .iter()
+            .find(|layer| layer.id == "equipment.layer.ashen_pick")
+            .unwrap()
+            .placeholder_color,
+        [147, 139, 119, 255]
+    );
+}
