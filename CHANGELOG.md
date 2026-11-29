@@ -11,6 +11,7 @@ This file records completed work in the current unreleased development line. Old
 - Added deterministic bounded local roaming, line-of-sight detection, pursuit and searching, with one-step BFS navigation that respects terrain, props, occupied cells, exits, and door state.
 - Integrated encounter decisions with active local exploration time only, with no catch-up bursts or off-screen simulation; map updates are copied to authoritative world persistence immediately.
 - Added return-home pathfinding after pursuit/search so actors that leave their roaming leash recover before wandering resumes.
+- Defined terminal-by-default lifecycle: defeated records retain their spawn-group reservation, while later threats require separate authored encounter groups/events. Inactive maps defer roaming; reactivation applies at most one due decision per actor and reschedules from current world time without catch-up replay.
 - Added a roaming Rootbound Stalker profile and regression coverage for save compatibility, pathfinding, deterministic roaming, perception, pursuit/search, mod override precedence, and content validation.
 - Kept respawning, cross-location roaming, general NPC decision-making, and real-time spatial combat outside this increment.
 - Bumped Rust and Android metadata to 0.53.43.
