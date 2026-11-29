@@ -231,10 +231,7 @@ fn legacy_character_parts_default_to_appearance_selection() {
         .find(|part| part.selection != crate::content::CharacterPartSelection::SpatialAppearance)
         .expect("base campaign should include a portrait part");
     let mut legacy = serde_json::to_value(portrait_part).unwrap();
-    legacy
-        .as_object_mut()
-        .unwrap()
-        .remove("selection");
+    legacy.as_object_mut().unwrap().remove("selection");
 
     let decoded: crate::content::CharacterPartContent =
         serde_json::from_value(legacy).expect("legacy character parts should deserialize");
