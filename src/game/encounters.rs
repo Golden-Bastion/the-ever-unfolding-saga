@@ -205,7 +205,18 @@ pub(crate) fn advance_local_encounters(
         } else if snapshot.behaviour.movement == EncounterMovement::Roaming
             && awareness == EncounterAwareness::Unaware
         {
-            if let Some(next) = next_roaming_step(map, &snapshot, player_position, now) {
+            let home = snapshot.home_position.unwrap_or(snapshot.position);
+            let outside_home_leash = snapshot.position.manhattan_distance(home)
+                > u32::from(snapshot.behaviour.roaming_radius);
+            let next = if outside_home_leash {
+                // Pursuit and searching may carry an actor beyond its roaming
+                // leash. Return it to a reachable tile inside that leash before
+                // allowing ordinary wandering to resume.
+                map.next_spatial_encounter_step_toward(&encounter_id, home)
+            } else {
+                next_roaming_step(map, &snapshot, player_position, now)
+            };
+            if let Some(next) = next {
                 map.move_spatial_encounter(&encounter_id, next);
             }
         }

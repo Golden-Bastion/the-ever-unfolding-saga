@@ -648,6 +648,82 @@ fn encounters_detect_pursue_search_and_forget_after_reaching_last_known_position
 }
 
 #[test]
+fn roaming_encounters_return_inside_the_home_leash_after_searching() {
+    let (mut state, _, _, _) = fixture();
+    let mut map = open_floor_map();
+    add_test_encounter(&mut map);
+    let home = map.encounters[0].position;
+    let player_position = GridPosition { x: 22, y: 10 };
+    map.encounters[0].behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 32,
+        roaming_radius: 2,
+        action_interval_minutes: 1,
+    };
+    map.encounters[0].next_action_at_minute = world_minute(&state.world);
+
+    // Sustained visibility draws the actor well beyond its small home leash.
+    for minute in 0..10 {
+        state.world.minutes_into_time_point = minute;
+        map.encounters[0].next_action_at_minute = world_minute(&state.world);
+        assert!(advance_local_encounters(&state, &mut map, player_position));
+    }
+    assert_eq!(map.encounters[0].awareness, EncounterAwareness::Pursuing);
+    assert!(
+        map.encounters[0].position.manhattan_distance(home) > 2,
+        "pursuit should be allowed to carry the encounter beyond its roaming leash"
+    );
+
+    // A closed tile blocks sight and forces the actor to search the last-known
+    // position rather than immediately seeing the player again.
+    assert!(map.set_terrain(GridPosition { x: 21, y: 10 }, Terrain::Wall));
+    state.world.minutes_into_time_point = 10;
+    map.encounters[0].next_action_at_minute = world_minute(&state.world);
+    assert!(advance_local_encounters(&state, &mut map, player_position));
+    assert_eq!(map.encounters[0].awareness, EncounterAwareness::Searching);
+
+    let distant_player = GridPosition { x: 50, y: 40 };
+    let mut minute = 11;
+    while map.encounters[0].awareness != EncounterAwareness::Unaware && minute < 30 {
+        state.world.minutes_into_time_point = minute;
+        map.encounters[0].next_action_at_minute = world_minute(&state.world);
+        assert!(advance_local_encounters(&state, &mut map, distant_player));
+        minute += 1;
+    }
+    assert_eq!(
+        map.encounters[0].awareness,
+        EncounterAwareness::Unaware,
+        "the actor should finish searching its last-known position"
+    );
+    assert!(
+        map.encounters[0].position.manhattan_distance(home) > 2,
+        "the test must exercise return-home recovery after search"
+    );
+
+    // Once unaware, the actor must path back into its home leash rather than
+    // remaining stranded outside it because all adjacent roaming steps are
+    // rejected by the leash constraint.
+    let mut returned_home = false;
+    while minute < 60 && !returned_home {
+        state.world.minutes_into_time_point = minute;
+        map.encounters[0].next_action_at_minute = world_minute(&state.world);
+        assert!(advance_local_encounters(&state, &mut map, distant_player));
+        returned_home = map.encounters[0].position.manhattan_distance(home) <= 2;
+        minute += 1;
+    }
+    assert!(
+        returned_home,
+        "the encounter should return to a valid tile inside its original home leash"
+    );
+
+    // Ordinary wandering resumes only after the actor has re-entered the leash.
+    state.world.minutes_into_time_point = minute;
+    map.encounters[0].next_action_at_minute = world_minute(&state.world);
+    assert!(advance_local_encounters(&state, &mut map, distant_player));
+    assert!(map.encounters[0].position.manhattan_distance(home) <= 2);
+}
+
+#[test]
 fn stationary_encounters_do_not_receive_autonomous_movement() {
     let (state, _, mut map, _) = fixture();
     let encounter_id = add_test_encounter(&mut map);

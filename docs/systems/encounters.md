@@ -33,7 +33,7 @@ When unaware, an actor deterministically chooses a valid adjacent tile inside it
 
 An actor within its configured detection range can see the player through the shared door-aware local line-of-sight rules. Detection records the player's current tile and changes awareness to `pursuing`. The actor uses breadth-first local pathfinding to take one step toward that last-known tile per decision. It stops adjacent to the player and never occupies the player's tile.
 
-When line of sight is lost, awareness changes to `searching`. The actor continues toward its last-known position, then returns to `unaware` after reaching an adjacent tile or finding no valid path. If the player is seen again, the actor resumes pursuit and refreshes the remembered position.
+When line of sight is lost, awareness changes to `searching`. The actor continues toward its last-known position, then returns to `unaware` after reaching an adjacent tile or finding no valid path. If the player is seen again, the actor resumes pursuit and refreshes the remembered position. Pursuit and searching may carry an actor beyond its original home leash; after forgetting the player, it uses local pathfinding to return to a valid tile inside that leash before ordinary roaming resumes. A temporarily blocked return path is retried on later decision intervals.
 
 ## Persistence and compatibility
 
