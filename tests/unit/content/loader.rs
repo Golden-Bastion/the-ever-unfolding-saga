@@ -993,7 +993,7 @@ fn spatial_evidence_requirements_must_exist_and_form_an_acyclic_graph() {
     let issues = content.validate();
     assert!(issues
         .iter()
-        .any(|issue| issue.contains("unknown evidence")));
+        .any(|issue| issue.contains("requires unknown spatial evidence missing.evidence")));
     assert!(issues.iter().any(|issue| issue.contains("contain a cycle")));
 }
 

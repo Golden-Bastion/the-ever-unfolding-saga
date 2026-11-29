@@ -498,9 +498,11 @@ impl CampaignContent {
                 validate_investigation_prerequisites(
                     "spatial discovery",
                     &discovery.id,
-                    &discovery.requires_evidence,
-                    &discovery.requires_any_evidence,
-                    &discovery.requires_conclusions,
+                    InvestigationPrerequisites {
+                        required_evidence: &discovery.requires_evidence,
+                        any_evidence: &discovery.requires_any_evidence,
+                        required_conclusions: &discovery.requires_conclusions,
+                    },
                     &evidence_ids,
                     &deduction_ids,
                     &mut issues,
@@ -530,9 +532,11 @@ impl CampaignContent {
             validate_investigation_prerequisites(
                 "deduction",
                 &deduction.id,
-                &deduction.requires_evidence,
-                &deduction.requires_any_evidence,
-                &deduction.requires_conclusions,
+                InvestigationPrerequisites {
+                    required_evidence: &deduction.requires_evidence,
+                    any_evidence: &deduction.requires_any_evidence,
+                    required_conclusions: &deduction.requires_conclusions,
+                },
                 &evidence_ids,
                 &deduction_ids,
                 &mut issues,
@@ -1083,18 +1087,27 @@ impl CampaignContent {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct InvestigationPrerequisites<'a> {
+    required_evidence: &'a [String],
+    any_evidence: &'a [String],
+    required_conclusions: &'a [String],
+}
+
 fn validate_investigation_prerequisites(
     kind: &str,
     id: &str,
-    required_evidence: &[String],
-    any_evidence: &[String],
-    required_conclusions: &[String],
+    prerequisites: InvestigationPrerequisites<'_>,
     evidence_ids: &HashSet<String>,
     deduction_ids: &HashSet<String>,
     issues: &mut Vec<String>,
 ) {
     let mut seen_evidence = HashSet::new();
-    for prerequisite in required_evidence.iter().chain(any_evidence.iter()) {
+    for prerequisite in prerequisites
+        .required_evidence
+        .iter()
+        .chain(prerequisites.any_evidence.iter())
+    {
         if prerequisite.trim().is_empty() {
             issues.push(format!("{kind} {id} has an empty evidence prerequisite"));
             continue;
@@ -1111,7 +1124,7 @@ fn validate_investigation_prerequisites(
         }
     }
     let mut seen_conclusions = HashSet::new();
-    for prerequisite in required_conclusions {
+    for prerequisite in prerequisites.required_conclusions {
         if prerequisite.trim().is_empty() {
             issues.push(format!("{kind} {id} has an empty conclusion prerequisite"));
             continue;
