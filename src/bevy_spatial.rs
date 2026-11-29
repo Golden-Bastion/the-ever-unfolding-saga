@@ -290,6 +290,9 @@ struct CachedSpatialCharacterAtlas {
 
 #[derive(Default)]
 struct SpatialCharacterCompositionProfile {
+    composition_requests: u64,
+    requested_layers_total: u64,
+    requested_layers_max: u64,
     cache_hits: u64,
     cache_misses: u64,
     compositions: u64,
@@ -1510,6 +1513,13 @@ fn composed_spatial_character_image(
     if layers.is_empty() {
         return None;
     }
+    let requested_layers = layers.len() as u64;
+    cache.profile.composition_requests = cache.profile.composition_requests.saturating_add(1);
+    cache.profile.requested_layers_total = cache
+        .profile
+        .requested_layers_total
+        .saturating_add(requested_layers);
+    cache.profile.requested_layers_max = cache.profile.requested_layers_max.max(requested_layers);
     let key = spatial_character_cache_key(layers, config);
     let cached_image = cache.composed.get(&key).map(|cached| cached.image.clone());
     if let Some(image) = cached_image {
@@ -3511,11 +3521,14 @@ fn render_spatial_screen(
     });
     let profile = std::mem::take(&mut composition_cache.profile);
     info!(
-        "Spatial character composition profile: cache_entries={}/{} cached_rgba_bytes={} (~{:.2} MiB CPU), hits={} misses={} compositions={} evictions={} failures={} compose_total_us={} compose_max_us={}",
+        "Spatial character composition profile: cache_entries={}/{} cached_rgba_bytes={} (~{:.2} MiB CPU), requests={} requested_layers_total={} requested_layers_max={} hits={} misses={} compositions={} evictions={} failures={} compose_total_us={} compose_max_us={}",
         composition_cache.composed.len(),
         composition_cache.composed.capacity(),
         composition_cache.cached_rgba_bytes,
         composition_cache.cached_rgba_bytes as f64 / 1_048_576.0,
+        profile.composition_requests,
+        profile.requested_layers_total,
+        profile.requested_layers_max,
         profile.cache_hits,
         profile.cache_misses,
         profile.compositions,

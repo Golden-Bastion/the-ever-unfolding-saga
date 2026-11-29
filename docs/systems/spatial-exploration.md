@@ -120,7 +120,7 @@ Spatial character compositions are keyed by animation dimensions and the ordered
 
 The standard 192×384 RGBA8 atlas contains 294,912 bytes of pixel data. At the 128-entry limit, that is 36 MiB of cached RGBA data before source images, GPU copies, allocator overhead, or other Bevy resources. The diagnostic reports the actual sum of cached RGBA bytes, not a measurement of total process or GPU memory.
 
-Each complete spatial-scene rebuild emits one `Spatial character composition profile` log line. Its hit/miss/composition/eviction/failure counters and composition timings cover that rebuild. The CPU timer includes synchronous source-asset resolution where needed, placeholder generation, alpha composition, and Bevy image creation. The report also shows cache occupancy and estimated cached RGBA bytes. It does not measure GPU upload, rendering frame time, total texture memory, or whole-process memory; use platform profiling tools for those measurements.
+Each complete spatial-scene rebuild emits one `Spatial character composition profile` log line. Its request count, total and maximum requested layers, hit/miss/composition/eviction/failure counters, and composition timings cover that rebuild. The CPU timer includes synchronous source-asset resolution where needed, placeholder generation, alpha composition, and Bevy image creation. The report also shows cache occupancy and estimated cached RGBA bytes. It does not measure GPU upload, rendering frame time, total texture memory, or whole-process memory; use platform profiling tools for those measurements.
 
 For a comparable desktop/Android pass:
 
