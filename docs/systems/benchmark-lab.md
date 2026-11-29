@@ -24,7 +24,7 @@ Seeds advance deterministically within a run. Profile dimensions and sample coun
 
 For each workload stage, the tool reports minimum, average, median, nearest-rank p95, and maximum CPU time per operation. It also samples Bevy's application frame delta while the benchmark is active and reports average frame time/FPS, p95 frame time, and the FPS equivalent of the slowest sampled frame. With only 12 or 24 measured frames, this is a rough low-FPS indicator, not a statistically meaningful 1% low percentile.
 
-CPU operation timing is the primary workload result. Frame pacing includes the benchmark screen, its progress updates, and other application systems running at the same time; it is not an isolated renderer measurement. The small fixed sample count makes the 1% low an estimate, not a statistically robust percentile.
+CPU operation timing is the primary workload result. Frame pacing includes the benchmark screen, its progress updates, and other application systems running at the same time; it is not an isolated renderer measurement. The slowest sampled frame is reported as a low-FPS indicator only; it is not a 1% low percentile.
 
 The tool does **not** measure GPU execution time, GPU memory, total process memory, allocator traffic, asset loading, or full spatial-scene rendering. Those require dedicated platform instrumentation. Cached character-atlas RGBA byte counts from the spatial renderer remain a separate cache metric and must not be presented as total memory usage.
 

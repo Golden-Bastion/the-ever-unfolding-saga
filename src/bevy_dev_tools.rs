@@ -33,9 +33,9 @@ use crate::spatial::{
     MapExit, MapRouteDestination, PointOfInterest, SpatialDiscoveryDefinition, SpatialDoor,
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
-use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
+use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
 
 const CHARACTER_LAB_ACTIONS: &[(&str, &str)] = &[
@@ -2230,17 +2230,15 @@ fn developer_tools_input(
                                     .is_some_and(|run| !run.complete)
                                 {
                                     state.benchmark_lab.run = None;
-                                    state.benchmark_lab.message = Some(
-                                        "Benchmark stopped. Partial measurements discarded.".into(),
-                                    );
+                                    state.benchmark_lab.message =
+                                        Some("Benchmark stopped. Partial measurements discarded.".into());
                                 } else {
                                     start_benchmark(&mut state.benchmark_lab);
                                 }
                             }
                             3 => {
                                 state.benchmark_lab.run = None;
-                                state.benchmark_lab.message =
-                                    Some("Benchmark results cleared.".into());
+                                state.benchmark_lab.message = Some("Benchmark results cleared.".into());
                             }
                             4 => {
                                 if state
@@ -2250,9 +2248,8 @@ fn developer_tools_input(
                                     .is_some_and(|run| !run.complete)
                                 {
                                     state.benchmark_lab.run = None;
-                                    state.benchmark_lab.message = Some(
-                                        "Benchmark stopped. Partial measurements discarded.".into(),
-                                    );
+                                    state.benchmark_lab.message =
+                                        Some("Benchmark stopped. Partial measurements discarded.".into());
                                 }
                                 navigation.current_screen = Some(ScreenId::DeveloperTools);
                                 navigation.selected = 2;
@@ -2398,8 +2395,13 @@ fn render_hub(commands: &mut Commands, navigation: &NavigationState) {
         "Generate deterministic spaces and play-test them in the spatial renderer.",
     );
 
-    let benchmark_lab =
-        bevy_presentation::spawn_action_button(commands, panel, 2, "activity", "Benchmark Lab");
+    let benchmark_lab = bevy_presentation::spawn_action_button(
+        commands,
+        panel,
+        2,
+        "activity",
+        "Benchmark Lab",
+    );
     if navigation.selected == 2 {
         commands
             .entity(benchmark_lab)
@@ -2951,12 +2953,8 @@ fn render_benchmark_lab(
         panel,
         match state.benchmark_lab.profile {
             BenchmarkProfile::Standard => "3 warm-up samples, then 24 measured samples.",
-            BenchmarkProfile::Stress => {
-                "2 warm-up samples, then 12 measured samples at the largest workload."
-            }
-            BenchmarkProfile::Scaling => {
-                "Three workload sizes; each gets 2 warm-up and 12 measured samples."
-            }
+            BenchmarkProfile::Stress => "2 warm-up samples, then 12 measured samples at the largest workload.",
+            BenchmarkProfile::Scaling => "Three workload sizes; each gets 2 warm-up and 12 measured samples.",
         },
     );
 
@@ -3013,11 +3011,7 @@ fn render_benchmark_lab(
                     "Target: {} / {} / {}.",
                     std::env::consts::OS,
                     std::env::consts::ARCH,
-                    if cfg!(debug_assertions) {
-                        "debug build"
-                    } else {
-                        "release build"
-                    }
+                    if cfg!(debug_assertions) { "debug build" } else { "release build" }
                 ),
             );
             bevy_presentation::spawn_muted_label(
@@ -3045,7 +3039,8 @@ fn render_benchmark_lab(
                 } else {
                     format!(
                         "Measured samples: {} / {}",
-                        run.completed_samples, plan.measured_samples
+                        run.completed_samples,
+                        plan.measured_samples
                     )
                 },
             );
