@@ -5146,7 +5146,10 @@ fn advance_spatial_clock(
     spatial.clock_elapsed_seconds -= f64::from(elapsed_minutes) * REAL_SECONDS_PER_WORLD_MINUTE;
     crate::game::state_effects::advance_world_minutes(game, elapsed_minutes);
 
-    let location_id = spatial.session.as_ref().map(|session| session.location_id.clone());
+    let location_id = spatial
+        .session
+        .as_ref()
+        .map(|session| session.location_id.clone());
     if let Some(location_id) = location_id {
         let player_position = GridPosition {
             x: spatial.position.x.floor().max(0.0) as u16,

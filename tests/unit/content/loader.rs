@@ -840,8 +840,13 @@ fn encounter_behaviour_defaults_for_legacy_content_and_validates_roaming_limits(
         .iter()
         .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
         .expect("base campaign should include the Rootbound Stalker");
-    let authored_behaviour = rootbound.behaviour.expect("base Stalker should author roaming");
-    assert_eq!(authored_behaviour.movement, crate::spatial::EncounterMovement::Roaming);
+    let authored_behaviour = rootbound
+        .behaviour
+        .expect("base Stalker should author roaming");
+    assert_eq!(
+        authored_behaviour.movement,
+        crate::spatial::EncounterMovement::Roaming
+    );
 
     let mut legacy_value = serde_json::to_value(&base).expect("campaign should serialize");
     let encounters = legacy_value
@@ -864,7 +869,10 @@ fn encounter_behaviour_defaults_for_legacy_content_and_validates_roaming_limits(
         .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
         .unwrap();
     assert_eq!(restored.behaviour, None);
-    assert_eq!(restored.behaviour.unwrap_or_default(), crate::spatial::EncounterBehaviour::default());
+    assert_eq!(
+        restored.behaviour.unwrap_or_default(),
+        crate::spatial::EncounterBehaviour::default()
+    );
 
     let mut invalid = base;
     invalid
@@ -876,10 +884,13 @@ fn encounter_behaviour_defaults_for_legacy_content_and_validates_roaming_limits(
         .as_mut()
         .unwrap()
         .roaming_radius = 0;
-    assert!(invalid
-        .validate()
-        .iter()
-        .any(|issue| issue.contains("invalid detection range, roaming radius, or action interval")));
+    assert!(
+        invalid
+            .validate()
+            .iter()
+            .any(|issue| issue
+                .contains("invalid detection range, roaming radius, or action interval"))
+    );
 }
 
 #[test]

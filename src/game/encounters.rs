@@ -195,8 +195,7 @@ pub(crate) fn advance_local_encounters(
                     awareness = EncounterAwareness::Unaware;
                     last_known = None;
                 }
-            } else if let Some(next) =
-                map.next_spatial_encounter_step_toward(&encounter_id, target)
+            } else if let Some(next) = map.next_spatial_encounter_step_toward(&encounter_id, target)
             {
                 map.move_spatial_encounter(&encounter_id, next);
             } else if awareness == EncounterAwareness::Searching {
@@ -442,9 +441,8 @@ fn materialize_profile(
             let behaviour = profile.behaviour.unwrap_or_default();
             encounter.behaviour = behaviour;
             encounter.home_position = Some(encounter.position);
-            encounter.next_action_at_minute = now.saturating_add(u64::from(
-                behaviour.action_interval_minutes.max(1),
-            ));
+            encounter.next_action_at_minute =
+                now.saturating_add(u64::from(behaviour.action_interval_minutes.max(1)));
         }
     }
     created

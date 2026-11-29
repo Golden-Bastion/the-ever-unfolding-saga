@@ -384,11 +384,7 @@ pub(crate) fn has_clear_line_of_sight(
     true
 }
 
-fn line_of_sight_can_cross_tiles(
-    map: &LocalMap,
-    from: GridPosition,
-    to: GridPosition,
-) -> bool {
+fn line_of_sight_can_cross_tiles(map: &LocalMap, from: GridPosition, to: GridPosition) -> bool {
     let dx = from.x.abs_diff(to.x);
     let dy = from.y.abs_diff(to.y);
     match (dx, dy) {

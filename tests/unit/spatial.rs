@@ -674,7 +674,11 @@ fn spatial_encounter_movement_uses_adjacent_valid_cells_and_respects_blocked_ter
 
 #[test]
 fn encounter_pathfinding_avoids_walls_and_never_enters_the_target_tile() {
-    let mut map = generate_local_map(86, "location.encounter_pathfinding", LocalMapConfig::default());
+    let mut map = generate_local_map(
+        86,
+        "location.encounter_pathfinding",
+        LocalMapConfig::default(),
+    );
     map.terrain = vec![Terrain::Floor; usize::from(map.width) * usize::from(map.height)];
     map.terrain_changes.clear();
     map.props.clear();

@@ -1383,10 +1383,22 @@ impl LocalMap {
         let mut visited = HashSet::from([start]);
         while let Some((position, first_step)) = pending.pop_front() {
             let neighbours = [
-                position.y.checked_sub(1).map(|y| GridPosition { x: position.x, y }),
-                position.x.checked_add(1).map(|x| GridPosition { x, y: position.y }),
-                position.y.checked_add(1).map(|y| GridPosition { x: position.x, y }),
-                position.x.checked_sub(1).map(|x| GridPosition { x, y: position.y }),
+                position
+                    .y
+                    .checked_sub(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_add(1)
+                    .map(|x| GridPosition { x, y: position.y }),
+                position
+                    .y
+                    .checked_add(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_sub(1)
+                    .map(|x| GridPosition { x, y: position.y }),
             ];
             for next in neighbours.into_iter().flatten() {
                 if next == target

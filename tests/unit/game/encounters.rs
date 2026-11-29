@@ -562,7 +562,9 @@ fn roaming_profiles_snapshot_their_behaviour_and_home_position() {
     let location = state.world.location_by_id(location.id).unwrap().clone();
     let now = world_minute(&state.world);
 
-    assert!(ensure_spatial_encounter_on_entry(&state, &location, &mut map, None));
+    assert!(ensure_spatial_encounter_on_entry(
+        &state, &location, &mut map, None
+    ));
     let encounter = &map.encounters[0];
     assert_eq!(encounter.behaviour.movement, EncounterMovement::Roaming);
     assert_eq!(encounter.behaviour.detection_range, 7);
@@ -599,7 +601,8 @@ fn roaming_encounters_take_deterministic_steps_and_respect_the_home_leash() {
     assert!(
         first.encounters[0]
             .position
-            .manhattan_distance(GridPosition { x: 10, y: 10 }) <= 2
+            .manhattan_distance(GridPosition { x: 10, y: 10 })
+            <= 2
     );
     assert_eq!(first.encounters[0].next_action_at_minute, now + 1);
 }
@@ -630,7 +633,10 @@ fn encounters_detect_pursue_search_and_forget_after_reaching_last_known_position
     assert!(map.set_terrain(GridPosition { x: 12, y: 10 }, Terrain::Wall));
     assert!(advance_local_encounters(&state, &mut map, player_position));
     assert_eq!(map.encounters[0].awareness, EncounterAwareness::Searching);
-    assert_eq!(map.encounters[0].last_known_player_position, Some(player_position));
+    assert_eq!(
+        map.encounters[0].last_known_player_position,
+        Some(player_position)
+    );
 
     state.world.minutes_into_time_point = 2;
     map.encounters[0].position = GridPosition { x: 13, y: 10 };
@@ -651,7 +657,12 @@ fn stationary_encounters_do_not_receive_autonomous_movement() {
     assert_eq!(map.encounters[0].position, original);
     assert_eq!(map.encounters[0].awareness, EncounterAwareness::Unaware);
     assert_eq!(
-        map.encounters.iter().find(|e| e.id == encounter_id).unwrap().behaviour.movement,
+        map.encounters
+            .iter()
+            .find(|e| e.id == encounter_id)
+            .unwrap()
+            .behaviour
+            .movement,
         EncounterMovement::Stationary
     );
 }
