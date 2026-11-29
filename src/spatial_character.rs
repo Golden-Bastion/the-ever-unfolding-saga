@@ -69,9 +69,7 @@ where
                 }
             }
             oldest.and_then(|(oldest_key, _)| {
-                self.entries
-                    .remove(&oldest_key)
-                    .map(|(removed, _)| removed)
+                self.entries.remove(&oldest_key).map(|(removed, _)| removed)
             })
         } else {
             None
