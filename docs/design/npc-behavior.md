@@ -131,6 +131,12 @@ Fidelity changes must preserve stable identity, goals, commitments, relationship
 
 These boundaries are responsibilities, not a mandate to create separate Rust crates or introduce premature abstractions.
 
+### Current local encounter implementation
+
+The first autonomous behaviour slice applies only to campaign-authored persistent spatial encounters. A profile may specify stationary or roaming movement, a bounded detection radius, a local roaming leash, and an in-game action interval. The selected profile is snapshotted onto the persistent encounter record. Roaming actors make deterministic, one-step decisions during active local exploration, use door-aware local line of sight to detect the player, and pursue/search toward a persisted last-known position through the authoritative local-map path rules.
+
+This implementation is intentionally not the generic NPC system described by this document. It does not yet model personality, competence, social motivations, group orders, reports, reactions by unrelated NPCs, cross-location movement, respawning, or off-screen fidelity tiers. Do not extend the encounter-specific state into a competing general-purpose AI architecture. Future NPC work should reuse the authoritative time, knowledge, navigation, identity, and persistence boundaries described above.
+
 ## 10. Validation requirements
 
 Tests and reproducible scenarios should cover:

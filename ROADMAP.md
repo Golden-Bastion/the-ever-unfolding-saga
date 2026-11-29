@@ -14,7 +14,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.42.**
+**Repository version at this roadmap revision: 0.53.43.**
 
 **Goal:** extend the local spatial prototype into a persistent world whose connected locations and regions have coherent, deterministic foundations.
 
@@ -27,6 +27,8 @@ Authored visual asset production is deliberately separate from functional develo
 **Added in this iteration:** the canonical world clock now advances continuously during active local exploration at one in-game minute per three real-world seconds, including while the player stands still. It pauses with menus, overlays, combat, route transit, and outside the local map. The minute remainder is saved, action and route costs remain additive, and the sky readout/celestial position reflect minute-level progression. Route travel duration continues to derive from the persisted route plan instead of applying a fixed cost to every hop: the estimate separates normalized polyline distance from planner elevation/ridge cost, samples up to 16 route environments for biome difficulty, and adds explicit delays for mountain passes, fords, and ferries. Physical passage travel and known-route fast travel use the same estimate, and the World Map displays estimated journey duration.
 
 **Added in this iteration:** local surface samples now carry elevation, mountain-ridge strength, moisture, and shoreline adjacency into presentation. Continuous fields are bilinearly interpolated across the bounded macro sample grid, while biome, water, mountain-barrier, river-width, and directional shoreline classifications remain nearest-sample data. The spatial renderer uses these fields for smoother relief shading, gradual shallow-water/coastal-land treatment, sparse deterministic vegetation, and rocky ridge details. Surface details are non-colliding, capped per map, and never persisted; no save schema, geography ruleset, or local-map generator version changed.
+
+**Delivered in v0.53.43:** extended persistent spatial encounters with optional, snapshotted stationary/roaming behaviour. The first roaming profile wanders deterministically within a home leash, detects the player through local line of sight, pursues the last known position through wall/prop/door-aware local pathfinding, and searches before forgetting. If pursuit/search carries it beyond the leash, it returns home before wandering resumes. Decisions run only during active local exploration, one bounded step per interval, and actor movement/awareness/scheduling are persisted immediately. Legacy content and saves remain stationary by default; respawn, cross-location movement, and off-screen simulation remain deferred. Implemented in the persistent roaming encounter increment.
 
 **Delivered in v0.53.42:** expanded the shared character catalogue with independent spatial-only arms and legs layers, keeping the existing body slot as the torso. Spatial-only anatomy has its own weighted deterministic NPC selector and explicit player selections, remains excluded from dialogue portraits, and uses the same directional atlas, baseline, and placeholder fallback contract. Implemented in [PR #564](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/564); authored anatomy artwork remains in #561.
 

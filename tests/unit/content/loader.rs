@@ -328,6 +328,7 @@ fn encounter_profiles_merge_by_stable_id_and_legacy_mods_preserve_spawn_metadata
         location_id: None,
         quest_id: None,
         spawn_group: None,
+        behaviour: None,
         location_name: original.location_name.clone(),
         enemy_name: "Modded Wretch".into(),
         enemy_hp: 14,
@@ -364,6 +365,7 @@ fn encounter_profiles_merge_by_stable_id_and_legacy_mods_preserve_spawn_metadata
         location_id: original.location_id.clone(),
         quest_id: original.quest_id.clone(),
         spawn_group: Some("night_watch".into()),
+        behaviour: None,
         location_name: original.location_name.clone(),
         enemy_name: "Shrine Echo".into(),
         enemy_hp: 9,
@@ -828,6 +830,115 @@ fn spatial_evidence_requirements_must_exist_and_form_an_acyclic_graph() {
         .iter()
         .any(|issue| issue.contains("unknown evidence")));
     assert!(issues.iter().any(|issue| issue.contains("contain a cycle")));
+}
+
+#[test]
+fn encounter_behaviour_defaults_for_legacy_content_and_validates_roaming_limits() {
+    let base = default_campaign_content();
+    let rootbound = base
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .expect("base campaign should include the Rootbound Stalker");
+    let authored_behaviour = rootbound
+        .behaviour
+        .expect("base Stalker should author roaming");
+    assert_eq!(
+        authored_behaviour.movement,
+        crate::spatial::EncounterMovement::Roaming
+    );
+
+    let mut legacy_value = serde_json::to_value(&base).expect("campaign should serialize");
+    let encounters = legacy_value
+        .get_mut("encounters")
+        .and_then(serde_json::Value::as_array_mut)
+        .expect("campaign should contain encounter profiles");
+    let legacy_profile = encounters
+        .iter_mut()
+        .find(|profile| {
+            profile.get("id").and_then(serde_json::Value::as_str)
+                == Some("encounter.rootbound_stalker")
+        })
+        .expect("Rootbound Stalker profile should exist");
+    legacy_profile.as_object_mut().unwrap().remove("behaviour");
+    let legacy: CampaignContent =
+        serde_json::from_value(legacy_value).expect("older content should omit behaviour");
+    let restored = legacy
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .unwrap();
+    assert_eq!(restored.behaviour, None);
+    assert_eq!(
+        restored.behaviour.unwrap_or_default(),
+        crate::spatial::EncounterBehaviour::default()
+    );
+
+    let mut invalid = base;
+    invalid
+        .encounters
+        .iter_mut()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .unwrap()
+        .behaviour
+        .as_mut()
+        .unwrap()
+        .roaming_radius = 0;
+    assert!(
+        invalid
+            .validate()
+            .iter()
+            .any(|issue| issue
+                .contains("invalid detection range, roaming radius, or action interval"))
+    );
+}
+
+#[test]
+fn legacy_encounter_mod_overrides_preserve_an_authored_base_behaviour() {
+    let mut base = default_campaign_content();
+    let original = base
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .unwrap()
+        .clone();
+    let mut legacy_mod = empty_mod_content();
+    legacy_mod.encounters.push(EncounterContent {
+        id: None,
+        location_id: None,
+        quest_id: None,
+        spawn_group: None,
+        behaviour: None,
+        location_name: original.location_name.clone(),
+        enemy_name: "Modded Stalker".into(),
+        enemy_hp: original.enemy_hp,
+        enemy_power: original.enemy_power,
+        trophy_item_name: original.trophy_item_name.clone(),
+        description: "A modded description.".into(),
+        weight: 1,
+        chance_percent: None,
+        conditions: None,
+    });
+    merge_campaign_content(&mut base, legacy_mod);
+    let merged = base
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .unwrap();
+    assert_eq!(merged.behaviour, original.behaviour);
+
+    let mut id_mod = empty_mod_content();
+    let mut id_override = original.clone();
+    id_override.behaviour = None;
+    id_override.enemy_name = "ID-overridden Stalker".into();
+    id_mod.encounters.push(id_override);
+    merge_campaign_content(&mut base, id_mod);
+    let id_merged = base
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id.as_deref() == Some("encounter.rootbound_stalker"))
+        .unwrap();
+    assert_eq!(id_merged.behaviour, original.behaviour);
 }
 
 #[test]

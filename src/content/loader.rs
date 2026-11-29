@@ -146,6 +146,9 @@ fn merge_encounters(base: &mut Vec<EncounterContent>, incoming: Vec<EncounterCon
                 .iter_mut()
                 .find(|candidate| candidate.id.as_deref() == Some(id))
             {
+                if entry.behaviour.is_none() {
+                    entry.behaviour = existing.behaviour;
+                }
                 *existing = entry;
                 continue;
             }
@@ -167,6 +170,7 @@ fn merge_encounters(base: &mut Vec<EncounterContent>, incoming: Vec<EncounterCon
             entry.spawn_group = existing.spawn_group.clone();
             entry.chance_percent = existing.chance_percent;
             entry.conditions = existing.conditions.clone();
+            entry.behaviour = entry.behaviour.or(existing.behaviour);
             *existing = entry;
         } else {
             base.push(entry);

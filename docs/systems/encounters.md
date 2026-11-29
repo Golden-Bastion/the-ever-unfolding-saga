@@ -1,0 +1,54 @@
+# Persistent local encounters
+
+## Purpose
+
+A spatial encounter is a persistent, map-owned hostile actor created from a campaign encounter profile. The encounter record remains authoritative after materialization: movement, health, awareness, and lifecycle status are not regenerated when the player re-enters the location or when campaign/mod content changes.
+
+This system adds a deliberately small local movement and perception layer to those existing records. It is not the general NPC decision-making architecture described in [NPC behaviour](../design/npc-behavior.md), and it does not replace the existing turn-based combat system.
+
+## Authored behaviour
+
+An encounter profile may omit `behaviour`, or provide a configuration such as:
+
+```json
+{
+  "behaviour": {
+    "movement": "roaming",
+    "detection_range": 8,
+    "roaming_radius": 6,
+    "action_interval_minutes": 3
+  }
+}
+```
+
+`movement` is either `stationary` or `roaming`. Omitted behaviour defaults to stationary, which preserves existing campaigns and older mod content. Detection range and roaming radius are measured in local grid tiles using Manhattan distance; the roaming radius is a leash around the encounter's actual spawn position. Decision intervals use authoritative in-game minutes.
+
+The profile is snapshotted when the encounter is first materialized. An update to campaign content does not retroactively change an existing actor. A mod override that omits behaviour preserves the base profile's authored setting; a mod may explicitly replace it.
+
+## Local decision loop
+
+Only active encounters with the roaming movement profile participate. The local simulation runs when the active spatial exploration clock advances, not once per render frame. Each due actor makes at most one decision per update. Its next deadline is scheduled from the current world time, so elapsed time spent outside the local map does not trigger catch-up bursts.
+
+When unaware, an actor deterministically chooses a valid adjacent tile inside its home leash. Movement is cardinal and rejects impassable terrain, blocking props, the entry tile, exits, points of interest, interactables, other encounters, and closed or locked door edges.
+
+An actor within its configured detection range can see the player through the shared door-aware local line-of-sight rules. Detection records the player's current tile and changes awareness to `pursuing`. The actor uses breadth-first local pathfinding to take one step toward that last-known tile per decision. It stops adjacent to the player and never occupies the player's tile.
+
+When line of sight is lost, awareness changes to `searching`. The actor continues toward its last-known position, then returns to `unaware` after reaching an adjacent tile or finding no valid path. If the player is seen again, the actor resumes pursuit and refreshes the remembered position. Pursuit and searching may carry an actor beyond its original home leash; after forgetting the player, it uses local pathfinding to return to a valid tile inside that leash before ordinary roaming resumes. A temporarily blocked return path is retried on later decision intervals.
+
+## Persistence and compatibility
+
+The existing `SpatialEncounter` record stores the behaviour snapshot, home position, awareness state, last-known player tile, next decision time, and current position. These fields are serialized with the local map and copied back to authoritative world persistence as the local simulation changes.
+
+Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions remain absent, and the next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
+
+## Current boundaries
+
+This implementation is intentionally local and bounded:
+
+- No cross-location or region-scale roaming.
+- No respawning, encounter replenishment, or new defeat/aftermath lifecycle rules.
+- No background/off-screen actor simulation or catch-up scheduling.
+- No generic NPC personality, social knowledge, group coordination, orders, or reactions by unrelated actors.
+- No autonomous real-time combat. Encounter engagement and resolution continue through the existing turn-based system.
+
+These are separate future systems, not prerequisites for continuing functional development. Placeholder presentation remains sufficient; authored encounter or character artwork is not required by this contract.

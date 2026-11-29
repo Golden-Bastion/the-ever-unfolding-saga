@@ -8,7 +8,8 @@ use crate::content::definitions::{EncounterContent, EncounterSpawnConditions};
 use crate::model::{GameState, Location};
 use crate::rng::DeterministicRng;
 use crate::spatial::{
-    ensure_spatial_encounter_avoiding, GridPosition, LocalMap, SpatialEncounterDefinition,
+    ensure_spatial_encounter_avoiding, EncounterAwareness, EncounterMovement, GridPosition,
+    LocalMap, SpatialEncounterDefinition, SpatialEncounterStatus,
 };
 use std::collections::BTreeMap;
 
@@ -67,7 +68,14 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
             let Some(selected) = select_profile(state, location, map, &group, candidates) else {
                 continue;
             };
-            materialized |= materialize_profile(location, map, selected, &group, avoid_position);
+            materialized |= materialize_profile(
+                location,
+                map,
+                selected,
+                &group,
+                avoid_position,
+                world_minute(&state.world),
+            );
         }
         return materialized;
     }
@@ -109,6 +117,164 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
         },
         avoid_position,
     )
+}
+
+/// Advance due roaming encounters in the currently active local map.
+///
+/// Actors receive at most one decision per call. Missed intervals are not
+/// replayed in bursts, and this function is called only while local exploration
+/// advances the authoritative world clock.
+pub(crate) fn advance_local_encounters(
+    state: &GameState,
+    map: &mut LocalMap,
+    player_position: GridPosition,
+) -> bool {
+    let now = world_minute(&state.world);
+    let due_ids = map
+        .encounters
+        .iter()
+        .filter(|encounter| {
+            encounter.status == SpatialEncounterStatus::Active
+                && encounter.behaviour.movement == EncounterMovement::Roaming
+                && now >= encounter.next_action_at_minute
+        })
+        .map(|encounter| encounter.id.clone())
+        .collect::<Vec<_>>();
+    let mut changed = false;
+
+    for encounter_id in due_ids {
+        let Some(snapshot) = map
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+            .cloned()
+        else {
+            continue;
+        };
+        changed = true;
+        let interval = u64::from(snapshot.behaviour.action_interval_minutes.max(1));
+        if let Some(encounter) = map
+            .encounters
+            .iter_mut()
+            .find(|encounter| encounter.id == encounter_id)
+        {
+            // Schedule from current time, not the missed deadline, to bound catch-up.
+            encounter.next_action_at_minute = now.saturating_add(interval);
+        }
+
+        let sees_player = snapshot.position.manhattan_distance(player_position)
+            <= u32::from(snapshot.behaviour.detection_range)
+            && crate::interaction_actions::has_clear_line_of_sight(
+                map,
+                (
+                    f32::from(snapshot.position.x) + 0.5,
+                    f32::from(snapshot.position.y) + 0.5,
+                ),
+                (
+                    f32::from(player_position.x) + 0.5,
+                    f32::from(player_position.y) + 0.5,
+                ),
+            );
+
+        let mut awareness = snapshot.awareness;
+        let mut last_known = snapshot.last_known_player_position;
+        if sees_player {
+            awareness = EncounterAwareness::Pursuing;
+            last_known = Some(player_position);
+        } else if awareness == EncounterAwareness::Pursuing {
+            awareness = EncounterAwareness::Searching;
+        }
+
+        let target = match awareness {
+            EncounterAwareness::Pursuing | EncounterAwareness::Searching => last_known,
+            EncounterAwareness::Unaware => None,
+        };
+        if let Some(target) = target {
+            if snapshot.position.manhattan_distance(target) <= 1 {
+                if awareness == EncounterAwareness::Searching {
+                    awareness = EncounterAwareness::Unaware;
+                    last_known = None;
+                }
+            } else if let Some(next) = map.next_spatial_encounter_step_toward(&encounter_id, target)
+            {
+                map.move_spatial_encounter(&encounter_id, next);
+            } else if awareness == EncounterAwareness::Searching {
+                awareness = EncounterAwareness::Unaware;
+                last_known = None;
+            }
+        } else if snapshot.behaviour.movement == EncounterMovement::Roaming
+            && awareness == EncounterAwareness::Unaware
+        {
+            let home = snapshot.home_position.unwrap_or(snapshot.position);
+            let outside_home_leash = snapshot.position.manhattan_distance(home)
+                > u32::from(snapshot.behaviour.roaming_radius);
+            let next = if outside_home_leash {
+                // Pursuit and searching may carry an actor beyond its roaming
+                // leash. Return it to a reachable tile inside that leash before
+                // allowing ordinary wandering to resume.
+                map.next_spatial_encounter_step_toward(&encounter_id, home)
+            } else {
+                next_roaming_step(map, &snapshot, player_position, now)
+            };
+            if let Some(next) = next {
+                map.move_spatial_encounter(&encounter_id, next);
+            }
+        }
+
+        if let Some(encounter) = map
+            .encounters
+            .iter_mut()
+            .find(|encounter| encounter.id == encounter_id)
+        {
+            encounter.awareness = awareness;
+            encounter.last_known_player_position = last_known;
+        }
+    }
+
+    changed
+}
+
+fn next_roaming_step(
+    map: &LocalMap,
+    encounter: &crate::spatial::SpatialEncounter,
+    player_position: GridPosition,
+    now: u64,
+) -> Option<GridPosition> {
+    let current = encounter.position;
+    let home = encounter.home_position.unwrap_or(current);
+    let radius = u32::from(encounter.behaviour.roaming_radius);
+    let mut candidates = Vec::with_capacity(4);
+    if let Some(y) = current.y.checked_sub(1) {
+        candidates.push(GridPosition { x: current.x, y });
+    }
+    if let Some(x) = current.x.checked_add(1) {
+        candidates.push(GridPosition { x, y: current.y });
+    }
+    if let Some(y) = current.y.checked_add(1) {
+        candidates.push(GridPosition { x: current.x, y });
+    }
+    if let Some(x) = current.x.checked_sub(1) {
+        candidates.push(GridPosition { x, y: current.y });
+    }
+    candidates.retain(|candidate| {
+        *candidate != player_position
+            && candidate.manhattan_distance(home) <= radius
+            && map.can_move_spatial_encounter_to(&encounter.id, *candidate)
+    });
+    if candidates.is_empty() {
+        return None;
+    }
+    let seed = map.seed ^ stable_hash(&encounter.id) ^ now.rotate_left(23);
+    let mut rng = DeterministicRng::new(seed);
+    let selected = (rng.next_u64() % candidates.len() as u64) as usize;
+    candidates.get(selected).copied()
+}
+
+fn world_minute(world: &crate::model::World) -> u64 {
+    u64::from(world.day.saturating_sub(1))
+        .saturating_mul(1_440)
+        .saturating_add(u64::from(world.time_points).saturating_mul(120))
+        .saturating_add(u64::from(world.minutes_into_time_point.min(119)))
 }
 
 fn effective_spawn_group(group: Option<&str>) -> &str {
@@ -249,6 +415,7 @@ fn materialize_profile(
     profile: &EncounterContent,
     spawn_group: &str,
     avoid_position: Option<GridPosition>,
+    now: u64,
 ) -> bool {
     let identity = profile
         .id
@@ -265,7 +432,7 @@ fn materialize_profile(
                 )
             }
         });
-    ensure_spatial_encounter_avoiding(
+    let created = ensure_spatial_encounter_avoiding(
         map,
         SpatialEncounterDefinition {
             id: format!("location.{}.encounter.{}", location.id, identity),
@@ -279,7 +446,17 @@ fn materialize_profile(
             trophy_item_name: profile.trophy_item_name.clone(),
         },
         avoid_position,
-    )
+    );
+    if created {
+        if let Some(encounter) = map.encounters.last_mut() {
+            let behaviour = profile.behaviour.unwrap_or_default();
+            encounter.behaviour = behaviour;
+            encounter.home_position = Some(encounter.position);
+            encounter.next_action_at_minute =
+                now.saturating_add(u64::from(behaviour.action_interval_minutes.max(1)));
+        }
+    }
+    created
 }
 
 fn profile_identity(profile: &EncounterContent) -> &str {
