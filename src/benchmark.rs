@@ -19,7 +19,10 @@ impl BenchmarkWorkload {
     ];
 
     pub(crate) fn next(self) -> Self {
-        let index = Self::ALL.iter().position(|candidate| *candidate == self).unwrap_or(0);
+        let index = Self::ALL
+            .iter()
+            .position(|candidate| *candidate == self)
+            .unwrap_or(0);
         Self::ALL[(index + 1) % Self::ALL.len()]
     }
 
@@ -58,7 +61,10 @@ impl BenchmarkProfile {
     pub(crate) const ALL: [Self; 3] = [Self::Standard, Self::Stress, Self::Scaling];
 
     pub(crate) fn next(self) -> Self {
-        let index = Self::ALL.iter().position(|candidate| *candidate == self).unwrap_or(0);
+        let index = Self::ALL
+            .iter()
+            .position(|candidate| *candidate == self)
+            .unwrap_or(0);
         Self::ALL[(index + 1) % Self::ALL.len()]
     }
 
@@ -126,9 +132,9 @@ pub(crate) fn summarize_samples(samples: &[u64]) -> Option<BenchmarkMetrics> {
 
     let mut sorted = samples.to_vec();
     sorted.sort_unstable();
-    let total = sorted
-        .iter()
-        .fold(0_u128, |sum, sample| sum.saturating_add(u128::from(*sample)));
+    let total = sorted.iter().fold(0_u128, |sum, sample| {
+        sum.saturating_add(u128::from(*sample))
+    });
     let middle = sorted.len() / 2;
     let median_ns = if sorted.len().is_multiple_of(2) {
         let lower = u128::from(sorted[middle - 1]);
