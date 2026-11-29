@@ -1,5 +1,44 @@
 use super::*;
 
+#[test]
+fn bounded_lru_cache_evicts_the_least_recently_used_entry() {
+    let mut cache = BoundedLruCache::new(2);
+    assert_eq!(cache.insert("older".to_string(), 1), (None, false));
+    assert_eq!(cache.insert("newer".to_string(), 2), (None, false));
+    assert_eq!(cache.get(&"older".to_string()), Some(&1));
+
+    let (evicted, was_evicted) = cache.insert("newest".to_string(), 3);
+    assert_eq!(evicted, Some(2));
+    assert!(was_evicted);
+    assert_eq!(cache.len(), 2);
+    assert_eq!(cache.capacity(), 2);
+    assert_eq!(cache.get(&"older".to_string()), Some(&1));
+    assert_eq!(cache.get(&"newest".to_string()), Some(&3));
+    assert_eq!(cache.get(&"newer".to_string()), None);
+}
+
+#[test]
+fn bounded_lru_cache_replacement_refreshes_recency_without_evicting() {
+    let mut cache = BoundedLruCache::new(2);
+    cache.insert("first".to_string(), 1);
+    cache.insert("second".to_string(), 2);
+    assert_eq!(cache.insert("first".to_string(), 10), (Some(1), false));
+
+    let (removed, was_evicted) = cache.insert("third".to_string(), 3);
+    assert_eq!(removed, Some(2));
+    assert!(was_evicted);
+    assert_eq!(cache.get(&"first".to_string()), Some(&10));
+    assert_eq!(cache.get(&"third".to_string()), Some(&3));
+}
+
+#[test]
+fn bounded_lru_cache_with_zero_capacity_does_not_retain_entries() {
+    let mut cache = BoundedLruCache::new(0);
+    assert_eq!(cache.insert("uncached".to_string(), 1), (None, false));
+    assert_eq!(cache.len(), 0);
+    assert_eq!(cache.get(&"uncached".to_string()), None);
+}
+
 fn layer(id: &str, slot: &str, order: i32, color: [u8; 4]) -> RgbaLayer {
     RgbaLayer {
         id: id.into(),

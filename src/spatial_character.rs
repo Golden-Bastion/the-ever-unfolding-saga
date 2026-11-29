@@ -3,6 +3,64 @@
 //! This module owns pixel composition only. It has no Bevy, filesystem, gameplay,
 //! or persistence dependencies; callers resolve assets and cache the resulting atlas.
 
+use std::collections::{HashMap, VecDeque};
+use std::hash::Hash;
+
+/// A fixed-capacity cache that refreshes recency on reads.
+pub(crate) struct BoundedLruCache<K, V> {
+    capacity: usize,
+    entries: HashMap<K, V>,
+    recency: VecDeque<K>,
+}
+
+impl<K, V> BoundedLruCache<K, V>
+where
+    K: Eq + Hash + Clone,
+{
+    pub(crate) fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            entries: HashMap::with_capacity(capacity),
+            recency: VecDeque::with_capacity(capacity),
+        }
+    }
+
+    pub(crate) fn get(&mut self, key: &K) -> Option<&V> {
+        if !self.entries.contains_key(key) {
+            return None;
+        }
+        self.recency.retain(|candidate| candidate != key);
+        self.recency.push_back(key.clone());
+        self.entries.get(key)
+    }
+
+    /// Return the removed value and whether it was evicted for capacity.
+    pub(crate) fn insert(&mut self, key: K, value: V) -> (Option<V>, bool) {
+        if self.capacity == 0 {
+            return (None, false);
+        }
+        if self.entries.contains_key(&key) {
+            let replaced = self.entries.insert(key.clone(), value);
+            self.recency.retain(|candidate| candidate != &key);
+            self.recency.push_back(key);
+            return (replaced, false);
+        }
+        let evicted = if self.entries.len() >= self.capacity {
+            self.recency.pop_front().and_then(|oldest| self.entries.remove(&oldest))
+        } else {
+            None
+        };
+        self.entries.insert(key.clone(), value);
+        self.recency.push_back(key);
+        debug_assert!(self.entries.len() <= self.capacity);
+        let was_evicted = evicted.is_some();
+        (evicted, was_evicted)
+    }
+
+    pub(crate) fn len(&self) -> usize { self.entries.len() }
+    pub(crate) fn capacity(&self) -> usize { self.capacity }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RgbaLayer {
     pub id: String,
