@@ -480,6 +480,28 @@ fn equipped_spatial_only_layers_keep_stable_ids_and_placeholders_without_mod_ass
             "equipment.layer.stagebound_mask"
         ]
     );
+
+    let replacement_body = part("body.new_catalogue_default", "body", 1, 10, &[], &[]);
+    let updated_catalogue = vec![replacement_body, parts[1].clone(), parts[2].clone()];
+    let restored_with_changed_catalogue =
+        resolve_character_spatial_snapshot_layers(&updated_catalogue, &snapshot);
+    assert_eq!(
+        restored_with_changed_catalogue
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec![
+            "body.one",
+            "equipment.layer.ashen_pick",
+            "equipment.layer.stagebound_mask"
+        ],
+        "a corpse must keep the exact layers recorded at death rather than adopting new defaults"
+    );
+    let missing_body = restored_with_changed_catalogue
+        .iter()
+        .find(|layer| layer.id == "body.one")
+        .expect("the former body layer should remain represented");
+    assert!(missing_body.asset.is_none());
     assert_eq!(
         restored_without_mod_content
             .iter()

@@ -425,26 +425,20 @@ pub(crate) fn resolve_character_spatial_snapshot_layers(
     parts: &[CharacterPartContent],
     snapshot: &CharacterAppearanceSnapshot,
 ) -> Vec<CharacterSpatialLayer> {
-    let mut layers = resolve_character_spatial_layers(
-        parts,
-        &snapshot.part_ids,
-        &snapshot.condition_names,
-    );
-    for saved in &snapshot.layers {
-        if let Some(current) = layers.iter_mut().find(|layer| layer.id == saved.id) {
-            current.slot = saved.slot.clone();
-            current.layer = saved.layer;
-            current.placeholder_color = saved.placeholder_color;
-        } else {
-            layers.push(CharacterSpatialLayer {
+    let mut layers = snapshot
+        .layers
+        .iter()
+        .map(|saved| {
+            let current_part = parts.iter().find(|part| part.id == saved.id);
+            CharacterSpatialLayer {
                 id: saved.id.clone(),
                 slot: saved.slot.clone(),
-                asset: None,
+                asset: current_part.and_then(|part| part.spatial_asset.clone()),
                 layer: saved.layer,
                 placeholder_color: saved.placeholder_color,
-            });
-        }
-    }
+            }
+        })
+        .collect::<Vec<_>>();
     layers.sort_by(|left, right| {
         left.layer
             .cmp(&right.layer)

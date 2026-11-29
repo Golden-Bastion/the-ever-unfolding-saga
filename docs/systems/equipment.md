@@ -20,6 +20,6 @@ Death transfers the active character's inventory and equipped records into one p
 
 The renderer resolves current mod assets by stable ID. When a part or asset is unavailable, the saved semantic layer remains as a geometric placeholder, preserving the former silhouette. The current corpse treatment is a static subdued use of the shared animation atlas; a dedicated downed-pose animation is not part of this increment.
 
-Searching remains transfers the item instances to the current character as inventory and clears the corpse's equipment ownership references. Recovery never auto-equips the successor. New characters begin with empty equipped-item state; previous equipment and its saved appearance remain with the corpse until recovered.
+Searching remains transfers the item instances to the current character as inventory and clears the corpse's equipment ownership references. Recovery never auto-equips the successor. The corpse's saved appearance remains on the body after it has been looted; it is no longer searchable. New characters begin with empty equipped-item state.
 
 New fields use serde defaults, so old characters load unequipped and old corpses load without an appearance snapshot. The save envelope remains version 4.

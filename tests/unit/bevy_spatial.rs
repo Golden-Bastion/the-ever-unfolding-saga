@@ -47,6 +47,49 @@ fn realistic_footsteps_follow_ground_material_and_biome() {
 }
 
 #[test]
+fn looted_corpses_keep_spatial_actor_placements_without_becoming_searchable() {
+    let mut game = crate::model::create_new_state(
+        "Looted Corpse",
+        crate::model::WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
+    let location_id = game.character.location_id;
+    game.corpses.push(crate::model::Corpse {
+        id: 807,
+        former_name: "A Fallen Traveller".into(),
+        former_title: "Wanderer".into(),
+        location_id,
+        scavenged: true,
+        ..Default::default()
+    });
+    let mut map = generate_local_map(
+        807,
+        format!("location.{location_id}"),
+        LocalMapConfig::default(),
+    );
+
+    sync_map_interactable_placements(&mut map, &game, location_id);
+
+    assert!(map.interactables.iter().any(|placement| {
+        placement.entity_id == 807 && placement.kind == SpatialEntityKind::Corpse
+    }));
+    assert!(
+        crate::interaction_actions::discover_available_interactions(
+            &map,
+            &game,
+            (
+                f32::from(map.entry.x) + 0.5,
+                f32::from(map.entry.y) + 0.5
+            )
+        )
+        .iter()
+        .all(|interaction| interaction.target != crate::interaction_actions::InteractionTarget::Corpse(807)),
+        "looted corpses remain visible but cannot be searched again"
+    );
+}
+
+#[test]
 fn spatial_hud_condition_summary_has_a_clear_empty_state() {
     assert_eq!(format_condition_summary(&[]), "Conditions: none");
     let conditions = vec![

@@ -1092,7 +1092,7 @@ fn sync_map_interactable_placements(map: &mut LocalMap, game: &GameState, locati
         .chain(
             game.corpses
                 .iter()
-                .filter(|corpse| corpse.location_id == location_id && !corpse.inventory.is_empty())
+                .filter(|corpse| corpse.location_id == location_id)
                 .map(|corpse| (corpse.id, SpatialEntityKind::Corpse)),
         )
         .collect::<Vec<_>>();
@@ -3323,7 +3323,6 @@ fn render_spatial_screen(
                 SpatialEntityKind::Corpse => game.corpses.iter().any(|corpse| {
                     corpse.id == placement.entity_id
                         && corpse.location_id == game.character.location_id
-                        && !corpse.inventory.is_empty()
                 }),
             })
         };
