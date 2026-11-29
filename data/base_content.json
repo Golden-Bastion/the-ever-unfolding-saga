@@ -313,6 +313,12 @@
       "weight": 3,
       "conditions": {
         "dangerous": true
+      },
+      "behaviour": {
+        "movement": "roaming",
+        "detection_range": 8,
+        "roaming_radius": 6,
+        "action_interval_minutes": 3
       }
     },
     {

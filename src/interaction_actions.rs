@@ -348,6 +348,16 @@ pub(crate) fn has_clear_line_of_sight(
 ) -> bool {
     let distance = grid_distance(start, target);
     let steps = (distance * 8.0).ceil() as u32;
+    let start_tile = GridPosition {
+        x: start.0.floor().max(0.0) as u16,
+        y: start.1.floor().max(0.0) as u16,
+    };
+    let target_tile = GridPosition {
+        x: target.0.floor().max(0.0) as u16,
+        y: target.1.floor().max(0.0) as u16,
+    };
+    let mut previous_tile = start_tile;
+
     for step in 1..steps {
         let progress = step as f32 / steps.max(1) as f32;
         let sample = (
@@ -361,11 +371,41 @@ pub(crate) fn has_clear_line_of_sight(
             x: sample.0.floor() as u16,
             y: sample.1.floor() as u16,
         };
-        if !map.is_walkable(tile) {
+        if tile != previous_tile {
+            if !line_of_sight_can_cross_tiles(map, previous_tile, tile) {
+                return false;
+            }
+            previous_tile = tile;
+        }
+        if tile != target_tile && !map.is_walkable(tile) {
             return false;
         }
     }
     true
+}
+
+fn line_of_sight_can_cross_tiles(
+    map: &LocalMap,
+    from: GridPosition,
+    to: GridPosition,
+) -> bool {
+    let dx = from.x.abs_diff(to.x);
+    let dy = from.y.abs_diff(to.y);
+    match (dx, dy) {
+        (1, 0) | (0, 1) => map.can_cross_edge(from, to),
+        (1, 1) => {
+            let via_horizontal = GridPosition { x: to.x, y: from.y };
+            let via_vertical = GridPosition { x: from.x, y: to.y };
+            let horizontal_route = map.is_walkable(via_horizontal)
+                && map.can_cross_edge(from, via_horizontal)
+                && map.can_cross_edge(via_horizontal, to);
+            let vertical_route = map.is_walkable(via_vertical)
+                && map.can_cross_edge(from, via_vertical)
+                && map.can_cross_edge(via_vertical, to);
+            horizontal_route || vertical_route
+        }
+        _ => false,
+    }
 }
 
 fn point_of_interest_distance_px(

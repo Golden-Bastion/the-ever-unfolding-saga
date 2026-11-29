@@ -1,7 +1,41 @@
 use super::*;
 use crate::content::definitions::{EncounterContent, EncounterSpawnConditions};
 use crate::model::{Condition, WorldMode};
-use crate::spatial::{generate_local_map, LocalMapConfig};
+use crate::spatial::{
+    generate_local_map, EncounterAwareness, EncounterBehaviour, EncounterMovement, GridPosition,
+    LocalMapConfig, Terrain,
+};
+
+fn open_floor_map() -> LocalMap {
+    let mut map = generate_local_map(991, "location.roaming_test", LocalMapConfig::default());
+    map.terrain = vec![Terrain::Floor; usize::from(map.width) * usize::from(map.height)];
+    map.terrain_changes.clear();
+    map.props.clear();
+    map.points_of_interest.clear();
+    map.interactables.clear();
+    map.exits.clear();
+    map.rooms.clear();
+    map.doors.clear();
+    map.encounters.clear();
+    map.entry = GridPosition { x: 2, y: 2 };
+    map
+}
+
+fn add_test_encounter(map: &mut LocalMap) -> String {
+    assert!(crate::spatial::ensure_spatial_encounter(
+        map,
+        "encounter.roaming.test".into(),
+        "Test Stalker".into(),
+        "A persistent test actor.".into(),
+        12,
+        2,
+        "Test Token".into(),
+    ));
+    let encounter = map.encounters.last_mut().unwrap();
+    encounter.position = GridPosition { x: 10, y: 10 };
+    encounter.home_position = Some(encounter.position);
+    encounter.id.clone()
+}
 
 fn fixture() -> (GameState, Location, LocalMap, String) {
     let state = crate::model::create_new_state(
@@ -48,6 +82,7 @@ fn profile(
         location_id: Some(location_id.into()),
         quest_id: None,
         spawn_group: None,
+        behaviour: None,
         location_name: location_name.into(),
         enemy_name: enemy_name.into(),
         enemy_hp: 20,
@@ -505,6 +540,120 @@ fn legacy_location_only_profiles_keep_their_global_threat_gate() {
         &state, &location, &mut map, None
     ));
     assert_eq!(map.encounters[0].enemy_name, "Legacy Marauder");
+}
+
+#[test]
+fn roaming_profiles_snapshot_their_behaviour_and_home_position() {
+    let (mut state, location, mut map, content_location_id) = fixture();
+    let mut roaming = profile(
+        "spawn.test.roaming",
+        &content_location_id,
+        &location.name,
+        "Rootbound Stalker",
+        1,
+    );
+    roaming.behaviour = Some(EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 7,
+        roaming_radius: 6,
+        action_interval_minutes: 4,
+    });
+    replace_location_profiles(&mut state, &location.name, vec![roaming]);
+    let location = state.world.location_by_id(location.id).unwrap().clone();
+    let now = world_minute(&state.world);
+
+    assert!(ensure_spatial_encounter_on_entry(&state, &location, &mut map, None));
+    let encounter = &map.encounters[0];
+    assert_eq!(encounter.behaviour.movement, EncounterMovement::Roaming);
+    assert_eq!(encounter.behaviour.detection_range, 7);
+    assert_eq!(encounter.behaviour.roaming_radius, 6);
+    assert_eq!(encounter.home_position, Some(encounter.position));
+    assert_eq!(encounter.next_action_at_minute, now + 4);
+    assert_eq!(encounter.awareness, EncounterAwareness::Unaware);
+}
+
+#[test]
+fn roaming_encounters_take_deterministic_steps_and_respect_the_home_leash() {
+    let (state, _, _, _) = fixture();
+    let mut first = open_floor_map();
+    add_test_encounter(&mut first);
+    let now = world_minute(&state.world);
+    first.encounters[0].behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 1,
+        roaming_radius: 2,
+        action_interval_minutes: 1,
+    };
+    first.encounters[0].next_action_at_minute = now + 1;
+    let player = first.entry;
+
+    assert!(!advance_local_encounters(&state, &mut first, player));
+    assert_eq!(first.encounters[0].position, GridPosition { x: 10, y: 10 });
+
+    first.encounters[0].next_action_at_minute = now;
+    let mut second = first.clone();
+    assert!(advance_local_encounters(&state, &mut first, player));
+    assert!(advance_local_encounters(&state, &mut second, player));
+    assert_eq!(first.encounters, second.encounters);
+    assert_ne!(first.encounters[0].position, GridPosition { x: 10, y: 10 });
+    assert!(
+        first.encounters[0]
+            .position
+            .manhattan_distance(GridPosition { x: 10, y: 10 }) <= 2
+    );
+    assert_eq!(first.encounters[0].next_action_at_minute, now + 1);
+}
+
+#[test]
+fn encounters_detect_pursue_search_and_forget_after_reaching_last_known_position() {
+    let (mut state, _, _, _) = fixture();
+    let mut map = open_floor_map();
+    add_test_encounter(&mut map);
+    let player_position = GridPosition { x: 14, y: 10 };
+    let now = world_minute(&state.world);
+    map.encounters[0].behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 8,
+        roaming_radius: 6,
+        action_interval_minutes: 1,
+    };
+    map.encounters[0].next_action_at_minute = now;
+
+    assert!(advance_local_encounters(&state, &mut map, player_position));
+    let pursuing = &map.encounters[0];
+    assert_eq!(pursuing.awareness, EncounterAwareness::Pursuing);
+    assert_eq!(pursuing.last_known_player_position, Some(player_position));
+    assert!(pursuing.position.manhattan_distance(player_position) < 4);
+
+    state.world.minutes_into_time_point = 1;
+    map.encounters[0].position = GridPosition { x: 11, y: 10 };
+    assert!(map.set_terrain(GridPosition { x: 12, y: 10 }, Terrain::Wall));
+    assert!(advance_local_encounters(&state, &mut map, player_position));
+    assert_eq!(map.encounters[0].awareness, EncounterAwareness::Searching);
+    assert_eq!(map.encounters[0].last_known_player_position, Some(player_position));
+
+    state.world.minutes_into_time_point = 2;
+    map.encounters[0].position = GridPosition { x: 13, y: 10 };
+    map.encounters[0].next_action_at_minute = world_minute(&state.world);
+    let player_elsewhere = GridPosition { x: 30, y: 30 };
+    assert!(advance_local_encounters(&state, &mut map, player_elsewhere));
+    assert_eq!(map.encounters[0].awareness, EncounterAwareness::Unaware);
+    assert!(map.encounters[0].last_known_player_position.is_none());
+}
+
+#[test]
+fn stationary_encounters_do_not_receive_autonomous_movement() {
+    let (state, _, mut map, _) = fixture();
+    let encounter_id = add_test_encounter(&mut map);
+    let original = map.encounters[0].position;
+    let player = map.entry;
+    assert!(!advance_local_encounters(&state, &mut map, player));
+    assert_eq!(map.encounters[0].position, original);
+    assert_eq!(map.encounters[0].awareness, EncounterAwareness::Unaware);
+    assert_eq!(
+        map.encounters.iter().find(|e| e.id == encounter_id).unwrap().behaviour.movement,
+        EncounterMovement::Stationary
+    );
 }
 
 #[test]

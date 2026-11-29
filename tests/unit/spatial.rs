@@ -542,6 +542,23 @@ fn spatial_encounters_are_deterministic_persistent_and_backward_compatible() {
     );
     assert!(created);
     let original = map.encounters[0].clone();
+
+    let mut evolved = original.clone();
+    evolved.behaviour = EncounterBehaviour {
+        movement: EncounterMovement::Roaming,
+        detection_range: 11,
+        roaming_radius: 7,
+        action_interval_minutes: 4,
+    };
+    evolved.home_position = Some(GridPosition { x: 10, y: 11 });
+    evolved.awareness = EncounterAwareness::Searching;
+    evolved.last_known_player_position = Some(GridPosition { x: 14, y: 11 });
+    evolved.next_action_at_minute = 1_234;
+    let persisted = serde_json::to_string(&evolved).expect("behaviour state should serialize");
+    let restored: SpatialEncounter =
+        serde_json::from_str(&persisted).expect("behaviour state should deserialize");
+    assert_eq!(restored, evolved);
+
     let mut legacy_record = serde_json::to_value(&original).expect("encounter should serialize");
     legacy_record
         .as_object_mut()
@@ -551,10 +568,23 @@ fn spatial_encounters_are_deterministic_persistent_and_backward_compatible() {
         .as_object_mut()
         .expect("encounter should be an object")
         .remove("spawn_group");
+    let legacy_object = legacy_record
+        .as_object_mut()
+        .expect("encounter should be an object");
+    legacy_object.remove("behaviour");
+    legacy_object.remove("home_position");
+    legacy_object.remove("awareness");
+    legacy_object.remove("last_known_player_position");
+    legacy_object.remove("next_action_at_minute");
     let legacy_record: SpatialEncounter =
-        serde_json::from_value(legacy_record).expect("older encounters should omit quest IDs");
+        serde_json::from_value(legacy_record).expect("older encounters should omit new fields");
     assert!(legacy_record.quest_id.is_none());
     assert!(legacy_record.spawn_group.is_none());
+    assert_eq!(legacy_record.behaviour, EncounterBehaviour::default());
+    assert_eq!(legacy_record.awareness, EncounterAwareness::Unaware);
+    assert!(legacy_record.home_position.is_none());
+    assert!(legacy_record.last_known_player_position.is_none());
+    assert_eq!(legacy_record.next_action_at_minute, 0);
 
     assert!(map.is_walkable(original.position));
     assert!(reachable_walkable_tiles(&map).contains(&original.position));
@@ -606,6 +636,76 @@ fn spatial_encounters_are_deterministic_persistent_and_backward_compatible() {
     let restored: LocalMap =
         serde_json::from_value(legacy).expect("older maps should omit encounter data");
     assert!(restored.encounters.is_empty());
+}
+
+#[test]
+fn spatial_encounter_movement_uses_adjacent_valid_cells_and_respects_blocked_terrain() {
+    let mut map = generate_local_map(85, "location.encounter_movement", LocalMapConfig::default());
+    map.terrain = vec![Terrain::Floor; usize::from(map.width) * usize::from(map.height)];
+    map.terrain_changes.clear();
+    map.props.clear();
+    map.points_of_interest.clear();
+    map.interactables.clear();
+    map.exits.clear();
+    map.rooms.clear();
+    map.doors.clear();
+    map.encounters.clear();
+    map.entry = GridPosition { x: 2, y: 2 };
+    assert!(ensure_spatial_encounter(
+        &mut map,
+        "encounter.movement.test".into(),
+        "Test Stalker".into(),
+        "A test actor.".into(),
+        10,
+        1,
+        "Test Token".into(),
+    ));
+    let id = map.encounters[0].id.clone();
+    map.encounters[0].position = GridPosition { x: 10, y: 10 };
+    map.encounters[0].home_position = Some(map.encounters[0].position);
+
+    assert!(map.move_spatial_encounter(&id, GridPosition { x: 11, y: 10 }));
+    assert_eq!(map.encounters[0].position, GridPosition { x: 11, y: 10 });
+    assert!(!map.move_spatial_encounter(&id, GridPosition { x: 13, y: 10 }));
+    assert!(map.set_terrain(GridPosition { x: 12, y: 10 }, Terrain::Wall));
+    assert!(!map.move_spatial_encounter(&id, GridPosition { x: 12, y: 10 }));
+    assert!(map.validate_encounters().is_ok());
+}
+
+#[test]
+fn encounter_pathfinding_avoids_walls_and_never_enters_the_target_tile() {
+    let mut map = generate_local_map(86, "location.encounter_pathfinding", LocalMapConfig::default());
+    map.terrain = vec![Terrain::Floor; usize::from(map.width) * usize::from(map.height)];
+    map.terrain_changes.clear();
+    map.props.clear();
+    map.points_of_interest.clear();
+    map.interactables.clear();
+    map.exits.clear();
+    map.rooms.clear();
+    map.doors.clear();
+    map.encounters.clear();
+    map.entry = GridPosition { x: 2, y: 2 };
+    assert!(ensure_spatial_encounter(
+        &mut map,
+        "encounter.pathfinding.test".into(),
+        "Test Stalker".into(),
+        "A test actor.".into(),
+        10,
+        1,
+        "Test Token".into(),
+    ));
+    let id = map.encounters[0].id.clone();
+    map.encounters[0].position = GridPosition { x: 10, y: 10 };
+    assert!(map.set_terrain(GridPosition { x: 11, y: 10 }, Terrain::Wall));
+
+    let target = GridPosition { x: 14, y: 10 };
+    let next = map
+        .next_spatial_encounter_step_toward(&id, target)
+        .expect("the open floor around the wall should remain connected");
+    assert_eq!(map.encounters[0].position.manhattan_distance(next), 1);
+    assert_ne!(next, target);
+    assert_ne!(next, GridPosition { x: 11, y: 10 });
+    assert!(map.can_move_spatial_encounter_to(&id, next));
 }
 
 #[test]

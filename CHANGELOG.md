@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.43: Persistent local roaming encounters
+
+- Added optional data-driven stationary/roaming behaviour profiles with validated detection range, home-leash radius, and world-time decision interval.
+- Persisted movement, awareness, last-known player position, home position, and next decision time on existing local encounter records; older saves and content default to stationary behaviour.
+- Added deterministic bounded local roaming, line-of-sight detection, pursuit and searching, with one-step BFS navigation that respects terrain, props, occupied cells, exits, and door state.
+- Integrated encounter decisions with active local exploration time only, with no catch-up bursts or off-screen simulation; map updates are copied to authoritative world persistence immediately.
+- Added a roaming Rootbound Stalker profile and regression coverage for save compatibility, pathfinding, deterministic roaming, perception, pursuit/search, mod override precedence, and content validation.
+- Kept respawning, cross-location roaming, general NPC decision-making, and real-time spatial combat outside this increment.
+- Bumped Rust and Android metadata to 0.53.43.
+
 ### v0.53.42: Modular character anatomy layers
 
 - Added a dedicated `spatial_appearance` selection mode for anatomy that belongs in spatial actors but not dialogue portraits.

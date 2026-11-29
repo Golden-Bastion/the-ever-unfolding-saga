@@ -5145,6 +5145,29 @@ fn advance_spatial_clock(
     }
     spatial.clock_elapsed_seconds -= f64::from(elapsed_minutes) * REAL_SECONDS_PER_WORLD_MINUTE;
     crate::game::state_effects::advance_world_minutes(game, elapsed_minutes);
+
+    let location_id = spatial.session.as_ref().map(|session| session.location_id.clone());
+    if let Some(location_id) = location_id {
+        let player_position = GridPosition {
+            x: spatial.position.x.floor().max(0.0) as u16,
+            y: spatial.position.y.floor().max(0.0) as u16,
+        };
+        if let Some(map) = spatial.maps.get_mut(&location_id) {
+            if crate::game::encounters::advance_local_encounters(game, map, player_position) {
+                let updated_map = map.clone();
+                if let Some(saved_map) = game
+                    .world
+                    .local_maps
+                    .iter_mut()
+                    .find(|saved| saved.location_id == updated_map.location_id)
+                {
+                    *saved_map = updated_map;
+                } else {
+                    game.world.local_maps.push(updated_map);
+                }
+            }
+        }
+    }
 }
 
 fn advance_spatial_world_clock(

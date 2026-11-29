@@ -47,6 +47,67 @@ pub struct GridPosition {
     pub y: u16,
 }
 
+impl GridPosition {
+    pub fn manhattan_distance(self, other: Self) -> u32 {
+        u32::from(self.x.abs_diff(other.x)) + u32::from(self.y.abs_diff(other.y))
+    }
+}
+
+/// Authored movement profile for a persistent local encounter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EncounterMovement {
+    #[default]
+    Stationary,
+    Roaming,
+}
+
+/// Bounded local behaviour. Stationary remains the compatibility default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncounterBehaviour {
+    #[serde(default)]
+    pub movement: EncounterMovement,
+    #[serde(default = "default_encounter_detection_range")]
+    pub detection_range: u16,
+    #[serde(default = "default_encounter_roaming_radius")]
+    pub roaming_radius: u16,
+    #[serde(default = "default_encounter_action_interval")]
+    pub action_interval_minutes: u32,
+}
+
+impl Default for EncounterBehaviour {
+    fn default() -> Self {
+        Self {
+            movement: EncounterMovement::Stationary,
+            detection_range: default_encounter_detection_range(),
+            roaming_radius: default_encounter_roaming_radius(),
+            action_interval_minutes: default_encounter_action_interval(),
+        }
+    }
+}
+
+fn default_encounter_detection_range() -> u16 {
+    8
+}
+
+fn default_encounter_roaming_radius() -> u16 {
+    5
+}
+
+fn default_encounter_action_interval() -> u32 {
+    3
+}
+
+/// Awareness is independent from whether an encounter is capable of roaming.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EncounterAwareness {
+    #[default]
+    Unaware,
+    Pursuing,
+    Searching,
+}
+
 /// The kind of persistent world actor occupying a local-map interaction point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,6 +145,19 @@ pub struct SpatialEncounter {
     /// Stable group identity; absent legacy values belong to the default group.
     #[serde(default)]
     pub spawn_group: Option<String>,
+    /// Behaviour is snapshotted when the encounter is created.
+    #[serde(default)]
+    pub behaviour: EncounterBehaviour,
+    /// Persistent leash origin for local roaming.
+    #[serde(default)]
+    pub home_position: Option<GridPosition>,
+    #[serde(default)]
+    pub awareness: EncounterAwareness,
+    #[serde(default)]
+    pub last_known_player_position: Option<GridPosition>,
+    /// Absolute world minute when this actor may next make one local decision.
+    #[serde(default)]
+    pub next_action_at_minute: u64,
     pub position: GridPosition,
     pub enemy_name: String,
     pub description: String,
@@ -1127,6 +1201,29 @@ impl LocalMap {
             })
     }
 
+    fn encounter_movement_destination_is_valid(
+        &self,
+        position: GridPosition,
+        ignored_encounter_id: Option<&str>,
+    ) -> bool {
+        self.contains(position)
+            && self.is_walkable(position)
+            && position != self.entry
+            && !self
+                .points_of_interest
+                .iter()
+                .any(|point| point.position == position)
+            && !self.exits.iter().any(|exit| exit.position == position)
+            && !self
+                .interactables
+                .iter()
+                .any(|actor| actor.position == position)
+            && !self.encounters.iter().any(|encounter| {
+                Some(encounter.id.as_str()) != ignored_encounter_id
+                    && encounter.position == position
+            })
+    }
+
     fn point_of_interest_placement_is_valid(
         &self,
         position: GridPosition,
@@ -1223,6 +1320,90 @@ impl LocalMap {
 
     pub fn point_of_interest_mut(&mut self, id: &str) -> Option<&mut PointOfInterest> {
         self.points_of_interest.iter_mut().find(|poi| poi.id == id)
+    }
+
+    /// Whether an encounter can move one cardinal tile without crossing
+    /// blocked terrain, occupied cells, or a closed/locked door.
+    pub fn can_move_spatial_encounter_to(
+        &self,
+        encounter_id: &str,
+        destination: GridPosition,
+    ) -> bool {
+        let Some(current) = self
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+            .map(|encounter| encounter.position)
+        else {
+            return false;
+        };
+        current.manhattan_distance(destination) == 1
+            && self.encounter_movement_destination_is_valid(destination, Some(encounter_id))
+            && self.can_cross_edge(current, destination)
+    }
+
+    /// Move an encounter one legal cardinal step while preserving its identity.
+    pub fn move_spatial_encounter(
+        &mut self,
+        encounter_id: &str,
+        destination: GridPosition,
+    ) -> bool {
+        if !self.can_move_spatial_encounter_to(encounter_id, destination) {
+            return false;
+        }
+        let Some(encounter) = self
+            .encounters
+            .iter_mut()
+            .find(|encounter| encounter.id == encounter_id)
+        else {
+            return false;
+        };
+        encounter.position = destination;
+        true
+    }
+
+    /// Return the first step on a shortest valid local path that brings an
+    /// encounter next to the target tile. The target tile itself is never
+    /// occupied, and every traversed edge honours door state.
+    pub fn next_spatial_encounter_step_toward(
+        &self,
+        encounter_id: &str,
+        target: GridPosition,
+    ) -> Option<GridPosition> {
+        let start = self
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)?
+            .position;
+        if start.manhattan_distance(target) <= 1 {
+            return None;
+        }
+
+        let mut pending = VecDeque::from([(start, start)]);
+        let mut visited = HashSet::from([start]);
+        while let Some((position, first_step)) = pending.pop_front() {
+            let neighbours = [
+                position.y.checked_sub(1).map(|y| GridPosition { x: position.x, y }),
+                position.x.checked_add(1).map(|x| GridPosition { x, y: position.y }),
+                position.y.checked_add(1).map(|y| GridPosition { x: position.x, y }),
+                position.x.checked_sub(1).map(|x| GridPosition { x, y: position.y }),
+            ];
+            for next in neighbours.into_iter().flatten() {
+                if next == target
+                    || !self.encounter_movement_destination_is_valid(next, Some(encounter_id))
+                    || !self.can_cross_edge(position, next)
+                    || !visited.insert(next)
+                {
+                    continue;
+                }
+                let first = if position == start { next } else { first_step };
+                if next.manhattan_distance(target) <= 1 {
+                    return Some(first);
+                }
+                pending.push_back((next, first));
+            }
+        }
+        None
     }
 }
 
@@ -2457,6 +2638,11 @@ pub fn ensure_spatial_encounter_avoiding(
         power,
         trophy_item_name,
         status: SpatialEncounterStatus::Active,
+        behaviour: EncounterBehaviour::default(),
+        home_position: Some(position),
+        awareness: EncounterAwareness::Unaware,
+        last_known_player_position: None,
+        next_action_at_minute: 0,
     })
 }
 

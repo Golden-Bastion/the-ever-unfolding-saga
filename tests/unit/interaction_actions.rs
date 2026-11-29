@@ -573,6 +573,36 @@ fn nearby_interior_doors_offer_state_appropriate_contextual_actions() {
 }
 
 #[test]
+fn line_of_sight_respects_closed_and_locked_door_edges() {
+    let mut map = crate::spatial::generate_local_map_with_layout(
+        42,
+        "location.line_of_sight_door",
+        crate::spatial::LocalMapConfig::default(),
+        Some("shrine_chamber"),
+    );
+    map.props.clear();
+    map.points_of_interest.clear();
+    map.exits.clear();
+    map.interactables.clear();
+    let door = map.doors[0].clone();
+    let start = (
+        f32::from(door.edge.a.x) + 0.5,
+        f32::from(door.edge.a.y) + 0.5,
+    );
+    let target = (
+        f32::from(door.edge.b.x) + 0.5,
+        f32::from(door.edge.b.y) + 0.5,
+    );
+
+    map.doors[0].state = crate::spatial::DoorState::Closed;
+    assert!(!has_clear_line_of_sight(&map, start, target));
+    map.doors[0].state = crate::spatial::DoorState::Locked;
+    assert!(!has_clear_line_of_sight(&map, start, target));
+    map.doors[0].state = crate::spatial::DoorState::Open;
+    assert!(has_clear_line_of_sight(&map, start, target));
+}
+
+#[test]
 fn nearby_pending_frontier_passage_offers_exploration_without_a_world_route() {
     let game = crate::model::create_new_state(
         "Frontier Interaction Test",
