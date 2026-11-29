@@ -13,6 +13,7 @@ This file records completed work in the current unreleased development line. Old
 - Documented the distinction between workload CPU timings and application frame pacing. GPU timing, GPU memory, and total process memory remain outside the tool's measurements.
 - Added renderer-neutral tests for profile plans, selection order, and statistical aggregation.
 - Bumped Rust and Android metadata to 0.53.48.
+- Aligned Android NDK cross-linker API levels with the Gradle `minSdk` (31), making the AAudio platform library available without changing the supported device floor.
 
 ### v0.53.47: LRU-bounded spatial character cache and profiling
 
