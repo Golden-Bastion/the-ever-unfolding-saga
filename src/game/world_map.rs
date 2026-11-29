@@ -277,6 +277,8 @@ fn tracked_quest_destination_id(
                 _ => None,
             }
         }
+        // Conclusions are recorded in the Casebook, not at a map location.
+        QuestObjectiveKind::RecordDeduction => None,
         QuestObjectiveKind::AcquireItem | QuestObjectiveKind::DefeatEnemy => state
             .world
             .location_by_id(quest.target_location_id)

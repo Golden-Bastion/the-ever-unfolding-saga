@@ -984,6 +984,8 @@ pub(crate) fn enter(
                         title: discovery.title.clone(),
                         description: discovery.description.clone(),
                         prerequisites: discovery.requires_evidence.clone(),
+                        any_prerequisites: discovery.requires_any_evidence.clone(),
+                        conclusion_prerequisites: discovery.requires_conclusions.clone(),
                     })
                     .collect::<Vec<_>>()
             })
@@ -2015,7 +2017,10 @@ fn interact_with_poi(
         state.dirty = true;
         return;
     }
-    if !poi.is_available_to(&game_session.state.character.known_evidence_ids) {
+    if !poi.is_available_to(
+        &game_session.state.character.known_evidence_ids,
+        &game_session.state.character.known_conclusion_ids,
+    ) {
         state.message = Some(format!(
             "You cannot yet make sense of {}. Another piece of evidence may help.",
             poi.title

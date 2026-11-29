@@ -769,6 +769,8 @@ fn legacy_points_of_interest_default_to_no_evidence_prerequisites() {
     let poi: PointOfInterest =
         serde_json::from_str(legacy).expect("legacy POIs should load without prerequisites");
     assert!(poi.prerequisites.is_empty());
+    assert!(poi.any_prerequisites.is_empty());
+    assert!(poi.conclusion_prerequisites.is_empty());
 
     let mut current = poi;
     current.prerequisites = vec!["evidence.first".into()];
@@ -776,6 +778,39 @@ fn legacy_points_of_interest_default_to_no_evidence_prerequisites() {
     let restored: PointOfInterest =
         serde_json::from_str(&serialized).expect("current POI should deserialize");
     assert_eq!(restored.prerequisites, vec!["evidence.first"]);
+    assert!(restored.any_prerequisites.is_empty());
+    assert!(restored.conclusion_prerequisites.is_empty());
+}
+
+#[test]
+fn point_of_interest_requires_all_mandatory_evidence_one_alternative_and_conclusions() {
+    let point = PointOfInterest {
+        id: "poi.test.locked".into(),
+        position: GridPosition { x: 2, y: 2 },
+        title: "Locked Clue".into(),
+        description: "A clue behind an inferred relationship.".into(),
+        discovered: true,
+        interacted: false,
+        prerequisites: vec!["evidence.root".into()],
+        any_prerequisites: vec!["evidence.route_a".into(), "evidence.route_b".into()],
+        conclusion_prerequisites: vec!["deduction.recorded".into()],
+    };
+    let known = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+
+    assert!(!point.is_available_to(&known(&[]), &known(&[])));
+    assert!(!point.is_available_to(&known(&["evidence.root", "evidence.route_a"]), &known(&[])));
+    assert!(!point.is_available_to(
+        &known(&["evidence.root", "evidence.route_a"]),
+        &known(&["deduction.other"])
+    ));
+    assert!(point.is_available_to(
+        &known(&["evidence.root", "evidence.route_b"]),
+        &known(&["deduction.recorded"])
+    ));
+    assert!(point.is_available_to(
+        &known(&["evidence.root", "evidence.route_a", "evidence.route_b"]),
+        &known(&["deduction.recorded"])
+    ));
 }
 
 #[test]
@@ -786,12 +821,16 @@ fn authored_spatial_discoveries_are_deterministic_reachable_and_unique() {
             title: "Black Altar".into(),
             description: "Soot clings to the altar.".into(),
             prerequisites: vec!["poi.old_shrine.fresh_soot".into()],
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
         SpatialDiscoveryDefinition {
             id: "poi.old_shrine.fresh_soot".into(),
             title: "Fresh Soot".into(),
             description: "Fresh soot crosses the floor.".into(),
             prerequisites: vec!["poi.hollow_market.unlit_lantern".into()],
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
     ];
 
@@ -965,6 +1004,8 @@ fn editor_operations_place_move_and_remove_points_of_interest_safely() {
         discovered: true,
         interacted: true,
         prerequisites: Vec::new(),
+        any_prerequisites: Vec::new(),
+        conclusion_prerequisites: Vec::new(),
     };
     assert!(!map.place_point_of_interest(PointOfInterest {
         position: map.entry,

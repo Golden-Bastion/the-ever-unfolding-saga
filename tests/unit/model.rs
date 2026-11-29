@@ -444,6 +444,7 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
         .character
         .record_evidence(map.points_of_interest[0].id.clone());
     state.character.record_evidence("evidence.previous_life");
+    state.character.record_conclusion("deduction.previous_life");
     state.character.tracked_quest_id = Some(701);
     map.set_terrain(map.entry, crate::spatial::Terrain::Rubble);
     state.world.local_maps.push(map.clone());
@@ -469,6 +470,7 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
         inherited.character.known_evidence_ids.is_empty(),
         "new characters must not inherit the previous life’s individual knowledge"
     );
+    assert!(inherited.character.known_conclusion_ids.is_empty());
     assert_eq!(inherited.character.tracked_quest_id, None);
     assert_eq!(
         inherited.world.local_maps[0].terrain_at(map.entry),
@@ -487,16 +489,20 @@ fn character_evidence_defaults_empty_for_old_saves() {
         "Ash Walker".into(),
     );
     state.character.record_evidence("evidence.known");
+    state.character.record_conclusion("deduction.known");
     let serialized = serde_json::to_value(&state.character).unwrap();
     let restored: Character = serde_json::from_value(serialized.clone())
         .expect("current character evidence should survive save serialization");
     assert_eq!(restored.known_evidence_ids, vec!["evidence.known"]);
+    assert_eq!(restored.known_conclusion_ids, vec!["deduction.known"]);
 
     let mut legacy = serialized;
     legacy.as_object_mut().unwrap().remove("known_evidence_ids");
+    legacy.as_object_mut().unwrap().remove("known_conclusion_ids");
     let restored: Character = serde_json::from_value(legacy)
         .expect("older characters deserialize without evidence knowledge");
     assert!(restored.known_evidence_ids.is_empty());
+    assert!(restored.known_conclusion_ids.is_empty());
 }
 
 #[test]
@@ -519,6 +525,23 @@ fn tracked_quest_defaults_to_none_and_round_trips_without_breaking_old_saves() {
     let restored: Character = serde_json::from_value(legacy)
         .expect("older characters deserialize without quest tracking");
     assert_eq!(restored.tracked_quest_id, None);
+}
+
+#[test]
+fn deduction_quest_objectives_round_trip_and_have_a_distinct_label() {
+    let objective = QuestObjective::record_deduction(
+        "deduction.test.prepared",
+        "Prepared Chamber",
+    );
+    assert_eq!(objective.kind, QuestObjectiveKind::RecordDeduction);
+    assert_eq!(objective.target, "deduction.test.prepared");
+    assert_eq!(objective.display_label(), "Conclude Prepared Chamber");
+
+    let serialized = serde_json::to_value(&objective).unwrap();
+    let restored: QuestObjective =
+        serde_json::from_value(serialized).expect("deduction objective should round-trip");
+    assert_eq!(restored.kind, QuestObjectiveKind::RecordDeduction);
+    assert_eq!(restored.display_label(), "Conclude Prepared Chamber");
 }
 
 #[test]

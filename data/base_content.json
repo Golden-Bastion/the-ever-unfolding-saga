@@ -1,5 +1,27 @@
 {
   "version": 1,
+  "deductions": [
+    {
+      "id": "deduction.old_shrine.wick_rite",
+      "title": "A Wick-Bearing Rite",
+      "description": "The missing wick, oily residue, and fresh soot point to one deliberate act: a prepared flame was carried from the market and used at the shrine. The altar was not merely burned; it was part of a rite.",
+      "requires_evidence": [
+        "poi.hollow_market.unlit_lantern",
+        "poi.old_shrine.fresh_soot"
+      ]
+    },
+    {
+      "id": "deduction.old_shrine.prepared_altar",
+      "title": "The Altar Was Prepared",
+      "description": "The residue and soot were placed deliberately. Whatever was awakened here was invited or prepared for, not an accidental consequence of an unattended fire.",
+      "requires_evidence": [
+        "poi.old_shrine.black_altar"
+      ],
+      "requires_conclusions": [
+        "deduction.old_shrine.wick_rite"
+      ]
+    }
+  ],
   "world": {
     "region": {
       "id": "region.ashen_crown",
@@ -58,8 +80,10 @@
             "id": "poi.hollow_market.abandoned_stall",
             "title": "Abandoned Stall",
             "description": "The newer tracks end at this counter. Dust has settled everywhere else, but a narrow patch was disturbed recently, as though something small was set down and taken away.",
-            "requires_evidence": [
-              "poi.ashen_gate.dead_road"
+            "requires_evidence": [],
+            "requires_any_evidence": [
+              "poi.ashen_gate.dead_road",
+              "poi.charred_watchtower.rope_scars"
             ]
           },
           {
@@ -95,8 +119,9 @@
             "id": "poi.old_shrine.black_altar",
             "title": "Black Altar",
             "description": "Fresh soot clings to the altar's upper surface. Its oily edge matches the trace on the shrine floor; something was burned or set alight here recently.",
-            "requires_evidence": [
-              "poi.old_shrine.fresh_soot"
+            "requires_evidence": [],
+            "requires_conclusions": [
+              "deduction.old_shrine.wick_rite"
             ]
           },
           {
@@ -120,6 +145,16 @@
         "name": "Charred Watchtower",
         "description": "A leaning watchtower with a bell that rings when the wind changes.",
         "dangerous": false,
+        "spatial_discoveries": [
+          {
+            "id": "poi.charred_watchtower.rope_scars",
+            "title": "Rope Scars",
+            "description": "A narrow groove cuts across the upper stonework. Frayed fibres remain caught in the crack, as though a rope once hauled a heavy load up or down the tower. The marks are newer than the surrounding soot.",
+            "requires_evidence": [
+              "poi.ashen_gate.cracked_gate"
+            ]
+          }
+        ],
         "exits": [
           "location.ashen_gate",
           "location.mourning_fields"
@@ -261,6 +296,9 @@
       "reward_item_name": "Wardens' Seal",
       "required_evidence_ids": [
         "poi.old_shrine.black_altar"
+      ],
+      "required_deduction_ids": [
+        "deduction.old_shrine.prepared_altar"
       ]
     },
     {

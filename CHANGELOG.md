@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.44: Manual investigation and Casebook deductions
+
+- Added authored, manually recordable conclusions with stable IDs and character-owned persistence; successors do not inherit a predecessor's deductions.
+- Extended clue prerequisites with mandatory evidence, alternative evidence branches, and conclusion gates, including graph-wide reference and cycle validation.
+- Added a Casebook Character Hub tab for known evidence, available deductions, and recorded conclusions; recording a deduction synchronizes matching quest objectives.
+- Expanded the opening investigation with alternate routes through Ashen Gate or Charred Watchtower that converge at Hollow Market, then require explicit conclusions before the Old Shrine altar can be examined and its quest evidence completed.
+- Kept existing saves compatible through defaulted character and POI fields; no save-envelope migration is required.
+
 ### v0.53.43: Persistent local roaming encounters
 
 - Added optional data-driven stationary/roaming behaviour profiles with validated detection range, home-leash radius, and world-time decision interval.

@@ -1,4 +1,4 @@
-use super::build_character_sheet_view;
+use super::{build_character_sheet_view, record_deduction};
 use crate::model::{create_new_state, Condition, Faction, WorldMode};
 
 #[test]
@@ -36,6 +36,64 @@ fn character_sheet_view_resolves_only_the_current_characters_known_evidence() {
         .notes
         .iter()
         .any(|note| note == "A note in my own words."));
+}
+
+#[test]
+fn casebook_offers_only_supported_manual_deductions_and_records_them_per_character() {
+    let mut state = create_new_state(
+        "Casebook",
+        WorldMode::New,
+        "Ash".to_string(),
+        "Wanderer".to_string(),
+    );
+    let evidence_ids = state
+        .campaign_content
+        .as_ref()
+        .unwrap()
+        .world
+        .locations
+        .iter()
+        .flat_map(|location| location.spatial_discoveries.iter())
+        .map(|discovery| discovery.id.clone())
+        .collect::<Vec<_>>();
+    assert!(state.character.known_conclusion_ids.is_empty());
+    assert!(build_character_sheet_view(&state).available_deductions.is_empty());
+
+    let content = state.campaign_content.as_mut().unwrap();
+    content.deductions = vec![
+        crate::content::definitions::DeductionContent {
+            id: "deduction.test.valid".into(),
+            title: "A supported conclusion".into(),
+            description: "The evidence supports this.".into(),
+            requires_evidence: evidence_ids.iter().take(2).cloned().collect(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
+        },
+        crate::content::definitions::DeductionContent {
+            id: "deduction.test.locked".into(),
+            title: "A later conclusion".into(),
+            description: "This needs the first conclusion.".into(),
+            requires_evidence: Vec::new(),
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: vec!["deduction.test.valid".into()],
+        },
+    ];
+    let view = build_character_sheet_view(&state);
+    assert!(view.available_deductions.is_empty());
+
+    state.character.record_evidence(evidence_ids[0].clone());
+    state.character.record_evidence(evidence_ids[1].clone());
+    let view = build_character_sheet_view(&state);
+    assert_eq!(view.available_deductions.len(), 1);
+    assert_eq!(view.available_deductions[0].id, "deduction.test.valid");
+    assert!(record_deduction(&mut state, "deduction.test.valid"));
+    assert!(!record_deduction(&mut state, "deduction.test.valid"));
+
+    let view = build_character_sheet_view(&state);
+    assert_eq!(view.known_conclusions.len(), 1);
+    assert_eq!(view.known_conclusions[0].title, "A supported conclusion");
+    assert_eq!(view.available_deductions.len(), 1);
+    assert_eq!(view.available_deductions[0].id, "deduction.test.locked");
 }
 
 #[test]

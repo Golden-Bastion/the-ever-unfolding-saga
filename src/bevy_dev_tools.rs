@@ -524,6 +524,8 @@ fn generate_world_lab_session(options: WorldLabOptions) -> (LocalMap, WorldLabSc
                     title: discovery.title.clone(),
                     description: discovery.description.clone(),
                     prerequisites: discovery.requires_evidence.clone(),
+                    any_prerequisites: discovery.requires_any_evidence.clone(),
+                    conclusion_prerequisites: discovery.requires_conclusions.clone(),
                 })
                 .collect::<Vec<_>>()
         })

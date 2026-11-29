@@ -14,7 +14,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.43.**
+**Repository version at this roadmap revision: 0.53.44.**
 
 **Goal:** extend the local spatial prototype into a persistent world whose connected locations and regions have coherent, deterministic foundations.
 
@@ -118,7 +118,7 @@ The initial world-topology compatibility audit is complete in [world-topology co
 
 ### Remaining work
 
-1. **Extend investigation and clue progression beyond the existing authored evidence chain.** Multiple independent encounters, persistent local roaming, awareness/pursuit/search, terminal-by-default defeat, and bounded deferred encounter updates are implemented. Preserve the existing separation between shared physical discovery and each character's personal learned evidence when broadening investigation.
+1. **Broaden authored investigation and clue progression.** Manual, character-owned Casebook deductions, all-of/any-of evidence gates, conclusion-gated discoveries, quest objectives, and a branching/converging opening investigation are implemented. Preserve the separation between shared physical discoveries, character knowledge, and information recorded in persistent media. Later work can extend this foundation with witness reports, contradictory testimony, and NPC knowledge provenance once those systems exist.
 2. **Expand the audio foundation with licensed soundtrack and ambience assets,** additional event contexts (including defeat/retreat, meditation, and major encounters), and complete provenance tracking. The Verdandi integration, initial context mapping, transitions, independent volume settings, Realistic footsteps/combat cues, and outdoor wind ambience are in place. Dynamic weather must exist before rain can be triggered; further ambience and weapon-swing generators and defeat/retreat stingers are tracked in Verdandi issues #45, #46, and #47. Licensed authored assets and provenance tracking remain future work.
 3. **Continue geography and route functionality independently of visual polish.** Preserve the renderer-neutral geography model and authoritative topology. Existing placeholder terrain, water, vegetation, ridge, geology, route, and cave presentation is sufficient for systems development. Remaining authored geography and route assets are tracked separately in [#561](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) and do not block this milestone. Player-facing infrastructure construction/material costs, maintenance/repair, ownership transfer, and permission resolution remain deferred to v0.55.x.
 4. **Continue modular animated character integration.** The shared stable-ID catalogue, appearance/condition/explicit selection modes, placeholder atlas composition, deterministic player/NPC/hostile rendering, cache, mod-aware assets, and whole-sprite fallbacks are established. Remaining work is authoritative equipment selection, corpse appearance snapshots, and platform profiling; state integration is tracked in [#562](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/562). Authored visual assets remain in the non-blocking [#561](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) backlog.

@@ -5,6 +5,9 @@ use std::collections::{HashMap, HashSet};
 pub struct CampaignContent {
     pub version: u32,
     pub world: WorldContent,
+    /// Authored conclusions that characters can record manually from learned evidence.
+    #[serde(default)]
+    pub deductions: Vec<DeductionContent>,
     #[serde(default)]
     pub factions: Vec<FactionContent>,
     #[serde(default)]
@@ -117,9 +120,29 @@ pub struct SpatialDiscoveryContent {
     pub id: String,
     pub title: String,
     pub description: String,
-    /// Stable evidence IDs the current character must already know.
+    /// Every listed evidence ID must be known by the current character.
     #[serde(default)]
     pub requires_evidence: Vec<String>,
+    /// When non-empty, at least one listed evidence ID must be known.
+    #[serde(default)]
+    pub requires_any_evidence: Vec<String>,
+    /// Every listed conclusion must have been recorded by the current character.
+    #[serde(default)]
+    pub requires_conclusions: Vec<String>,
+}
+
+/// An authored conclusion that the player must explicitly record in the Casebook.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DeductionContent {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    #[serde(default)]
+    pub requires_evidence: Vec<String>,
+    #[serde(default)]
+    pub requires_any_evidence: Vec<String>,
+    #[serde(default)]
+    pub requires_conclusions: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -211,6 +234,9 @@ pub struct QuestContent {
     /// Stable evidence IDs that must be understood to complete this quest.
     #[serde(default)]
     pub required_evidence_ids: Vec<String>,
+    /// Stable conclusion IDs the character must manually record in the Casebook.
+    #[serde(default)]
+    pub required_deduction_ids: Vec<String>,
 }
 
 /// A weighted encounter profile that can be selected when its world conditions match.
@@ -394,12 +420,13 @@ impl CampaignContent {
             &mut issues,
         );
         validate_unique_ids(
-            "spatial discovery",
+            "investigation node",
             self.world
                 .locations
                 .iter()
                 .flat_map(|location| location.spatial_discoveries.iter())
-                .map(|discovery| discovery.id.as_str()),
+                .map(|discovery| discovery.id.as_str())
+                .chain(self.deductions.iter().map(|deduction| deduction.id.as_str())),
             &mut issues,
         );
         let evidence_ids = self
@@ -409,13 +436,41 @@ impl CampaignContent {
             .flat_map(|location| location.spatial_discoveries.iter())
             .map(|discovery| discovery.id.clone())
             .collect::<HashSet<_>>();
-        let evidence_graph = self
+        let deduction_ids = self
+            .deductions
+            .iter()
+            .map(|deduction| deduction.id.clone())
+            .collect::<HashSet<_>>();
+        let mut investigation_graph = HashMap::new();
+        for discovery in self
             .world
             .locations
             .iter()
             .flat_map(|location| location.spatial_discoveries.iter())
-            .map(|discovery| (discovery.id.clone(), discovery.requires_evidence.clone()))
-            .collect::<HashMap<_, _>>();
+        {
+            investigation_graph.insert(
+                discovery.id.clone(),
+                discovery
+                    .requires_evidence
+                    .iter()
+                    .chain(discovery.requires_any_evidence.iter())
+                    .chain(discovery.requires_conclusions.iter())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
+        }
+        for deduction in &self.deductions {
+            investigation_graph.insert(
+                deduction.id.clone(),
+                deduction
+                    .requires_evidence
+                    .iter()
+                    .chain(deduction.requires_any_evidence.iter())
+                    .chain(deduction.requires_conclusions.iter())
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
+        }
 
         for location in &self.world.locations {
             for target_id in location
@@ -436,26 +491,16 @@ impl CampaignContent {
                 }
             }
             for discovery in &location.spatial_discoveries {
-                let mut prerequisites = HashSet::new();
-                for prerequisite in &discovery.requires_evidence {
-                    if !prerequisites.insert(prerequisite.as_str()) {
-                        issues.push(format!(
-                            "spatial discovery {} repeats prerequisite {}",
-                            discovery.id, prerequisite
-                        ));
-                    }
-                    if prerequisite == &discovery.id {
-                        issues.push(format!(
-                            "spatial discovery {} cannot require itself",
-                            discovery.id
-                        ));
-                    } else if !evidence_ids.contains(prerequisite) {
-                        issues.push(format!(
-                            "spatial discovery {} requires unknown evidence {}",
-                            discovery.id, prerequisite
-                        ));
-                    }
-                }
+                validate_investigation_prerequisites(
+                    "spatial discovery",
+                    &discovery.id,
+                    &discovery.requires_evidence,
+                    &discovery.requires_any_evidence,
+                    &discovery.requires_conclusions,
+                    &evidence_ids,
+                    &deduction_ids,
+                    &mut issues,
+                );
                 if discovery.id.trim().is_empty() {
                     issues.push(format!(
                         "location {} has a spatial discovery with an empty id",
@@ -477,17 +522,39 @@ impl CampaignContent {
             }
         }
 
-        let mut visited_evidence = HashSet::new();
-        for evidence_id in evidence_graph.keys() {
+        for deduction in &self.deductions {
+            validate_investigation_prerequisites(
+                "deduction",
+                &deduction.id,
+                &deduction.requires_evidence,
+                &deduction.requires_any_evidence,
+                &deduction.requires_conclusions,
+                &evidence_ids,
+                &deduction_ids,
+                &mut issues,
+            );
+            if deduction.id.trim().is_empty() {
+                issues.push("campaign has a deduction with an empty id".to_string());
+            }
+            if deduction.title.trim().is_empty() {
+                issues.push(format!("deduction {} has an empty title", deduction.id));
+            }
+            if deduction.description.trim().is_empty() {
+                issues.push(format!("deduction {} has an empty description", deduction.id));
+            }
+        }
+
+        let mut visited_investigation = HashSet::new();
+        for node_id in investigation_graph.keys() {
             if has_spatial_evidence_cycle(
-                evidence_id,
-                &evidence_graph,
+                node_id,
+                &investigation_graph,
                 &mut HashSet::new(),
-                &mut visited_evidence,
+                &mut visited_investigation,
             ) {
                 issues.push(format!(
-                    "spatial evidence prerequisites contain a cycle involving {}",
-                    evidence_id
+                    "investigation prerequisites contain a cycle involving {}",
+                    node_id
                 ));
                 break;
             }
@@ -655,6 +722,25 @@ impl CampaignContent {
                     issues.push(format!(
                         "quest {} requires unknown spatial evidence {}",
                         quest.id, evidence_id
+                    ));
+                }
+            }
+            let mut required_deductions = HashSet::new();
+            for deduction_id in &quest.required_deduction_ids {
+                if deduction_id.trim().is_empty() {
+                    issues.push(format!("quest {} has an empty required deduction ID", quest.id));
+                    continue;
+                }
+                if !required_deductions.insert(deduction_id.as_str()) {
+                    issues.push(format!(
+                        "quest {} repeats required deduction {}",
+                        quest.id, deduction_id
+                    ));
+                }
+                if !deduction_ids.contains(deduction_id) {
+                    issues.push(format!(
+                        "quest {} requires unknown deduction {}",
+                        quest.id, deduction_id
                     ));
                 }
             }
@@ -984,6 +1070,46 @@ impl CampaignContent {
             .iter()
             .find(|entry| entry.item_name == item_name)
             .map(|entry| entry.art.as_str())
+    }
+}
+
+fn validate_investigation_prerequisites(
+    kind: &str,
+    id: &str,
+    required_evidence: &[String],
+    any_evidence: &[String],
+    required_conclusions: &[String],
+    evidence_ids: &HashSet<String>,
+    deduction_ids: &HashSet<String>,
+    issues: &mut Vec<String>,
+) {
+    let mut seen_evidence = HashSet::new();
+    for prerequisite in required_evidence.iter().chain(any_evidence.iter()) {
+        if prerequisite.trim().is_empty() {
+            issues.push(format!("{kind} {id} has an empty evidence prerequisite"));
+            continue;
+        }
+        if !seen_evidence.insert(prerequisite.as_str()) {
+            issues.push(format!("{kind} {id} repeats evidence prerequisite {prerequisite}"));
+        }
+        if !evidence_ids.contains(prerequisite) {
+            issues.push(format!("{kind} {id} requires unknown spatial evidence {prerequisite}"));
+        }
+    }
+    let mut seen_conclusions = HashSet::new();
+    for prerequisite in required_conclusions {
+        if prerequisite.trim().is_empty() {
+            issues.push(format!("{kind} {id} has an empty conclusion prerequisite"));
+            continue;
+        }
+        if !seen_conclusions.insert(prerequisite.as_str()) {
+            issues.push(format!("{kind} {id} repeats conclusion prerequisite {prerequisite}"));
+        }
+        if prerequisite == id {
+            issues.push(format!("{kind} {id} cannot require itself as a conclusion"));
+        } else if !deduction_ids.contains(prerequisite) {
+            issues.push(format!("{kind} {id} requires unknown deduction {prerequisite}"));
+        }
     }
 }
 

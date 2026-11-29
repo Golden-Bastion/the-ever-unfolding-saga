@@ -925,6 +925,8 @@ fn points_of_interest_reveal_when_their_tiles_enter_the_explored_area() {
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
         crate::spatial::PointOfInterest {
             id: "poi.far".into(),
@@ -934,6 +936,8 @@ fn points_of_interest_reveal_when_their_tiles_enter_the_explored_area() {
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
     ];
     let location_id = map.location_id.clone();
@@ -983,6 +987,8 @@ fn examining_shared_clues_records_character_knowledge_and_advances_quests() {
             discovered: true,
             interacted: true,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
         crate::spatial::PointOfInterest {
             id: "evidence.second".into(),
@@ -992,6 +998,8 @@ fn examining_shared_clues_records_character_knowledge_and_advances_quests() {
             discovered: true,
             interacted: true,
             prerequisites: vec!["evidence.first".into()],
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         },
     ];
     game.quests.push(crate::model::Quest {
@@ -1131,6 +1139,8 @@ fn connected_spatial_fixture() -> (
             discovered: true,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         });
     game.world.local_maps.push(destination_map);
 
@@ -1854,6 +1864,8 @@ fn contextual_prompt_names_each_target_instead_of_showing_an_action() {
             discovered: true,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         });
 
     let interaction = |target, label: &str| AvailableInteraction {
