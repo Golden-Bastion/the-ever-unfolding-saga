@@ -498,7 +498,10 @@ fn character_evidence_defaults_empty_for_old_saves() {
 
     let mut legacy = serialized;
     legacy.as_object_mut().unwrap().remove("known_evidence_ids");
-    legacy.as_object_mut().unwrap().remove("known_conclusion_ids");
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("known_conclusion_ids");
     let restored: Character = serde_json::from_value(legacy)
         .expect("older characters deserialize without evidence knowledge");
     assert!(restored.known_evidence_ids.is_empty());
@@ -529,10 +532,7 @@ fn tracked_quest_defaults_to_none_and_round_trips_without_breaking_old_saves() {
 
 #[test]
 fn deduction_quest_objectives_round_trip_and_have_a_distinct_label() {
-    let objective = QuestObjective::record_deduction(
-        "deduction.test.prepared",
-        "Prepared Chamber",
-    );
+    let objective = QuestObjective::record_deduction("deduction.test.prepared", "Prepared Chamber");
     assert_eq!(objective.kind, QuestObjectiveKind::RecordDeduction);
     assert_eq!(objective.target, "deduction.test.prepared");
     assert_eq!(objective.display_label(), "Conclude Prepared Chamber");

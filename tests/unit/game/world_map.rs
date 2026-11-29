@@ -594,4 +594,3 @@ fn tracked_deduction_objective_does_not_guess_a_spatial_destination() {
 
     assert!(view.nodes.iter().all(|node| !node.tracked_objective));
 }
-

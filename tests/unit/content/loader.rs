@@ -694,8 +694,11 @@ fn base_campaign_builds_a_branching_investigation_with_manual_conclusions() {
         vec!["poi.ashen_gate.cracked_gate"]
     );
     assert_eq!(
-        discovery("location.charred_watchtower", "poi.charred_watchtower.rope_scars")
-            .requires_evidence,
+        discovery(
+            "location.charred_watchtower",
+            "poi.charred_watchtower.rope_scars"
+        )
+        .requires_evidence,
         vec!["poi.ashen_gate.cracked_gate"]
     );
     let market_lead = discovery(
@@ -711,8 +714,7 @@ fn base_campaign_builds_a_branching_investigation_with_manual_conclusions() {
         ]
     );
     assert_eq!(
-        discovery("location.hollow_market", "poi.hollow_market.unlit_lantern")
-            .requires_evidence,
+        discovery("location.hollow_market", "poi.hollow_market.unlit_lantern").requires_evidence,
         vec!["poi.hollow_market.abandoned_stall"]
     );
     assert_eq!(
@@ -720,8 +722,7 @@ fn base_campaign_builds_a_branching_investigation_with_manual_conclusions() {
         vec!["poi.hollow_market.unlit_lantern"]
     );
     assert_eq!(
-        discovery("location.old_shrine", "poi.old_shrine.black_altar")
-            .requires_conclusions,
+        discovery("location.old_shrine", "poi.old_shrine.black_altar").requires_conclusions,
         vec!["deduction.old_shrine.wick_rite"]
     );
 
@@ -794,7 +795,9 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
     ];
 
     let issues = content.validate();
-    assert!(issues.iter().any(|issue| issue.contains("requires unknown spatial evidence")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown spatial evidence")));
     assert!(issues.iter().any(|issue| issue.contains("cycle involving")));
 }
 
@@ -803,22 +806,26 @@ fn mods_extend_and_override_deductions_by_stable_id() {
     let mut base = default_campaign_content();
     let original_count = base.deductions.len();
     let mut incoming = empty_mod_content();
-    incoming.deductions.push(crate::content::definitions::DeductionContent {
-        id: "deduction.old_shrine.wick_rite".into(),
-        title: "A Modded Rite".into(),
-        description: "A modded interpretation.".into(),
-        requires_evidence: vec!["poi.old_shrine.fresh_soot".into()],
-        requires_any_evidence: Vec::new(),
-        requires_conclusions: Vec::new(),
-    });
-    incoming.deductions.push(crate::content::definitions::DeductionContent {
-        id: "deduction.mod.additional".into(),
-        title: "Another Finding".into(),
-        description: "An additional authored conclusion.".into(),
-        requires_evidence: vec!["poi.old_shrine.black_altar".into()],
-        requires_any_evidence: Vec::new(),
-        requires_conclusions: Vec::new(),
-    });
+    incoming
+        .deductions
+        .push(crate::content::definitions::DeductionContent {
+            id: "deduction.old_shrine.wick_rite".into(),
+            title: "A Modded Rite".into(),
+            description: "A modded interpretation.".into(),
+            requires_evidence: vec!["poi.old_shrine.fresh_soot".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
+        });
+    incoming
+        .deductions
+        .push(crate::content::definitions::DeductionContent {
+            id: "deduction.mod.additional".into(),
+            title: "Another Finding".into(),
+            description: "An additional authored conclusion.".into(),
+            requires_evidence: vec!["poi.old_shrine.black_altar".into()],
+            requires_any_evidence: Vec::new(),
+            requires_conclusions: Vec::new(),
+        });
 
     merge_campaign_content(&mut base, incoming);
 

@@ -461,8 +461,7 @@ fn activate(
                         let title = deduction.title.clone();
                         if character::record_deduction(&mut session.state, &id) {
                             lifecycle_changed = true;
-                            records_state.message =
-                                Some(format!("Recorded conclusion: {title}."));
+                            records_state.message = Some(format!("Recorded conclusion: {title}."));
                         } else {
                             records_state.message =
                                 Some("Those findings no longer support that conclusion.".into());
@@ -1228,7 +1227,9 @@ fn render_casebook_tab(
                 format!("Connect the evidence: {}", deduction.title),
             );
             if selected == index {
-                commands.entity(button).insert(bevy_presentation::UiSelected);
+                commands
+                    .entity(button)
+                    .insert(bevy_presentation::UiSelected);
             }
             bevy_presentation::spawn_muted_label(commands, parent, &deduction.description);
             if !deduction.supporting_findings.is_empty() {

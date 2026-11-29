@@ -88,7 +88,10 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
             .iter()
             .map(|conclusion_id| {
                 let definition = state.campaign_content.as_ref().and_then(|content| {
-                    content.deductions.iter().find(|deduction| deduction.id == *conclusion_id)
+                    content
+                        .deductions
+                        .iter()
+                        .find(|deduction| deduction.id == *conclusion_id)
                 });
                 EvidenceView {
                     id: conclusion_id.clone(),
@@ -180,7 +183,12 @@ pub(crate) fn record_deduction(state: &mut GameState, deduction_id: &str) -> boo
     let Some(deduction) = state
         .campaign_content
         .as_ref()
-        .and_then(|content| content.deductions.iter().find(|entry| entry.id == deduction_id))
+        .and_then(|content| {
+            content
+                .deductions
+                .iter()
+                .find(|entry| entry.id == deduction_id)
+        })
         .cloned()
     else {
         return false;

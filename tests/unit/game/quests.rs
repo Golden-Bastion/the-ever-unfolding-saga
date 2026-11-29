@@ -409,9 +409,10 @@ fn recorded_deduction_objectives_follow_the_current_characters_knowledge() {
         "Conclude Prepared Altar"
     );
 
-    state.character.record_conclusion("deduction.old_shrine.prepared_altar");
+    state
+        .character
+        .record_conclusion("deduction.old_shrine.prepared_altar");
     sync_objectives(&mut state, 0);
     assert!(state.quests[0].objectives[0].completed);
     assert_eq!(state.quests[0].objectives[0].progress, 1);
 }
-

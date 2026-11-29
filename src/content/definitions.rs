@@ -426,7 +426,11 @@ impl CampaignContent {
                 .iter()
                 .flat_map(|location| location.spatial_discoveries.iter())
                 .map(|discovery| discovery.id.as_str())
-                .chain(self.deductions.iter().map(|deduction| deduction.id.as_str())),
+                .chain(
+                    self.deductions
+                        .iter()
+                        .map(|deduction| deduction.id.as_str()),
+                ),
             &mut issues,
         );
         let evidence_ids = self
@@ -540,7 +544,10 @@ impl CampaignContent {
                 issues.push(format!("deduction {} has an empty title", deduction.id));
             }
             if deduction.description.trim().is_empty() {
-                issues.push(format!("deduction {} has an empty description", deduction.id));
+                issues.push(format!(
+                    "deduction {} has an empty description",
+                    deduction.id
+                ));
             }
         }
 
@@ -728,7 +735,10 @@ impl CampaignContent {
             let mut required_deductions = HashSet::new();
             for deduction_id in &quest.required_deduction_ids {
                 if deduction_id.trim().is_empty() {
-                    issues.push(format!("quest {} has an empty required deduction ID", quest.id));
+                    issues.push(format!(
+                        "quest {} has an empty required deduction ID",
+                        quest.id
+                    ));
                     continue;
                 }
                 if !required_deductions.insert(deduction_id.as_str()) {
@@ -1090,10 +1100,14 @@ fn validate_investigation_prerequisites(
             continue;
         }
         if !seen_evidence.insert(prerequisite.as_str()) {
-            issues.push(format!("{kind} {id} repeats evidence prerequisite {prerequisite}"));
+            issues.push(format!(
+                "{kind} {id} repeats evidence prerequisite {prerequisite}"
+            ));
         }
         if !evidence_ids.contains(prerequisite) {
-            issues.push(format!("{kind} {id} requires unknown spatial evidence {prerequisite}"));
+            issues.push(format!(
+                "{kind} {id} requires unknown spatial evidence {prerequisite}"
+            ));
         }
     }
     let mut seen_conclusions = HashSet::new();
@@ -1103,12 +1117,16 @@ fn validate_investigation_prerequisites(
             continue;
         }
         if !seen_conclusions.insert(prerequisite.as_str()) {
-            issues.push(format!("{kind} {id} repeats conclusion prerequisite {prerequisite}"));
+            issues.push(format!(
+                "{kind} {id} repeats conclusion prerequisite {prerequisite}"
+            ));
         }
         if prerequisite.as_str() == id {
             issues.push(format!("{kind} {id} cannot require itself as a conclusion"));
         } else if !deduction_ids.contains(prerequisite) {
-            issues.push(format!("{kind} {id} requires unknown deduction {prerequisite}"));
+            issues.push(format!(
+                "{kind} {id} requires unknown deduction {prerequisite}"
+            ));
         }
     }
 }

@@ -57,7 +57,9 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
         .map(|discovery| discovery.id.clone())
         .collect::<Vec<_>>();
     assert!(state.character.known_conclusion_ids.is_empty());
-    assert!(build_character_sheet_view(&state).available_deductions.is_empty());
+    assert!(build_character_sheet_view(&state)
+        .available_deductions
+        .is_empty());
 
     let content = state.campaign_content.as_mut().unwrap();
     content.deductions = vec![
