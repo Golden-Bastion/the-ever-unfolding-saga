@@ -2,11 +2,16 @@ use crate::character_appearance::{
     actor_appearance_seed, generate_character_portrait, resolve_character_portrait,
 };
 use crate::game::{quests, state_effects};
-use crate::model::{EntityId, Faction, GameState, Quest};
+use crate::model::{
+    EntityId, Faction, GameState, Quest, WitnessReport, WitnessReportSource, WitnessedEvent,
+};
+use crate::spatial::{SpatialEncounterStatus, SpatialEntityKind};
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, CharacterView, ConversationView, NpcView,
     TalkView,
 };
+
+const NPC_WITNESS_RANGE_TILES: u32 = 8;
 
 pub(crate) fn npc_ids_at_location(state: &GameState, location_id: EntityId) -> Vec<EntityId> {
     state
@@ -19,6 +24,104 @@ pub(crate) fn npc_ids_at_location(state: &GameState, location_id: EntityId) -> V
 
 pub(crate) fn npc_index_by_id(state: &GameState, npc_id: EntityId) -> Option<usize> {
     state.npcs.iter().position(|npc| npc.id == npc_id)
+}
+
+fn absolute_world_minute(world: &crate::model::World) -> u64 {
+    u64::from(world.day.saturating_sub(1))
+        .saturating_mul(1_440)
+        .saturating_add(u64::from(world.time_points).saturating_mul(120))
+        .saturating_add(u64::from(world.minutes_into_time_point.min(119)))
+}
+
+/// Persist a direct visual account for each NPC who can plausibly see a local
+/// encounter defeat. Location membership alone is deliberately insufficient.
+pub(crate) fn record_spatial_encounter_defeat_witnesses(
+    state: &mut GameState,
+    location_id: EntityId,
+    encounter_id: &str,
+    enemy_name: &str,
+    player_name: &str,
+    location_name: &str,
+) -> usize {
+    let map_id = format!("location.{location_id}");
+    let Some(map) = state
+        .world
+        .local_maps
+        .iter()
+        .find(|map| map.location_id == map_id)
+    else {
+        return 0;
+    };
+    let Some(encounter) = map
+        .encounters
+        .iter()
+        .find(|encounter| {
+            encounter.id == encounter_id && encounter.status == SpatialEncounterStatus::Active
+        })
+    else {
+        return 0;
+    };
+    let encounter_position = encounter.position;
+
+    let witnesses = map
+        .interactables
+        .iter()
+        .filter(|placement| placement.kind == SpatialEntityKind::Npc)
+        .filter_map(|placement| {
+            let npc = state.npcs.iter().find(|npc| {
+                npc.id == placement.entity_id && npc.location_id == location_id
+            })?;
+            if placement.position.manhattan_distance(encounter_position)
+                > NPC_WITNESS_RANGE_TILES
+            {
+                return None;
+            }
+            let observer_position = (
+                f32::from(placement.position.x) + 0.5,
+                f32::from(placement.position.y) + 0.5,
+            );
+            let event_position = (
+                f32::from(encounter_position.x) + 0.5,
+                f32::from(encounter_position.y) + 0.5,
+            );
+            crate::interaction_actions::has_clear_line_of_sight(
+                map,
+                observer_position,
+                event_position,
+            )
+            .then(|| (npc.id, npc.name.clone()))
+        })
+        .collect::<Vec<_>>();
+
+    let observed_at_minute = absolute_world_minute(&state.world);
+    let mut recorded = 0;
+    for (witness_npc_id, witness_name) in witnesses {
+        let report = WitnessReport {
+            id: format!(
+                "witness.encounter_defeated.{location_id}.{encounter_id}.{witness_npc_id}"
+            ),
+            witness_npc_id,
+            witness_name,
+            source: WitnessReportSource::DirectSight,
+            observed_at_minute,
+            event: WitnessedEvent::EncounterDefeated {
+                encounter_id: encounter_id.to_string(),
+                player_name: player_name.to_string(),
+                enemy_name: enemy_name.to_string(),
+                location_id,
+                location_name: location_name.to_string(),
+            },
+        };
+        let Some(npc) = state.npcs.iter_mut().find(|npc| npc.id == witness_npc_id) else {
+            continue;
+        };
+        if npc.witness_reports.iter().any(|known| known.id == report.id) {
+            continue;
+        }
+        npc.witness_reports.push(report);
+        recorded += 1;
+    }
+    recorded
 }
 
 fn quest_key(quest: &Quest) -> String {
@@ -138,6 +241,18 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
     if state.character.effective_insight() >= 2 && memory.is_some() {
         options.push("Ask what they remember".to_string());
     }
+    let witness_report_choice = npc
+        .witness_reports
+        .iter()
+        .any(|report| {
+            report.witness_npc_id == npc.id
+                && !state.character.knows_witness_report(&report.id)
+        })
+        .then(|| {
+            let choice = options.len();
+            options.push("Ask what they witnessed".to_string());
+            choice
+        });
 
     ConversationView {
         player,
@@ -147,6 +262,7 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
         portrait,
         memory,
         options,
+        witness_report_choice,
         available,
         unavailable_message,
     }
@@ -254,120 +370,149 @@ pub(crate) fn perform_conversation_choice(
         .filter(|(_, quest)| quest.giver_npc_id == npc_id)
         .map(|(index, _)| index)
         .collect();
-    if quest_indices.is_empty() && view.options.len() <= 2 {
+    let collecting_witness_reports = view.witness_report_choice == Some(choice);
+    if !collecting_witness_reports && quest_indices.is_empty() && view.options.len() <= 2 {
         return vec![format!("{} has little to say.", npc_name)];
     }
 
     let mut messages = Vec::new();
-    match choice {
-        0 => {
-            let mut found_offer = false;
-            for quest_index in quest_indices {
-                let (key, title, description, faction_id, offered, completed) = {
-                    let quest = &state.quests[quest_index];
-                    (
-                        quest_key(quest),
-                        quest.title.clone(),
-                        quest.description.clone(),
-                        quest.faction_id,
-                        quest.offered,
-                        quest.completed,
-                    )
-                };
-                if state
-                    .world
-                    .completed_quest_ids
-                    .iter()
-                    .any(|known| known == &key)
-                    || completed
-                {
-                    continue;
-                }
-                found_offer = true;
-                if offered {
-                    messages.push(format!(
-                        "{} says: 'You already agreed to help with {}.'",
-                        npc_name, title
-                    ));
-                } else {
-                    if let Some(quest) = state.quests.get_mut(quest_index) {
-                        quest.offered = true;
+    if collecting_witness_reports {
+        let reports = state.npcs[npc_index].witness_reports.clone();
+        for report in reports {
+            if report.witness_npc_id != npc_id
+                || !state.character.record_witness_report(report.clone())
+            {
+                continue;
+            }
+            let WitnessedEvent::EncounterDefeated {
+                player_name,
+                enemy_name,
+                location_name,
+                ..
+            } = &report.event;
+            let day = report.observed_at_minute / 1_440 + 1;
+            let source = match &report.source {
+                WitnessReportSource::DirectSight => "direct sight",
+            };
+            messages.push(format!(
+                "{} says: 'I saw {} defeat {} at {} on day {}.' This is a report from {}.",
+                npc_name, player_name, enemy_name, location_name, day, source
+            ));
+        }
+        if messages.is_empty() {
+            messages.push(format!("{} has nothing new to tell you.", npc_name));
+        }
+    } else {
+        match choice {
+            0 => {
+                let mut found_offer = false;
+                for quest_index in quest_indices {
+                    let (key, title, description, faction_id, offered, completed) = {
+                        let quest = &state.quests[quest_index];
+                        (
+                            quest_key(quest),
+                            quest.title.clone(),
+                            quest.description.clone(),
+                            quest.faction_id,
+                            quest.offered,
+                            quest.completed,
+                        )
+                    };
+                    if state
+                        .world
+                        .completed_quest_ids
+                        .iter()
+                        .any(|known| known == &key)
+                        || completed
+                    {
+                        continue;
                     }
-                    quests::sync_objectives(state, quest_index);
-                    messages.push(format!("{} says: '{}'", npc_name, description));
-                    messages.extend(quests::objective_summary(state, quest_index));
-                    remember_npc(state, npc_id, format!("offered the quest {}", title));
-                    remember_faction(
-                        state,
-                        faction_id,
-                        format!("{} offered the quest {}.", npc_name, title),
-                    );
+                    found_offer = true;
+                    if offered {
+                        messages.push(format!(
+                            "{} says: 'You already agreed to help with {}.'",
+                            npc_name, title
+                        ));
+                    } else {
+                        if let Some(quest) = state.quests.get_mut(quest_index) {
+                            quest.offered = true;
+                        }
+                        quests::sync_objectives(state, quest_index);
+                        messages.push(format!("{} says: '{}'", npc_name, description));
+                        messages.extend(quests::objective_summary(state, quest_index));
+                        remember_npc(state, npc_id, format!("offered the quest {}", title));
+                        remember_faction(
+                            state,
+                            faction_id,
+                            format!("{} offered the quest {}.", npc_name, title),
+                        );
+                    }
                 }
-            }
-            if !found_offer {
-                messages.push(format!(
-                    "{} has no work for you. Whatever was asked here has already been done.",
-                    npc_name
-                ));
-            }
-        }
-        1 => {
-            let mut handled = false;
-            for quest_index in quest_indices {
-                let (key, title, offered, completed) = {
-                    let quest = &state.quests[quest_index];
-                    (
-                        quest_key(quest),
-                        quest.title.clone(),
-                        quest.offered,
-                        quest.completed,
-                    )
-                };
-                if state
-                    .world
-                    .completed_quest_ids
-                    .iter()
-                    .any(|known| known == &key)
-                    || completed
-                {
-                    continue;
-                }
-                if !offered {
+                if !found_offer {
                     messages.push(format!(
-                        "{} does not know what you are talking about. You have not accepted any work from them.",
+                        "{} has no work for you. Whatever was asked here has already been done.",
                         npc_name
                     ));
+                }
+            }
+            1 => {
+                let mut handled = false;
+                for quest_index in quest_indices {
+                    let (key, title, offered, completed) = {
+                        let quest = &state.quests[quest_index];
+                        (
+                            quest_key(quest),
+                            quest.title.clone(),
+                            quest.offered,
+                            quest.completed,
+                        )
+                    };
+                    if state
+                        .world
+                        .completed_quest_ids
+                        .iter()
+                        .any(|known| known == &key)
+                        || completed
+                    {
+                        continue;
+                    }
+                    if !offered {
+                        messages.push(format!(
+                            "{} does not know what you are talking about. You have not accepted any work from them.",
+                            npc_name
+                        ));
+                        handled = true;
+                        continue;
+                    }
                     handled = true;
-                    continue;
+                    if quests::try_complete(state, quest_index) {
+                        messages.push(format!("Quest complete: {}", title));
+                    } else {
+                        messages.push(format!(
+                            "{} looks at you expectantly. The work is not finished yet:",
+                            npc_name
+                        ));
+                        messages.extend(quests::objective_summary(state, quest_index));
+                        messages.push(format!("Quest: {}", title));
+                    }
                 }
-                handled = true;
-                if quests::try_complete(state, quest_index) {
-                    messages.push(format!("Quest complete: {}", title));
-                } else {
+                if !handled {
                     messages.push(format!(
-                        "{} looks at you expectantly. The work is not finished yet:",
+                        "{} has no unfinished deed to hear about.",
                         npc_name
                     ));
-                    messages.extend(quests::objective_summary(state, quest_index));
-                    messages.push(format!("Quest: {}", title));
                 }
             }
-            if !handled {
-                messages.push(format!(
-                    "{} has no unfinished deed to hear about.",
-                    npc_name
-                ));
+            2 if view.memory.is_some() => {
+                if let Some(memory) = view.memory {
+                    messages.push(format!(
+                        "{} searches your face, then recalls: {}",
+                        npc_name, memory
+                    ));
+                }
             }
+            _ => return messages,
         }
-        2 if view.options.len() > 2 => {
-            if let Some(memory) = view.memory {
-                messages.push(format!(
-                    "{} searches your face, then recalls: {}",
-                    npc_name, memory
-                ));
-            }
-        }
-        _ => return messages,
     }
     state_effects::advance_time(state, 1);
     state.character.turn += 1;

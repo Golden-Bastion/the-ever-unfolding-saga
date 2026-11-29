@@ -404,6 +404,36 @@ pub enum HistoryEntryType {
     Event,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WitnessReportSource {
+    DirectSight,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WitnessedEvent {
+    EncounterDefeated {
+        encounter_id: String,
+        player_name: String,
+        enemy_name: String,
+        location_id: EntityId,
+        location_name: String,
+    },
+}
+
+/// An NPC's retained first-hand observation, transferable only through an
+/// explicit conversation. The source records provenance, not infallibility.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct WitnessReport {
+    pub id: String,
+    pub witness_npc_id: EntityId,
+    pub witness_name: String,
+    pub source: WitnessReportSource,
+    pub observed_at_minute: u64,
+    pub event: WitnessedEvent,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Character {
     pub id: EntityId,
@@ -419,6 +449,9 @@ pub struct Character {
     /// Conclusions this character has deliberately recorded in the Casebook.
     #[serde(default)]
     pub known_conclusion_ids: Vec<String>,
+    /// Witness accounts this character has explicitly collected from their sources.
+    #[serde(default)]
+    pub known_witness_reports: Vec<WitnessReport>,
     /// The active quest this character has chosen to follow on the World Map.
     #[serde(default)]
     pub tracked_quest_id: Option<EntityId>,
@@ -527,6 +560,9 @@ pub struct Npc {
     pub faction_id: Option<EntityId>,
     #[serde(default)]
     pub memory: Vec<String>,
+    /// Structured first-hand observations retained by this NPC.
+    #[serde(default)]
+    pub witness_reports: Vec<WitnessReport>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -1258,6 +1294,7 @@ impl Character {
             appearance_parts: Vec::new(),
             known_evidence_ids: Vec::new(),
             known_conclusion_ids: Vec::new(),
+            known_witness_reports: Vec::new(),
             tracked_quest_id: None,
             hp: 10,
             max_hp: 10,
@@ -1315,6 +1352,21 @@ impl Character {
         true
     }
 
+    pub fn knows_witness_report(&self, report_id: &str) -> bool {
+        self.known_witness_reports
+            .iter()
+            .any(|report| report.id == report_id)
+    }
+
+    /// Record one explicitly received report in this character's Casebook.
+    pub fn record_witness_report(&mut self, report: WitnessReport) -> bool {
+        if report.id.trim().is_empty() || self.knows_witness_report(&report.id) {
+            return false;
+        }
+        self.known_witness_reports.push(report);
+        true
+    }
+
     pub fn effective_might(&self) -> i32 {
         self.attributes.might + condition_penalty(&self.conditions, "Wounded")
     }
@@ -1363,6 +1415,7 @@ impl Npc {
             location_id,
             faction_id,
             memory: Vec::new(),
+            witness_reports: Vec::new(),
         }
     }
 

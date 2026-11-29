@@ -1257,6 +1257,27 @@ fn render_casebook_tab(
             }
         }
     }
+
+    bevy_presentation::spawn_label(commands, parent, "WITNESS REPORTS");
+    if character.witness_reports.is_empty() {
+        bevy_presentation::spawn_muted_label(
+            commands,
+            parent,
+            "No witness reports have been collected.",
+        );
+    } else {
+        for report in &character.witness_reports {
+            bevy_presentation::spawn_label(commands, parent, &report.summary);
+            bevy_presentation::spawn_muted_label(
+                commands,
+                parent,
+                format!(
+                    "{} | {} | Day {}",
+                    report.source_label, report.witness_name, report.observed_day
+                ),
+            );
+        }
+    }
 }
 
 fn render_journal_tab(

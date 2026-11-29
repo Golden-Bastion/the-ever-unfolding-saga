@@ -56,6 +56,15 @@ pub(crate) struct DeductionView {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct WitnessReportView {
+    pub id: String,
+    pub witness_name: String,
+    pub summary: String,
+    pub source_label: String,
+    pub observed_day: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CharacterSheetView {
     pub character: CharacterView,
     pub level: u32,
@@ -70,6 +79,8 @@ pub(crate) struct CharacterSheetView {
     pub known_conclusions: Vec<EvidenceView>,
     /// Deductions whose prerequisites are satisfied but which have not been recorded.
     pub available_deductions: Vec<DeductionView>,
+    /// Witness accounts this character explicitly collected from NPCs.
+    pub witness_reports: Vec<WitnessReportView>,
     pub notes: Vec<String>,
 }
 
@@ -255,6 +266,8 @@ pub(crate) struct ConversationView {
     pub portrait: Option<String>,
     pub memory: Option<String>,
     pub options: Vec<String>,
+    /// Index of the explicit dialogue choice that collects unshared witness reports.
+    pub witness_report_choice: Option<usize>,
     pub available: bool,
     pub unavailable_message: Option<String>,
 }
