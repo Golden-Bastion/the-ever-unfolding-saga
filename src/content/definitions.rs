@@ -1145,7 +1145,7 @@ fn has_investigation_cycle(
     }
     if let Some(prerequisites) = graph.get(evidence_id) {
         for prerequisite in prerequisites {
-            if has_spatial_evidence_cycle(prerequisite, graph, visiting, visited) {
+            if has_investigation_cycle(prerequisite, graph, visiting, visited) {
                 return true;
             }
         }

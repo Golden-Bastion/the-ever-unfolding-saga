@@ -933,6 +933,8 @@ fn place_world_lab_point_of_interest(
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         })
     } else {
         false

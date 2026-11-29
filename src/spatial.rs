@@ -1576,6 +1576,8 @@ pub fn generate_local_map_with_layout(
             discovered: false,
             interacted: false,
             prerequisites: Vec::new(),
+            any_prerequisites: Vec::new(),
+            conclusion_prerequisites: Vec::new(),
         }],
         exits: Vec::new(),
         discovered_tiles,
