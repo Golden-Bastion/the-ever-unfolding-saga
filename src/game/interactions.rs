@@ -5,11 +5,11 @@ use crate::game::{quests, state_effects};
 use crate::model::{
     EntityId, Faction, GameState, Quest, WitnessReport, WitnessReportSource, WitnessedEvent,
 };
-use crate::spatial::{SpatialEncounterStatus, SpatialEntityKind};
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, CharacterView, ConversationView, NpcView,
     TalkView,
 };
+use crate::spatial::{SpatialEncounterStatus, SpatialEntityKind};
 
 const NPC_WITNESS_RANGE_TILES: u32 = 8;
 
@@ -52,13 +52,9 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
     else {
         return 0;
     };
-    let Some(encounter) = map
-        .encounters
-        .iter()
-        .find(|encounter| {
-            encounter.id == encounter_id && encounter.status == SpatialEncounterStatus::Active
-        })
-    else {
+    let Some(encounter) = map.encounters.iter().find(|encounter| {
+        encounter.id == encounter_id && encounter.status == SpatialEncounterStatus::Active
+    }) else {
         return 0;
     };
     let encounter_position = encounter.position;
@@ -68,12 +64,11 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
         .iter()
         .filter(|placement| placement.kind == SpatialEntityKind::Npc)
         .filter_map(|placement| {
-            let npc = state.npcs.iter().find(|npc| {
-                npc.id == placement.entity_id && npc.location_id == location_id
-            })?;
-            if placement.position.manhattan_distance(encounter_position)
-                > NPC_WITNESS_RANGE_TILES
-            {
+            let npc = state
+                .npcs
+                .iter()
+                .find(|npc| npc.id == placement.entity_id && npc.location_id == location_id)?;
+            if placement.position.manhattan_distance(encounter_position) > NPC_WITNESS_RANGE_TILES {
                 return None;
             }
             let observer_position = (
@@ -97,9 +92,7 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
     let mut recorded = 0;
     for (witness_npc_id, witness_name) in witnesses {
         let report = WitnessReport {
-            id: format!(
-                "witness.encounter_defeated.{location_id}.{encounter_id}.{witness_npc_id}"
-            ),
+            id: format!("witness.encounter_defeated.{location_id}.{encounter_id}.{witness_npc_id}"),
             witness_npc_id,
             witness_name,
             source: WitnessReportSource::DirectSight,
@@ -115,7 +108,11 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
         let Some(npc) = state.npcs.iter_mut().find(|npc| npc.id == witness_npc_id) else {
             continue;
         };
-        if npc.witness_reports.iter().any(|known| known.id == report.id) {
+        if npc
+            .witness_reports
+            .iter()
+            .any(|known| known.id == report.id)
+        {
             continue;
         }
         npc.witness_reports.push(report);
@@ -245,8 +242,7 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
         .witness_reports
         .iter()
         .any(|report| {
-            report.witness_npc_id == npc.id
-                && !state.character.knows_witness_report(&report.id)
+            report.witness_npc_id == npc.id && !state.character.knows_witness_report(&report.id)
         })
         .then(|| {
             let choice = options.len();

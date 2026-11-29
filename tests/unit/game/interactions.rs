@@ -200,7 +200,10 @@ fn dialogue_uses_the_players_selected_portrait_and_keeps_npc_generation_seeded()
 #[test]
 fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
     let mut state = create_new_state(
-        "Witness Test", WorldMode::New, "Ash".to_string(), "Wanderer".to_string(),
+        "Witness Test",
+        WorldMode::New,
+        "Ash".to_string(),
+        "Wanderer".to_string(),
     );
     let location_id = state.character.location_id;
     let near_id = state.world.allocate_id();
@@ -212,7 +215,9 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
         crate::model::Npc::new(blocked_id, "Vela", "Guide", location_id, None),
     ]);
     let mut map = crate::spatial::generate_local_map(
-        71, format!("location.{location_id}"), crate::spatial::LocalMapConfig::default(),
+        71,
+        format!("location.{location_id}"),
+        crate::spatial::LocalMapConfig::default(),
     );
     map.terrain.fill(crate::spatial::Terrain::Floor);
     map.props.clear();
@@ -221,26 +226,34 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
     map.exits.clear();
     map.interactables.clear();
     assert!(crate::spatial::ensure_spatial_encounter(
-        &mut map, "encounter.witness.test".into(), "Ash Marauder".into(),
-        "A hostile figure blocks the way.".into(), 71, 3, "Marauder Token".into(),
+        &mut map,
+        "encounter.witness.test".into(),
+        "Ash Marauder".into(),
+        "A hostile figure blocks the way.".into(),
+        71,
+        3,
+        "Marauder Token".into(),
     ));
     let encounter_position = crate::spatial::GridPosition { x: 10, y: 10 };
     map.encounters[0].position = encounter_position;
     let blocked_tile = crate::spatial::GridPosition { x: 10, y: 12 };
-    let blocked_index = usize::from(blocked_tile.y) * usize::from(map.width)
-        + usize::from(blocked_tile.x);
+    let blocked_index =
+        usize::from(blocked_tile.y) * usize::from(map.width) + usize::from(blocked_tile.x);
     map.terrain[blocked_index] = crate::spatial::Terrain::Wall;
     map.interactables.extend([
         crate::spatial::SpatialEntityPlacement {
-            entity_id: near_id, kind: crate::spatial::SpatialEntityKind::Npc,
+            entity_id: near_id,
+            kind: crate::spatial::SpatialEntityKind::Npc,
             position: crate::spatial::GridPosition { x: 12, y: 10 },
         },
         crate::spatial::SpatialEntityPlacement {
-            entity_id: far_id, kind: crate::spatial::SpatialEntityKind::Npc,
+            entity_id: far_id,
+            kind: crate::spatial::SpatialEntityKind::Npc,
             position: crate::spatial::GridPosition { x: 25, y: 10 },
         },
         crate::spatial::SpatialEntityPlacement {
-            entity_id: blocked_id, kind: crate::spatial::SpatialEntityKind::Npc,
+            entity_id: blocked_id,
+            kind: crate::spatial::SpatialEntityKind::Npc,
             position: crate::spatial::GridPosition { x: 10, y: 14 },
         },
     ]);
@@ -248,18 +261,53 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
 
     let player_name = state.character.display_name();
     let recorded = record_spatial_encounter_defeat_witnesses(
-        &mut state, location_id, "encounter.witness.test", "Ash Marauder",
-        &player_name, "Ashen Gate",
+        &mut state,
+        location_id,
+        "encounter.witness.test",
+        "Ash Marauder",
+        &player_name,
+        "Ashen Gate",
     );
     assert_eq!(recorded, 1);
-    assert_eq!(state.npcs.iter().find(|npc| npc.id == near_id).unwrap().witness_reports.len(), 1);
-    assert_eq!(state.npcs.iter().find(|npc| npc.id == far_id).unwrap().witness_reports.len(), 0);
-    assert_eq!(state.npcs.iter().find(|npc| npc.id == blocked_id).unwrap().witness_reports.len(), 0);
+    assert_eq!(
+        state
+            .npcs
+            .iter()
+            .find(|npc| npc.id == near_id)
+            .unwrap()
+            .witness_reports
+            .len(),
+        1
+    );
+    assert_eq!(
+        state
+            .npcs
+            .iter()
+            .find(|npc| npc.id == far_id)
+            .unwrap()
+            .witness_reports
+            .len(),
+        0
+    );
+    assert_eq!(
+        state
+            .npcs
+            .iter()
+            .find(|npc| npc.id == blocked_id)
+            .unwrap()
+            .witness_reports
+            .len(),
+        0
+    );
     assert!(state.character.known_witness_reports.is_empty());
     assert_eq!(
         record_spatial_encounter_defeat_witnesses(
-            &mut state, location_id, "encounter.witness.test", "Ash Marauder",
-            &player_name, "Ashen Gate",
+            &mut state,
+            location_id,
+            "encounter.witness.test",
+            "Ash Marauder",
+            &player_name,
+            "Ashen Gate",
         ),
         0,
         "the same NPC must not record a duplicate observation",
@@ -268,15 +316,22 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
     let npc_index = npc_index_by_id(&state, near_id).expect("witness NPC should remain present");
     let view = build_conversation_view(&state, npc_index);
     assert_eq!(view.witness_report_choice, Some(2));
-    assert!(view.options.iter().any(|option| option == "Ask what they witnessed"));
+    assert!(view
+        .options
+        .iter()
+        .any(|option| option == "Ask what they witnessed"));
     let messages = perform_conversation_choice(&mut state, near_id, 2);
     assert!(messages.iter().any(|message| {
         message.contains("I saw Ash the Wanderer defeat Ash Marauder at Ashen Gate")
             && message.contains("direct sight")
     }));
     assert_eq!(state.character.known_witness_reports.len(), 1);
-    assert_eq!(state.character.known_witness_reports[0].observed_at_minute, 360);
-    let updated_index = npc_index_by_id(&state, near_id).expect("witness NPC should remain present");
+    assert_eq!(
+        state.character.known_witness_reports[0].observed_at_minute,
+        360
+    );
+    let updated_index =
+        npc_index_by_id(&state, near_id).expect("witness NPC should remain present");
     let updated_view = build_conversation_view(&state, updated_index);
     assert_eq!(updated_view.witness_report_choice, None);
 }
@@ -284,20 +339,25 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
 #[test]
 fn witness_knowledge_stays_with_npc_and_is_not_inherited_without_a_conversation() {
     let mut state = create_new_state(
-        "Witness Inheritance", WorldMode::New,
-        "First Warden".to_string(), "Ash Walker".to_string(),
+        "Witness Inheritance",
+        WorldMode::New,
+        "First Warden".to_string(),
+        "Ash Walker".to_string(),
     );
     let location_id = state.character.location_id;
     let npc_id = state.world.allocate_id();
     let report = crate::model::WitnessReport {
         id: "witness.encounter_defeated.test".into(),
-        witness_npc_id: npc_id, witness_name: "Mara".into(),
+        witness_npc_id: npc_id,
+        witness_name: "Mara".into(),
         source: crate::model::WitnessReportSource::DirectSight,
         observed_at_minute: 1_620,
         event: crate::model::WitnessedEvent::EncounterDefeated {
             encounter_id: "encounter.test".into(),
             player_name: state.character.display_name(),
-            enemy_name: "Ash Marauder".into(), location_id, location_name: "Ashen Gate".into(),
+            enemy_name: "Ash Marauder".into(),
+            location_id,
+            location_name: "Ashen Gate".into(),
         },
     };
     let mut npc = crate::model::Npc::new(npc_id, "Mara", "Keeper", location_id, None);
@@ -306,35 +366,59 @@ fn witness_knowledge_stays_with_npc_and_is_not_inherited_without_a_conversation(
     assert!(state.character.record_witness_report(report));
 
     let mut successor = crate::model::create_inherited_state(
-        &state, "Second Warden".to_string(), "Ash Walker".to_string(),
+        &state,
+        "Second Warden".to_string(),
+        "Ash Walker".to_string(),
     );
     assert!(successor.character.known_witness_reports.is_empty());
-    assert_eq!(successor.npcs.iter().find(|npc| npc.id == npc_id).unwrap().witness_reports.len(), 1);
-    let npc_index = npc_index_by_id(&successor, npc_id).expect("source NPC should survive inheritance");
+    assert_eq!(
+        successor
+            .npcs
+            .iter()
+            .find(|npc| npc.id == npc_id)
+            .unwrap()
+            .witness_reports
+            .len(),
+        1
+    );
+    let npc_index =
+        npc_index_by_id(&successor, npc_id).expect("source NPC should survive inheritance");
     let view = build_conversation_view(&successor, npc_index);
     assert_eq!(view.witness_report_choice, Some(2));
     let messages = perform_conversation_choice(&mut successor, npc_id, 2);
-    assert!(messages.iter().any(|message| message.contains("I saw First Warden")));
+    assert!(messages
+        .iter()
+        .any(|message| message.contains("I saw First Warden")));
     assert_eq!(successor.character.known_witness_reports.len(), 1);
 }
 
 #[test]
 fn legacy_character_and_npc_saves_default_missing_witness_reports() {
     let state = create_new_state(
-        "Legacy Witness Save", WorldMode::New, "Ash".to_string(), "Wanderer".to_string(),
+        "Legacy Witness Save",
+        WorldMode::New,
+        "Ash".to_string(),
+        "Wanderer".to_string(),
     );
     let mut character_value = serde_json::to_value(&state.character).expect("serialize character");
-    character_value.as_object_mut().unwrap().remove("known_witness_reports");
+    character_value
+        .as_object_mut()
+        .unwrap()
+        .remove("known_witness_reports");
     let character: crate::model::Character = serde_json::from_value(character_value)
         .expect("legacy character should load without witness reports");
     assert!(character.known_witness_reports.is_empty());
 
     let npc = crate::model::Npc::new(
-        state.world.next_id, "Mara", "Keeper", state.character.location_id, None,
+        state.world.next_id,
+        "Mara",
+        "Keeper",
+        state.character.location_id,
+        None,
     );
     let mut npc_value = serde_json::to_value(&npc).expect("serialize NPC");
     npc_value.as_object_mut().unwrap().remove("witness_reports");
-    let npc: crate::model::Npc = serde_json::from_value(npc_value)
-        .expect("legacy NPC should load without witness reports");
+    let npc: crate::model::Npc =
+        serde_json::from_value(npc_value).expect("legacy NPC should load without witness reports");
     assert!(npc.witness_reports.is_empty());
 }

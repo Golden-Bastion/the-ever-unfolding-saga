@@ -143,18 +143,23 @@ fn character_sheet_view_preserves_derived_character_data() {
 #[test]
 fn casebook_view_shows_witness_reports_with_source_and_observation_day() {
     let mut state = create_new_state(
-        "Witness Casebook", WorldMode::New, "Ash".to_string(), "Wanderer".to_string(),
+        "Witness Casebook",
+        WorldMode::New,
+        "Ash".to_string(),
+        "Wanderer".to_string(),
     );
     let report = crate::model::WitnessReport {
         id: "witness.encounter_defeated.casebook".into(),
-        witness_npc_id: 900, witness_name: "Mara the Keeper".into(),
+        witness_npc_id: 900,
+        witness_name: "Mara the Keeper".into(),
         source: crate::model::WitnessReportSource::DirectSight,
         observed_at_minute: 1_620,
         event: crate::model::WitnessedEvent::EncounterDefeated {
             encounter_id: "encounter.casebook".into(),
             player_name: state.character.display_name(),
             enemy_name: "Ash Marauder".into(),
-            location_id: state.character.location_id, location_name: "Ashen Gate".into(),
+            location_id: state.character.location_id,
+            location_name: "Ashen Gate".into(),
         },
     };
     assert!(state.character.record_witness_report(report));
@@ -163,5 +168,8 @@ fn casebook_view_shows_witness_reports_with_source_and_observation_day() {
     assert_eq!(view.witness_reports[0].witness_name, "Mara the Keeper");
     assert_eq!(view.witness_reports[0].source_label, "Direct sight");
     assert_eq!(view.witness_reports[0].observed_day, 2);
-    assert_eq!(view.witness_reports[0].summary, "Ash the Wanderer defeated Ash Marauder at Ashen Gate.");
+    assert_eq!(
+        view.witness_reports[0].summary,
+        "Ash the Wanderer defeated Ash Marauder at Ashen Gate."
+    );
 }
