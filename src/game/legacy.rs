@@ -81,6 +81,7 @@ pub(crate) fn search_remains_for_bevy(
             .map(|equipped| equipped.item_id)
             .collect::<HashSet<_>>();
         let items = mem::take(&mut corpse.inventory);
+        corpse.equipped_items.clear();
         corpse.scavenged = true;
         (
             corpse.former_name.clone(),

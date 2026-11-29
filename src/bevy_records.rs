@@ -491,6 +491,7 @@ fn activate(
                                 records_state.message =
                                     Some("That item is no longer equipped.".into());
                             }
+                            records_state.dirty = true;
                         } else if view.equipment_slot.is_some() {
                             match records::equip_item(&mut session.state, view.item.id) {
                                 Ok(previous) => {

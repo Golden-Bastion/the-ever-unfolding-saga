@@ -211,6 +211,40 @@
     {"item_name":"Endless Rhythm","art":"  .-.  .-.\n (   )(   )\n  `-'  `-'\n   ||  ||\n"},
     {"item_name":"Pit Hymn","art":"  _____\n /_____\\\n |  _  |\n | |_| |\n |_____|\n"}
   ],
+  "equipment_items": [
+    {
+      "id": "equipment.item.stagebound_mask",
+      "item_name": "Stagebound Mask",
+      "slot": "headgear",
+      "character_part_ids": ["equipment.layer.stagebound_mask"]
+    },
+    {
+      "id": "equipment.item.ashen_pick",
+      "item_name": "Ashen Pick",
+      "slot": "weapon",
+      "character_part_ids": ["equipment.layer.ashen_pick"]
+    }
+  ],
+  "character_parts": [
+    {
+      "id": "equipment.layer.stagebound_mask",
+      "slot": "headgear",
+      "selection": "explicit",
+      "asset": "",
+      "spatial_placeholder_color": [93, 101, 111, 255],
+      "weight": 1,
+      "layer": 50
+    },
+    {
+      "id": "equipment.layer.ashen_pick",
+      "slot": "weapon",
+      "selection": "explicit",
+      "asset": "",
+      "spatial_placeholder_color": [147, 139, 119, 255],
+      "weight": 1,
+      "layer": 45
+    }
+  ],
   "events": [
     {"id":"event.stage_applause","trigger":"travel_arrival","weight":2,"chance_percent":35,"cooldown_turns":6,"conditions":{"locations":["Broken Stage"]},"effects":[{"type":"message","text":"From somewhere beyond the empty seats comes a single clap. Then another. Then hundreds, all out of time."},{"type":"history","text":"The Broken Stage received applause from an empty audience."}]},
     {"id":"event.looped_verse","trigger":"travel_arrival","weight":2,"chance_percent":35,"cooldown_turns":6,"conditions":{"locations":["Library of Loops"]},"effects":[{"type":"message","text":"A page turns by itself. The same line appears three times, and the fourth version names you."},{"type":"history","text":"The Library of Loops wrote the traveler's name into a repeated verse."}]},

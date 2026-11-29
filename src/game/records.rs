@@ -58,20 +58,18 @@ pub(crate) fn equip_item(state: &mut GameState, item_id: u64) -> Result<Option<S
         slot: definition.slot.clone(),
         character_part_ids: definition.character_part_ids.clone(),
     };
-    state
+    let previous = state
         .character
         .equip_item(equipment)
-        .map(|previous| {
-            previous.and_then(|old| {
-                state
-                    .character
-                    .inventory
-                    .iter()
-                    .find(|item| item.id == old.item_id)
-                    .map(|item| item.name.clone())
-            })
-        })
-        .map_err(str::to_string)
+        .map_err(|error| error.to_string())?;
+    Ok(previous.and_then(|old| {
+        state
+            .character
+            .inventory
+            .iter()
+            .find(|item| item.id == old.item_id)
+            .map(|item| item.name.clone())
+    }))
 }
 
 pub(crate) fn unequip_item(state: &mut GameState, item_id: u64) -> bool {
@@ -194,3 +192,7 @@ pub(crate) fn record_journal_note(state: &mut GameState, note: &str) -> bool {
     );
     true
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/game/records.rs"]
+mod tests;

@@ -4,6 +4,18 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.46: Authoritative equipment and corpse appearance snapshots
+
+- Added persistent equipped-item references keyed to existing inventory instance IDs, with one item per authored slot and replace/unequip behavior that never duplicates or deletes the underlying inventory item.
+- Added validated, mod-mergeable equipment definitions mapping exact item names to stable equipment IDs, slots, and explicit character-part IDs. Only two unambiguous Echoes of Depth items are mapped initially: Stagebound Mask and Ashen Pick.
+- Added Equip/Unequip inventory detail actions and equipped-state labels; items without an authored equipment mapping remain ordinary inventory.
+- Connected equipped part IDs to the existing spatial character compositor without randomizing them or granting automatic combat-stat bonuses.
+- Death now transfers inventory and equipment ownership into one corpse and snapshots stable appearance IDs, conditions, draw layers, slots, and placeholder colours. Corpse rendering uses the saved layers as a static, subdued silhouette and preserves geometric fallbacks when mod assets are unavailable.
+- Recovering remains returns former equipment as ordinary inventory; it is not automatically equipped by a successor. Quest consumption and developer item removal clear affected equipment references.
+- Added coverage for explicit layer resolution, slot replacement, equip/unequip, mapping validation/mod merging, corpse snapshots, recovery/inheritance boundaries, save round-trips, and legacy defaults.
+- Kept the existing version-4 save envelope; all new character/corpse fields default safely for older saves. Bumped Rust and Android metadata to 0.53.46.
+- Equipment in this increment changes appearance and slot ownership only; stat modifiers, dedicated downed-pose artwork/animation, and platform profiling remain future work.
+
 ### v0.53.45: Local witness reports and Casebook provenance
 
 - Added structured NPC-owned first-hand reports for persistent spatial encounter defeats, restricted to witnesses within eight Manhattan tiles and clear door-aware line of sight.

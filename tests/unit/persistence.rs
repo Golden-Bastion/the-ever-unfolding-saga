@@ -727,3 +727,74 @@ fn version_five_save_receives_compatibility_geography_embedding() {
     );
     fs::remove_dir_all(&dir).expect("temporary directory should be removed");
 }
+
+#[test]
+fn equipped_character_and_corpse_appearance_round_trip_through_save_storage() {
+    let dir = temp_dir();
+    let path = character_save_path(&dir, "Equipment Keeper");
+    let mut state = create_new_state(
+        "Equipment Persistence",
+        WorldMode::New,
+        "Equipment Keeper".to_string(),
+        "Wanderer".to_string(),
+    );
+    let item_id = state.world.allocate_id();
+    state.character.inventory.push(crate::model::Item {
+        id: item_id,
+        name: "Ashen Pick".into(),
+        description: "A balanced mining tool.".into(),
+    });
+    let equipped = crate::model::EquippedItem {
+        item_id,
+        definition_id: "equipment.item.ashen_pick".into(),
+        slot: "weapon".into(),
+        character_part_ids: vec!["equipment.layer.ashen_pick".into()],
+    };
+    assert!(state.character.equip_item(equipped.clone()).is_ok());
+
+    let corpse_item_id = state.world.allocate_id();
+    let corpse_equipped = crate::model::EquippedItem {
+        item_id: corpse_item_id,
+        definition_id: "equipment.item.ashen_pick".into(),
+        slot: "weapon".into(),
+        character_part_ids: vec!["equipment.layer.ashen_pick".into()],
+    };
+    state.corpses.push(crate::model::Corpse {
+        id: state.world.allocate_id(),
+        former_name: "Former Keeper".into(),
+        former_title: "Wanderer".into(),
+        location_id: state.character.location_id,
+        inventory: vec![crate::model::Item {
+            id: corpse_item_id,
+            name: "Ashen Pick".into(),
+            description: "A different item instance.".into(),
+        }],
+        equipped_items: vec![corpse_equipped.clone()],
+        appearance: crate::model::CharacterAppearanceSnapshot {
+            part_ids: corpse_equipped.character_part_ids.clone(),
+            condition_names: vec!["Wounded".into()],
+            layers: vec![crate::model::CharacterAppearanceLayerSnapshot {
+                id: "equipment.layer.ashen_pick".into(),
+                slot: "weapon".into(),
+                layer: 45,
+                placeholder_color: [147, 139, 119, 255],
+            }],
+        },
+        ..Default::default()
+    });
+
+    save_game(&path, &state).expect("equipped state should save");
+    let loaded = load_game(&path).expect("equipped state should load");
+    assert_eq!(loaded.character.equipped_items, vec![equipped]);
+    assert_eq!(loaded.character.inventory.len(), 1);
+    assert_eq!(loaded.corpses[0].equipped_items, vec![corpse_equipped]);
+    assert_eq!(
+        loaded.corpses[0].appearance.part_ids,
+        vec!["equipment.layer.ashen_pick"]
+    );
+    assert_eq!(
+        loaded.corpses[0].appearance.layers[0].placeholder_color,
+        [147, 139, 119, 255]
+    );
+    fs::remove_dir_all(&dir).expect("temporary directory should be removed");
+}
