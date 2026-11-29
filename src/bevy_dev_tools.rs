@@ -5,10 +5,15 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use bevy::prelude::*;
 use bevy::text::TextLayout;
 
+use crate::benchmark::{
+    summarize_samples, BenchmarkMetrics, BenchmarkProfile, BenchmarkStagePlan,
+    BenchmarkStageResult, BenchmarkWorkload,
+};
 use crate::bevy_interactions::{self, PortraitImageCache, PortraitSlotControl};
 use crate::bevy_lifecycle::LifecycleState;
 use crate::bevy_presentation::{
@@ -30,6 +35,7 @@ use crate::spatial::{
 };
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
+use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
 
 const CHARACTER_LAB_ACTIONS: &[(&str, &str)] = &[
@@ -69,6 +75,14 @@ const WORLD_LAB_EDITOR_ACTIONS: &[(&str, &str)] = &[
 ];
 
 const WORLD_LAB_SIZES: [(u16, u16); 3] = [(64, 48), (80, 56), (96, 64)];
+
+const BENCHMARK_ACTIONS: &[(&str, &str); 5] = &[
+    ("choice", "Next workload"),
+    ("display", "Next profile"),
+    ("explore", "Start / stop benchmark"),
+    ("cancel", "Clear results"),
+    ("back", "Back to Developer Tools"),
+];
 
 fn lab_workspace_node() -> Node {
     Node {
@@ -210,6 +224,50 @@ impl From<SpatialFixtureEntry> for WorldLabFixtureEntry {
     }
 }
 
+#[derive(Default)]
+struct BenchmarkLabState {
+    workload: BenchmarkWorkload,
+    profile: BenchmarkProfile,
+    run: Option<BenchmarkRun>,
+    message: Option<String>,
+}
+
+struct BenchmarkRun {
+    workload: BenchmarkWorkload,
+    profile: BenchmarkProfile,
+    stages: Vec<BenchmarkStagePlan>,
+    stage_index: usize,
+    warmups_remaining: usize,
+    completed_samples: usize,
+    iteration: u64,
+    workload_samples_ns: Vec<u64>,
+    frame_samples_ns: Vec<u64>,
+    results: Vec<BenchmarkStageResult>,
+    started_at: Instant,
+    complete: bool,
+}
+
+impl BenchmarkRun {
+    fn new(workload: BenchmarkWorkload, profile: BenchmarkProfile) -> Self {
+        let stages = profile.stage_plans();
+        let warmups_remaining = stages.first().map_or(0, |stage| stage.warmup_samples);
+        Self {
+            workload,
+            profile,
+            stages,
+            stage_index: 0,
+            warmups_remaining,
+            completed_samples: 0,
+            iteration: 0,
+            workload_samples_ns: Vec::new(),
+            frame_samples_ns: Vec::new(),
+            results: Vec::new(),
+            started_at: Instant::now(),
+            complete: false,
+        }
+    }
+}
+
 #[derive(Component)]
 struct CharacterLabRoot;
 
@@ -244,6 +302,7 @@ struct DeveloperToolsState {
     world_lab_door_state: DoorState,
     world_lab_scenario: Option<WorldLabScenario>,
     world_lab_fixtures: Vec<WorldLabFixtureEntry>,
+    benchmark_lab: BenchmarkLabState,
     dirty: bool,
     rendered_screen: Option<ScreenId>,
 }
@@ -251,7 +310,10 @@ struct DeveloperToolsState {
 pub(crate) fn install(app: &mut App) {
     app.init_resource::<DeveloperToolsState>()
         .add_systems(Startup, initialize)
-        .add_systems(Update, (developer_tools_input, render_if_active).chain());
+        .add_systems(
+            Update,
+            (developer_tools_input, advance_benchmark, render_if_active).chain(),
+        );
 }
 
 fn initialize(mut state: ResMut<DeveloperToolsState>) {
@@ -1911,13 +1973,15 @@ fn is_developer_tool_screen(screen: ScreenId) -> bool {
             | ScreenId::WorldLab
             | ScreenId::WorldLabEditor
             | ScreenId::WorldLabFixtures
+            | ScreenId::BenchmarkLab
     )
 }
 
 fn screen_action_count(screen: ScreenId, state: &DeveloperToolsState) -> usize {
     match screen {
-        ScreenId::DeveloperTools => 3,
+        ScreenId::DeveloperTools => 4,
         ScreenId::CharacterLab => character_lab_action_count(state.slots.len()),
+        ScreenId::BenchmarkLab => BENCHMARK_ACTIONS.len(),
         ScreenId::WorldLab => WORLD_LAB_ACTIONS.len(),
         ScreenId::WorldLabEditor => WORLD_LAB_EDITOR_ACTIONS.len(),
         ScreenId::WorldLabFixtures => state.world_lab_fixtures.len() + 3,
@@ -1994,6 +2058,11 @@ fn developer_tools_input(
                                     Some("A default map is ready to inspect or play-test.".into());
                             }
                             navigation.current_screen = Some(ScreenId::WorldLab);
+                            navigation.selected = 0;
+                            state.dirty = true;
+                        }
+                        2 => {
+                            navigation.current_screen = Some(ScreenId::BenchmarkLab);
                             navigation.selected = 0;
                             state.dirty = true;
                         }
@@ -2141,6 +2210,54 @@ fn developer_tools_input(
                         }
                         state.dirty = true;
                     }
+                    ScreenId::BenchmarkLab => {
+                        match navigation.selected {
+                            0 => {
+                                state.benchmark_lab.workload = state.benchmark_lab.workload.next();
+                                state.benchmark_lab.run = None;
+                                state.benchmark_lab.message = None;
+                            }
+                            1 => {
+                                state.benchmark_lab.profile = state.benchmark_lab.profile.next();
+                                state.benchmark_lab.run = None;
+                                state.benchmark_lab.message = None;
+                            }
+                            2 => {
+                                if state
+                                    .benchmark_lab
+                                    .run
+                                    .as_ref()
+                                    .is_some_and(|run| !run.complete)
+                                {
+                                    state.benchmark_lab.run = None;
+                                    state.benchmark_lab.message =
+                                        Some("Benchmark stopped. Partial measurements discarded.".into());
+                                } else {
+                                    start_benchmark(&mut state.benchmark_lab);
+                                }
+                            }
+                            3 => {
+                                state.benchmark_lab.run = None;
+                                state.benchmark_lab.message = Some("Benchmark results cleared.".into());
+                            }
+                            4 => {
+                                if state
+                                    .benchmark_lab
+                                    .run
+                                    .as_ref()
+                                    .is_some_and(|run| !run.complete)
+                                {
+                                    state.benchmark_lab.run = None;
+                                    state.benchmark_lab.message =
+                                        Some("Benchmark stopped. Partial measurements discarded.".into());
+                                }
+                                navigation.current_screen = Some(ScreenId::DeveloperTools);
+                                navigation.selected = 2;
+                            }
+                            _ => {}
+                        }
+                        state.dirty = true;
+                    }
                     ScreenId::WorldLabFixtures => {
                         let fixture_count = state.world_lab_fixtures.len();
                         if navigation.selected < fixture_count {
@@ -2216,6 +2333,22 @@ fn developer_tools_input(
                         navigation.selected = 9;
                         state.dirty = true;
                     }
+                    ScreenId::BenchmarkLab => {
+                        if state
+                            .benchmark_lab
+                            .run
+                            .as_ref()
+                            .is_some_and(|run| !run.complete)
+                        {
+                            state.benchmark_lab.run = None;
+                            state.benchmark_lab.message =
+                                Some("Benchmark stopped. Partial measurements discarded.".into());
+                        } else {
+                            navigation.current_screen = Some(ScreenId::DeveloperTools);
+                            navigation.selected = 2;
+                        }
+                        state.dirty = true;
+                    }
                     _ => {}
                 }
                 break;
@@ -2262,8 +2395,26 @@ fn render_hub(commands: &mut Commands, navigation: &NavigationState) {
         "Generate deterministic spaces and play-test them in the spatial renderer.",
     );
 
-    let back = bevy_presentation::spawn_action_button(commands, panel, 2, "back", "Back");
+    let benchmark_lab = bevy_presentation::spawn_action_button(
+        commands,
+        panel,
+        2,
+        "activity",
+        "Benchmark Lab",
+    );
     if navigation.selected == 2 {
+        commands
+            .entity(benchmark_lab)
+            .insert(bevy_presentation::UiSelected);
+    }
+    bevy_presentation::spawn_muted_label(
+        commands,
+        panel,
+        "Measure repeatable CPU workloads and frame pacing on this device.",
+    );
+
+    let back = bevy_presentation::spawn_action_button(commands, panel, 3, "back", "Back");
+    if navigation.selected == 3 {
         commands.entity(back).insert(bevy_presentation::UiSelected);
     }
 }
@@ -2516,6 +2667,411 @@ fn render_character_lab(
         let button =
             bevy_presentation::spawn_action_button(commands, controls, action_index, *icon, *label);
         if navigation.selected == action_index {
+            commands
+                .entity(button)
+                .insert(bevy_presentation::UiSelected);
+        }
+    }
+}
+
+fn start_benchmark(state: &mut BenchmarkLabState) {
+    state.run = Some(BenchmarkRun::new(state.workload, state.profile));
+    state.message = Some(format!(
+        "Running {} profile for {}.",
+        state.profile.label(),
+        state.workload.label()
+    ));
+}
+
+fn execute_benchmark_workload(
+    workload: BenchmarkWorkload,
+    scale: u8,
+    seed: u64,
+) -> Result<(), String> {
+    match workload {
+        BenchmarkWorkload::CharacterComposition => {
+            const SLOTS: [&str; 12] = [
+                "torso",
+                "arms",
+                "legs",
+                "face",
+                "hair",
+                "armour",
+                "cloak",
+                "boots",
+                "weapon",
+                "shield",
+                "accessory",
+                "condition",
+            ];
+            let layer_count = match scale {
+                1 => 6,
+                2 => 9,
+                _ => 12,
+            };
+            let mut layers = Vec::with_capacity(layer_count);
+            for (index, slot) in SLOTS.iter().take(layer_count).enumerate() {
+                let layer = placeholder_layer_atlas(
+                    32,
+                    48,
+                    6,
+                    8,
+                    slot,
+                    [
+                        70_u8.saturating_add((index as u8).saturating_mul(11)),
+                        90_u8.saturating_add((index as u8).saturating_mul(7)),
+                        110_u8.saturating_add((index as u8).saturating_mul(5)),
+                        255,
+                    ],
+                )?;
+                layers.push(layer);
+            }
+            let atlas = compose_rgba_layers(192, 384, layers)?;
+            std::hint::black_box(atlas);
+        }
+        BenchmarkWorkload::LocalMapGeneration => {
+            let (width, height) = match scale {
+                1 => (64, 48),
+                2 => (96, 64),
+                _ => (128, 96),
+            };
+            let map = generate_local_map_with_layout(
+                seed,
+                format!("benchmark.location.{seed}"),
+                LocalMapConfig { width, height },
+                None,
+            );
+            std::hint::black_box(map);
+        }
+        BenchmarkWorkload::WorldGraphGeneration => {
+            let (region_count, location_count, extra_edges) = match scale {
+                1 => (3, 12, 8),
+                2 => (6, 24, 16),
+                _ => (12, 48, 24),
+            };
+            let world = crate::procedural::generate_world(
+                "Benchmark World",
+                seed,
+                crate::procedural::WorldGenerationConfig {
+                    region_count,
+                    location_count,
+                    extra_edges,
+                },
+            );
+            std::hint::black_box(world);
+        }
+    }
+    Ok(())
+}
+
+fn record_benchmark_sample(run: &mut BenchmarkRun, workload_ns: u64, frame_ns: u64) -> bool {
+    if run.complete {
+        return false;
+    }
+    if run.warmups_remaining > 0 {
+        run.warmups_remaining -= 1;
+        return false;
+    }
+
+    run.workload_samples_ns.push(workload_ns);
+    if frame_ns > 0 {
+        run.frame_samples_ns.push(frame_ns);
+    }
+    run.completed_samples += 1;
+
+    let plan = run.stages[run.stage_index];
+    if run.completed_samples < plan.measured_samples {
+        return false;
+    }
+
+    let Some(cpu) = summarize_samples(&run.workload_samples_ns) else {
+        return false;
+    };
+    let frame = summarize_samples(&run.frame_samples_ns);
+    run.results.push(BenchmarkStageResult {
+        scale: plan.scale,
+        cpu,
+        frame,
+    });
+
+    if run.stage_index + 1 < run.stages.len() {
+        run.stage_index += 1;
+        run.warmups_remaining = run.stages[run.stage_index].warmup_samples;
+        run.completed_samples = 0;
+        run.workload_samples_ns.clear();
+        run.frame_samples_ns.clear();
+        false
+    } else {
+        run.complete = true;
+        true
+    }
+}
+
+fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
+    match workload {
+        BenchmarkWorkload::CharacterComposition => {
+            let layers = match scale {
+                1 => 6,
+                2 => 9,
+                _ => 12,
+            };
+            format!("{layers} layers, 192x384 RGBA atlas")
+        }
+        BenchmarkWorkload::LocalMapGeneration => {
+            let (width, height) = match scale {
+                1 => (64, 48),
+                2 => (96, 64),
+                _ => (128, 96),
+            };
+            format!("{width}x{height} tiles")
+        }
+        BenchmarkWorkload::WorldGraphGeneration => {
+            let (regions, locations) = match scale {
+                1 => (3, 12),
+                2 => (6, 24),
+                _ => (12, 48),
+            };
+            format!("{regions} regions, {locations} locations")
+        }
+    }
+}
+
+fn format_benchmark_metrics(metrics: BenchmarkMetrics) -> String {
+    let millis = |nanoseconds: u64| nanoseconds as f64 / 1_000_000.0;
+    format!(
+        "CPU ms (min / avg / median / p95 / max): {:.3} / {:.3} / {:.3} / {:.3} / {:.3}",
+        millis(metrics.minimum_ns),
+        millis(metrics.average_ns),
+        millis(metrics.median_ns),
+        millis(metrics.p95_ns),
+        millis(metrics.maximum_ns),
+    )
+}
+
+fn advance_benchmark(
+    mut state: ResMut<DeveloperToolsState>,
+    navigation: Res<NavigationState>,
+    time: Res<Time>,
+) {
+    if navigation.current_screen != Some(ScreenId::BenchmarkLab) {
+        return;
+    }
+    let Some(mut run) = state.benchmark_lab.run.take() else {
+        return;
+    };
+    if run.complete {
+        state.benchmark_lab.run = Some(run);
+        return;
+    }
+
+    let seed = 0x5445_5553_4245_4E43_u64.wrapping_add(run.iteration);
+    run.iteration = run.iteration.wrapping_add(1);
+    let started = Instant::now();
+    let outcome = execute_benchmark_workload(run.workload, run.stages[run.stage_index].scale, seed);
+    let workload_ns = started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64;
+    let frame_ns = time.delta().as_nanos().min(u128::from(u64::MAX)) as u64;
+
+    match outcome {
+        Ok(()) => {
+            let finished = record_benchmark_sample(&mut run, workload_ns, frame_ns);
+            if finished {
+                let elapsed_ms = run.started_at.elapsed().as_secs_f64() * 1_000.0;
+                let mut report = format!(
+                    "Benchmark complete: {} / {} in {:.1} ms.",
+                    run.workload.label(),
+                    run.profile.label(),
+                    elapsed_ms
+                );
+                for (index, result) in run.results.iter().enumerate() {
+                    report.push_str(&format!(
+                        " Stage {} ({}): {:?}.",
+                        index + 1,
+                        benchmark_scale_label(run.workload, result.scale),
+                        result.cpu
+                    ));
+                }
+                bevy::log::info!("{report}");
+                state.benchmark_lab.message = Some(report);
+            } else {
+                state.benchmark_lab.message = Some(if run.warmups_remaining > 0 {
+                    format!(
+                        "Warm-up: {} sample(s) remaining in stage {}/{}.",
+                        run.warmups_remaining,
+                        run.stage_index + 1,
+                        run.stages.len()
+                    )
+                } else {
+                    let plan = run.stages[run.stage_index];
+                    format!(
+                        "Measuring stage {}/{}: sample {}/{}.",
+                        run.stage_index + 1,
+                        run.stages.len(),
+                        run.completed_samples,
+                        plan.measured_samples
+                    )
+                });
+            }
+            state.benchmark_lab.run = Some(run);
+        }
+        Err(error) => {
+            state.benchmark_lab.message = Some(format!("Benchmark failed: {error}"));
+        }
+    }
+    state.dirty = true;
+}
+
+fn render_benchmark_lab(
+    commands: &mut Commands,
+    navigation: &NavigationState,
+    state: &DeveloperToolsState,
+) {
+    let root = bevy_presentation::spawn_screen(commands, "BENCHMARK LAB");
+    let panel = bevy_presentation::spawn_panel(commands, root);
+    bevy_presentation::spawn_muted_label(
+        commands,
+        panel,
+        "Repeatable CPU workloads. One workload sample runs per frame; no campaign save is modified.",
+    );
+
+    bevy_presentation::spawn_label(
+        commands,
+        panel,
+        format!("Workload: {}", state.benchmark_lab.workload.label()),
+    );
+    bevy_presentation::spawn_muted_label(
+        commands,
+        panel,
+        state.benchmark_lab.workload.description(),
+    );
+    bevy_presentation::spawn_label(
+        commands,
+        panel,
+        format!("Profile: {}", state.benchmark_lab.profile.label()),
+    );
+    bevy_presentation::spawn_muted_label(
+        commands,
+        panel,
+        match state.benchmark_lab.profile {
+            BenchmarkProfile::Standard => "3 warm-up samples, then 24 measured samples.",
+            BenchmarkProfile::Stress => "2 warm-up samples, then 12 measured samples at the largest workload.",
+            BenchmarkProfile::Scaling => "Three workload sizes; each gets 2 warm-up and 12 measured samples.",
+        },
+    );
+
+    if let Some(run) = state.benchmark_lab.run.as_ref() {
+        if run.complete {
+            bevy_presentation::spawn_label(commands, panel, "RESULTS");
+            for (index, result) in run.results.iter().enumerate() {
+                bevy_presentation::spawn_muted_label(
+                    commands,
+                    panel,
+                    format!(
+                        "Stage {} — {}",
+                        index + 1,
+                        benchmark_scale_label(run.workload, result.scale)
+                    ),
+                );
+                bevy_presentation::spawn_muted_label(
+                    commands,
+                    panel,
+                    format!(
+                        "{} ({} samples)",
+                        format_benchmark_metrics(result.cpu),
+                        result.cpu.samples
+                    ),
+                );
+                if let Some(frame) = result.frame {
+                    let average_fps = if frame.average_ns == 0 {
+                        0.0
+                    } else {
+                        1_000_000_000.0 / frame.average_ns as f64
+                    };
+                    let one_percent_low_fps = if frame.maximum_ns == 0 {
+                        0.0
+                    } else {
+                        1_000_000_000.0 / frame.maximum_ns as f64
+                    };
+                    bevy_presentation::spawn_muted_label(
+                        commands,
+                        panel,
+                        format!(
+                            "Observed frame: avg {:.2} ms ({:.1} FPS), p95 {:.2} ms, slowest sample {:.1} FPS.",
+                            frame.average_ns as f64 / 1_000_000.0,
+                            average_fps,
+                            frame.p95_ns as f64 / 1_000_000.0,
+                            one_percent_low_fps
+                        ),
+                    );
+                }
+            }
+            bevy_presentation::spawn_muted_label(
+                commands,
+                panel,
+                format!(
+                    "Target: {} / {} / {}.",
+                    std::env::consts::OS,
+                    std::env::consts::ARCH,
+                    if cfg!(debug_assertions) { "debug build" } else { "release build" }
+                ),
+            );
+            bevy_presentation::spawn_muted_label(
+                commands,
+                panel,
+                "Frame pacing includes the benchmark screen and other active app work. GPU time, GPU memory, and total process memory are not measured.",
+            );
+        } else {
+            let plan = run.stages[run.stage_index];
+            bevy_presentation::spawn_label(
+                commands,
+                panel,
+                format!(
+                    "Running stage {}/{} — {}",
+                    run.stage_index + 1,
+                    run.stages.len(),
+                    benchmark_scale_label(run.workload, plan.scale)
+                ),
+            );
+            bevy_presentation::spawn_muted_label(
+                commands,
+                panel,
+                if run.warmups_remaining > 0 {
+                    format!("Warm-up samples remaining: {}", run.warmups_remaining)
+                } else {
+                    format!(
+                        "Measured samples: {} / {}",
+                        run.completed_samples,
+                        plan.measured_samples
+                    )
+                },
+            );
+        }
+    } else {
+        bevy_presentation::spawn_muted_label(
+            commands,
+            panel,
+            "Select a workload and profile, then start a benchmark.",
+        );
+    }
+
+    if let Some(message) = state.benchmark_lab.message.as_deref() {
+        bevy_presentation::spawn_muted_label(commands, panel, message);
+    }
+
+    for (index, (icon, label)) in BENCHMARK_ACTIONS.iter().enumerate() {
+        let dynamic_label = if index == 2
+            && state
+                .benchmark_lab
+                .run
+                .as_ref()
+                .is_some_and(|run| !run.complete)
+        {
+            "Stop benchmark"
+        } else {
+            *label
+        };
+        let button =
+            bevy_presentation::spawn_action_button(commands, panel, index, *icon, dynamic_label);
+        if navigation.selected == index {
             commands
                 .entity(button)
                 .insert(bevy_presentation::UiSelected);
@@ -3025,6 +3581,7 @@ fn render_if_active(
             render_world_lab_editor(&mut commands, &navigation, &state, &spatial)
         }
         ScreenId::WorldLabFixtures => render_world_lab_fixtures(&mut commands, &navigation, &state),
+        ScreenId::BenchmarkLab => render_benchmark_lab(&mut commands, &navigation, &state),
         _ => {}
     }
     state.rendered_screen = Some(screen);

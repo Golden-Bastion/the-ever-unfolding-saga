@@ -1,5 +1,6 @@
 mod asset_loading;
 mod audio_settings;
+mod benchmark;
 mod bevy_app;
 mod bevy_audio_events;
 mod bevy_audio_manager;

@@ -425,6 +425,7 @@ pub enum ScreenId {
     WorldLab,
     WorldLabEditor,
     WorldLabFixtures,
+    BenchmarkLab,
     Character,
     Meditation,
     Talk,
