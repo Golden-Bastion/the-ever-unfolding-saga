@@ -2399,7 +2399,7 @@ fn render_hub(commands: &mut Commands, navigation: &NavigationState) {
     );
 
     let benchmark_lab =
-        bevy_presentation::spawn_action_button(commands, panel, 2, "activity", "Benchmark Lab");
+        bevy_presentation::spawn_action_button(commands, panel, 2, "insight", "Benchmark Lab");
     if navigation.selected == 2 {
         commands
             .entity(benchmark_lab)
