@@ -4,7 +4,12 @@ use crate::content::{
 };
 use crate::model::{create_new_state, GameState, Item, WorldMode};
 
-fn add_weapon_mapping(state: &mut GameState, item_name: &str, definition_id: &str, part_id: &str) {
+fn add_weapon_mapping(
+    state: &mut GameState,
+    item_name: &str,
+    definition_id: &str,
+    part_id: &str,
+) {
     let content = state
         .campaign_content
         .as_mut()
@@ -64,7 +69,7 @@ fn equipment_state() -> GameState {
 fn inventory_items_are_not_equipped_until_an_explicit_action() {
     let mut state = equipment_state();
     assert!(state.character.equipped_items.is_empty());
-    assert!(records::build_inventory_view(&state)
+    assert!(build_inventory_view(&state)
         .items
         .iter()
         .all(|item| !item.equipped));
@@ -74,7 +79,10 @@ fn inventory_items_are_not_equipped_until_an_explicit_action() {
     assert_eq!(state.character.inventory.len(), 3);
     assert_eq!(state.character.equipped_items.len(), 1);
     assert_eq!(state.character.equipped_items[0].item_id, 701);
-    assert_eq!(state.character.equipped_items[0].definition_id, "equipment.item.ashen_pick");
+    assert_eq!(
+        state.character.equipped_items[0].definition_id,
+        "equipment.item.ashen_pick"
+    );
     assert_eq!(state.character.equipped_items[0].slot, "weapon");
     assert_eq!(
         state.character.equipped_items[0].character_part_ids,
@@ -82,8 +90,18 @@ fn inventory_items_are_not_equipped_until_an_explicit_action() {
     );
 
     let inventory = build_inventory_view(&state);
-    assert!(inventory.items.iter().find(|item| item.id == 701).unwrap().equipped);
-    assert!(!inventory.items.iter().find(|item| item.id == 702).unwrap().equipped);
+    assert!(inventory
+        .items
+        .iter()
+        .find(|item| item.id == 701)
+        .unwrap()
+        .equipped);
+    assert!(!inventory
+        .items
+        .iter()
+        .find(|item| item.id == 702)
+        .unwrap()
+        .equipped);
     let detail = build_inventory_detail_view(&state, 0).expect("pick detail should resolve");
     assert!(detail.equipped);
     assert_eq!(detail.equipment_slot.as_deref(), Some("weapon"));
@@ -99,10 +117,21 @@ fn equipping_another_item_replaces_the_slot_without_destroying_either_item() {
     );
 
     assert_eq!(state.character.inventory.len(), 3);
-    assert_eq!(state.character.inventory.iter().map(|item| item.id).collect::<Vec<_>>(), vec![701, 702, 703]);
+    assert_eq!(
+        state
+            .character
+            .inventory
+            .iter()
+            .map(|item| item.id)
+            .collect::<Vec<_>>(),
+        vec![701, 702, 703]
+    );
     assert_eq!(state.character.equipped_items.len(), 1);
     assert_eq!(state.character.equipped_items[0].item_id, 702);
-    assert_eq!(state.character.equipped_items[0].definition_id, "equipment.item.iron_sabre");
+    assert_eq!(
+        state.character.equipped_items[0].definition_id,
+        "equipment.item.iron_sabre"
+    );
     assert!(!state.character.is_item_equipped(701));
     assert!(state.character.is_item_equipped(702));
 
