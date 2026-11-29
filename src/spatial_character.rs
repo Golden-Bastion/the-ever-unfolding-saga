@@ -46,7 +46,9 @@ where
             return (replaced, false);
         }
         let evicted = if self.entries.len() >= self.capacity {
-            self.recency.pop_front().and_then(|oldest| self.entries.remove(&oldest))
+            self.recency
+                .pop_front()
+                .and_then(|oldest| self.entries.remove(&oldest))
         } else {
             None
         };
@@ -57,8 +59,12 @@ where
         (evicted, was_evicted)
     }
 
-    pub(crate) fn len(&self) -> usize { self.entries.len() }
-    pub(crate) fn capacity(&self) -> usize { self.capacity }
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub(crate) fn capacity(&self) -> usize {
+        self.capacity
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

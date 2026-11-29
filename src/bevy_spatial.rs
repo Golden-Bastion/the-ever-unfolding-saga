@@ -1616,7 +1616,10 @@ fn composed_spatial_character_image(
 
     let (removed, was_evicted) = cache.composed.insert(
         key,
-        CachedSpatialCharacterAtlas { image: handle.clone(), rgba_bytes },
+        CachedSpatialCharacterAtlas {
+            image: handle.clone(),
+            rgba_bytes,
+        },
     );
     if let Some(removed) = removed {
         cache.cached_rgba_bytes = cache.cached_rgba_bytes.saturating_sub(removed.rgba_bytes);
