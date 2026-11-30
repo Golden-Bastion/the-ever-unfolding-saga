@@ -8,7 +8,8 @@ use bevy::prelude::*;
 use verdandi::prelude::{
     realistic::{WindConfig, WindGenerator},
     AudioBus, AudioClip, AudioController, LoopKey, MusicConfig, MusicPace, MusicPreset,
-    MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
+    MusicShared, MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
+    SoundController,
 };
 
 use crate::audio_settings::AudioSettings;
@@ -79,10 +80,14 @@ const WIND_CROSSFADE_FRAMES: usize = OUTPUT_SAMPLE_RATE as usize / 2;
 /// Android finishes its Activity asynchronously, so silence the audio callback first
 /// rather than leaving the endless music source audible during lifecycle teardown.
 pub(crate) fn silence_for_shutdown(controller: &AudioController) {
-    controller.pause();
-    for bus in [AudioBus::Music, AudioBus::Effects, AudioBus::Ambience] {
-        controller.set_bus_muted(bus, true);
-    }
+    silence_audio_output(controller.shared(), controller.sounds());
+}
+
+fn silence_audio_output(shared: &MusicShared, sounds: &SoundController) {
+    shared.pause();
+    shared.set_muted(true);
+    sounds.set_category_muted(SoundCategory::Effects, true);
+    sounds.set_category_muted(SoundCategory::Ambience, true);
 }
 
 pub(crate) fn install(app: &mut App) {
