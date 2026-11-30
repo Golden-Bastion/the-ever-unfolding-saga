@@ -19,6 +19,7 @@ use crate::persistence::{
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, DeathView, FactionView, ItemView, ScreenView,
 };
+#[cfg(target_os = "android")]
 use bevy::app::OnAppExitSystems;
 use bevy::input_focus::{FocusCause, FocusGained, InputFocus};
 use bevy::prelude::*;
