@@ -11,6 +11,9 @@ use verdandi::prelude::{
     MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
 };
 
+#[cfg(any(target_os = "android", test))]
+use verdandi::prelude::{MusicShared, SoundController};
+
 use crate::audio_settings::AudioSettings;
 use crate::bevy_combat::CombatState;
 use crate::bevy_lifecycle::{LifecyclePhase, LifecycleState};
@@ -73,6 +76,23 @@ const WIND_LOOP_KEY: LoopKey = LoopKey(0x5445_5553_5749_4E44);
 const OUTPUT_SAMPLE_RATE: u32 = 44_100;
 const WIND_LOOP_SECONDS: usize = 10;
 const WIND_CROSSFADE_FRAMES: usize = OUTPUT_SAMPLE_RATE as usize / 2;
+
+/// Stop every Verdandi output immediately before the Bevy app exits.
+///
+/// Android finishes its Activity asynchronously, so silence the audio callback first
+/// rather than leaving the endless music source audible during lifecycle teardown.
+#[cfg(target_os = "android")]
+pub(crate) fn silence_for_shutdown(controller: &AudioController) {
+    silence_audio_output(controller.shared(), controller.sounds());
+}
+
+#[cfg(any(target_os = "android", test))]
+fn silence_audio_output(shared: &MusicShared, sounds: &SoundController) {
+    shared.pause();
+    shared.set_muted(true);
+    sounds.set_category_muted(SoundCategory::Effects, true);
+    sounds.set_category_muted(SoundCategory::Ambience, true);
+}
 
 pub(crate) fn install(app: &mut App) {
     app.add_plugins(ProceduralMusicPlugin::new(MusicConfig {

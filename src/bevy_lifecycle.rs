@@ -19,6 +19,8 @@ use crate::persistence::{
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, DeathView, FactionView, ItemView, ScreenView,
 };
+#[cfg(target_os = "android")]
+use bevy::app::OnAppExitSystems;
 use bevy::input_focus::{FocusCause, FocusGained, InputFocus};
 use bevy::prelude::*;
 use bevy::text::EditableText;
@@ -29,6 +31,8 @@ use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(target_os = "android")]
+use verdandi::prelude::AudioController;
 
 #[cfg(target_os = "android")]
 #[derive(Resource, Default)]
@@ -191,7 +195,11 @@ pub(crate) fn install(app: &mut App) {
 
     #[cfg(target_os = "android")]
     app.init_resource::<AndroidLifecycleTextSync>()
-        .add_systems(Update, sync_android_lifecycle_text_input);
+        .add_systems(Update, sync_android_lifecycle_text_input)
+        .add_systems(
+            Last,
+            finish_android_activity_on_app_exit.in_set(OnAppExitSystems),
+        );
 }
 
 fn initialize(mut lifecycle: ResMut<LifecycleState>) {
@@ -272,6 +280,8 @@ fn lifecycle_input(
     mut input_queue: ResMut<SemanticInputQueue>,
     mut input_focus: ResMut<InputFocus>,
     fields: Query<(Entity, &LifecycleTextField)>,
+    #[cfg(target_os = "android")] audio_controller: Res<AudioController>,
+    #[cfg(target_os = "android")] mut app_exit: MessageWriter<AppExit>,
     #[cfg(not(target_os = "android"))] mut commands: Commands,
 ) {
     let events = std::mem::take(&mut input_queue.0);
@@ -320,12 +330,11 @@ fn lifecycle_input(
                         if exit {
                             #[cfg(target_os = "android")]
                             {
-                                request_android_game_exit();
+                                bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                                app_exit.write(AppExit::Success);
                             }
                             #[cfg(not(target_os = "android"))]
-                            {
-                                commands.write_message(AppExit::Success);
-                            }
+                            commands.write_message(AppExit::Success);
                             return;
                         }
                     }
@@ -336,12 +345,11 @@ fn lifecycle_input(
                     if exit {
                         #[cfg(target_os = "android")]
                         {
-                            request_android_game_exit();
+                            bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                            app_exit.write(AppExit::Success);
                         }
                         #[cfg(not(target_os = "android"))]
-                        {
-                            commands.write_message(AppExit::Success);
-                        }
+                        commands.write_message(AppExit::Success);
                         return;
                     }
                 }
@@ -889,6 +897,13 @@ fn request_android_game_exit() {
             bevy::log::warn!("Could not request Android game exit: {error}");
         }
     }));
+}
+
+#[cfg(target_os = "android")]
+fn finish_android_activity_on_app_exit(mut app_exit: MessageReader<AppExit>) {
+    if app_exit.read().next().is_some() {
+        request_android_game_exit();
+    }
 }
 
 fn handle_cancel(lifecycle: &mut LifecycleState, navigation: &mut NavigationState) {

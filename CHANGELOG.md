@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.50: Graceful Android audio shutdown
+
+- Routed Android Quit through Bevy's normal `AppExit` flow instead of finishing the Activity while the Bevy app and Verdandi's endless music source remained active.
+- Immediately paused music and muted Verdandi's music, effects, and ambience output paths before Activity teardown; the Activity is now finished only after the exit signal is observed.
+- Added regression coverage for the Verdandi shutdown controls and documented the Android lifecycle sequence.
+- Bumped Rust and Android metadata to 0.53.50.
+
 ### v0.53.49: Expanded Benchmark Lab performance suite
 
 - Added a spatial-scene rendering workload that generates a disposable local map and presents it through the production Bevy spatial renderer, including terrain, walls, props, passages, points of interest, actors, and the player.

@@ -47,6 +47,10 @@ Short one-shot PCM is prepared outside the audio callback. TEUS retains each gen
 
 For authored audio in the future, the host remains responsible for loading/decoding source files off the audio callback, constructing Verdandi `AudioClip` values, and retaining their `Arc` ownership while queued or playing. No recorded audio assets or external sample libraries are bundled.
 
+## Application shutdown
+
+Android's Quit action first pauses Verdandi's music transport and mutes the music, effects, and ambience output paths. It then emits Bevy's normal `AppExit` message. The Android Activity is finished only after a follow-up lifecycle system observes that message, allowing Bevy's application runner to stop and release Verdandi's endless `AudioPlayer` source instead of leaving playback active after the task disappears. Keep platform Activity teardown downstream of `AppExit`; gameplay input must not finish the Activity directly.
+
 ## Preferences and persistence
 
 Audio preferences are stored separately from campaign saves in `config/audio_settings.json`. Music defaults to 70%; effects and ambience each default to 80%. Values are clamped to 0–100% and adjusted in five-point increments from Options > Audio.
