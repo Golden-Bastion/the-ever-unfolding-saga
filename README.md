@@ -32,6 +32,7 @@ Major adventures should leave a sense of fulfilment and earned accomplishment, w
 Players choose what matters to their characters, but TEUS is not a full life simulator or a catalogue of hundreds of professions. It focuses on a smaller set of interconnected activities with meaningful depth. The world shapes the opportunities available; the player decides which to pursue.
 
 The world and its history can persist beyond a single character, allowing later lives to encounter and shape the consequences of earlier ones. Inheritance is one way the saga can continue, not a requirement that every character pursue a dynasty.
+
 ## Project Structure
 
 ```text
