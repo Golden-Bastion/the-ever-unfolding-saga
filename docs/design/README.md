@@ -6,6 +6,7 @@ The root [ROADMAP.md](../../ROADMAP.md) is the only project-wide index of remain
 
 ## Product direction
 
+- [Narrative direction](narrative-direction.md) — personal-saga identity, emotional priorities, player/world agency, authored-versus-procedural narrative, and adventure boundaries.
 - [Game vision](game-vision.md) — character-focused experience, self-directed lives, exploration, and inherited world history.
 - [Primary player experience](primary-player-experience.md) — exploration and combat as central pleasures, player freedom, world judgment, lethal consequences for offenses, pursuit, and legacy.
 - [Spatial gameplay](spatial-gameplay.md) — safe-location actions, spatial exploration, investigation, dynamic encounters, and eventual action combat.
