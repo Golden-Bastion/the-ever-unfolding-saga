@@ -117,8 +117,8 @@ cargo test
 #### The world should remember.
 Important actions should have consequences that can survive beyond a single character.
 
-#### Death should matter.
-Character death is part of the game's progression rather than merely a failure state.
+#### A life leaves traces.
+Important actions and relationships can persist beyond a character. Death may close a life and expose its consequences to later lives, but inheritance supports the personal saga rather than defining it.
 
 #### Systems should interact.
 Quests, factions, NPCs, locations, combat, inventory, history, and world state should gradually become interconnected rather than existing as isolated mechanics.
