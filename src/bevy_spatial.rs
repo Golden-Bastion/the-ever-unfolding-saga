@@ -426,10 +426,7 @@ fn cleanup_benchmark_spatial_scene(
     if !state.benchmark_cleanup_pending {
         return;
     }
-    for (root, spatial_root) in &roots {
-        if benchmark_active && spatial_root.is_none() {
-            continue;
-        }
+    for root in &roots {
         commands.entity(root).despawn();
     }
     for entity in &world_entities {
@@ -3032,10 +3029,15 @@ fn update_spatial_world(
     >,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+    let benchmark_active =
+        state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) && !benchmark_active {
         for entity in &world_entities {
             commands.entity(entity).despawn();
         }
+        return;
+    }
+    if benchmark_active {
         return;
     }
     if runtime_state.is_paused() || state.route_transit.is_some() {
@@ -3184,7 +3186,10 @@ fn render_spatial_screen(
     // only the marked sky and atmosphere presentation entities.
     state.last_world_time = world_time;
 
-    for root in &roots {
+    for (root, spatial_root) in &roots {
+        if benchmark_active && spatial_root.is_none() {
+            continue;
+        }
         commands.entity(root).despawn();
     }
     for entity in &world_entities {
