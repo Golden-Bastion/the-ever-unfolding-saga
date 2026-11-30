@@ -23,15 +23,9 @@ The game is inspired by the atmosphere and themes of dark fantasy: dangerous roa
 
 ## Core Concept
 
-The Ever-Unfolding Saga is a personal saga set in a living dark-fantasy world, experienced through adventure. The world exists before the player arrives and continues beyond the character's immediate attention. The player is not assigned a predetermined identity or grand destiny; they shape a life through the adventures they pursue, the relationships they form, and the consequences they leave.
+TEUS is a personal saga set in a living dark-fantasy world, experienced through adventure. The player shapes a character's life within a world that exists independently of them; procedural systems provide breadth while authored content creates distinctive experiences. The game focuses on meaningful interconnected pursuits rather than a full life simulator. Important actions may leave consequences beyond a single character's life.
 
-Procedural systems provide breadth: new places, people, dangers, conflicts, resources, and opportunities. Authored content provides distinctive characters, quests, events, and stories whose quality depends on deliberate design. These approaches work together; endless generic quest generation is not a substitute for memorable authored experiences.
-
-Major adventures should leave a sense of fulfilment and earned accomplishment, with room for reflection. Attachment and wonder enrich the experience without being mandatory ingredients in every adventure. Each adventure should be capable of feeling like a complete chapter within a larger, continuing life.
-
-Players choose what matters to their characters, but TEUS is not a full life simulator or a catalogue of hundreds of professions. It focuses on a smaller set of interconnected activities with meaningful depth. The world shapes the opportunities available; the player decides which to pursue.
-
-The world and its history can persist beyond a single character, allowing later lives to encounter and shape the consequences of earlier ones. Inheritance is one way the saga can continue, not a requirement that every character pursue a dynasty.
+See [Narrative Direction](docs/design/narrative-direction.md) for the creative vision and emotional priorities, [Game Vision](docs/design/game-vision.md) for the product pillars, and [Design Principles](docs/design-principles.md) for the canonical cross-project constraints.
 
 ## Project Structure
 
@@ -113,28 +107,9 @@ Run the test suite with:
 cargo test
 ```
 
-## Design Philosophy
+## Design direction
 
-#### The world should remember.
-Important actions should have consequences that can survive beyond a single character.
-
-#### A life leaves traces.
-Important actions and relationships can persist beyond a character. Death may close a life and expose its consequences to later lives, but inheritance supports the personal saga rather than defining it.
-
-#### Systems should interact.
-Quests, factions, NPCs, locations, combat, inventory, history, and world state should gradually become interconnected rather than existing as isolated mechanics.
-
-#### Content should eventually be data-driven.
-As the game grows, adding content should require less modification of the underlying engine.
-
-#### Presentation should enhance the world.
-Spatial gameplay is graphics-first: movement, exploration, atmosphere, and intended future action combat are presented spatially. Text remains essential for dialogue, descriptions, history, records, and contextual feedback. Preserve existing non-spatial actions where they fit; do not treat a text-first identity as a constraint on the intended game.
-
-#### Keep the project maintainable.
-Development should proceed incrementally, with the roadmap tracking delivered status and semantic versioning tracking releases. Current direction and implementation status are distinct; see [the canonical design principles](docs/design-principles.md).
-
-#### Character experience comes first.
-World simulation, economics, organisations, relationships, legacy, and procedural systems should create meaningful character experiences rather than turning the game into a remotely managed grand-strategy or maintenance simulator.
+The detailed product and gameplay direction is maintained in the [design documentation index](docs/design/README.md). This README is an introduction and setup guide, not a second copy of the design principles.
 
 ## Versioning
 
