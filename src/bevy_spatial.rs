@@ -357,6 +357,10 @@ pub(crate) struct SpatialExplorationState {
     sandbox_map: Option<LocalMap>,
     sandbox_actor_entities: Vec<(EntityId, SpatialEntityKind)>,
     sandbox_mode: bool,
+    benchmark_mode: bool,
+    benchmark_map: Option<LocalMap>,
+    benchmark_previous_position: Option<Vec2>,
+    benchmark_cleanup_pending: bool,
     dirty: bool,
     last_navigation_screen: Option<ScreenId>,
     player_animation: PlayerAnimation,
@@ -376,8 +380,56 @@ impl SpatialExplorationState {
     }
 
     pub(crate) fn outdoor_ambience_active(&self) -> bool {
-        self.surface.is_some() && !self.sandbox_mode && self.route_transit.is_none()
+        self.surface.is_some()
+            && !self.sandbox_mode
+            && !self.benchmark_mode
+            && self.route_transit.is_none()
     }
+}
+
+/// Temporarily renders a generated map through the normal spatial scene
+/// renderer while Benchmark Lab is open. Campaign and World Lab state remain
+/// untouched.
+pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: LocalMap) {
+    if state.benchmark_previous_position.is_none() {
+        state.benchmark_previous_position = Some(state.position);
+    }
+    state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
+    state.benchmark_map = Some(map);
+    state.benchmark_mode = true;
+    state.benchmark_cleanup_pending = false;
+    state.dirty = true;
+}
+
+pub(crate) fn stop_benchmark_scene(state: &mut SpatialExplorationState) {
+    if !state.benchmark_mode {
+        return;
+    }
+    state.benchmark_mode = false;
+    state.benchmark_map = None;
+    if let Some(position) = state.benchmark_previous_position.take() {
+        state.position = position;
+    }
+    state.benchmark_cleanup_pending = true;
+    state.dirty = true;
+}
+
+fn cleanup_benchmark_spatial_scene(
+    mut commands: Commands,
+    mut state: ResMut<SpatialExplorationState>,
+    roots: Query<Entity, With<SpatialSceneRoot>>,
+    world_entities: Query<Entity, With<SpatialWorldEntity>>,
+) {
+    if !state.benchmark_cleanup_pending {
+        return;
+    }
+    for root in &roots {
+        commands.entity(root).despawn();
+    }
+    for entity in &world_entities {
+        commands.entity(entity).despawn();
+    }
+    state.benchmark_cleanup_pending = false;
 }
 
 fn announce_location(state: &mut SpatialExplorationState, location_name: &str) {
@@ -830,6 +882,7 @@ pub(crate) fn install(app: &mut App) {
                 update_spatial_context_prompt,
                 update_spatial_control_feedback,
                 refresh_spatial_investigation_control,
+                cleanup_benchmark_spatial_scene,
                 render_spatial_screen,
                 advance_spatial_actor_animations,
                 sync_spatial_time_presentation,
@@ -2973,10 +3026,15 @@ fn update_spatial_world(
     >,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+    let benchmark_active =
+        state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) && !benchmark_active {
         for entity in &world_entities {
             commands.entity(entity).despawn();
         }
+        return;
+    }
+    if benchmark_active {
         return;
     }
     if runtime_state.is_paused() || state.route_transit.is_some() {
@@ -3095,16 +3153,18 @@ fn render_spatial_screen(
     mut images: ResMut<Assets<Image>>,
     mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
     mut state: ResMut<SpatialExplorationState>,
-    roots: Query<Entity, With<BevyScreenRoot>>,
+    roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
 ) {
-    if (!state.sandbox_mode && lifecycle.phase != LifecyclePhase::Complete)
-        || navigation.current_screen != Some(ScreenId::SpatialExploration)
+    let benchmark_active =
+        state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
+    if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
+        || (!benchmark_active && navigation.current_screen != Some(ScreenId::SpatialExploration))
     {
         return;
     }
 
-    let world_time = if state.sandbox_mode {
+    let world_time = if state.sandbox_mode || benchmark_active {
         None
     } else {
         lifecycle.session.as_ref().map(|session| {
@@ -3123,17 +3183,25 @@ fn render_spatial_screen(
     // only the marked sky and atmosphere presentation entities.
     state.last_world_time = world_time;
 
-    for root in &roots {
+    for (root, spatial_root) in &roots {
+        if benchmark_active && spatial_root.is_none() {
+            continue;
+        }
         commands.entity(root).despawn();
     }
     for entity in &world_entities {
         commands.entity(entity).despawn();
     }
 
-    let Some(session) = state.session.as_ref() else {
-        return;
+    let map = if benchmark_active {
+        state.benchmark_map.as_ref()
+    } else {
+        state
+            .session
+            .as_ref()
+            .and_then(|session| state.maps.get(&session.location_id))
     };
-    let Some(map) = state.maps.get(&session.location_id) else {
+    let Some(map) = map else {
         return;
     };
     let time_points = world_time.map(|(_, points, _)| points);
@@ -3394,7 +3462,9 @@ fn render_spatial_screen(
         .unwrap_or_default();
 
     for placement in &map.interactables {
-        let exists = if state.sandbox_mode {
+        let exists = if state.benchmark_mode {
+            true
+        } else if state.sandbox_mode {
             state
                 .sandbox_actor_entities
                 .contains(&(placement.entity_id, placement.kind))
@@ -3592,6 +3662,9 @@ fn render_spatial_screen(
             BackgroundColor(Color::NONE),
         ))
         .id();
+    if benchmark_active {
+        commands.entity(root).insert(GlobalZIndex(-1));
+    }
 
     let atmosphere = commands
         .spawn((
@@ -3679,7 +3752,9 @@ fn render_spatial_screen(
         })
         .id();
     commands.entity(header_row).add_child(header_context);
-    if let Some(heading) = spatial_header_label(state.sandbox_mode, map.seed) {
+    if benchmark_active {
+        spawn_label(&mut commands, header_context, "BENCHMARK SCENE");
+    } else if let Some(heading) = spatial_header_label(state.sandbox_mode, map.seed) {
         spawn_label(&mut commands, header_context, heading);
     }
     if let Some(time_points) = time_points {
@@ -3770,18 +3845,20 @@ fn render_spatial_screen(
         );
     }
 
-    if !state.sandbox_mode {
-        // The corner control replaces the old Leave action. Its shared
-        // activation handler preserves tap-to-pause and long-press-to-console.
-        bevy_presentation::spawn_menu_button(&mut commands, header_row, "menu");
-    } else {
-        spawn_control(
-            &mut commands,
-            header_row,
-            "Return to Editor",
-            SpatialAction::Exit,
-            Display::Flex,
-        );
+    if !benchmark_active {
+        if !state.sandbox_mode {
+            // The corner control replaces the old Leave action. Its shared
+            // activation handler preserves tap-to-pause and long-press-to-console.
+            bevy_presentation::spawn_menu_button(&mut commands, header_row, "menu");
+        } else {
+            spawn_control(
+                &mut commands,
+                header_row,
+                "Return to Editor",
+                SpatialAction::Exit,
+                Display::Flex,
+            );
+        }
     }
 
     // A short status strip sits under the persistent character/world row.
@@ -3839,6 +3916,7 @@ fn render_spatial_screen(
     commands.entity(root).add_child(footer);
 
     let interaction_available = !state.sandbox_mode
+        && !benchmark_active
         && lifecycle.session.as_ref().is_some_and(|game_session| {
             !available_interactions(map, &game_session.state, session_position(&state)).is_empty()
         });
@@ -3848,6 +3926,7 @@ fn render_spatial_screen(
         Display::None
     };
     let investigation_available = !state.sandbox_mode
+        && !benchmark_active
         && state
             .session
             .as_ref()
@@ -3876,7 +3955,9 @@ fn render_spatial_screen(
     );
 
     #[cfg(target_os = "android")]
-    spawn_virtual_joystick(&mut commands, root);
+    if !benchmark_active {
+        spawn_virtual_joystick(&mut commands, root);
+    }
 
     match gameplay.screen {
         crate::bevy_gameplay::GameplayMenuScreen::Pause => {

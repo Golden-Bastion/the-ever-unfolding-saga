@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.49: Expanded Benchmark Lab performance suite
+
+- Added a spatial-scene rendering workload that generates a disposable local map and presents it through the production Bevy spatial renderer, including terrain, walls, props, passages, points of interest, actors, and the player.
+- Added asset-loading/preparation workloads using the existing mod-aware PNG resolver and decoder. Samples cover 3, 6, or 9 real spatial assets and remove temporary image handles after each operation.
+- Added Linux/Android process RSS sampling with per-stage baseline, sampled peak, and final values. The UI identifies unsupported process-memory targets rather than estimating values.
+- Preserved bounded warm-up and measurement stages. Spatial-scene results distinguish one-time map preparation CPU time from steady rendered-frame pacing.
+- Added explicit capability reporting for GPU timestamp timing, per-process GPU memory, and allocator traffic. These remain unavailable; no fabricated estimates or global allocator replacement were introduced.
+- Added automated coverage for workload selection, spatial-scene lifecycle/position restoration, scene sample aggregation, asset workload scale planning, and procfs RSS parsing.
+- Updated Benchmark Lab, architecture, and roadmap documentation; bumped Rust and Android metadata to 0.53.49.
+
 ### v0.53.48: On-device developer Benchmark Lab
 
 - Added a Benchmark Lab to Developer Tools with repeatable Standard, Stress, and three-stage Scaling profiles.

@@ -212,7 +212,7 @@ Bevy modules translate those view models into UI nodes and semantic input. `bevy
 
 The developer console keeps its command editing, history, completion, scrolling, and view construction in `game/console_ui.rs` and `game/console.rs`; Bevy renders that `ConsoleView` without coupling the command state to a renderer.
 
-The developer-tools frontend owns isolated Character Lab, World Lab, and Benchmark Lab screens. Benchmark profile planning and statistical aggregation live in renderer-neutral `benchmark.rs`; the Bevy adapter executes bounded real workloads from the shared character compositor, local-map generator, and world-graph generator. The tool records CPU workload timings and observed application frame pacing without claiming GPU timing or whole-process memory measurements.
+The developer-tools frontend owns isolated Character Lab, World Lab, and Benchmark Lab screens. Benchmark profile planning and statistical aggregation live in renderer-neutral `benchmark.rs`; the Bevy adapter executes bounded workloads through the shared character compositor, local-map and world-graph generators, the production spatial renderer, and the mod-aware PNG loading path. Linux and Android runs also sample process resident-set size. GPU execution timing, per-process GPU memory, and allocator traffic remain explicitly unavailable until the renderer and allocator expose reliable instrumentation; Benchmark Lab must not substitute estimates for those measurements.
 
 The terminal frontend has been removed. Ratatui/crossterm are no longer application dependencies, and there is no parallel terminal screen or renderer layer in the shipped application.
 

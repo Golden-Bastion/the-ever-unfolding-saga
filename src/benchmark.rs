@@ -9,13 +9,17 @@ pub(crate) enum BenchmarkWorkload {
     CharacterComposition,
     LocalMapGeneration,
     WorldGraphGeneration,
+    SpatialSceneRendering,
+    AssetPreparation,
 }
 
 impl BenchmarkWorkload {
-    pub(crate) const ALL: [Self; 3] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::CharacterComposition,
         Self::LocalMapGeneration,
         Self::WorldGraphGeneration,
+        Self::SpatialSceneRendering,
+        Self::AssetPreparation,
     ];
 
     pub(crate) fn next(self) -> Self {
@@ -31,6 +35,8 @@ impl BenchmarkWorkload {
             Self::CharacterComposition => "Character atlas composition",
             Self::LocalMapGeneration => "Procedural local-map generation",
             Self::WorldGraphGeneration => "World-graph generation",
+            Self::SpatialSceneRendering => "Spatial-scene rendering",
+            Self::AssetPreparation => "Asset loading and preparation",
         }
     }
 
@@ -44,6 +50,12 @@ impl BenchmarkWorkload {
             }
             Self::WorldGraphGeneration => {
                 "Runs the real deterministic connected world-graph generator without content loading."
+            }
+            Self::SpatialSceneRendering => {
+                "Builds a texture-backed spatial scene from a production-generated map and measures rendered frame pacing."
+            }
+            Self::AssetPreparation => {
+                "Reads and decodes real mod-resolvable spatial PNG assets into Bevy image assets; GPU upload is outside this CPU workload."
             }
         }
     }
@@ -118,10 +130,18 @@ pub(crate) struct BenchmarkMetrics {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BenchmarkMemoryMetrics {
+    pub(crate) baseline_bytes: u64,
+    pub(crate) peak_bytes: u64,
+    pub(crate) final_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct BenchmarkStageResult {
     pub(crate) scale: u8,
     pub(crate) cpu: BenchmarkMetrics,
     pub(crate) frame: Option<BenchmarkMetrics>,
+    pub(crate) memory: Option<BenchmarkMemoryMetrics>,
 }
 
 /// Summarize a bounded set of nanosecond samples using nearest-rank p95.
