@@ -1,12 +1,12 @@
 # Primary Player Experience: Exploration, Combat, and World Judgment
 
-This specification describes the intended moment-to-moment and long-term player experience. It complements the [game vision](game-vision.md), [design principles](../design-principles.md), [NPC behaviour](npc-behavior.md), [world simulation](world-simulation.md), [real-time spatial combat](real-time-spatial-combat.md), and [challenge and difficulty philosophy](challenge-and-difficulty.md). It defines product direction, not implementation status or a commitment to deliver every capability at once.
+This specification describes the intended moment-to-moment and long-term player experience. It complements the [game vision](game-vision.md), [narrative direction](narrative-direction.md), [design principles](../design-principles.md), [NPC behaviour](npc-behavior.md), [world simulation](world-simulation.md), [real-time spatial combat](real-time-spatial-combat.md), and [challenge and difficulty philosophy](challenge-and-difficulty.md). It defines product direction, not implementation status or a commitment to deliver every capability at once.
 
 ## Goal
 
-Create a character-focused dark-fantasy RPG in which exploration and combat are both central pleasures. Players should have a world worth discovering and meaningful freedom to act within it, including the freedom to behave destructively. The world, its inhabitants, and its institutions should respond according to what they know, what they value, and what they can actually do.
+Create a personal saga in a living dark-fantasy world, experienced through adventures shaped by the player's character. Exploration and combat are central pleasures, but they serve the larger experience of choosing a life, encountering meaningful situations, and living with their outcomes. The world, its inhabitants, and its institutions should respond according to what they know, what they value, and what they can actually do.
 
-The game should not require every fight, crime, discovery, or life choice to belong to an authored quest. A character's own decisions can create stories just as consequential as authored content.
+Adventures should be capable of feeling like complete, meaningful chapters within a continuing life. The player should be able to pursue authored stories, personal ambitions, emergent situations, or no fixed long-term goal. A character's own decisions can create stories just as consequential as authored content; authored content should in turn provide distinctive experiences that procedural systems cannot reliably produce on their own.
 
 ## 1. Exploration and combat are both central
 
