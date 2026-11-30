@@ -120,3 +120,25 @@ fn outdoor_wind_loop_rejects_invalid_crossfade_windows() {
     assert!(crossfade_loop(&[0.0; 8], 0).is_none());
     assert!(crossfade_loop(&[0.0; 8], 2).is_none());
 }
+#[test]
+fn application_shutdown_silences_every_verdandi_output_path() {
+    let music_config = MusicConfig::default();
+    let shared = MusicShared::new(&music_config);
+    let sound_config = verdandi::prelude::SoundMixerConfig::new(
+        music_config.sample_rate,
+        verdandi::prelude::SoundMixerConfig::default().max_voices,
+    );
+    let sounds = SoundController::new(sound_config).expect("valid default sound configuration");
+
+    assert!(shared.is_playing());
+    assert!(!shared.is_muted());
+    assert!(!sounds.category_muted(SoundCategory::Effects));
+    assert!(!sounds.category_muted(SoundCategory::Ambience));
+
+    silence_audio_output(&shared, &sounds);
+
+    assert!(!shared.is_playing());
+    assert!(shared.is_muted());
+    assert!(sounds.category_muted(SoundCategory::Effects));
+    assert!(sounds.category_muted(SoundCategory::Ambience));
+}
