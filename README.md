@@ -1,6 +1,6 @@
 # The Ever-Unfolding Saga
 
-A character-focused dark-fantasy RPG built in Rust, centered on exploration, self-directed lives, and adventures in a living world. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
+A dark-fantasy RPG built in Rust: a personal saga set in a living world, experienced through adventure. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
 
 The game is inspired by the atmosphere and themes of dark fantasy: dangerous roads, forgotten places, strange characters, difficult choices, and a world that does not simply reset when a character dies.
 
@@ -23,17 +23,15 @@ The game is inspired by the atmosphere and themes of dark fantasy: dangerous roa
 
 ## Core Concept
 
-The Ever-Unfolding Saga is a dark-fantasy open-world RPG about exploration, self-directed lives, and adventures shaped by each character.
+The Ever-Unfolding Saga is a personal saga set in a living dark-fantasy world, experienced through adventure. The world exists before the player arrives and continues beyond the character's immediate attention. The player is not assigned a predetermined identity or grand destiny; they shape a life through the adventures they pursue, the relationships they form, and the consequences they leave.
 
-Its procedurally generated world extends beyond the known frontier, offering new places, people, dangers, resources, and opportunities to discover. Exploration should reward curiosity without requiring every location to be handcrafted.
+Procedural systems provide breadth: new places, people, dangers, conflicts, resources, and opportunities. Authored content provides distinctive characters, quests, events, and stories whose quality depends on deliberate design. These approaches work together; endless generic quest generation is not a substitute for memorable authored experiences.
 
-Players choose their own pursuits and shape their lives through the world. Hunting, exploration, relationships, settlement, trade, leadership, and other ways of living can become meaningful goals in their own right, rather than branches of a single predetermined storyline.
+Major adventures should leave a sense of fulfilment and earned accomplishment, with room for reflection. Attachment and wonder enrich the experience without being mandatory ingredients in every adventure. Each adventure should be capable of feeling like a complete chapter within a larger, continuing life.
 
-Death ends a character's life, but not necessarily their story. The world and its history persist, allowing a new character to inherit the consequences of previous lives and shape what happens next.
+Players choose what matters to their characters, but TEUS is not a full life simulator or a catalogue of hundreds of professions. It focuses on a smaller set of interconnected activities with meaningful depth. The world shapes the opportunities available; the player decides which to pursue.
 
-Handcrafted content and mods introduce distinctive characters, places, quests, events, and stories into a world whose possibilities extend beyond any single character's life.
-
-The goal is to create a world worth exploring, a life worth shaping, and a history worth inheriting.
+The world and its history can persist beyond a single character, allowing later lives to encounter and shape the consequences of earlier ones. Inheritance is one way the saga can continue, not a requirement that every character pursue a dynasty.
 ## Project Structure
 
 ```text
