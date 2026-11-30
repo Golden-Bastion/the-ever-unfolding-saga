@@ -218,7 +218,7 @@ Test processors independently, domain interactions, and complete deterministic r
 
 These decisions establish the architecture but do not select implementation details that have not yet been designed. The following remain open for later technical work:
 
-- Concrete domain APIs, processor APIs, and the initial set of implemented processors. The agreed responsibility boundaries are defined in [Simulation Domains and Shared Infrastructure](world-simulation-domains.md), while processor execution contracts are defined in [Simulation Processor Architecture](simulation-processor-architecture.md).
+- Concrete domain and processor APIs, the initial set of implemented processors, and the dependency declaration format. The agreed responsibility boundaries are defined in [Simulation Domains and Shared Infrastructure](world-simulation-domains.md).
 - The concrete world-state data layout and controlled write-interface design.
 - The simulation phase representation and dependency declaration format.
 - The deterministic parallel execution strategy and conflict-coordination primitives.
