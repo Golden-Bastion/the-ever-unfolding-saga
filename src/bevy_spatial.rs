@@ -426,7 +426,10 @@ fn cleanup_benchmark_spatial_scene(
     if !state.benchmark_cleanup_pending {
         return;
     }
-    for root in &roots {
+    for (root, spatial_root) in &roots {
+        if benchmark_active && spatial_root.is_none() {
+            continue;
+        }
         commands.entity(root).despawn();
     }
     for entity in &world_entities {
@@ -3151,7 +3154,7 @@ fn render_spatial_screen(
     mut images: ResMut<Assets<Image>>,
     mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
     mut state: ResMut<SpatialExplorationState>,
-    roots: Query<Entity, With<BevyScreenRoot>>,
+    roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
 ) {
     let benchmark_active =

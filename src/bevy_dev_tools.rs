@@ -2802,6 +2802,9 @@ fn execute_benchmark_workload(
         BenchmarkWorkload::SpatialSceneRendering => {
             return Err("Spatial-scene rendering is executed by the ECS scene harness.".into());
         }
+        BenchmarkWorkload::AssetPreparation => {
+            return Err("Asset preparation is executed by the asset-loading harness.".into());
+        }
     }
     Ok(())
 }
