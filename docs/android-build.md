@@ -57,3 +57,6 @@ The selected document's temporary URI is used for the operation only; no persist
 The Gradle project is under `android/`. It uses Bevy's `GameActivity` integration and expects the Rust `cdylib` to be copied into the ABI-specific `jniLibs` directory before Gradle packages the APK.
 
 The CI workflow performs that native-library build and packaging automatically. APK packaging deliberately compresses the native `.so` library so the directly distributed APK is substantially smaller; the release variant explicitly sets `packaging.jniLibs.useLegacyPackaging` through the Android Components variant API. Local release signing is optional; when the signing environment variables are absent, the Gradle release build remains unsigned.
+
+
+The Android native Rust build derives its NDK linker API level from `minSdk` in `android/app/build.gradle`. Keep this aligned with the application device floor: the Bevy Android audio backend links AAudio, whose platform library is available from API 26. The build checks that the selected ABI-specific linker exists before invoking Cargo.
