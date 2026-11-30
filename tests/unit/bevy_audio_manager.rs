@@ -1,5 +1,6 @@
 use super::*;
 use std::path::PathBuf;
+use verdandi::prelude::SoundMixerConfig;
 
 fn active_lifecycle() -> LifecycleState {
     let state = crate::model::create_new_state(
