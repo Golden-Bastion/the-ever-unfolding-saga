@@ -1,12 +1,10 @@
 # Primary Player Experience: Adventure, Exploration, Combat, and World Response
 
-This specification describes the intended moment-to-moment and long-term player experience. It complements the [game vision](game-vision.md), [narrative direction](narrative-direction.md), [design principles](../design-principles.md), [NPC behaviour](npc-behavior.md), [world simulation](world-simulation.md), [real-time spatial combat](real-time-spatial-combat.md), and [challenge and difficulty philosophy](challenge-and-difficulty.md). It defines product direction, not implementation status or a commitment to deliver every capability at once.
+This specification owns concrete player-facing behavior and consequences: what the character may attempt, how the world responds, and how knowledge, conflict, failure, and persistence should be experienced. Product identity and emotional priorities belong to [Narrative Direction](narrative-direction.md); cross-project constraints belong to [Design Principles](../design-principles.md). This is intended behavior, not a claim about current implementation.
 
 ## Goal
 
-Create a personal saga in a living dark-fantasy world, experienced through adventures shaped by the player's character. Exploration and combat are central pleasures, but they serve the larger experience of choosing a life, encountering meaningful situations, and living with their outcomes. The world, its inhabitants, and its institutions should respond according to what they know, what they value, and what they can actually do.
-
-Adventures should be capable of feeling like complete, meaningful chapters within a continuing life. The player should be able to pursue authored stories, personal ambitions, emergent situations, or no fixed long-term goal. A character's own decisions can create stories just as consequential as authored content; authored content should in turn provide distinctive experiences that procedural systems cannot reliably produce on their own.
+Deliver the personal-saga vision through concrete play: spatial exploration, consequential action, understandable world responses, and meaningful freedom to pursue or abandon opportunities. This document specifies those player-facing rules; it does not restate the narrative model or emotional priorities.
 
 ## 1. Exploration and combat are both central
 
