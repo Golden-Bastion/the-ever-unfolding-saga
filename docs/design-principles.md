@@ -126,17 +126,7 @@ This document is the canonical record of the current product direction. It super
 
 ## X. Personal saga and narrative direction
 
-The game's identity is a personal saga set in a living world, experienced through adventure. The detailed rationale and guidance live in [Narrative Direction](design/narrative-direction.md).
-
-- **Personal saga first.** The character's chosen life and adventures are the central experience. The world is larger than the player and exists independently of them; the player is not assigned a predetermined identity or grand destiny.
-- **Player-shaped life, world-shaped possibilities.** The player decides what matters to their character, while world history, people, circumstances, capabilities, and consequences shape what is possible.
-- **A focused set of meaningful pursuits.** Support activities with depth and shared systems rather than attempting to simulate hundreds of careers or building a full life simulator.
-- **Authored quality with procedural breadth.** Procedural systems create coherent circumstances, opportunities, and consequences. Deliberate authorship creates distinctive characters, memorable quests, and exceptional narrative experiences. Neither replaces the other.
-- **Complete adventures within a continuing life.** Major adventures should feel like meaningful chapters with a satisfying resolution, without requiring the wider world or the character's life to end.
-- **Emotional priorities.** Fulfilment and earned accomplishment are the strongest intended outcomes of major adventures; reflection follows. Attachment and wonder enrich experiences but are not mandatory ingredients in every one.
-- **Proportionate consequences.** Not every action must change a kingdom or become a major quest. Consequences should follow plausible causes and affect people and systems at a scale justified by the event.
-- **Stories are invitations, not obligations.** Authored narratives should be meaningful opportunities, not mandatory routes. Personal ambitions and emergent situations can be equally valid reasons to act.
-- **Content volume is not narrative quality.** Do not treat endless interchangeable generated tasks as a substitute for distinctive authored experiences.
+The canonical identity, emotional priorities, player/world agency, and authored-versus-procedural narrative model are defined in [Narrative Direction](design/narrative-direction.md). Apply that specification alongside these cross-project principles; do not reproduce its detailed narrative guidance here.
 
 ## How to apply these principles
 
