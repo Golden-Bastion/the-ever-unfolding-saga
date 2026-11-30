@@ -52,7 +52,33 @@ Not every event needs to become a quest, every decision needs a branching cinema
 
 ## Adventures as meaningful chapters
 
-An adventure should have a recognisable purpose or developing thread, meaningful player involvement, and an outcome that gives the experience a sense of completion. Its exact structure remains open for further design.
+An adventure should have a recognisable purpose or developing thread, meaningful player involvement, and an outcome that gives the experience a sense of completion. Its structure should remain flexible: a universal quest template would flatten the differences between a brief encounter, a personal undertaking, and a defining life event.
+
+Adventures can begin in more than one way. A character may deliberately pursue an ambition, investigate a curiosity, seek a challenge, or create an opportunity through their own actions. Equally, an adventure may arise from events, encounters, discoveries, conflicts, or another person's circumstances. These are not separate modes; both emerge from the same living world and can intersect.
+
+### Scale and scope
+
+Adventures may differ in narrative scope and consequence:
+
+- **Small adventures** are local, personal, or spontaneous experiences. They can make an ordinary journey or brief encounter memorable without needing to connect to a larger plot.
+- **Major adventures** involve extended journeys, dangerous expeditions, meaningful relationships, regional conflicts, or substantial commitments.
+- **Saga-defining adventures** are rare events that can fundamentally change a character's life, standing, relationships, or the wider world.
+
+These are narrative scales, not difficulty tiers, player levels, or mandatory progression stages. A small adventure can be personally meaningful, and a saga-defining event need not be the most mechanically difficult experience.
+
+Some adventures stand alone. Others may introduce recurring characters, reveal a wider conflict, create consequences that lead to another situation, or develop into a longer arc. Connections should arise from credible causes and shared circumstances; not every minor encounter needs to conceal a conspiracy or foreshadow a world-threatening event.
+
+### Discovery, information, and objectives
+
+Adventures should be discovered through the world: conversations, rumours, letters, relationships, observations, environmental evidence, direct encounters, and other plausible channels. The player should not depend on conventional quest markers or a universal quest board to learn what is happening.
+
+Information and knowledge remain governed by the existing player-perspective and imperfect-information principles in [Design Principles](../design-principles.md) and [NPC Behaviour](npc-behavior.md); this document does not introduce a second knowledge model.
+
+A character may make an explicit request or establish a concrete objective, but not every situation should be converted automatically into a checklist, waypoint, or tracked quest. Some information should remain a lead, question, promise, suspicion, or circumstance for the player to interpret. A journal or Casebook should preserve what the character has learned and the history of their involvement, not turn the world into a list of tasks that must be cleared.
+
+### Approaches and outcomes
+
+Where circumstances plausibly allow, adventures should support different approaches. These may include direct confrontation, dialogue and negotiation, stealth and deception, investigation, preparation, alliances, or choosing to refuse and walk away. Not every adventure needs to support every approach. Do not invent artificial nonviolent solutions for situations that do not allow them, or funnel every problem into combat.
 
 A completed adventure need not resolve every surrounding conflict or close every possibility. It should resolve enough of its own central question, immediate objective, or defining situation that the player can feel they have finished something meaningful. The larger personal saga and living world continue beyond it.
 
@@ -60,7 +86,27 @@ The player's preparation and decisions should matter to the outcome. This does n
 
 Failure, retreat, abandonment, and unexpected outcomes can also form meaningful chapters. Completion is not synonymous with victory. The world should preserve important consequences, while the experience communicates what happened and why to the extent the character could understand it.
 
-Detailed adventure structure, pacing, stakes, and resolution rules remain subjects for subsequent design. This document establishes the desired direction without prematurely prescribing a universal quest formula.
+### Time, absence, and changing circumstances
+
+The world continues to change whether or not the player participates in an opportunity. If the player ignores, postpones, or leaves an adventure, its circumstances may progress, worsen, resolve without them, disappear, or remain available. Not every opportunity needs a strict deadline, and the design should not pressure the player to pursue everything.
+
+If an adventure depends on a particular person, place, organization, or condition that changes or becomes unavailable, its state must be reconsidered. It may conclude, fail, become a different situation, pass to another person where plausible, or cease to be actionable. It should not leave stale objectives pretending that nothing changed. Historical journal records may remain, but should distinguish what happened from what can still be done.
+
+The player may later learn about adventures and events that concluded in their absence through accounts, evidence, changed places, affected people, or other consequences. The player's story is part of the world's history, not the entirety of it.
+
+### Opportunities and commitments
+
+Not every opportunity creates an obligation. Hearing a rumour, noticing a problem, or receiving an invitation does not by itself commit the character to act. Accepting a request creates an expectation appropriate to what was agreed. Making a promise, swearing an oath, joining a cause, or taking responsibility for another person's safety creates a stronger commitment.
+
+The consequences of postponing or breaking a commitment depend on its nature, the circumstances, the people involved, and what the character reasonably could have done. Trust, relationships, reputation, and future cooperation may change. These outcomes should emerge from the relevant social relationships and world state, not from a generic morality score or an automatic punishment rule.
+
+The player should generally remain free to walk away. That freedom does not guarantee that others will consider the decision harmless or that the original opportunity will remain unchanged. Detailed agreements, loyalty, trust, and obligations belong to [Social Influence and Organizations](social-influence-and-organizations.md).
+
+### The player's history and capabilities
+
+The world and its inhabitants may respond to the character's previous decisions and actions, established relationships, reputation, skills, experience, resources, equipment, preparation, ambitions, and history. These factors can change which opportunities are available, which approaches are plausible, and how people respond. They should matter because of their actual relevance to the situation, not because every encounter must acknowledge every player statistic.
+
+This is world reactivity, not a hidden difficulty system. The game must not secretly weaken or strengthen opposition, manufacture convenient opportunities, or otherwise recalibrate challenge to keep the player at a preferred success rate. Challenge remains governed by the world's rules and the [Challenge and Difficulty Philosophy](challenge-and-difficulty.md).
 
 ## Design boundaries
 
@@ -72,6 +118,9 @@ Detailed adventure structure, pacing, stakes, and resolution rules remain subjec
 - Do not make the player the predetermined centre of the world's history or give every character a grand destiny.
 - Do not let procedural content overwrite or flatten distinctive authored characters and stories.
 - Do not let authored stories make the surrounding world feel like a static backdrop.
+- Do not turn every discovery into a quest, every request into an obligation, or every lead into a checklist.
+- Do not make every opportunity expire on a timer or pressure the player to pursue all available content.
+- Do not confuse character-aware world reactivity with adaptive difficulty or player-tailored protection.
 - Do not confuse long-term possibilities with a requirement to implement every possible activity immediately.
 
 ## Governing test
