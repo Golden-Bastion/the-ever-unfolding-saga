@@ -19,6 +19,7 @@ use crate::persistence::{
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, DeathView, FactionView, ItemView, ScreenView,
 };
+use bevy::app::OnAppExitSystems;
 use bevy::input_focus::{FocusCause, FocusGained, InputFocus};
 use bevy::prelude::*;
 use bevy::text::EditableText;
@@ -195,8 +196,8 @@ pub(crate) fn install(app: &mut App) {
     app.init_resource::<AndroidLifecycleTextSync>()
         .add_systems(Update, sync_android_lifecycle_text_input)
         .add_systems(
-            Update,
-            finish_android_activity_on_app_exit.after(lifecycle_input),
+            Last,
+            finish_android_activity_on_app_exit.in_set(OnAppExitSystems),
         );
 }
 
