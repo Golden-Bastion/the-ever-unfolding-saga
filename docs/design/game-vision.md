@@ -1,4 +1,4 @@
-# Game Vision: Exploration, Self-Directed Lives, and Inherited History
+# Game Vision: A Personal Saga in a Living World
 
 > Design record migrated from [GitHub issue #364](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/364). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
@@ -12,13 +12,15 @@ It is not a commitment to implement every described capability immediately. Indi
 
 ## Vision
 
-The Ever-Unfolding Saga is a dark-fantasy open-world RPG about exploration, self-directed lives, and lasting consequences.
+The Ever-Unfolding Saga is a dark-fantasy RPG about a personal saga set in a living world, experienced through adventure.
 
-The player enters a world that extends beyond the known frontier, chooses how to live, and leaves consequences that can outlast a single character. When a character dies, another can continue in the same world and inherit its history.
+The world exists before the player arrives and continues beyond the character's immediate attention. It has its own people, histories, conflicts, places, and possibilities. The player is not assigned a predetermined identity or grand destiny; they shape a life through the adventures they pursue, the relationships they form, the risks they take, and the consequences they leave.
 
-The experience should combine an evocative wilderness, dangerous encounters, meaningful relationships, consequential decisions, and freedom to pursue different lives. Exploration and combat are both central pleasures: players discover what the world contains, then decide how to engage with it, including through direct and sometimes brutal violence. The world should reward curiosity while allowing player actions—constructive, destructive, or otherwise—to shape a persistent history.
+The intended emotional priorities of major adventures are fulfilment, earned accomplishment, and reflection, with attachment and wonder enriching the experience where appropriate. An adventure should feel like a meaningful chapter that can reach a satisfying resolution without requiring the wider world or the character's life to end.
 
-The objective is not to reproduce any particular existing game, but to develop a coherent experience from these design aspirations.
+TEUS combines procedural breadth with authored narrative quality. Generation establishes circumstances, opportunities, and a world that can continue to surprise; deliberate authorship creates distinctive characters, stories, and exceptional experiences. The goal is not to maximise the quantity of quests or simulate every possible occupation, but to make the player's experiences cohere into a life and saga worth remembering.
+
+See [Narrative Direction](narrative-direction.md) for the detailed identity, emotional priorities, narrative model, and scope boundaries.
 
 ## Core design pillars
 
@@ -38,21 +40,13 @@ Generation should remain deterministic where practical, use stable world and reg
 
 ### 2. Freedom to choose a life
 
-The game should not assume that every character follows the same profession, progression path, or narrative.
+The game should not prescribe one profession, progression path, or narrative for every character. The player chooses which opportunities and ambitions matter, while the pre-existing world shapes what is available and what pursuing it requires.
 
-Depending on the systems and content available, characters may pursue activities such as:
+Meaningful pursuits may include exploration, hunting, investigation, combat, relationships, trade, preparation, leadership, and participation in communities or organizations. These are interconnected ways of engaging with the same world, not a promise to simulate hundreds of separate careers or occupations.
 
-- Hunting, gathering, and wilderness exploration.
-- Crafting, trade, wealth, and other forms of economic activity.
-- Relationships, family, settlement, and community.
-- Leadership, faction influence, warfare, and political power.
-- Religious or ideological movements, organizations, and other collective endeavors.
+Activities should arise from the world and the player's circumstances rather than existing only as disconnected menu options. Access to opportunities may depend on location, knowledge, resources, relationships, reputation, capabilities, and previous decisions.
 
-These are long-term directions, not a claim that every listed activity is already implemented.
-
-Activities should arise from the world and the player's circumstances rather than all being available as disconnected menu options. Access to opportunities may depend on location, knowledge, resources, relationships, reputation, capabilities, and previous decisions.
-
-Different pursuits should be capable of becoming meaningful long-term goals. The game should not require players to complete a predetermined main storyline before they can consider their character's life successful.
+TEUS is not intended to be a full life simulator. It should develop a focused set of activities with meaningful depth and shared systems, rather than a broad catalogue of shallow professions. A character does not need a conventional occupation or a predetermined main storyline to have a successful life.
 
 ### 3. A world that remembers
 
