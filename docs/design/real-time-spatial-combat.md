@@ -1,6 +1,6 @@
 # Real-Time Spatial Combat
 
-> Design record migrated from [GitHub issue #252](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/252). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #252](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/252). This document preserves the settled direction and constraints. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 This is the settled design contract for the real-time spatial combat replacement path. It records the agreed player-facing rules, simulation boundaries, and implementation sequence. Exact balance values and content breadth remain implementation-time tuning decisions; they must not be used to defer foundational architecture.
 
@@ -8,7 +8,7 @@ This is the settled design contract for the real-time spatial combat replacement
 
 Design a real-time, top-down 2D combat system built around player decisions and timing rather than manual pixel-perfect movement.
 
-The player should control attack style, attack timing, defense, target decisions, and combo execution. The combat system should handle positioning and combat choreography so the player and enemies remain in active motion around one another.
+The player should control movement, attack style, attack timing, defense, target decisions, and combo execution. The combat system should provide restrained close-range positioning assistance and coherent combat choreography without taking over movement or pursuit.
 
 The system must preserve the game's RPG/stat foundations and remain compatible with the existing authoritative gameplay model.
 
@@ -23,7 +23,7 @@ The system must preserve the game's RPG/stat foundations and remain compatible w
 
 ## Assisted positioning and combat movement
 
-The player remains free to move at all times during combat. The system may make small positional corrections when the player has remained stationary briefly, or when a close-range action needs slight alignment so that contact and animation read plausibly. These corrections should be local and restrained; they must not move the player several metres, carry them around a room, or override deliberate movement.
+The player remains free to move at all times during combat. Deliberate movement input always takes priority. When the player has remained stationary briefly, the system may make small positional corrections so that close-range contact and animation read plausibly. These corrections should be local and restrained; they must not move the player several metres, carry them around a room, or override deliberate movement.
 
 Assisted movement must remain inside physically reachable space and respect authoritative terrain, collision footprints, props, walls, doors, and other movement constraints. It may choose a convenient short path within reachable space, but must not pass through obstacles, teleport, or exploit geometry. It must not close meaningful distance to a target or automatically chase a moving target. If an enemy moves beyond immediate attack reach, the player must move to follow. Fast/Strong/Group attack definitions may include their own bounded, collision-respecting action displacement.
 
@@ -118,7 +118,7 @@ Potential role families include aggressive, defensive, skirmishing, swarm-orient
 
 ## Hit, damage, and injury model
 
-Combat resolves hits automatically from real-time action; the player does not select individual body regions or aim at anatomical hit zones. Hit location is determined by the actual circumstances of contact, including attack direction and trajectory, relative position and movement, defender orientation, weapon characteristics, attack style, and defensive outcome. Body-region inference belongs to authoritative simulation logic and does not require a separate physical hitbox for every body part.
+Combat resolves hits automatically from real-time action; the player does not select individual body regions or aim at anatomical hit zones. Hit location is determined automatically from the actual circumstances of contact, including attack direction and trajectory, relative position and movement, defender orientation, weapon characteristics, attack style, and defensive outcome. Where contact does not clearly determine a region, bounded variation may leave the outcome to chance. The player never selects or aims at a body part. Body-region inference belongs to authoritative simulation logic and does not require a separate physical hitbox for every body part.
 
 The system must represent at least head, torso, arms, and legs as distinct injury regions from its first foundational implementation. A structured hit result records the affected region and severity. Severity progresses from none through ordinary, serious, severe, and catastrophic outcomes. Not every successful hit causes an injury; injury resolution considers the attack, contact, protection, defense, and relevant character capabilities.
 
@@ -130,7 +130,7 @@ Injuries persist beyond the encounter. Recovery combines natural healing over ti
 
 Armour protection is regional and follows the actual coverage of equipped items. A helmet protects the head; a breastplate protects the torso; arm and leg protection applies only where the item covers those regions. Layered clothing, padding, and armour may contribute different protective properties. Armour is not one universal defensive value applied equally to the whole character.
 
-Mechanical equipment and displayed appearance are separate. The player may display a compatible outfit or acquired item appearance while retaining the protection and other mechanical properties of the actually equipped items. Cosmetic appearance does not alter combat calculations. Initially, displayed appearances are limited to outfits and items the character has acquired; a broader independent wardrobe is a possible distant-future feature, not a current requirement.
+Mechanical equipment and displayed appearance are separate. The player may display an acquired outfit or item appearance while retaining the protection and other mechanical properties of the actually equipped items. Cosmetic appearance does not alter combat calculations. Initially, displayed appearances are limited to outfits and items the character has acquired; a broader independent wardrobe is a possible distant-future feature, not a current requirement.
 
 The system should avoid requiring a unique visual asset for every armour/equipment combination. Prefer reusable and composable appearance assets, sensible layer reuse, and restrained asset requirements. Heavy armour may impose plausible trade-offs such as mobility, stamina, or noise costs, but effective defence must not require the character to sacrifice their preferred appearance or be visually buried under plate. Knightly armour remains a supported aesthetic and equipment choice, not a mandatory optimal build.
 
@@ -142,7 +142,7 @@ Reaching zero health initiates defeat resolution; it does not unconditionally fo
 
 Combat events should be structured so presentation is driven by gameplay results rather than by text strings. Presentation should communicate the state of the fight through animation and world cues, with restrained HUD support for threat awareness, range, timing, defense opportunities, and relevant combat feedback. HUD indicators supplement observable behaviour; they must not become a crowded instruction feed.
 
-A future event model should support concepts such as:
+The foundational event model should support concepts such as:
 
 - AttackStarted
 - AttackConnected
