@@ -8,7 +8,7 @@ TEUS will use a **centralized authoritative world-state model with modular domai
 
 The central model is the coherent authoritative representation of world state. It is not a single monolithic simulator, and it does not mean every system may freely mutate every field. Specialized domain processors own the rules and controlled write access for the state within their responsibility.
 
-The current five-domain responsibility map is defined in [Simulation Domains and Shared Infrastructure](world-simulation-domains.md). That specification establishes gameplay scope and ownership boundaries. The agreed internal execution model—including processor boundaries, triggers, communication, temporary state, suspension, fidelity, lifecycle, and diagnostics—is defined in [Simulation Processor Architecture](simulation-processor-architecture.md); concrete APIs and implementation details remain subject to later technical design.
+The five-domain responsibility map is defined in [Simulation Domains and Shared Infrastructure](world-simulation-domains.md). This document owns the complete target execution model, including processor boundaries, triggers, communication, temporary state, suspension, fidelity, lifecycle, and diagnostics. Concrete APIs and implementation details remain subject to later technical design.
 
 Persistent entities retain stable identities and authoritative state independently of regions, chunks, loading, and presentation. Domain processors manage the rules that update that state. Enpicieus coordinates simulation execution and relevance; it does not replace domain logic or become the owner of every domain's state.
 
@@ -162,7 +162,59 @@ Enpicieus coordinates rather than owns every simulation concern. Its responsibil
 
 Domain processors remain responsible for their own simulation rules, state ownership, supported fidelity levels, and domain-specific persistence behavior. Enpicieus must not maintain parallel authoritative copies of domain state.
 
-## 12. Decisions intentionally left open
+## 12. Processor-level contracts
+
+### Processor boundaries
+
+A processor is a meaningful unit of simulation work with identifiable inputs, outputs, and responsibility. Split work when independent scheduling, selective execution, distinct cadence/fidelity/resource needs, clearer ownership, or suspension/resumption provides a concrete benefit. Keep tightly coupled operations together when splitting them would add coordination overhead without a corresponding benefit. Do not create tiny processors merely to maximize their count. The initial inventory and exact boundaries remain implementation decisions.
+
+### Execution triggers
+
+Select triggers per processor rather than requiring every processor to run on every world tick. Supported patterns include:
+
+- **Event-driven:** execute when relevant state changes or an event is delivered.
+- **Scheduled:** execute when a task, deadline, or world-time condition becomes due.
+- **Periodic:** execute at a declared interval when recurring evaluation is necessary.
+- **Hybrid:** combine triggers when more than one is justified.
+
+Enpicieus coordinates triggers with dependencies, relevance, fidelity, and resource budgets. Processors should avoid redundant work when none of their declared conditions require evaluation.
+
+### Communication and state access
+
+Use the communication mechanism appropriate to consistency and scheduling needs:
+
+- Direct domain queries for information needed immediately.
+- Domain operations for controlled changes to state owned by that domain.
+- Immutable events for facts that have occurred and may be consumed asynchronously.
+- Queued commands or scheduled tasks for work to be performed later or at a defined time.
+
+Batch reads and writes where practical on hot paths. Declare dependencies through domain or interface contracts; avoid coupling to another processor's private implementation. The owning domain remains the only authority allowed to mutate its authoritative state.
+
+### Authoritative, derived, and temporary state
+
+Authoritative persistent state belongs to its owning domain. Processors may maintain temporary execution state, derived indexes/aggregates/caches, and continuation state for work spanning multiple steps. Derived data must be rebuildable from authoritative state, with explicit invalidation and synchronization; it must never become a competing source of truth.
+
+Processor-local temporary state is not automatically save data. Persist continuation state only when required to preserve deterministic progress across save/load or another lifecycle interruption. Domains serialize authoritative state; processors rebuild or restore temporary state through defined lifecycle contracts.
+
+### Execution consistency, suspension, and continuation
+
+Processors should work against well-defined input snapshots or read boundaries and expose results through controlled commit points. Partially applied updates must not appear as completed authoritative state. The concrete snapshot and commit mechanism remains open, but must preserve domain ownership and deterministic outcomes.
+
+Processors may suspend and resume work across simulation steps when a workload cannot or should not complete within the current budget. Each processor defines safe suspension points and deterministic continuation state. Suspension must not expose inconsistent partial authoritative updates, and dividing work across different numbers of steps must not change the eventual result. Deferral must not silently discard required work.
+
+### Lifecycle and failure handling
+
+Enpicieus coordinates processor initialization, activation, suspension, resumption, and shutdown. Built-in domains and processors are registered statically; supported extensions may register through explicit, versionable runtime interfaces. Registration does not grant unrestricted state access or arbitrary execution privileges.
+
+A processor failure should be isolated when the remaining simulation can continue coherently. Report enough context to identify the processor, domain, phase, and work item. Essential authoritative work must not be silently skipped or treated as successful. Apply an explicit retry, defer, disable, recovery, or stop policy appropriate to the operation. When correctness cannot be guaranteed, fail the affected operation or simulation step rather than fabricating success. A universal catch-and-continue rule is unacceptable.
+
+### Diagnostics and validation
+
+Developer diagnostics should expose processor execution time and resource use, deferred/suspended work, dependency bottlenecks, fidelity transitions, failures and recovery decisions, and scheduling behavior across steps. Diagnostics must not impose unnecessary cost during normal play.
+
+Test processors independently, domain interactions, and complete deterministic runs. Determinism tests should vary worker counts, execution scheduling, and budget-driven work division while comparing authoritative outcomes. Platform-specific execution strategies may differ, but authoritative results must not.
+
+## 13. Decisions intentionally left open
 
 These decisions establish the architecture but do not select implementation details that have not yet been designed. The following remain open for later technical work:
 
