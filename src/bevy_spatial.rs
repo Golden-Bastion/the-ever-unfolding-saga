@@ -394,10 +394,7 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
     if state.benchmark_previous_position.is_none() {
         state.benchmark_previous_position = Some(state.position);
     }
-    state.position = Vec2::new(
-        f32::from(map.entry.x) + 0.5,
-        f32::from(map.entry.y) + 0.5,
-    );
+    state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
     state.benchmark_map = Some(map);
     state.benchmark_mode = true;
     state.benchmark_cleanup_pending = false;

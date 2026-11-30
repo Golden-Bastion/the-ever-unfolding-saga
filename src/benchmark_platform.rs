@@ -16,7 +16,9 @@ pub(crate) fn process_resident_bytes() -> Option<u64> {
 }
 
 fn parse_resident_bytes(status: &str) -> Option<u64> {
-    let value = status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
+    let value = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?;
     let kib = value.split_whitespace().next()?.parse::<u64>().ok()?;
     Some(kib.saturating_mul(1024))
 }

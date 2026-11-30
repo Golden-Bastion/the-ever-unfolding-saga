@@ -2809,10 +2809,7 @@ fn execute_benchmark_workload(
     Ok(())
 }
 
-fn execute_asset_preparation_workload(
-    scale: u8,
-    images: &mut Assets<Image>,
-) -> Result<(), String> {
+fn execute_asset_preparation_workload(scale: u8, images: &mut Assets<Image>) -> Result<(), String> {
     for reference in benchmark_asset_references(scale) {
         let image = crate::asset_loading::load_image_from_data(images, reference)?;
         let _ = images.remove(image.id());
@@ -2924,7 +2921,11 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
             format!("{width}x{height} generated map, texture-backed scene")
         }
         BenchmarkWorkload::AssetPreparation => {
-            let count = match scale { 1 => 3, 2 => 6, _ => 9 };
+            let count = match scale {
+                1 => 3,
+                2 => 6,
+                _ => 9,
+            };
             format!("{count} spatial PNG assets")
         }
     }
@@ -2954,7 +2955,9 @@ fn advance_benchmark(
     if navigation.current_screen != Some(ScreenId::BenchmarkLab) {
         return;
     }
-    let Some(mut run) = state.benchmark_lab.run.take() else { return; };
+    let Some(mut run) = state.benchmark_lab.run.take() else {
+        return;
+    };
     if run.complete {
         state.benchmark_lab.run = Some(run);
         return;
@@ -2989,16 +2992,13 @@ fn advance_benchmark(
                             )
                         })
                         .unwrap_or((1280.0, 720.0));
-                    let zoom = ((span * 24.0 / view_width)
-                        .max(span * 12.0 / view_height)
-                        * 1.10)
-                        .max(1.0);
+                    let zoom =
+                        ((span * 24.0 / view_width).max(span * 12.0 / view_height) * 1.10).max(1.0);
                     camera.scale = Vec3::splat(zoom);
                 }
             }
-            run.scene_setup_ns = Some(
-                started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
-            );
+            run.scene_setup_ns =
+                Some(started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64);
         }
         Ok(())
     } else if run.workload == BenchmarkWorkload::AssetPreparation {
@@ -3032,16 +3032,29 @@ fn advance_benchmark(
                 let elapsed_ms = run.started_at.elapsed().as_secs_f64() * 1_000.0;
                 let report = format!(
                     "Benchmark complete: {} / {} in {:.1} ms.",
-                    run.workload.label(), run.profile.label(), elapsed_ms
+                    run.workload.label(),
+                    run.profile.label(),
+                    elapsed_ms
                 );
                 bevy::log::info!("{report}");
                 state.benchmark_lab.message = Some(report);
             } else {
                 state.benchmark_lab.message = Some(if run.warmups_remaining > 0 {
-                    format!("Warm-up: {} sample(s) remaining in stage {}/{}.", run.warmups_remaining, run.stage_index + 1, run.stages.len())
+                    format!(
+                        "Warm-up: {} sample(s) remaining in stage {}/{}.",
+                        run.warmups_remaining,
+                        run.stage_index + 1,
+                        run.stages.len()
+                    )
                 } else {
                     let plan = run.stages[run.stage_index];
-                    format!("Measuring stage {}/{}: sample {}/{}.", run.stage_index + 1, run.stages.len(), run.completed_samples, plan.measured_samples)
+                    format!(
+                        "Measuring stage {}/{}: sample {}/{}.",
+                        run.stage_index + 1,
+                        run.stages.len(),
+                        run.completed_samples,
+                        plan.measured_samples
+                    )
                 });
             }
             state.benchmark_lab.run = Some(run);
@@ -3057,7 +3070,6 @@ fn advance_benchmark(
     }
 }
 
-
 fn cleanup_benchmark_scene(
     mut state: ResMut<DeveloperToolsState>,
     mut spatial: ResMut<SpatialExplorationState>,
@@ -3068,7 +3080,9 @@ fn cleanup_benchmark_scene(
         && state.benchmark_lab.run.as_ref().is_some_and(|run| {
             run.workload == BenchmarkWorkload::SpatialSceneRendering && !run.complete
         });
-    if keep_scene { return; }
+    if keep_scene {
+        return;
+    }
 
     bevy_spatial::stop_benchmark_scene(&mut spatial);
     if let Some(original_scale) = state.benchmark_lab.original_camera_scale.take() {
@@ -3077,10 +3091,15 @@ fn cleanup_benchmark_scene(
         }
     }
     if navigation.current_screen != Some(ScreenId::BenchmarkLab)
-        && state.benchmark_lab.run.as_ref().is_some_and(|run| !run.complete)
+        && state
+            .benchmark_lab
+            .run
+            .as_ref()
+            .is_some_and(|run| !run.complete)
     {
         state.benchmark_lab.run = None;
-        state.benchmark_lab.message = Some("Benchmark stopped because the Benchmark Lab was left.".into());
+        state.benchmark_lab.message =
+            Some("Benchmark stopped because the Benchmark Lab was left.".into());
     }
 }
 
@@ -3123,9 +3142,15 @@ fn render_benchmark_lab(
     };
     let warmups = base_warmups + scene_settle;
     let profile_description = match state.benchmark_lab.profile {
-        BenchmarkProfile::Standard => format!("{warmups} warm-up samples, then 24 measured samples."),
-        BenchmarkProfile::Stress => format!("{warmups} warm-up samples, then 12 measured samples at the largest workload."),
-        BenchmarkProfile::Scaling => format!("Three workload sizes; each gets {warmups} warm-up and 12 measured samples."),
+        BenchmarkProfile::Standard => {
+            format!("{warmups} warm-up samples, then 24 measured samples.")
+        }
+        BenchmarkProfile::Stress => {
+            format!("{warmups} warm-up samples, then 12 measured samples at the largest workload.")
+        }
+        BenchmarkProfile::Scaling => {
+            format!("Three workload sizes; each gets {warmups} warm-up and 12 measured samples.")
+        }
     };
     bevy_presentation::spawn_muted_label(commands, panel, profile_description);
 
@@ -3148,7 +3173,11 @@ fn render_benchmark_lab(
                     if run.workload == BenchmarkWorkload::SpatialSceneRendering {
                         format!("Map preparation CPU: {:.3} ms (one sample; frame timings measure the production spatial renderer).", result.cpu.average_ns as f64 / 1_000_000.0)
                     } else {
-                        format!("{} ({} samples)", format_benchmark_metrics(result.cpu), result.cpu.samples)
+                        format!(
+                            "{} ({} samples)",
+                            format_benchmark_metrics(result.cpu),
+                            result.cpu.samples
+                        )
                     },
                 );
                 if let Some(frame) = result.frame {
@@ -3209,7 +3238,11 @@ fn render_benchmark_lab(
                 panel,
                 format!(
                     "Process RSS sampling: {}.",
-                    if cfg!(any(target_os = "linux", target_os = "android")) { "available via procfs" } else { "unavailable on this target" }
+                    if cfg!(any(target_os = "linux", target_os = "android")) {
+                        "available via procfs"
+                    } else {
+                        "unavailable on this target"
+                    }
                 ),
             );
             bevy_presentation::spawn_muted_label(
