@@ -73,7 +73,7 @@ The world's challenge remains world-driven. Authorities and enemies do not becom
 
 Consequential actions should leave the appropriate traces in persistent world state. Depending on the event and supporting systems, these may include deaths, injuries, changed relationships, damaged or abandoned places, altered leadership, faction hostility, public accounts, ongoing investigations, active pursuit, and changes in local or regional conditions.
 
-Character death may end the current life while leaving relevant consequences in the world. A successor may encounter the former character's reputation, enemies, allies, family consequences, property, deeds, and unfinished conflicts where those things plausibly persist. Inheritance must continue to distinguish world-persistent history from private knowledge, temporary conditions, and character-specific state.
+Character death may end the current life while leaving relevant consequences in the world. Death is the default outcome when a character is defeated, including both the player and enemies; incapacitation, unconsciousness, capture, or surrender are contextual exceptions rather than the ordinary result of reaching zero health. A successor may encounter the former character's reputation, enemies, allies, family consequences, property, deeds, and unfinished conflicts where those things plausibly persist. Inheritance must continue to distinguish world-persistent history from private knowledge, temporary conditions, and character-specific state.
 
 A successor should not automatically know everything the previous character knew. They may instead learn about the former character through people, records, reputation, surviving institutions, and direct encounters.
 
