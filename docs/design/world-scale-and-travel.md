@@ -1,5 +1,7 @@
 # World Scale, Coordinates, and Seamless Travel
 
+> Scope: this document owns physical units, scale hierarchy, and journey expectations. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns geographical and route connectivity; [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md) owns spatial representation, geometry, and streaming implementation.
+
 ## Design requirement
 
 The world must feel large enough to support meaningful journeys. It is a continuous, progressively generated 3D spatial world rather than a collection of local maps connected by mandatory transitions. Outdoor environments, settlements, buildings, interiors, caves, dungeons, and connected underground spaces are physically traversable wherever geography and structures permit.
