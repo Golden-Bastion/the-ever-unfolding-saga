@@ -2,7 +2,7 @@
 
 > Design record migrated from [GitHub issue #252](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/252). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
-Future design/specification issue. This issue turns the combat portion of #228 into a concrete system design that can later be implemented incrementally. It should remain a planning document until the combat architecture and rules are sufficiently defined.
+This is the settled design contract for the real-time spatial combat replacement path. It records the agreed player-facing rules, simulation boundaries, and implementation sequence. Exact balance values and content breadth remain implementation-time tuning decisions; they must not be used to defer foundational architecture.
 
 ## Goal
 
@@ -14,11 +14,20 @@ The system must preserve the game's RPG/stat foundations and remain compatible w
 
 ## Core combat model
 
-- Entering a combat encounter establishes a target, initially auto-locking to the nearest appropriate enemy.
-- The player remains free to move normally while exploring the environment outside combat.
-- During combat, positioning is assisted/automated by the combat system. The player should be moved around the target as part of attacks, reactions, disengagements, and other combat choreography rather than requiring direct manual positioning.
-- The fight should feel like a continuous exchange instead of two stationary entities taking turns until one reaches zero HP.
-- The player should still have meaningful agency through attack choice, timing, defense, target selection, and combo continuation.
+- Hostility begins a real-time encounter immediately; the simulation never pauses or slows to announce combat.
+- An encounter can be active before either side lands a hit. A hostile noticing, targeting, approaching, or preparing to attack the player is sufficient to establish the developing encounter.
+- The player retains direct movement control throughout combat and can deliberately reposition, pursue, or retreat.
+- Assisted positioning supplies only small local corrections for close-range alignment and readable attack choreography. It is not an automatic movement or pursuit controller.
+- The fight is a continuous exchange rather than a turn sequence, with meaningful agency through movement, attack style and timing, defense, target decisions, and combo continuation.
+- Combat uses the existing authoritative character, health, condition, equipment, and persistence systems rather than introducing parallel versions of them.
+
+## Assisted positioning and combat movement
+
+The player remains free to move at all times during combat. The system may make small positional corrections when the player has remained stationary briefly, or when a close-range action needs slight alignment so that contact and animation read plausibly. These corrections should be local and restrained; they must not move the player several metres, carry them around a room, or override deliberate movement.
+
+Assisted movement must remain inside physically reachable space and respect authoritative terrain, collision footprints, props, walls, doors, and other movement constraints. It may choose a convenient short path within reachable space, but must not pass through obstacles, teleport, or exploit geometry. It must not close meaningful distance to a target or automatically chase a moving target. If an enemy moves beyond immediate attack reach, the player must move to follow. Fast/Strong/Group attack definitions may include their own bounded, collision-respecting action displacement.
+
+The purpose is to improve close-range choreography, not to remove spatial agency. Movement remains a valid way to disengage or retreat.
 
 ## Initial attack styles
 
@@ -63,11 +72,25 @@ The three styles should have distinct timing, movement, animation, hit coverage,
 
 ## Defense
 
-Combat should support a block/parry model alongside attacks.
+Defense is one semantic action shared across platforms. Desktop invokes it through a keyboard binding; Android exposes a visible on-screen defense button. Exact key binding and final touch placement are implementation details, not separate gameplay rules.
 
-The final input, timing window, movement behavior, and interaction between defense and the three attack styles still need to be designed.
+Timing determines the outcome:
 
-Defense should be skill/timing based and should interact with enemy attack timing, positioning, and combat capability without becoming excessively difficult or trivial.
+- A broad valid window produces a block that reduces incoming damage.
+- A narrow parry window around the moment of impact can negate the hit and create an opening.
+- Outside the valid timing windows, the player is exposed and normal hit resolution applies.
+
+Enemy telegraphs must communicate attack timing through readable behaviour and presentation. Defense remains an active decision, not a permanent passive damage reduction.
+
+## Threat awareness, encounter lifecycle, and disengagement
+
+Combat is real-time from the moment hostility begins. There is no time slowdown, pause, or separate warning phase. Hostile intent and immediate danger are distinct, however: enemies may notice, identify, target, approach, or prepare before they are close enough to attack. The player can use this developing threat window to engage, move away, prepare a defense, or choose another response. The world continues running throughout.
+
+Communicate threat through diegetic cues first: posture, facing, movement, sounds, coordination, and other observable behaviour. Subtle HUD indicators are also acceptable when they materially improve clarity, but must not clutter the screen or issue explicit step-by-step commands. Cues should convey relevant facts such as awareness, hostile intent, effective range, danger, or a visible opening without taking control from the player.
+
+An encounter can end when the player escapes or all hostiles are defeated, but disengagement does not reset the world or erase what enemies know. Post-encounter behaviour depends on the individual enemy and circumstances. Guards or soldiers may investigate, search, raise an alarm, call for help, or pursue. Defensive creatures may return to their home or territory. Predators may continue stalking or hunting. Enemies may also abandon the search when their motives, capabilities, or circumstances justify it.
+
+Recognition and memory depend on cognitive capability. Intelligent characters may recognize the player and remember appearance, previous encounters, and relevant actions. Less intelligent creatures may retain only basic threat associations or instinctive responses. Distinguish an actor's ability to recognize, remember, and interpret what happened; do not grant every enemy human-like identity memory or perfect knowledge.
 
 ## Enemy encounters and AI
 
@@ -93,21 +116,31 @@ Group behaviour may include protecting allies, coordinating approaches, exploiti
 
 Potential role families include aggressive, defensive, skirmishing, swarm-oriented, heavy, and boss behaviors, but these are design directions rather than a fixed implementation requirement. Morale and willingness to continue fighting should be distinct from health: injury, fear, leadership, loyalty, objectives, and escape options can influence whether a combatant continues, retreats, or surrenders.
 
-## Hit and injury model
+## Hit, damage, and injury model
 
-- The combat system should support individual body-part states without requiring separate physical hitboxes for each body part.
-- Body-part outcomes may be inferred from attack direction, defender orientation, attack type, and severity.
-- Hit results should expose severity rather than only subtracting generic HP.
-- Design toward a progression such as ordinary wound, serious wound, severe injury, and catastrophic injury.
-- Severe injuries should be mechanically meaningful, not purely visual.
-- Examples of future consequences could include reduced effectiveness of an injured arm/hand or impaired movement from leg injuries.
-- This should leave room for later systems such as prosthetics, magic, treatment, and other ways of restoring lost capabilities.
+Combat resolves hits automatically from real-time action; the player does not select individual body regions or aim at anatomical hit zones. Hit location is determined by the actual circumstances of contact, including attack direction and trajectory, relative position and movement, defender orientation, weapon characteristics, attack style, and defensive outcome. Body-region inference belongs to authoritative simulation logic and does not require a separate physical hitbox for every body part.
 
-Exact thresholds and formulas should be defined during the detailed combat-balance/design pass.
+The system must represent at least head, torso, arms, and legs as distinct injury regions from its first foundational implementation. A structured hit result records the affected region and severity. Severity progresses from none through ordinary, serious, severe, and catastrophic outcomes. Not every successful hit causes an injury; injury resolution considers the attack, contact, protection, defense, and relevant character capabilities.
+
+Health damage and injuries are related but distinct consequences. Combat extends the existing health and condition systems rather than introducing a parallel combat-only health model. Injuries have direct mechanical consequences from the beginning: head injuries may impair perception or concentration; torso injuries may reduce endurance or physical performance; arm injuries may impair attacks, handling, or carrying; leg injuries may impair movement, balance, and mobility. Severity determines the scale of the consequence, and multiple injuries may compound according to explicit rules.
+
+Injuries persist beyond the encounter. Recovery combines natural healing over time with treatment. Minor injuries may heal with rest and time; serious injuries take longer and benefit from treatment; severe injuries may require appropriate care to avoid complications or lasting consequences. Treatment improves recovery but does not instantly erase an injury. The initial injury catalogue may be small, but the anatomical model, resolution, persistence, consequence, and recovery interfaces must be extensible and functional before the first playable encounter is considered complete.
+
+## Armour, equipment, and displayed appearance
+
+Armour protection is regional and follows the actual coverage of equipped items. A helmet protects the head; a breastplate protects the torso; arm and leg protection applies only where the item covers those regions. Layered clothing, padding, and armour may contribute different protective properties. Armour is not one universal defensive value applied equally to the whole character.
+
+Mechanical equipment and displayed appearance are separate. The player may display a compatible outfit or acquired item appearance while retaining the protection and other mechanical properties of the actually equipped items. Cosmetic appearance does not alter combat calculations. Initially, displayed appearances are limited to outfits and items the character has acquired; a broader independent wardrobe is a possible distant-future feature, not a current requirement.
+
+The system should avoid requiring a unique visual asset for every armour/equipment combination. Prefer reusable and composable appearance assets, sensible layer reuse, and restrained asset requirements. Heavy armour may impose plausible trade-offs such as mobility, stamina, or noise costs, but effective defence must not require the character to sacrifice their preferred appearance or be visually buried under plate. Knightly armour remains a supported aesthetic and equipment choice, not a mandatory optimal build.
+
+## Defeat, incapacitation, and death
+
+Reaching zero health initiates defeat resolution; it does not unconditionally force death. Death remains the default outcome for both player characters and enemies. Non-lethal outcomes—such as incapacitation, unconsciousness, capture, or surrender—are special cases supported when the attacker, character, encounter, and surrounding circumstances justify them. These outcomes share the same defeat framework rather than being separate player-only or enemy-only systems. Existing death, character-life, inheritance, and persistence rules remain authoritative.
 
 ## Combat presentation
 
-Combat events should be structured so presentation is driven by gameplay results rather than by text strings.
+Combat events should be structured so presentation is driven by gameplay results rather than by text strings. Presentation should communicate the state of the fight through animation and world cues, with restrained HUD support for threat awareness, range, timing, defense opportunities, and relevant combat feedback. HUD indicators supplement observable behaviour; they must not become a crowded instruction feed.
 
 A future event model should support concepts such as:
 
@@ -320,9 +353,7 @@ Each attack also exposes:
 
 ### Attack direction and positioning
 
-The player does not need pixel-perfect directional movement during combat.
-
-The combat system maintains a target-relative position and automatically moves the player toward a valid combat position when an action requires it. The player chooses the meaningful combat decision; the system handles the small positional choreography needed to execute it.
+The player does not need pixel-perfect directional movement during combat. The player nevertheless retains direct movement control at all times. After a short period of standing still, the system may make small local, collision-respecting corrections to keep close-range attacks and animations properly aligned. If the target moves out of immediate reach, the player must move to follow; assisted positioning never pursues or closes meaningful distance automatically.
 
 For the initial sword:
 
@@ -330,9 +361,7 @@ For the initial sword:
 - Fast moves through or around the target enough to change combat position and creates the strongest repositioning effect.
 - Group pivots around the current combat position and sweeps a broad arc rather than requiring manual aiming.
 
-The player's current relative position/facing can influence which body region is exposed and the presentation direction of an attack, but no manual pixel-perfect movement is required.
-
-Target-relative movement must have constraints so the system never teleports the player, crosses impossible geometry, or repeatedly oscillates around a target.
+Actual contact geometry and circumstances determine the hit region automatically; the player does not select or aim at body parts. Relative position and facing may influence exposure and attack direction. All corrections and attack displacement must respect reachable space, terrain, collision, props, walls, and door state. The system must not teleport, pass through impassable geometry, oscillate around a target, or automatically chase a target that has moved away.
 
 ### Combo model
 
@@ -390,7 +419,7 @@ Boss-specific behavior can extend the same model later.
 
 ### Targeting and encounter composition
 
-Entering combat selects an initial target using the nearest valid hostile target.
+Hostility establishes the encounter immediately, even before an attack is made. The initial target is selected using the nearest valid hostile target.
 
 During combat:
 
@@ -404,7 +433,7 @@ Single-target encounters should remain simple. Multi-target encounters use the s
 
 ### Hit resolution and injury
 
-Combat resolution should produce a structured result instead of directly generating presentation text.
+Combat resolution should produce a structured result instead of directly generating presentation text. The complete body-region and injury framework is foundational from the start, even though the first encounter uses a deliberately limited injury catalogue.
 
 A result should contain enough information to determine:
 
@@ -431,6 +460,8 @@ Exact thresholds should be derived from weapon power, character capability, defe
 
 The combat system should emit typed/structured events such as:
 
+- `ThreatDetected`
+- `HostilityEstablished`
 - `CombatStarted`
 - `TargetChanged`
 - `AttackStarted`
@@ -479,17 +510,12 @@ This makes the migration a deliberate replacement of the combat encounter model 
 
 ### Implementation sequence
 
-The eventual implementation should be split into independently testable stages:
+The implementation should be delivered as a small number of cohesive increments. The first playable encounter is a vertical slice of the intended architecture, not a disposable MVP that is later replaced. Keep initial content deliberately small—one enemy, one weapon, and a limited injury catalogue—but make the underlying systems extensible and authoritative from the beginning.
 
-1. Data-driven attack/defense definitions and timing state machine.
-2. Single-target continuous combat with Strong/Fast/Group and deterministic enemy attacks.
-3. Target-relative positioning/choreography.
-4. Combo timing and quality.
-5. Structured combat results/events.
-6. Multi-target encounters and Group attack resolution.
-7. Injury/body-region consequences.
-8. Bevy combat presentation and desktop/Android controls.
-9. Blood, corpses, hit reactions, and other persistent presentation.
-10. Audio integration through the future audio event boundary (#230).
+1. **Simulation and domain foundation:** data-driven attack/defense definitions, continuous combat state machine and timers, deterministic hit resolution, structured results/events, anatomical body-region outcomes, regional armour coverage, persistent injury state and direct consequence interfaces, recovery/treatment interfaces, and shared defeat resolution. Reuse existing health, conditions, equipment, character-life, and persistence systems. Add deterministic tests before presentation work.
+2. **First playable single-target encounter:** one enemy and one sword with Strong/Fast/Group attacks, block/parry, enemy telegraphs, combos, small assisted positioning, unrestricted deliberate player movement, manual pursuit, disengagement, and the first complete threat/feedback cues. The limited injury catalogue must exercise the full anatomical and recovery framework rather than bypass it.
+3. **World and encounter integration:** hostility and target awareness, encounter start/end transitions, persistent enemy state, cognition-appropriate recognition and memory, context-specific investigation/pursuit/return-home behaviour, and world consequences after escape or defeat.
+4. **Presentation and platform integration:** refine the spatial combat HUD, animation contracts, hit reactions, accessible desktop keyboard and Android on-screen controls, armour/outfit composition, persistent blood/corpses, and audio through the structured event boundary (#230). A minimal usable presentation and controls are required for the first playable slice; this stage improves and expands them.
+5. **Expansion:** additional weapons, attacks, injury types and treatments, enemy roles, multi-target encounters and Group resolution, surrender/capture contexts, and broader aftermath. Add content through data and existing extension points rather than rewriting core simulation.
 
-Each stage should preserve the authoritative gameplay/presentation separation and include focused tests for the rules it introduces.
+Structured combat results/events, anatomical damage foundations, and assisted positioning are not deferred until after the playable slice. Exact attack timings, severity thresholds, equipment catalogues, input bindings, and presentation budgets remain tunable implementation details, not reasons to reopen the settled architecture.
