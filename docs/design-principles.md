@@ -1,140 +1,105 @@
-# The Ever-Unfolding Saga — Design Principles
+# The Ever-Unfolding Saga — Canonical Design Principles
 
-This document is the canonical record of the current product direction. It supersedes earlier design assumptions wherever they conflict, especially older descriptions of the game as fundamentally text-first. This includes conflicting product-identity wording in design issues #228 and #229; their scoped technical details remain useful where consistent with this document. These principles describe intended design, not a claim that every feature is already implemented. Existing behavior and prototype status remain documented in the roadmap and system references.
+This document is the canonical home for cross-project product principles and constraints. It describes intended direction, not implementation status. Detailed specifications define how individual systems should realise these principles; the roadmap records what is implemented and what remains.
 
-## I. Core identity and player agency
+Older descriptions of TEUS as fundamentally text-first, a survival game, a full life simulator, or a death-and-legacy simulator are superseded. The intended experience is a personal saga in a living world, experienced through adventure. See [Narrative Direction](design/narrative-direction.md) for the complete creative direction.
 
-1. **Character-focused RPG.** The character’s life, exploration, relationships, and adventures are the primary experience. Other systems enrich that experience rather than competing with it.
-2. **Character-centred agency.** Players directly control plausible character actions while NPCs and wider systems retain autonomy.
-3. **Integrated broader systems.** Broader systems connect with the main gameplay experience rather than feeling wholly disconnected.
-4. **Contextual presentation.** Systems appear when relevant; not every subsystem needs permanent screen space.
-5. **Plausible influence.** Orders and influence require plausible communication, proximity, visibility, authority, and circumstances. The character cannot arbitrarily control remote events.
-6. **Player-perspective simulation.** Off-screen events should not become an omniscient second game. Players generally receive broad outcomes and reports rather than detailed control over remote activity.
-7. **Long-term legacy.** Retirement, death, succession, inheritance, and the former character’s continued existence matter when relevant without remaining constantly visible.
+## 1. Identity and player agency
 
-## II. Exploration, gameplay, and interface
+- **Personal saga first.** The character's chosen life and adventures are the central experience. The world exists independently of the player; the player is not assigned a predetermined identity or grand destiny.
+- **Player-shaped life, world-shaped possibilities.** The player decides what matters to the character, while the world's history, people, circumstances, capabilities, and consequences shape what is possible.
+- **Character-centred control.** The player directly controls plausible character actions. NPCs, organizations, and the wider world retain their own agency.
+- **A world larger than the player.** The character may influence individuals, communities, factions, settlements, or regions, but influence requires plausible knowledge, communication, proximity, authority, resources, and time.
+- **Systems serve experience.** Simulation, economy, organizations, survival needs, progression, and legacy should create meaningful character experiences rather than compete with adventure or become detached management games.
+- **Stories are invitations.** Authored stories and ambitions are opportunities, not mandatory routes. A character can pursue, ignore, abandon, or replace goals.
 
-8. **Exploration and combat are central pleasures.** Exploration is a primary way to encounter places, characters, stories, dangers, and opportunities; combat is also a meaningful experience in its own right, not merely an obstacle or a supporting activity.
-9. **Supporting activities serve the main experience.** Their depth depends on how much they enrich the character’s life and gameplay.
-10. **Meaningful-experience test.** Evaluate features by the meaningful experiences or consequences they create for the character.
-11. **Clear interface responsibilities.** Spatial gameplay and menus/records have distinct responsibilities. Clarify and harmonize the existing interface; do not assume a wholesale redesign is required.
-12. **Graphics-first spatial gameplay.** Visual, spatial play takes precedence during movement and action. Text remains important for dialogue, descriptions, logs, and records, but does not substitute for spatial gameplay. Older “text-first RPG” descriptions are no longer authoritative.
-13. **Consistent spatial presentation.** Exploration, atmosphere, and combat should share a coherent spatial view.
-14. **Real-time action combat direction.** The intended combat direction combines real-time action with preparation, abilities, enemy behaviour, positioning, timing, and tactical decisions. The current turn-based implementation is a transitional compatibility baseline until replacement is deliberately implemented.
-15. **Character-centred large battles.** The player participates directly and influences nearby allies or subordinates rather than commanding a remote strategy map.
-16. **Autonomous allies.** Allies act competently and contextually. Orders, relationships, and morale matter; constant micromanagement is not required.
-17. **Knowledge-based information.** Information reflects character knowledge. Unknown motives and events remain unknown; known indicators and uncertainty may be communicated.
-18. **Character screen as a broad hub.** Personal development, relationships, followers, work, reputation, and legacy can live in distinct tabs or sections. Inventory, Quests, and Journal belong under Character rather than as separate pause-menu destinations.
-19. **Hybrid navigation.** Keep spatial gameplay clean and immersive, make frequent or contextual actions accessible, and put broader records and decisions in menus.
-20. **Hierarchical information density.** Keep spatial gameplay relatively uncluttered and organise detailed information in record screens.
-21. **Adaptive HUD.** Keep essential indicators visible and surface extra context during combat, interactions, and other situations that need it.
-22. **Spatial interaction with contextual actions.** Movement happens in the world, with appropriate actions near people, objects, exits, and opportunities. Complex decisions may use menus.
-23. **Seamless spatial world.** The world is a continuous, progressively generated 3D environment across outdoor regions, settlements, buildings, interiors, caves, dungeons, and connected underground spaces. Stream spatial chunks without making the player select a destination or cross artificial map boundaries. Optional known-route fast travel complements physical traversal.
-24. **Procedural foundations with authored meaning.** Procedural generation provides variety; deliberate placement and authored content make locations distinctive and meaningful.
-25. **Authored and emergent stories.** Handcrafted stories create memorable experiences; simulation and player actions produce consequences and unexpected developments.
-26. **Distinct, autonomous NPCs.** Important NPCs receive greater individuality and depth; ordinary NPCs still have enough identity and autonomy to create a living world. Behaviour emerges from separate personality, capability, motivation, relationships, knowledge, and circumstances. NPCs act only on information they could plausibly acquire, react with believable limits and delays, and retain consequential identity and commitments across simulation-fidelity changes.
-27. **Hybrid relationship systems.** Underlying values and traits drive behaviour, while dialogue, events, actions, and relationship stages communicate outcomes.
-28. **Hybrid progression.** Combine attributes, skills, equipment, milestones, practice, and significant life experiences.
-29. **Consequential failure and death.** Failures can have lasting effects. Death may end the current character’s story while the wider world and potentially the legacy continue.
-30. **Open-ended life and story.** Authored stories are opportunities, not mandatory routes. Players may ignore them, pursue ambitions, or follow emergent developments.
-31. **Personal ambitions and opportunities.** Goals reflect traits, circumstances, and experience. Players can pursue, abandon, or replace them as the world presents possibilities.
+## 2. Adventure and presentation
 
-## III. Organisations and world simulation
+- **Exploration and combat matter in their own right.** Exploration reveals places, people, stories, dangers, and opportunities. Combat should be engaging as an activity, not merely a tax paid to continue a quest.
+- **Spatial gameplay is graphics-first.** Movement, exploration, environmental interaction, and intended future action combat are experienced spatially. Text remains important for dialogue, descriptions, records, history, and contextual feedback.
+- **One coherent spatial experience.** Exploration, atmosphere, and combat share a consistent world view. Physical movement and contextual interaction take place in the world; broader records and complex decisions may use menus.
+- **Contextual information.** Keep ordinary gameplay readable and uncluttered. Surface information and actions when relevant, while keeping detailed records and explanations accessible.
+- **Player perspective limits information.** The character should not automatically know remote events, hidden motives, or facts they could not have acquired. Reports can be delayed, incomplete, biased, uncertain, or wrong.
+- **Action combat is the intended direction.** The target combines real-time action, preparation, abilities, enemy behavior, positioning, timing, and tactical decisions. The existing turn-based implementation is transitional until a deliberate replacement is delivered.
+- **The player remains part of large encounters.** Large battles should be experienced through the character's direct participation and plausible influence over nearby allies, not through a detached grand-strategy interface. Tactical orders may use slow motion; allies should remain capable of acting autonomously.
 
-32. **Character-centred organisations.** Players may build or join complex organisations, but the experience focuses on the character’s role, relationships, actions, and influence.
-33. **Simulation-driven economy.** Supply, demand, production, regional resources, and organisational finances follow a coherent simulation. Complexity does not require players to manage every detail.
-34. **Meaningful economic consequences.** Player and NPC actions affect prices, resources, production, and regional prosperity within plausible limits.
-35. **Hybrid time model.** Spatial gameplay runs in real time; deliberate activities advance time according to duration; menus and records generally pause time or avoid advancing it.
-36. **Slow-motion tactical orders.** Tactical slow motion lets players issue orders while the world continues moving slowly. This supports tactical choices in large battles while retaining real-time action and autonomous allies. Orders remain constrained by plausible communication and authority.
-37. **World-driven challenge.** Dangers follow world logic rather than automatically scaling to the player or adapting to player performance. Preparation, equipment, allies, knowledge, tactics, and activity shape risk; players may encounter threats beyond their current capabilities and may avoid, retreat from, or return to them later.
-38. **Context-sensitive survival needs.** Needs matter during expeditions and harsh conditions, injuries, or shortages without turning ordinary play into a maintenance loop.
-39. **Exploration-linked gathering and crafting.** Gathering rewards exploration; alchemy and selective crafting support preparation and experimentation rather than becoming a full crafting simulator.
-40. **Flexible character identity.** Players customise appearance and starting traits/background; identity continues evolving through choices, experiences, relationships, and progression.
-41. **Extensive appearance and equipment customisation.** Aim for detailed appearance editing, layered clothing and armour, dyes, cosmetics, and varied combinations. Delivery may be staged over development.
-42. **Layered lore discovery.** Environments establish atmosphere and clues; conversations, exploration, documents, and events reveal deeper context.
-43. **Integrated cultural identity.** Visual design, history, customs, beliefs, laws, economics, and relationships reinforce cultural identity.
-44. **Consequences at multiple scales.** Actions may affect individuals, communities, factions, and regions according to their significance and circumstances.
-45. **Layered, knowledge-dependent reputation.** Reputation varies by individual, faction, settlement, and region. Information travels through plausible channels; NPCs respond to what they witness, know, or believe.
-46. **Lethal consequences for offenses.** Offenses are punishable by death. Common sense, local custom, authority, and circumstances shape what people regard as an offense and who responds. Discovery and lethal retaliation matter; a general prison, trial, or sentencing simulation is outside the intended scope.
-47. **Character-centred warfare.** War can reshape regions, but the player experiences it through travel, combat, allies, personal obligations, and local consequences—not a separate grand-strategy game.
-48. **Simulation-driven settlements.** Population, prosperity, resources, leadership, safety, and local events change settlements over time. Players encounter these changes directly without necessarily managing settlements.
-49. **Persistent world simulation.** NPCs, settlements, factions, and local conditions evolve away from the player, with simulation detail and fidelity scaled to relevance.
-50. **Knowledge-based reporting.** News arrives through plausible channels such as witnesses, travellers, allies, letters, and faction contacts. Reports may be delayed, incomplete, biased, or wrong.
-51. **World-driven timing.** Opportunities develop, change, or disappear according to events, travel time, NPC decisions, and circumstances. Convey urgency only when the character could reasonably know.
-52. **Emergent quest consequences.** Objectives can become impossible, NPCs can act without the player, and failure or abandonment can change relationships and circumstances. Alternative outcomes remain possible where plausible.
+Detailed player-facing rules are in [Primary Player Experience](design/primary-player-experience.md), [Spatial Gameplay](design/spatial-gameplay.md), [Real-Time Spatial Combat](design/real-time-spatial-combat.md), and [Presentation Direction](design/presentation-direction.md).
 
-## IV. Social systems and the character’s life
+## 3. World and simulation
 
-53. **Systemic conversations.** Authored dialogue combines with contextual social simulation. Conversations depend on the character’s knowledge, motives, feelings, and willingness to disclose information.
-54. **Contextual social interaction.** Persuasion, deception, intimidation, negotiation, and similar actions depend on ability, motives, trust, loyalty, leverage, evidence, culture, risks, and knowledge. Outcomes may be partial or temporary.
-55. **Living companion relationships.** Companions combine authored personal arcs with evolving trust, loyalty, shared experiences, conflicts, ambitions, and autonomy. They can change or leave.
-56. **Systemic romance.** Romance and intimacy emerge from mutual attraction, compatibility, trust, consent, circumstances, and choices, with authored arcs where appropriate.
-57. **Optional family and legacy.** Family, children, and inheritance matter when pursued, especially around retirement or death. A dynasty is not mandatory.
-58. **Meaningful life-cycle transitions.** Retirement and death can be important world events. Former characters may remain NPCs where plausible; a successor may continue the story when available, but succession is not guaranteed.
-59. **Consequential lifespan and aging.** Aging interacts with health, injuries, experience, ambitions, relationships, and events. Changes vary by character and circumstance rather than following a rigid countdown.
+- **A persistent, coherent world.** Geography, places, people, organizations, and world events should belong to one connected world that continues beyond the player's immediate presence.
+- **Continuous spatial world.** The target is a progressively generated, physically traversable 3D world across outdoor regions, settlements, interiors, caves, and connected underground spaces. Technical chunks are loading units, not player-facing map boundaries.
+- **Procedural breadth, authored quality.** Generation creates variety and context; deliberate authorship creates distinctive characters, places, quests, and exceptional experiences. Neither is a substitute for the other.
+- **Simulation follows relevance.** Use detailed, event-driven, aggregate, generated, or deferred updates according to gameplay value and each system's guarantees. Off-screen simplification must preserve identity and meaningful causal outcomes.
+- **One authoritative owner per fact.** World and character state must have clear ownership. Systems communicate through explicit queries, operations, and events rather than competing copies or unrestricted mutation.
+- **Deterministic foundations.** Generation and authoritative simulation should be reproducible where required. Scheduling, concurrency, catch-up, and resource budgets must not make outcomes depend on thread timing.
+- **Consequences are proportionate.** Actions may affect individuals, communities, organizations, or regions according to their significance and plausible causal reach. Not every action must change a kingdom or become a quest.
+- **World-driven opportunities and challenge.** Events, threats, and opportunities follow world conditions rather than hidden player-level scaling. The character may encounter dangers beyond their capabilities and choose to prepare, avoid, retreat, or return.
+- **Knowledge spreads through plausible channels.** Witnesses, travellers, records, allies, messengers, and organizations transmit information. Unwitnessed actions do not automatically become public knowledge.
+- **Enpicieus coordinates, it does not own the world.** It coordinates simulation time, scheduling, dependencies, fidelity, and resource budgets; domain systems retain ownership of their rules and authoritative state.
 
-## V. Complexity, fairness, and player understanding
+Detailed responsibilities are in [World Simulation](design/world-simulation.md), [Simulation Domains](design/world-simulation-domains.md), [World Simulation Architecture](design/world-simulation-architecture.md), [World Topology and Travel](design/world-topology-and-travel.md), and [3D Spatial World and Presentation](design/3d-spatial-world-and-presentation.md).
 
-60. **Deep simulation, accessible presentation.** Systems may be intricate underneath while the interface surfaces relevant decisions, understandable feedback, and convenient actions without exposing every calculation.
-61. **Fixed challenge and accessibility.** The game offers no selectable gameplay difficulty presets or adaptive difficulty. Challenge follows coherent world and system rules; accessibility options remove unnecessary interaction and presentation barriers without becoming hidden difficulty controls. Preparation, knowledge, tactics, and player decisions provide ways to meet demanding situations.
-62. **Contextual learning.** Introduce mechanics when the character encounters relevant situations, with optional explanations and reference material available later.
-63. **Explainable simulation.** Communicate important causes, effects, contributing factors, and uncertainty consistent with character knowledge, without exposing every calculation or granting omniscience.
-64. **Contextual choices.** Present actions plausible for the character’s circumstances, abilities, knowledge, and relationships. Show known costs and risks; let uncertain consequences emerge naturally.
-65. **Contextual feasibility.** Distinguish impossible, risky, difficult, improper, and unauthorised actions. Block true impossibilities but allow plausible attempts even when they may fail or carry consequences.
-66. **Consistent simulation over forced balance.** Welcome coherent emergent strategies. Fix bugs, infinite loops, and nonsensical outcomes; balance should support the intended experience, not eliminate every advantage.
+## 4. Character, relationships, and society
 
-## VI. Modding, saves, and technical foundations
+- **Distinct people.** NPC behavior emerges from personality, capability, motivation, relationships, knowledge, and circumstances. Important characters may receive greater authored depth, but ordinary inhabitants should still have enough identity and autonomy to contribute to a living world.
+- **Relationships are systemic and authored.** Values and traits influence behavior; actions, dialogue, events, and personal arcs make relationships legible. Companions may develop, disagree, change, or leave.
+- **Social actions are contextual.** Persuasion, deception, intimidation, negotiation, recruitment, and command depend on motives, trust, loyalty, evidence, leverage, culture, capability, and risk.
+- **Romance and family are optional.** Intimacy requires mutual attraction, compatibility, trust, consent, and circumstance. Family, children, retirement, and inheritance may matter to a character's chosen life but are not mandatory goals.
+- **Life transitions have consequences.** Aging, retirement, and death may change the world. Former characters may remain as NPCs where plausible; a successor may continue a story, but succession is not guaranteed.
+- **Legacy supports the saga.** The world can preserve actions, relationships, history, and institutions beyond a character's life. Death and inheritance are supporting systems, not the game's central identity.
 
-67. **Broad moddability.** Provide documented content formats and extension points for substantial new content and selected gameplay systems. Mods should be manageable independently while the base game remains coherent.
-68. **Managed mod compatibility.** Mods declare versions/dependencies, validate content, report conflicts, support load ordering where relevant, and provide practical recovery guidance when mods or updates threaten saves.
-69. **Protect persistent stories.** Use reliable saves, recoverable backups, schema migrations, compatibility warnings, validation, and safeguards for long-running worlds, character transitions, and modded campaigns.
-70. **Scalable simulation and presentation.** Preserve meaningful world behaviour as complexity grows while allocating computation according to what can affect or be perceived by the player. Scale simulation fidelity and update frequency by relevance; scale rendering detail by distance, screen-space importance, visibility, and hardware capability. Use simpler models and materials, impostors, culling, reduced animation work, and abstract off-screen simulation where appropriate. Increase fidelity as entities become relevant, preserving their identity and state across levels of detail. Profile and validate these transitions: simplification must not create conspicuous visual inconsistencies, break causal world behaviour, or discard meaningful state.
-71. **2D-led visual identity over 3D spatial gameplay.** The authoritative world, geometry, movement, collision, and navigation are 3D, but the player-facing art may remain primarily 2D pixel art: sprites, sprite-sheet animation, and authored textures placed into the spatial world. Retain a flexible three-quarter presentation and pixel-art readability without requiring realistic 3D character or environment models. Use depth, silhouette, occlusion, lighting, colour, and composition to make the world coherent. Prioritise techniques that suit an indie development budget and supported hardware. Concept references guide the overall feel and information hierarchy; their exact art, labels, values, and layouts are illustrative rather than literal implementation requirements.
-72. **Integrated audiovisual design through Verdandi.** Music, ambience, sound effects, and gameplay feedback reinforce atmosphere, danger, action, and character experiences. Audio development belongs in the separate Rust crate/library named Verdandi, avoiding tight coupling with the main game code.
-73. **Hybrid asset pipeline.** Combine handcrafted signature assets with procedural variation, reusable components, and automated validation.
-74. **Hybrid animation system.** Combine authored signature animations with reusable locomotion, blending, procedural adjustments, and context-sensitive reactions.
-75. **Purposeful modularity.** Separate modules/crates when independence, reuse, testing, or ownership clarity justify it. Avoid unnecessary abstractions and crate boundaries.
-76. **Context-sensitive resilience.** Unexpected failures should be clear during development. Validate important state, recover safely from expected errors, preserve diagnostics, and never conceal serious defects or silently corrupt data.
-77. **Layered testing.** Use unit tests, integration tests, simulation invariants, reproducible scenarios, and manual playtesting.
-78. **In-game development tools.** Provide tools such as interactive inspectors, debug overlays, time controls, entity inspection, and ways to examine live simulation behaviour.
-79. **Shared but concealed developer console.** Retain the existing console, accessible through the tilde key or a long press of the pause button. It serves developers, players, and modders while remaining out of ordinary gameplay by default.
-80. **Layered command system.** Provide stable core commands and allow systems/mods to extend them. Include discoverability, argument validation, appropriate permissions, and useful error messages.
-81. **Managed save migrations.** Version save schemas, use explicit migration paths, validate migrated data, preserve backups, and warn when compatibility cannot be guaranteed.
-82. **Strict campaign mod lock-in.** Record each campaign’s exact mod configuration and prevent changes to that configuration during the campaign. Changing the setup requires a new campaign to protect consistency and save integrity.
-83. **Explicit mod capability boundaries.** Define permissions by mod type, validate content, warn about powerful capabilities, and isolate risky extensions where practical.
-84. **Open, file-based mod distribution.** Support local files and external repositories with documented formats, clear installation expectations, and basic validation. An official marketplace is not required.
-85. **Progressive modding tools.** Start with documented formats, examples, templates, and validation. Add dedicated editors when actual workflows justify them.
+See [NPC Behaviour](design/npc-behavior.md), [Social Influence and Organizations](design/social-influence-and-organizations.md), and [Character Lives and Inheritance](design/character-lives-and-inheritance.md).
 
-## VII. Future compatibility, localisation, and accessibility
+## 5. Scope, challenge, and player understanding
 
-86. **Single-player first; multiplayer later.** Prioritise single-player. Avoid unnecessary architectural decisions that would make future cooperative multiplayer impossible, but do not treat multiplayer as a current design constraint.
-87. **Low-cost multiplayer compatibility.** Maintain sound state ownership and clear system boundaries, using determinism where naturally useful, without premature networking abstractions.
-88. **Community-driven localisation.** Prepare localisation-ready foundations and documented translation files so contributors can add languages without changing game logic.
-89. **Layered accessibility.** Provide accessible defaults and essential options early, then expand configurable controls, visual/audio alternatives, interface scaling, and other accommodations that remove unnecessary barriers. Accessibility work must not introduce hidden adaptive difficulty or silently rebalance the world.
+- **Focused depth over exhaustive simulation.** TEUS is not a full life simulator, an exhaustive career catalogue, a full crafting or business-management simulator, a survival-maintenance game, or a grand-strategy game.
+- **Supporting activities connect to shared systems.** Gathering, crafting, alchemy, trade, livelihoods, preparation, and command should reinforce exploration and adventure through shared resources, time, people, and organizations.
+- **No selectable or adaptive difficulty.** Challenge follows coherent world rules. Accessibility options remove interaction and presentation barriers; they do not secretly rebalance threats.
+- **Preparation is progression.** Knowledge, equipment, supplies, allies, relationships, tactics, and experience provide ways to meet demanding situations.
+- **Failure is part of the world.** Failure, retreat, abandonment, injury, and death may have lasting consequences. Do not script inevitable defeat or guarantee success.
+- **Make complexity understandable.** Surface relevant choices, known costs, causes, effects, and uncertainty without exposing every calculation or granting the character omniscience.
+- **Permit plausible attempts.** Block true impossibilities, but do not silently prevent an action merely because it is risky, unlawful, difficult, or socially unacceptable.
+- **Do not balance away coherent outcomes.** Fix exploits that break rules, infinite loops, and nonsensical results; do not eliminate every advantage or emergent strategy simply for symmetry.
+- **Crime is not a separate justice simulator.** Offenses are punishable by death, with local custom, authority, evidence, and circumstances shaping recognition and retaliation. A general prison, trial, or sentencing simulation is outside scope.
 
-## VIII. Platform and release policy
+See [Challenge and Difficulty](design/challenge-and-difficulty.md), [Livelihoods, Preparation, and Command](design/livelihoods-preparation-and-command.md), and [Primary Player Experience](design/primary-player-experience.md).
 
-90. **Scalable hardware tiers.** Define realistic minimum and recommended hardware targets. Adapt rendering, effects, simulation frequency, and optional features to hardware capabilities while preserving the core experience across supported systems.
-91. **PC and Android support.** Target desktop (Windows, Linux, and macOS where officially supported) and Android. Adapt controls, layouts, rendering, and presentation to each instead of simply shrinking the desktop interface. iOS is not a project target. Official build targets and validation status remain tracked separately in the roadmap.
-92. **Hybrid input support.** Support touch, mouse/keyboard, and controllers where practical, with platform-appropriate layouts and consistent underlying gameplay actions.
-93. **Fully offline-capable single-player.** The complete single-player experience—including core gameplay, simulation, and local saves—works without internet access. Connectivity may enable optional conveniences but must not be required for play.
-94. **Player-controlled updates.** Players decide when to download and install updates. Update delivery should respect that choice, avoid unexpectedly interrupting play, and work alongside save-compatibility safeguards.
+## 6. Content, persistence, and technical foundations
 
-## IX. Product direction and prototype evolution
+- **Data-driven content and modding.** Keep authored content configurable where appropriate. Provide documented formats, validation, stable IDs, explicit extension points, dependency/conflict reporting, and practical recovery guidance.
+- **Authored content retains precedence.** Procedural systems may provide context and variation, but must not overwrite distinctive authored characters, places, or stories.
+- **Protect persistent stories.** Use reliable saves, recoverable backups, schema versions, validation, explicit migrations, and clear warnings when compatibility cannot be guaranteed.
+- **Campaign mod configuration is fixed.** A campaign records its exact mod configuration; changing that configuration requires a new campaign to protect consistency and save integrity.
+- **Mod capabilities are explicit.** Define permissions by mod type, validate content, warn about powerful capabilities, and isolate risky extensions where practical. Support file-based distribution; an official marketplace is not required. Dedicated editors should follow demonstrated workflow needs.
+- **Separate responsibilities deliberately.** Keep gameplay rules independent of Bevy presentation and platform input where practical. Create modules or crates when ownership, reuse, testing, or independence justifies them; avoid premature abstraction.
+- **Audio is integrated but independently developed.** Music, ambience, sound effects, and feedback reinforce atmosphere and gameplay. Audio development belongs in the separate Rust library Verdandi; the game consumes its interfaces rather than duplicating its responsibilities.
+- **Use a hybrid asset and animation pipeline.** Combine authored signature assets with procedural variation, reusable components, sprite animation, and automated validation.
+- **Resilience must be diagnosable.** Validate important state, recover safely from expected failures, preserve useful diagnostics, and never conceal serious defects or silently corrupt data.
+- **Test behavior at multiple levels.** Use unit and integration tests, simulation invariants, reproducible scenarios, and manual playtesting. Provide in-game development tools and a developer console without exposing them during ordinary play.
 
-95. **Vision over prototype preservation.** The intended game and player experience—not the current implementation—is the source of truth. Prototype-era code, data models, generated worlds and maps, placeholder assets, and technical decisions are provisional. Redesign, replace, regenerate, or discard them when they constrain the intended experience. Do not perpetuate a limitation merely because it already exists or because work has been invested in it. Preserve meaningful player progress when practical, but do not confuse that with preserving every prototype artifact. During pre-release development, resetting or regenerating project-owned prototype data is acceptable when it is the better path to the game we intend to build. Backward compatibility is a means to protect players, not a goal that outranks the vision; make consequential breaking changes deliberate and document their effects.
+See [Content System](systems/content.md), [Persistence System](systems/persistence.md), [Architecture](architecture.md), and [Audio System](design/audio-system.md).
 
-## X. Personal saga and narrative direction
+## 7. Platforms and future compatibility
 
-The canonical identity, emotional priorities, player/world agency, and authored-versus-procedural narrative model are defined in [Narrative Direction](design/narrative-direction.md). Apply that specification alongside these cross-project principles; do not reproduce its detailed narrative guidance here.
+- **Single-player first.** Do not make multiplayer a current design constraint, but avoid needless architectural choices that would make future cooperative play impossible.
+- **Desktop and Android are first-class targets.** Adapt controls, layouts, rendering, and presentation to each platform. iOS is not a project target.
+- **Hybrid input.** Support touch, mouse/keyboard, and controllers where practical, with platform-appropriate layouts and consistent underlying gameplay actions.
+- **Offline-capable single-player.** Core gameplay, simulation, and local saves work without an internet connection. Optional conveniences may use connectivity.
+- **Player-controlled updates.** Updates should not unexpectedly interrupt play; players decide when to download and install them where the distribution platform permits.
+- **Accessible and localisable.** Build localisation-ready content and translation workflows. Provide accessible defaults and progressively expand control, visual, audio, and interface accommodations without introducing hidden difficulty changes.
+- **Scalable hardware tiers.** Define realistic minimum and recommended hardware targets. Adapt rendering, effects, simulation frequency, and optional features while preserving the core experience across supported systems.
+
+## 8. Product evolution
+
+**Vision over prototype preservation.** The intended game and player experience—not the current implementation—is the source of truth. Prototype code, data models, generated worlds, placeholder assets, and technical decisions may be redesigned or discarded when they constrain the intended experience. Preserve meaningful player progress when practical, but do not confuse that with preserving every prototype artifact. Backward compatibility protects players; it is not an end in itself. Make consequential breaking changes deliberate and document their effects.
 
 ## How to apply these principles
 
-- Treat this document as the current product-direction authority when older prose conflicts with it.
-- Distinguish intended direction from implemented status. Do not describe planned real-time spatial combat, strict campaign mod lock-in, or other future goals as already delivered.
-- Keep bounded implementation milestones small and testable. A milestone may intentionally defer a long-term principle without contradicting it.
-- Preserve useful existing systems when they fit the direction; change or replace them deliberately when they conflict. Avoid maintaining parallel implementations solely to preserve an outdated product description.
-- Use the roadmap for current state and delivery order, the development plan for implementation priorities, the architecture document for technical boundaries, and system documents for implementation detail.
+- Treat this document as the canonical source for cross-project product principles.
+- Use the linked detailed specifications for system-specific rules; do not copy this entire catalogue into them.
+- Distinguish intended direction from implemented behavior. The roadmap and system references are the sources for current status.
+- A milestone may defer a long-term principle without contradicting it, provided the deferral is explicit and the delivered behavior remains coherent.
+- When a principle changes, update this document and the affected detailed specification, then remove stale copies elsewhere.
 
-
-The detailed system designs that apply these principles are indexed in the [design specification library](design/README.md). The authoritative list and sequencing of unfinished work remain in the root [roadmap](../ROADMAP.md).
+The complete documentation hierarchy is defined in the [documentation index](README.md); the [design specification library](design/README.md) contains the detailed system contracts.
