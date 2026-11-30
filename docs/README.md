@@ -11,7 +11,7 @@ This directory is the maintained reference library for TEUS. Each document has o
 | [design-principles.md](design-principles.md) | Canonical high-level product identity, principles, and constraints. |
 | [design/](design/README.md) | Detailed intended behavior, system design decisions, and acceptance criteria. |
 | [architecture.md](architecture.md) | Codebase structure, state ownership, module responsibilities, and dependency boundaries. |
-| [systems/](systems/) | Current implementation behavior, data contracts, and operational details. |
+| [systems/](systems/README.md) | Current implementation behavior, data contracts, and operational details. |
 | [development-process.md](development-process.md) | Engineering workflow, review practices, and documentation maintenance. |
 | [../CHANGELOG.md](../CHANGELOG.md) | Completed work in the current development line. |
 | [../CHANGELOG-HISTORY.md](../CHANGELOG-HISTORY.md) | Completed work from earlier development lines and releases. |
