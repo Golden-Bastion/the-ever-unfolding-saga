@@ -8,6 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Routed Android Quit through Bevy's normal `AppExit` flow instead of finishing the Activity while the Bevy app and Verdandi's endless music source remained active.
 - Immediately paused music and muted Verdandi's music, effects, and ambience output paths before Activity teardown; the Activity is now finished only after the exit signal is observed.
+- Qualified the audio-manager sibling-module calls from lifecycle handling so Android builds resolve the shutdown helper correctly.
 - Added regression coverage for the Verdandi shutdown controls and documented the Android lifecycle sequence.
 - Bumped Rust and Android metadata to 0.53.50.
 
