@@ -4,6 +4,8 @@
 
 ## Purpose
 
+This document owns the authoritative spatial representation: geometry, movement space, physical modification, chunk streaming, reconstruction, and the boundary between world state and presentation. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns connectivity and frontier rules; [World Scale and Travel](world-scale-and-travel.md) owns physical units and journey-scale expectations.
+
 Define the spatial foundation for a continuous, persistent, progressively generated world. The world is authoritative 3D gameplay space; presentation may remain primarily 2D pixel art. The player does not need to perceive the underlying 3D representation as a conventional 3D game.
 
 This direction supersedes the earlier proposal in which gameplay remained two-dimensional and 3D was only a rendering technique. The earlier proposal is retained as historical design context in [the archived 2D-gameplay/3D-rendering proposal](hybrid-2d-gameplay-3d-rendering-history.md).
