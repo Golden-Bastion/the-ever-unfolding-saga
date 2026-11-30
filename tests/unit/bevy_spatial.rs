@@ -2696,3 +2696,37 @@ fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
     authored.asset = Some("spatial/characters/body/base.png".into());
     assert_ne!(first, spatial_character_cache_key(&[authored], config));
 }
+
+#[test]
+fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
+    let mut state = SpatialExplorationState::default();
+    let previous_position = Vec2::new(7.5, 9.5);
+    state.position = previous_position;
+    let map = crate::spatial::generate_local_map_with_layout(
+        0x5445_5553,
+        "benchmark.spatial.test".into(),
+        crate::spatial::LocalMapConfig {
+            width: 32,
+            height: 24,
+        },
+        None,
+    );
+    let entry_position = Vec2::new(
+        f32::from(map.entry.x) + 0.5,
+        f32::from(map.entry.y) + 0.5,
+    );
+
+    start_benchmark_scene(&mut state, map);
+
+    assert!(state.benchmark_mode);
+    assert!(state.benchmark_map.is_some());
+    assert_eq!(state.position, entry_position);
+    assert!(state.dirty);
+
+    stop_benchmark_scene(&mut state);
+
+    assert!(!state.benchmark_mode);
+    assert!(state.benchmark_map.is_none());
+    assert_eq!(state.position, previous_position);
+    assert!(state.benchmark_cleanup_pending);
+}

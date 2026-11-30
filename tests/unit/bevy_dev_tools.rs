@@ -923,3 +923,43 @@ fn benchmark_workloads_execute_their_real_generator_and_compositor_paths() {
         .is_ok());
     }
 }
+
+#[test]
+fn asset_preparation_scales_cover_real_spatial_asset_groups() {
+    assert_eq!(benchmark_asset_references(1).len(), 3);
+    assert_eq!(benchmark_asset_references(2).len(), 6);
+    assert_eq!(benchmark_asset_references(3).len(), 9);
+    assert!(benchmark_asset_references(3).contains(&"spatial/player_oathbound_animated.png"));
+}
+
+#[test]
+fn spatial_scene_benchmark_uses_one_preparation_sample_and_frame_samples() {
+    let mut run = BenchmarkRun::new(
+        BenchmarkWorkload::SpatialSceneRendering,
+        BenchmarkProfile::Standard,
+    );
+    run.memory_baseline_bytes = Some(100);
+    run.memory_peak_bytes = Some(140);
+    run.memory_final_bytes = Some(120);
+
+    assert_eq!(run.warmups_remaining, 4);
+    for _ in 0..4 {
+        assert!(!record_benchmark_sample(&mut run, 700, 16_000_000));
+    }
+    for _ in 0..24 {
+        record_benchmark_sample(&mut run, 700, 16_000_000);
+    }
+
+    assert!(run.complete);
+    assert_eq!(run.results.len(), 1);
+    assert_eq!(run.results[0].cpu.samples, 1);
+    assert_eq!(run.results[0].frame.unwrap().samples, 24);
+    assert_eq!(
+        run.results[0].memory,
+        Some(BenchmarkMemoryMetrics {
+            baseline_bytes: 100,
+            peak_bytes: 140,
+            final_bytes: 120,
+        })
+    );
+}

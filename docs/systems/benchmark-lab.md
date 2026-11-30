@@ -2,34 +2,46 @@
 
 ## Purpose
 
-Benchmark Lab is an on-device developer tool, available from Developer Tools on desktop and Android. It runs repeatable CPU workloads through the same renderer-neutral code used by TEUS. It does not modify campaign state or saves.
+Benchmark Lab is an on-device developer tool available from Developer Tools on desktop and Android. It runs controlled workloads through TEUS's existing production code paths without modifying campaign state or saves. It is a benchmark suite, not a continuous general-purpose profiler.
 
-Each workload advances one sample per application frame. Warm-up samples are discarded; measured samples are summarized when a stage completes. This avoids running a whole batch synchronously, although an individual stress sample can still produce a visible frame hitch.
+Each workload advances one sample per application frame. Warm-up samples are discarded; measured samples are summarized when a stage completes. This bounds synchronous work and gives rendering workloads time to settle before frame-pacing samples are collected.
 
 ## Workloads
 
-- **Character atlas composition:** creates aligned 32×48 directional placeholder layers using the spatial-character layer generator, then runs the shared RGBA compositor at 192×384. This measures placeholder generation plus CPU composition; it does not include asynchronous asset loading, Bevy image upload, GPU composition, or the runtime LRU lookup path.
-- **Procedural local-map generation:** invokes the production deterministic local-map generator at 64×48, 96×64, or 128×96 tiles. It measures local-map data generation, not macro-geography generation, renderer entity creation, or map streaming.
+- **Character atlas composition:** creates aligned 32×48 directional placeholder layers and runs the shared RGBA compositor at 192×384. This measures placeholder generation plus CPU composition, not asset loading, Bevy image upload, or the runtime LRU lookup path.
+- **Procedural local-map generation:** invokes the production deterministic local-map generator at 64×48, 96×64, or 128×96 tiles. It measures map-data generation, not renderer entity creation or streaming.
 - **World-graph generation:** invokes the production connected world-graph generator at 3/12, 6/24, or 12/48 region/location scales. It measures structural graph generation without campaign-content loading or bootstrap.
+- **Spatial-scene rendering:** generates a disposable 64×48, 80×56, or 96×64 map, then passes it to the normal spatial-scene renderer. The renderer creates its usual terrain, wall, prop, passage, point-of-interest, actor, player, and presentation entities using the current spatial assets. The workload records one map-preparation CPU sample and then measures application frame pacing while the rendered scene remains active. It does not load a campaign, mutate a save, or run gameplay simulation.
+- **Asset loading and preparation:** resolves, reads, and decodes 3, 6, or 9 real spatial PNG references through the same mod-aware asset loader used by the game. Temporary Bevy image handles are removed after each sample. This measures file resolution/read, PNG decoding, and CPU-side Bevy image creation; it does not measure GPU upload or GPU execution. Repeated samples may benefit from the operating-system file cache.
 
 ## Profiles
 
-- **Standard:** one representative scale, three warm-up samples, then 24 measured samples.
-- **Stress:** the largest scale, two warm-up samples, then 12 measured samples.
-- **Scaling:** three increasing workload scales, each with two warm-up samples and 12 measured samples.
+- **Standard:** one representative scale, three warm-ups, then 24 measured samples.
+- **Stress:** the largest scale, two warm-ups, then 12 measured samples.
+- **Scaling:** three increasing workload scales, each with two warm-ups and 12 measured samples.
 
-Seeds advance deterministically within a run. Profile dimensions and sample counts are fixed so runs can be repeated and compared. For cross-device comparisons, use the same TEUS version, build configuration, workload, profile, display resolution, and thermal/power conditions. Record the device model and OS version separately; in-tool target metadata reports OS, CPU architecture, and debug/release build only.
+Spatial-scene rendering adds one extra warm-up frame per stage so the production renderer can build the scene before frame-pacing measurements begin.
+
+Seeds advance deterministically within a run. Profile dimensions and sample counts are fixed so runs can be repeated and compared. For cross-device comparisons, use the same TEUS version, build configuration, workload, profile, display resolution, and thermal/power conditions. Record the device model and OS version separately; in-tool target metadata reports OS, CPU architecture, and debug/release build.
+
+Leaving Benchmark Lab stops an active run. Spatial-scene fixtures are transient and are removed after a run, stop, or screen exit. The spatial camera scale and previous exploration position are restored. The Benchmark Lab UI remains static during sampling and refreshes when the run completes, avoiding repeated screen-tree rebuilds in the measured workload.
 
 ## Measurements
 
-For each workload stage, the tool reports minimum, average, median, nearest-rank p95, and maximum CPU time per operation. It also samples Bevy's application frame delta while the benchmark is active and reports average frame time/FPS, p95 frame time, and the FPS equivalent of the slowest sampled frame. With only 12 or 24 measured frames, this is a rough low-FPS indicator, not a statistically meaningful 1% low percentile.
+For ordinary CPU workloads, the tool reports minimum, average, median, nearest-rank p95, and maximum operation time. Spatial-scene rendering reports one map-preparation CPU sample separately from frame pacing; it does not pretend that this single sample is a CPU timing distribution.
 
-CPU operation timing is the primary workload result. Frame pacing includes the benchmark screen, its progress updates, and other application systems running at the same time; it is not an isolated renderer measurement. The slowest sampled frame is reported as a low-FPS indicator only; it is not a 1% low percentile.
+Application frame pacing reports average frame time/FPS, p95 frame time, and the FPS equivalent of the slowest sampled frame. It includes Benchmark Lab UI, the production spatial renderer, and other active application systems. It is not GPU-only timing. With 12 or 24 samples, the slowest frame is a rough low-FPS indicator, not a statistically meaningful 1% low percentile.
 
-The tool does **not** measure GPU execution time, GPU memory, total process memory, allocator traffic, asset loading, or full spatial-scene rendering. Those require dedicated platform instrumentation. Cached character-atlas RGBA byte counts from the spatial renderer remain a separate cache metric and must not be presented as total memory usage.
+On Linux and Android, process resident-set size (RSS) is sampled through `/proc/self/status`. Each stage reports the first sampled baseline, the highest sampled RSS, and the final sampled RSS. This is process memory, not GPU memory; it is sampled at frame boundaries and may miss short-lived allocations that are created and released between samples. The procfs read itself contributes a small amount of work to the measured application frame. Other operating systems report process RSS as unavailable.
+
+## Instrumentation boundaries
+
+The current renderer does not expose GPU timestamp-query results to Benchmark Lab, so GPU execution timing is reported as unavailable. The wgpu interface does not provide a portable per-process VRAM counter, so GPU memory is also unavailable. The application does not replace or globally instrument the system allocator, so allocator traffic and allocation counts are unavailable.
+
+Do not infer GPU memory from texture dimensions or cached RGBA payload sizes. The spatial character cache's RGBA byte count remains a cache-payload metric, not total process or GPU memory. Do not label application frame delta as GPU time, and do not substitute estimates for unavailable measurements.
 
 ## Reading results
 
-Compare like-for-like runs rather than treating one absolute number as a device-independent budget. A larger workload should take longer, but the scaling profile helps reveal whether growth is approximately proportional or whether a workload exhibits a sharp increase. Repeat runs after the device has reached a stable thermal state and keep background activity consistent.
+Compare like-for-like runs rather than treating one absolute number as a device-independent budget. Repeat runs after the device reaches a stable thermal state and keep background activity consistent. Asset-loading results can differ between cold and warm operating-system file caches; note that condition when comparing runs.
 
-The Standard and Stress profiles are diagnostic workloads, not performance pass/fail thresholds. Do not reduce world simulation depth, character appearance quality, or map scale solely to satisfy an arbitrary number. Establish representative desktop and Android baselines before setting platform budgets.
+The Standard and Stress profiles are diagnostic workloads, not pass/fail thresholds. Do not reduce world simulation depth, character appearance quality, or map scale solely to satisfy an arbitrary number. Establish representative desktop and Android baselines before setting platform budgets.

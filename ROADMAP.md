@@ -14,7 +14,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.48.**
+**Repository version at this roadmap revision: 0.53.49.**
 
 **Goal:** extend the local spatial prototype into a persistent world whose connected locations and regions have coherent, deterministic foundations.
 
@@ -22,7 +22,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 **Current local-map scale baseline:** newly generated outdoor maps now default to 64×48 tiles (up from 24×16), while compact interiors remain smaller where appropriate (the authored shrine chamber uses 32×24). World Lab offers 64×48, 80×56, and 96×64 presets. Existing saved maps are never resized. This is an initial increase, not the final scale target: outdoor areas should take several minutes to cross, locations may span multiple local areas, and regions must be much larger than one local map. See [world scale and travel](docs/design/world-scale-and-travel.md).
 
-**Delivered in v0.53.48:** added the on-device Benchmark Lab to Developer Tools. It runs warm-ups followed by measured samples for the shared character-atlas compositor, procedural local-map generator, and connected world-graph generator. Standard, stress, and three-stage scaling profiles report CPU timing distributions and observed application frame pacing. GPU timing, GPU memory, and total process memory are not reported; representative desktop/Android measurements are still required for the open character-pipeline profiling acceptance criterion.
+**Delivered in v0.53.49:** expanded the on-device Benchmark Lab with a rendered spatial-scene workload that uses the production spatial renderer, asset-loading/preparation workloads that read and decode real mod-resolvable PNGs, and sampled process RSS on Linux/Android. GPU timestamp timing, per-process GPU memory, and allocator traffic remain explicitly unavailable because the current renderer/allocator interfaces do not expose reliable measurements. Existing character-composition, local-map, and world-graph workloads remain available. Representative desktop/Android profiling and hardware baselines remain required for the open character-pipeline profiling acceptance criterion.
 
 **Added in this iteration:** underground geology now has an independent deterministic material sampler for pale granite, veil slate, and cinder basalt. It varies across broad, regional, and fine spatial scales and gently with depth; each family exposes relative hardness and fracture descriptors. It applies to underground coordinates regardless of cave topology, remains renderer-neutral and derived on demand, and introduces no save or geography-ruleset change. The first visual pass now tints existing rubble and masonry art by material and adds bounded deterministic fracture details; dedicated geological artwork and richer formations remain future work.
 
