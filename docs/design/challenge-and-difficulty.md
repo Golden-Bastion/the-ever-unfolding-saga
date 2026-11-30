@@ -73,7 +73,8 @@ These are genuine world interactions, not difficulty modifiers. They should carr
 
 Failure should preserve the significance of player decisions without relying on punishment for its own sake.
 
-- Defeat should have consequences appropriate to the situation and the established death, injury, recovery, and inheritance rules.
+- Death is the default defeat outcome for both player characters and enemies. Incapacitation, unconsciousness, capture, surrender, or other non-lethal outcomes are special cases justified by the attacker, character, encounter, and circumstances.
+- Injuries use body-region-specific consequences and persist beyond the encounter; natural healing and treatment govern recovery.
 - A failed attempt should often reveal useful information, even if it does not guarantee progress.
 - Recovery and retry paths should respect world time, persistence, enemy state, and the consequences already established.
 - Do not reset or conveniently reposition the world solely to provide another attempt.
