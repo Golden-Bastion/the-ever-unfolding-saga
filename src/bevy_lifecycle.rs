@@ -330,7 +330,7 @@ fn lifecycle_input(
                         if exit {
                             #[cfg(target_os = "android")]
                             {
-                                bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                                crate::bevy_audio_manager::silence_for_shutdown(&audio_controller);
                                 app_exit.write(AppExit::Success);
                             }
                             #[cfg(not(target_os = "android"))]
@@ -345,7 +345,7 @@ fn lifecycle_input(
                     if exit {
                         #[cfg(target_os = "android")]
                         {
-                            bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                            crate::bevy_audio_manager::silence_for_shutdown(&audio_controller);
                             app_exit.write(AppExit::Success);
                         }
                         #[cfg(not(target_os = "android"))]
