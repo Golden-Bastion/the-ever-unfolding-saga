@@ -9,7 +9,7 @@ use verdandi::prelude::{
     realistic::{WindConfig, WindGenerator},
     AudioBus, AudioClip, AudioController, LoopKey, MusicConfig, MusicPace, MusicPreset,
     MusicShared, MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
-    SoundController, SoundMixerConfig,
+    SoundController,
 };
 
 use crate::audio_settings::AudioSettings;
