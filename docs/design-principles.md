@@ -124,7 +124,7 @@ This document is the canonical record of the current product direction. It super
 
 95. **Vision over prototype preservation.** The intended game and player experience—not the current implementation—is the source of truth. Prototype-era code, data models, generated worlds and maps, placeholder assets, and technical decisions are provisional. Redesign, replace, regenerate, or discard them when they constrain the intended experience. Do not perpetuate a limitation merely because it already exists or because work has been invested in it. Preserve meaningful player progress when practical, but do not confuse that with preserving every prototype artifact. During pre-release development, resetting or regenerating project-owned prototype data is acceptable when it is the better path to the game we intend to build. Backward compatibility is a means to protect players, not a goal that outranks the vision; make consequential breaking changes deliberate and document their effects.
 
-## VIII. Personal saga and narrative direction
+## X. Personal saga and narrative direction
 
 The game's identity is a personal saga set in a living world, experienced through adventure. The detailed rationale and guidance live in [Narrative Direction](design/narrative-direction.md).
 
