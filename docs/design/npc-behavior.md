@@ -108,7 +108,24 @@ Communication has constraints: distance, visibility, audibility, available chann
 
 Group coordination should reuse the social influence and organization model. Combat-specific tactics belong to the combat system, while this specification defines the general behavioural contract.
 
-## 8. Simulation fidelity and off-screen behaviour
+## 8. Companions and shared lives
+
+Companions are autonomous characters who travel and act alongside the player; they are not equipment slots or permanently obedient extensions of the player. Their participation is voluntary and contextual. A companion's willingness to join, remain, assist, or take a particular risk depends on their goals, personality, capabilities, relationships, commitments, knowledge, and circumstances.
+
+Companions retain lives and priorities beyond the player's immediate needs:
+
+- They have personal ambitions, responsibilities, histories, and relationships that continue to matter while travelling with the player and, where simulation fidelity permits, when apart.
+- They may offer advice, express disagreement, refuse an action, pursue another priority, or leave when their circumstances and commitments justify it. Disagreement alone does not imply disloyalty or cause automatic departure.
+- Shared travel and events can strengthen or damage trust, loyalty, friendship, rivalry, and other relationships. Cooperation should emerge from the individuals involved, not from a universal assumption that the group always agrees.
+- Companions can form and maintain relationships with one another and with other NPCs independently of the player. These may include friendship, rivalry, romance, resentment, and conflict where supported by character and social systems.
+- Their personal ambitions and unresolved circumstances may produce personal adventures or requests for help. Such stories belong to the companion; the player may participate, decline, be absent, or return after circumstances have changed.
+- Personal stories should not be mandatory side quests or exist solely to reward the player. A companion may pursue, change, resolve, or fail to achieve a goal without the player's direct involvement when the world and the character's capabilities make that outcome plausible.
+
+Companion relationships and personal developments should persist according to their actual scope. A relationship between two companions does not depend on the player witnessing it, and a companion's personal knowledge is not automatically shared with the whole group. Significant relationships and personal arcs warrant deeper continuity; incidental social interactions can use lighter-weight state.
+
+Companion behaviour reuses the shared NPC, relationship, group, and simulation systems. Do not create a separate companion-only personality, relationship, or world-simulation model. Detailed loyalty, trust, agreements, and membership semantics belong to [Social Influence and Organizations](social-influence-and-organizations.md); player-facing adventure structure belongs to [Narrative Direction](narrative-direction.md).
+
+## 9. Simulation fidelity and off-screen behaviour
 
 Apply the world simulation's relevance-based fidelity model to NPCs:
 
@@ -139,7 +156,7 @@ The first bounded knowledge slice now records direct visual witnesses of success
 
 This implementation is intentionally not the generic NPC system described by this document. It does not yet model personality, competence, social motivations, group orders, reports from unrelated events, reactions by unrelated NPCs, cross-location movement, automatic respawn, or general off-screen fidelity tiers. Defeated encounter records are terminal by default and retain their spawn-group reservation. Inactive local maps do not simulate roaming in the background; on reactivation, each due actor receives at most one deferred decision and schedules its next deadline from current world time. This is a bounded re-evaluation, not a reconstruction of every missed movement step. Do not extend the encounter-specific state into a competing general-purpose AI architecture. Future NPC work should reuse the authoritative time, knowledge, navigation, identity, and persistence boundaries described above.
 
-## 10. Validation requirements
+## 11. Validation requirements
 
 Tests and reproducible scenarios should cover:
 
@@ -150,6 +167,10 @@ Tests and reproducible scenarios should cover:
 - Reaction delays and attention constraints preventing perfect responses.
 - Navigation respecting blocked geometry, doors, routes, and actor capabilities.
 - Group communication and orders respecting reachability and authority.
+- Companions retaining independent goals and commitments while participating in a group.
+- Disagreement remaining distinct from disloyalty, with cooperation and departure arising from character and circumstances.
+- Companion relationships and personal developments changing independently of the player's direct involvement where supported.
+- Companion personal stories remaining optional and adapting to absence, changed circumstances, or unavailable characters.
 - Save/load, re-entry, and fidelity transitions preserving identity and consequential state.
 - Deterministic generation and decision outcomes where stable inputs are required.
 - Bounded work for large populations and deferred catch-up.
