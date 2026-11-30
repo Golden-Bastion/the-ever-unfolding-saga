@@ -2945,6 +2945,7 @@ fn advance_benchmark(
     navigation: Res<NavigationState>,
     time: Res<Time>,
     mut images: ResMut<Assets<Image>>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
     mut spatial_camera: Query<&mut Transform, With<bevy_spatial::SpatialWorldCamera>>,
 ) {
     if navigation.current_screen != Some(ScreenId::BenchmarkLab) {
@@ -2975,7 +2976,20 @@ fn advance_benchmark(
                     state.benchmark_lab.original_camera_scale = Some(camera.scale);
                     let (max_width, max_height) = benchmark_spatial_dimensions(3);
                     let span = f32::from(max_width + max_height);
-                    let zoom = ((span * 24.0 / 1280.0).max(span * 12.0 / 720.0) * 1.10).max(1.0);
+                    let (view_width, view_height) = windows
+                        .iter()
+                        .next()
+                        .map(|window| {
+                            (
+                                window.resolution.physical_width().max(1) as f32,
+                                window.resolution.physical_height().max(1) as f32,
+                            )
+                        })
+                        .unwrap_or((1280.0, 720.0));
+                    let zoom = ((span * 24.0 / view_width)
+                        .max(span * 12.0 / view_height)
+                        * 1.10)
+                        .max(1.0);
                     camera.scale = Vec3::splat(zoom);
                 }
             }
