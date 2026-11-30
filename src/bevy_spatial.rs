@@ -3665,6 +3665,9 @@ fn render_spatial_screen(
             BackgroundColor(Color::NONE),
         ))
         .id();
+    if benchmark_active {
+        commands.entity(root).insert(GlobalZIndex(-1));
+    }
 
     let atmosphere = commands
         .spawn((
