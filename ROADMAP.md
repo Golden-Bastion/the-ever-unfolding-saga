@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.49.**
+**Repository version at this roadmap revision: 0.53.50.**
+
+**Delivered in v0.53.50:** Android Quit now immediately pauses Verdandi music, mutes effects and ambience, emits Bevy's normal `AppExit` message, and finishes the Android Activity only after that exit signal is observed. This lets Bevy stop the endless music player as part of application shutdown rather than leaving playback active after the game task disappears.
 
 **Goal:** extend the local spatial prototype into a persistent world whose connected locations and regions have coherent, deterministic foundations.
 
