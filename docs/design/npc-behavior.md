@@ -137,7 +137,7 @@ These are not rigid distance bands. An off-screen leader making a consequential 
 
 Fidelity changes must preserve stable identity, goals, commitments, relationships, knowledge that matters, and consequential outcomes. Catch-up must be bounded, deterministic where required, and idempotent. It must not silently create impossible travel, duplicate rewards, erase obligations, or rewrite established history.
 
-## 9. Integration boundaries
+## 10. Integration boundaries
 
 - **World simulation** owns authoritative time, persistence, scheduling, and the rules for detailed, aggregate, and deferred updates.
 - **Enpicieus** coordinates eligible world activity and opportunities at world scale; it does not replace individual NPC decision-making or authoritatively dictate every actor's actions.
