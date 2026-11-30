@@ -279,7 +279,8 @@ fn lifecycle_input(
     mut input_focus: ResMut<InputFocus>,
     fields: Query<(Entity, &LifecycleTextField)>,
     #[cfg(target_os = "android")] audio_controller: Res<AudioController>,
-    mut app_exit: MessageWriter<AppExit>,
+    #[cfg(target_os = "android")] mut app_exit: MessageWriter<AppExit>,
+    #[cfg(not(target_os = "android"))] mut commands: Commands,
 ) {
     let events = std::mem::take(&mut input_queue.0);
     for event in events {
@@ -326,8 +327,12 @@ fn lifecycle_input(
                     if let Some(exit) = activate_selection(&mut lifecycle, &mut navigation) {
                         if exit {
                             #[cfg(target_os = "android")]
-                            bevy_audio_manager::silence_for_shutdown(&audio_controller);
-                            app_exit.write(AppExit::Success);
+                            {
+                                bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                                app_exit.write(AppExit::Success);
+                            }
+                            #[cfg(not(target_os = "android"))]
+                            commands.write_message(AppExit::Success);
                             return;
                         }
                     }
@@ -337,8 +342,12 @@ fn lifecycle_input(
                 if let Some(exit) = activate_selection(&mut lifecycle, &mut navigation) {
                     if exit {
                         #[cfg(target_os = "android")]
-                        bevy_audio_manager::silence_for_shutdown(&audio_controller);
-                        app_exit.write(AppExit::Success);
+                        {
+                            bevy_audio_manager::silence_for_shutdown(&audio_controller);
+                            app_exit.write(AppExit::Success);
+                        }
+                        #[cfg(not(target_os = "android"))]
+                        commands.write_message(AppExit::Success);
                         return;
                     }
                 }
