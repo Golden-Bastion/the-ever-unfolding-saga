@@ -8,9 +8,11 @@ use bevy::prelude::*;
 use verdandi::prelude::{
     realistic::{WindConfig, WindGenerator},
     AudioBus, AudioClip, AudioController, LoopKey, MusicConfig, MusicPace, MusicPreset,
-    MusicShared, MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
-    SoundController,
+    MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
 };
+
+#[cfg(any(target_os = "android", test))]
+use verdandi::prelude::{MusicShared, SoundController};
 
 use crate::audio_settings::AudioSettings;
 use crate::bevy_combat::CombatState;
@@ -79,10 +81,12 @@ const WIND_CROSSFADE_FRAMES: usize = OUTPUT_SAMPLE_RATE as usize / 2;
 ///
 /// Android finishes its Activity asynchronously, so silence the audio callback first
 /// rather than leaving the endless music source audible during lifecycle teardown.
+#[cfg(target_os = "android")]
 pub(crate) fn silence_for_shutdown(controller: &AudioController) {
     silence_audio_output(controller.shared(), controller.sounds());
 }
 
+#[cfg(any(target_os = "android", test))]
 fn silence_audio_output(shared: &MusicShared, sounds: &SoundController) {
     shared.pause();
     shared.set_muted(true);
