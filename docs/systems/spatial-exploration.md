@@ -59,6 +59,8 @@ Navigation queries must use the same walkability, collision, room/door, exit, an
 
 As tactical behaviour is developed, spatial navigation may expose reusable information about reachable areas, line of sight, cover or concealment, chokepoints, approach positions, hazards, and escape routes. These are environmental facts or affordances; the NPC decision system determines whether they matter to a particular actor and goal.
 
+The future real-time combat positioning assist must use these same authoritative reachability and collision constraints. It may make small local corrections for close-range alignment after brief player inactivity, but it must not move through walls, props, closed doors, or otherwise unreachable space. It does not automatically pursue moving targets or close meaningful distance; the player remains in control of movement and must follow manually. This is a combat-specific use of spatial navigation, not a replacement for ordinary movement.
+
 The current grid and room topology is the foundation. A navigation mesh or another representation may be introduced for larger or more complex spaces if profiling and gameplay requirements justify it, but no replacement technology is mandated. Navigation must remain renderer-neutral and must not make Bevy presentation state authoritative.
 
 ## Persistent spatial encounters

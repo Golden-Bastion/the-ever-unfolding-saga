@@ -34,7 +34,7 @@ The world may change over time because of simulation, faction activity, ecology,
 
 A difficult outcome should be understandable in retrospect, even when the character lacked complete information beforehand.
 
-The game should communicate relevant signs through the world and the character's plausible knowledge: dangerous terrain, hostile activity, tracks, rumours, visible equipment, enemy behaviour, environmental clues, and credible warnings. Information may be incomplete, delayed, mistaken, or unavailable; the design should distinguish uncertainty from arbitrary concealment.
+The game should communicate relevant signs through the world and the character's plausible knowledge: dangerous terrain, hostile activity, tracks, rumours, visible equipment, enemy behaviour, environmental clues, and credible warnings. In real-time combat, hostility and immediate danger are distinct: posture, facing, movement, sound, and subtle HUD indicators may reveal a developing threat before enemies enter effective attack range. The simulation does not pause or slow down for a warning phase, so these cues must be legible without becoming intrusive or issuing explicit commands. Information may be incomplete, delayed, mistaken, or unavailable; the design should distinguish uncertainty from arbitrary concealment.
 
 Combat and other dangerous interactions should provide a reasonable opportunity to perceive, interpret, and respond to meaningful threats. Avoid unavoidable damage, inconsistent rules, unreadable attacks, and outcomes decided by hidden information the player had no reasonable way to discover or anticipate.
 
@@ -73,7 +73,8 @@ These are genuine world interactions, not difficulty modifiers. They should carr
 
 Failure should preserve the significance of player decisions without relying on punishment for its own sake.
 
-- Defeat should have consequences appropriate to the situation and the established death, injury, recovery, and inheritance rules.
+- Death is the default defeat outcome for both player characters and enemies. Incapacitation, unconsciousness, capture, surrender, or other non-lethal outcomes are special cases justified by the attacker, character, encounter, and circumstances.
+- Injuries use body-region-specific consequences and persist beyond the encounter; natural healing and treatment govern recovery.
 - A failed attempt should often reveal useful information, even if it does not guarantee progress.
 - Recovery and retry paths should respect world time, persistence, enemy state, and the consequences already established.
 - Do not reset or conveniently reposition the world solely to provide another attempt.

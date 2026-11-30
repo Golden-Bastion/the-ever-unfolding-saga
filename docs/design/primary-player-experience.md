@@ -59,9 +59,11 @@ Organized pursuit requires more than spawning enemies near the player. Respondin
 
 ## 5. Attrition, escape, and defeat
 
+Combat is real-time as soon as hostility begins; the world does not pause or slow down to announce an encounter. Hostile intent may be visible before immediate attack range through enemy posture, movement, sounds, and other observable behaviour. Subtle HUD cues may supplement those signs, but should not turn combat into explicit instructions. This developing threat gives the player an opportunity to decide how to respond without guaranteeing safety or delaying the world.
+
 Prolonged conflict should be able to wear a character down. Where the relevant survival and combat systems support them, injuries, fatigue, depleted supplies, equipment damage, lost allies, and accumulated pressure can make continued resistance increasingly difficult.
 
-This should create meaningful decisions rather than a predetermined execution. The player may fight, retreat, hide, mislead pursuers, seek shelter, or attempt to escape by another route when circumstances allow. Pursuers should be dangerous because of their actual numbers, coordination, equipment, information, and persistence—not because the game secretly scales their statistics.
+This should create meaningful decisions rather than a predetermined execution. The player may fight, retreat, hide, mislead pursuers, seek shelter, or attempt to escape by another route when circumstances allow. Close-range assisted positioning may make small collision-respecting corrections, but the player controls movement and must manually close distance to a moving target. Escaping ends the immediate combat exchange, not the world's memory or necessarily the threat: guards may investigate or pursue, defensive creatures may return home, and predators may continue stalking, according to their nature and capabilities. Intelligent enemies may recognize the player and remember or interpret earlier encounters; less intelligent creatures retain only simpler threat memories where appropriate. Pursuers should be dangerous because of their actual numbers, coordination, equipment, information, and persistence—not because the game secretly scales their statistics.
 
 A character who starts a violent confrontation may ultimately be killed by pursuers after surviving repeated engagements. That outcome should follow from the situation and established rules, not from an invisible script that decides the player must lose.
 
@@ -71,7 +73,7 @@ The world's challenge remains world-driven. Authorities and enemies do not becom
 
 Consequential actions should leave the appropriate traces in persistent world state. Depending on the event and supporting systems, these may include deaths, injuries, changed relationships, damaged or abandoned places, altered leadership, faction hostility, public accounts, ongoing investigations, active pursuit, and changes in local or regional conditions.
 
-Character death may end the current life while leaving relevant consequences in the world. A successor may encounter the former character's reputation, enemies, allies, family consequences, property, deeds, and unfinished conflicts where those things plausibly persist. Inheritance must continue to distinguish world-persistent history from private knowledge, temporary conditions, and character-specific state.
+Character death may end the current life while leaving relevant consequences in the world. Death is the default outcome when a character is defeated, including both the player and enemies; incapacitation, unconsciousness, capture, or surrender are contextual exceptions rather than the ordinary result of reaching zero health. A successor may encounter the former character's reputation, enemies, allies, family consequences, property, deeds, and unfinished conflicts where those things plausibly persist. Inheritance must continue to distinguish world-persistent history from private knowledge, temporary conditions, and character-specific state.
 
 A successor should not automatically know everything the previous character knew. They may instead learn about the former character through people, records, reputation, surviving institutions, and direct encounters.
 
