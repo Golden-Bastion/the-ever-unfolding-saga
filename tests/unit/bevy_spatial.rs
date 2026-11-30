@@ -2704,7 +2704,7 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
     state.position = previous_position;
     let map = crate::spatial::generate_local_map_with_layout(
         0x5445_5553,
-        "benchmark.spatial.test".into(),
+        "benchmark.spatial.test",
         crate::spatial::LocalMapConfig {
             width: 32,
             height: 24,
