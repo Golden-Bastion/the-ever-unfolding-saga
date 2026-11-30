@@ -6,7 +6,7 @@ The Ever-Unfolding Saga should support different ways of living in and influenci
 
 Gathering, crafting, alchemy, trade, expedition preparation, and commanding groups in battle should build upon shared systems for resources, inventory, world time, NPCs, assignments, organizations, combat, and persistence.
 
-These are long-term design directions, not claims that all the described systems currently exist or commitments to implement them all at full depth. The goal is to establish a coherent foundation that can be expanded incrementally while keeping exploration, individual characters, and lasting consequences at the center of the game.
+These are long-term design directions, not claims that all the described systems currently exist or commitments to implement them all at full depth. The goal is to establish a coherent foundation that can be expanded incrementally while keeping exploration, individual characters, and lasting consequences at the center of the game. See [Narrative Direction](narrative-direction.md) for the canonical boundary against turning these pursuits into a full life simulator or an exhaustive career catalogue.
 
 ## Design principles
 

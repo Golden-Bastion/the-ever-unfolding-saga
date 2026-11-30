@@ -1,12 +1,10 @@
-# Primary Player Experience: Exploration, Combat, and World Judgment
+# Primary Player Experience: Adventure, Exploration, Combat, and World Response
 
-This specification describes the intended moment-to-moment and long-term player experience. It complements the [game vision](game-vision.md), [design principles](../design-principles.md), [NPC behaviour](npc-behavior.md), [world simulation](world-simulation.md), [real-time spatial combat](real-time-spatial-combat.md), and [challenge and difficulty philosophy](challenge-and-difficulty.md). It defines product direction, not implementation status or a commitment to deliver every capability at once.
+This specification owns concrete player-facing behavior and consequences: what the character may attempt, how the world responds, and how knowledge, conflict, failure, and persistence should be experienced. Product identity and emotional priorities belong to [Narrative Direction](narrative-direction.md); cross-project constraints belong to [Design Principles](../design-principles.md). This is intended behavior, not a claim about current implementation.
 
 ## Goal
 
-Create a character-focused dark-fantasy RPG in which exploration and combat are both central pleasures. Players should have a world worth discovering and meaningful freedom to act within it, including the freedom to behave destructively. The world, its inhabitants, and its institutions should respond according to what they know, what they value, and what they can actually do.
-
-The game should not require every fight, crime, discovery, or life choice to belong to an authored quest. A character's own decisions can create stories just as consequential as authored content.
+Deliver the personal-saga vision through concrete play: spatial exploration, consequential action, understandable world responses, and meaningful freedom to pursue or abandon opportunities. This document specifies those player-facing rules; it does not restate the narrative model or emotional priorities.
 
 ## 1. Exploration and combat are both central
 

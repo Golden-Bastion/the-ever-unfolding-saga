@@ -4,13 +4,17 @@ This document records ongoing engineering and documentation practices. It is not
 
 ## Where information belongs
 
-- [ROADMAP.md](../ROADMAP.md) is the authoritative overview of unfinished work, current priorities, and milestone sequencing. Do not rely on open issues or scattered documentation to discover the project's major remaining goals.
-- [CHANGELOG.md](../CHANGELOG.md) records completed work in the current development line.
-- [RELEASE-NOTES.md](../RELEASE-NOTES.md) is the short, manually authored summary used for the next GitHub Release; it is not a replacement for the development changelog.
-- [CHANGELOG-HISTORY.md](../CHANGELOG-HISTORY.md) preserves completed work from earlier lines and milestones.
-- [Design specifications](design/README.md) describe intended future behavior and settled design constraints.
-- [Architecture](architecture.md) and [system documentation](systems/) describe current implementation ownership, contracts, and behavior.
-- GitHub issues support discussion, scoped implementation tasks, and validation. They supplement the roadmap; they do not replace its project-level overview.
+Follow the [documentation index](README.md) for the complete authority map and maintenance rules. In short:
+
+- The root [ROADMAP.md](../ROADMAP.md) owns unfinished work, priorities, dependencies, and milestone sequencing.
+- [CHANGELOG.md](../CHANGELOG.md) records completed work in the current development line; [CHANGELOG-HISTORY.md](../CHANGELOG-HISTORY.md) preserves earlier work.
+- [RELEASE-NOTES.md](../RELEASE-NOTES.md) is the concise, manually authored player-facing release summary.
+- [Design specifications](design/README.md) own intended behavior and settled design constraints.
+- [Architecture](architecture.md) owns code structure and dependency boundaries.
+- [System documentation](systems/README.md) owns current implementation behavior and contracts.
+- GitHub issues support discussion, scoped implementation tasks, and validation. They supplement the roadmap and canonical documents; they do not replace them.
+
+Avoid copying complete rules or status summaries between these sources. Link to the authoritative document and keep each reference focused on its own responsibility.
 
 ## Engineering practices
 

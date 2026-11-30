@@ -1,6 +1,6 @@
 # The Ever-Unfolding Saga
 
-A character-focused dark-fantasy RPG built in Rust, centered on exploration, self-directed lives, and adventures in a living world. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
+A dark-fantasy RPG built in Rust: a personal saga set in a living world, experienced through adventure. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
 
 The game is inspired by the atmosphere and themes of dark fantasy: dangerous roads, forgotten places, strange characters, difficult choices, and a world that does not simply reset when a character dies.
 
@@ -23,17 +23,10 @@ The game is inspired by the atmosphere and themes of dark fantasy: dangerous roa
 
 ## Core Concept
 
-The Ever-Unfolding Saga is a dark-fantasy open-world RPG about exploration, self-directed lives, and adventures shaped by each character.
+TEUS is a personal saga set in a living dark-fantasy world, experienced through adventure. The player shapes a character's life within a world that exists independently of them; procedural systems provide breadth while authored content creates distinctive experiences. The game focuses on meaningful interconnected pursuits rather than a full life simulator. Important actions may leave consequences beyond a single character's life.
 
-Its procedurally generated world extends beyond the known frontier, offering new places, people, dangers, resources, and opportunities to discover. Exploration should reward curiosity without requiring every location to be handcrafted.
+See [Narrative Direction](docs/design/narrative-direction.md) for the creative vision and emotional priorities, [Game Vision](docs/design/game-vision.md) for the product pillars, and [Design Principles](docs/design-principles.md) for the canonical cross-project constraints.
 
-Players choose their own pursuits and shape their lives through the world. Hunting, exploration, relationships, settlement, trade, leadership, and other ways of living can become meaningful goals in their own right, rather than branches of a single predetermined storyline.
-
-Death ends a character's life, but not necessarily their story. The world and its history persist, allowing a new character to inherit the consequences of previous lives and shape what happens next.
-
-Handcrafted content and mods introduce distinctive characters, places, quests, events, and stories into a world whose possibilities extend beyond any single character's life.
-
-The goal is to create a world worth exploring, a life worth shaping, and a history worth inheriting.
 ## Project Structure
 
 ```text
@@ -114,28 +107,9 @@ Run the test suite with:
 cargo test
 ```
 
-## Design Philosophy
+## Design direction
 
-#### The world should remember.
-Important actions should have consequences that can survive beyond a single character.
-
-#### Death should matter.
-Character death is part of the game's progression rather than merely a failure state.
-
-#### Systems should interact.
-Quests, factions, NPCs, locations, combat, inventory, history, and world state should gradually become interconnected rather than existing as isolated mechanics.
-
-#### Content should eventually be data-driven.
-As the game grows, adding content should require less modification of the underlying engine.
-
-#### Presentation should enhance the world.
-Spatial gameplay is graphics-first: movement, exploration, atmosphere, and intended future action combat are presented spatially. Text remains essential for dialogue, descriptions, history, records, and contextual feedback. Preserve existing non-spatial actions where they fit; do not treat a text-first identity as a constraint on the intended game.
-
-#### Keep the project maintainable.
-Development should proceed incrementally, with the roadmap tracking delivered status and semantic versioning tracking releases. Current direction and implementation status are distinct; see [the canonical design principles](docs/design-principles.md).
-
-#### Character experience comes first.
-World simulation, economics, organisations, relationships, legacy, and procedural systems should create meaningful character experiences rather than turning the game into a remotely managed grand-strategy or maintenance simulator.
+The detailed product and gameplay direction is maintained in the [design documentation index](docs/design/README.md). This README is an introduction and setup guide, not a second copy of the design principles.
 
 ## Versioning
 

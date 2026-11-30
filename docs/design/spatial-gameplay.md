@@ -2,7 +2,7 @@
 
 > Design record migrated from [GitHub issue #228](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/228). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
-Long-term design umbrella for the broader hybrid spatial-exploration, investigation, and action-combat vision.
+This specification owns spatial interaction and activity flow: how the character moves through connected spaces, approaches people and objects, investigates discoveries, and enters dynamic encounters. The broader product identity and narrative priorities are defined in [Narrative Direction](narrative-direction.md); player agency and world responses are defined in [Primary Player Experience](primary-player-experience.md).
 
 The first bounded exploration milestone is tracked separately in #353, with three implementation tasks: #354, #355, and #356.
 

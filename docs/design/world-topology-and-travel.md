@@ -4,9 +4,13 @@
 
 The prior graph/local-map design and its implementation history are retained below for migration context. They no longer define the target player experience. The approved target is a continuous, progressively generated 3D spatial world, as described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md).
 
+## Scope
+
+This document owns world connectivity and topology: geographical adjacency, route connectivity, frontier expansion, and the relationship between logical locations and physical traversal. It does not own metre-scale movement values, travel-time expectations, or the detailed geometry/streaming representation; those belong to [World Scale and Travel](world-scale-and-travel.md) and [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md), respectively.
+
 ## Goal
 
-Define a persistent, progressively generated world whose geography, locations, routes, and continuous 3D spatial environment remain coherent independently of loading and rendering. The world expands by adding distinct neighboring regions at established geographical boundaries; regions do not grow to absorb exploration. See [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md) and [World Scale and Travel](world-scale-and-travel.md) for the spatial and physical-scale contracts.
+Define a persistent, progressively generated world whose geography, locations, and routes remain coherent independently of loading and rendering. The world expands by adding distinct neighboring regions at established geographical boundaries; regions do not grow to absorb exploration.
 
 ## Current target architecture
 

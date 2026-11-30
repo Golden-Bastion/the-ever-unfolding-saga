@@ -262,8 +262,6 @@ Architecture changes should include focused tests around affected behavior and s
 
 ## Documentation boundaries
 
-`ROADMAP.md` is the authoritative overview of unfinished work and upcoming milestones.
+The documentation hierarchy and authority rules are maintained in the [documentation index](README.md). This document owns code structure, module responsibilities, state ownership, and dependency rules only.
 
-`CHANGELOG.md` and `CHANGELOG-HISTORY.md` record completed work in the current and previous development lines. Detailed future design decisions live in `docs/design/`, while `docs/development-process.md` records engineering and documentation practices.
-
-This file describes structural architecture and responsibility boundaries. The files under `docs/systems/` describe current system behavior and contracts; they are not alternate roadmaps.
+Detailed intended gameplay behavior belongs in [design specifications](design/README.md). Current runtime behavior belongs in [system references](systems/README.md). The [roadmap](../ROADMAP.md) owns unfinished work and sequencing; changelogs own completed work. Do not use architecture documentation as a duplicate product vision or implementation tracker.
