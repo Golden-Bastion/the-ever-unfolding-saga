@@ -74,6 +74,17 @@ const OUTPUT_SAMPLE_RATE: u32 = 44_100;
 const WIND_LOOP_SECONDS: usize = 10;
 const WIND_CROSSFADE_FRAMES: usize = OUTPUT_SAMPLE_RATE as usize / 2;
 
+/// Stop every Verdandi output immediately before the Bevy app exits.
+///
+/// Android finishes its Activity asynchronously, so silence the audio callback first
+/// rather than leaving the endless music source audible during lifecycle teardown.
+pub(crate) fn silence_for_shutdown(controller: &AudioController) {
+    controller.pause();
+    for bus in [AudioBus::Music, AudioBus::Effects, AudioBus::Ambience] {
+        controller.set_bus_muted(bus, true);
+    }
+}
+
 pub(crate) fn install(app: &mut App) {
     app.add_plugins(ProceduralMusicPlugin::new(MusicConfig {
         auto_intensity: false,
