@@ -20,48 +20,24 @@ Inspect the current repository state and the documents relevant to the task befo
 
 Do not treat old issues, archived plans, conversations, or superseded specifications as current authority. When sources conflict, identify the conflict and resolve it using the authority rules in [docs/README.md](docs/README.md); do not silently choose the easiest interpretation.
 
-## 2. Development workflow
+## 2. Follow the maintained development process
 
-For a development task:
+Use [development-process.md](docs/development-process.md) as the canonical source for engineering practices, milestone planning, branching, pull requests, and documentation maintenance. Prefer coherent milestone deliveries over artificial micro-PRs, but do not inflate scope or bundle unrelated cleanup.
 
-1. Inspect the current branch and implementation, roadmap, relevant design/architecture/system documents, and related issues.
-2. Establish a coherent outcome, dependencies, acceptance criteria, and any genuinely unresolved design decisions.
-3. Group related work that shares dependencies, state, interfaces, or validation into one meaningful milestone.
-4. Implement the integrated change, including appropriate tests, assets, and documentation.
-5. Review the complete change set for correctness, integration gaps, regressions, platform implications, and unintended scope.
-6. Update the roadmap and changelog according to their responsibilities.
-7. Open one substantial, reviewable PR for the milestone and report its status and limitations.
+Before implementation, inspect the current repository state, roadmap, relevant design and architecture documents, current system references, and related issues. Resolve requirements from established project decisions before asking the owner. The owner is the final authority on product direction and unresolved design choices.
 
-Prefer fewer meaningful milestone PRs over artificial micro-PRs. Use intermediate commits as useful checkpoints. Split work when parts are independently useful, have separate dependencies or release boundaries, or would otherwise be unsafe to review together. Do not add unrelated cleanup or speculative features to inflate a milestone.
+## 3. Pull request and CI constraints
 
-Ask the project owner only when an important decision cannot be resolved from established project direction. Do not repeatedly ask for routine implementation details already settled in project documentation.
-
-## 3. Git and pull requests
-
-- Implement features, fixes, and refactors on dedicated branches.
-- Target main with milestone-level pull requests.
-- Keep commits descriptive; commit count does not determine PR scope.
-- Describe the goal, integrated changes, important decisions, validation, and remaining limitations.
+- Use dedicated branches and pull requests for implementation changes.
 - Do not merge PRs manually or bypass the owner's review and established CI/merge process.
-- Documentation-only workflow or policy changes may be committed directly to main when the owner explicitly requests it. This does not authorize direct pushes of implementation changes.
+- The owner has automation that monitors PR checks and merges when they pass. Once a PR is ready, hand control back rather than repeatedly polling CI.
+- Documentation-only workflow or policy changes may be committed directly to main only when the owner explicitly requests it.
 
-The owner has automation that monitors PR checks, merges when checks pass, and reports failures. Once a PR is ready, hand control back rather than repeatedly polling CI.
+## 4. AI environment and validation
 
-## 4. Engineering and validation
+Follow [architecture.md](docs/architecture.md) and [development-process.md](docs/development-process.md) for engineering and testing standards. Add focused tests for changed behavior and review test coverage, persistence compatibility, platform implications, and architectural boundaries.
 
-Follow [architecture.md](docs/architecture.md) and [development-process.md](docs/development-process.md) for detailed engineering rules. In particular:
-
-- Keep gameplay rules and authoritative state independent of rendering and platform input where practical.
-- Give state one clear owner; use stable identifiers for persistent entities and references.
-- Keep module responsibilities and dependency directions explicit.
-- Prefer maintainable data flow over premature abstractions or new dependencies.
-- Preserve existing behavior and meaningful player data unless a deliberate design change requires otherwise.
-- Version and validate persistent schemas; use explicit migrations and recoverable backups when warranted.
-- Add focused tests for changed behavior, invariants, compatibility, and regression-prone boundaries.
-- Keep desktop and Android behavior viable; platform adapters may differ, gameplay rules should not.
-- Do not claim automated tests establish physical-device behavior or subjective gameplay quality.
-
-The AI development environment may not have the Rust toolchain or required dependencies. Do not attempt local builds or test execution where the repository's established workflow assigns that responsibility to CI. Review test code and CI configuration, then report validation accurately without claiming checks that were not run.
+The AI development environment may not have the Rust toolchain or required dependencies. Do not attempt local builds or test execution where the repository's established workflow assigns that responsibility to CI. Review test code and CI configuration, then report validation accurately. Do not claim automated checks establish physical-device behavior or subjective gameplay quality.
 
 ## 5. Gameplay, content, and assets
 
