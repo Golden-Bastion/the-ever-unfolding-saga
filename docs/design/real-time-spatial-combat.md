@@ -250,43 +250,34 @@ Do not make renderer-specific code authoritative over combat outcomes.
 
 Attack definitions should become data-driven enough that the system can eventually support additional sword moves and other weapon types without rewriting the combat state machine.
 
-## Design work required before implementation
+## Implementation-time tuning and validation
 
-Define and document:
+The architecture and player-facing rules are settled. Implementation may still tune and validate:
 
-- combat state machine and exchange/phase model;
-- exact Strong/Fast/Group attack timings;
-- combo progression and failure/reset rules;
-- how directional attacks determine direction;
-- exact defense controls and timing;
-- enemy attack patterns and AI role behaviors;
-- target-lock and retargeting rules;
-- automatic positioning/choreography constraints;
-- interaction between positioning assistance and character stats;
-- injury severity calculation and thresholds;
-- body-part consequence rules;
-- death/catastrophic injury states;
-- persistent blood/corpse world-state representation and decay;
-- animation timing contracts;
-- structured combat presentation events;
-- desktop and Android input mapping;
-- performance budgets and scalability rules;
-- initial asset requirements and sprite/animation conventions;
-- how combat transitions back into the existing textual/gameplay flow.
+- exact Strong/Fast/Group timing, ranges, arcs, and combo windows;
+- severity thresholds, damage formulas, injury catalogue, and recovery rates;
+- weapon/armour definitions, regional coverage, and movement trade-offs;
+- individual enemy attack patterns, perception limits, and behaviour profiles;
+- semantic input bindings and touch-control placement;
+- animation contracts, HUD density, feedback readability, and platform budgets;
+- persistent blood/corpse representation and decay details;
+- integration points with existing health, conditions, equipment, character-life, and save systems.
+
+These are bounded implementation and balancing tasks. They do not reopen the agreed architecture or justify postponing its foundational contracts.
 
 ## Non-goals
 
-- No immediate implementation of the complete spatial combat system.
-- No replacement of the existing RPG/stat systems.
-- No requirement to make every enemy use the same attack set.
-- No requirement to fully simulate animal scavenging/looting/removal in the first implementation.
-- No requirement to finalize the art pipeline before the combat architecture is designed.
+- The first playable encounter is not intended to contain the complete breadth of weapons, enemies, injuries, or aftermath content.
+- Do not replace the existing RPG/stat, health, condition, equipment, character-life, or persistence systems with parallel combat-only systems.
+- Do not require every enemy to use the same attack set or behaviour profile.
+- Do not require full simulation of animal scavenging, looting, or corpse removal in the first playable encounter.
+- Do not make finished artwork or a unique asset for every equipment combination a prerequisite for functional combat.
 
 ## Relationship to #228
 
-#228 remains the broad concept for the future hybrid world/exploration/investigation/action-combat direction.
+#228 remains the broad concept for the hybrid world/exploration/investigation/action-combat direction.
 
-This issue should contain the detailed combat specification and can later be split into implementation milestones/tasks once the design is stable.
+This document now provides the settled combat design contract. Implementation should proceed through the cohesive sequence below, with the roadmap tracking delivery status.
 
 ## Detailed combat specification — initial implementation contract
 
@@ -297,8 +288,9 @@ The following turns the design requirements above into an implementation-oriente
 A combat encounter is a continuous state machine rather than a sequence of menu turns.
 
 ```
-Engage
+Threat detected / Hostility established
   -> Approach / Position
+  -> Engage
   -> Ready
   -> Attack Startup
   -> Attack Active
@@ -358,7 +350,7 @@ The player does not need pixel-perfect directional movement during combat. The p
 For the initial sword:
 
 - Strong uses the current target-relative facing and commits toward the target.
-- Fast moves through or around the target enough to change combat position and creates the strongest repositioning effect.
+- Fast may include bounded attack displacement that changes combat position while respecting reachable space and collision.
 - Group pivots around the current combat position and sweeps a broad arc rather than requiring manual aiming.
 
 Actual contact geometry and circumstances determine the hit region automatically; the player does not select or aim at body parts. Relative position and facing may influence exposure and attack direction. All corrections and attack displacement must respect reachable space, terrain, collision, props, walls, and door state. The system must not teleport, pass through impassable geometry, oscillate around a target, or automatically chase a target that has moved away.
