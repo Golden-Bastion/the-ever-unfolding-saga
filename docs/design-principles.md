@@ -124,6 +124,20 @@ This document is the canonical record of the current product direction. It super
 
 95. **Vision over prototype preservation.** The intended game and player experience—not the current implementation—is the source of truth. Prototype-era code, data models, generated worlds and maps, placeholder assets, and technical decisions are provisional. Redesign, replace, regenerate, or discard them when they constrain the intended experience. Do not perpetuate a limitation merely because it already exists or because work has been invested in it. Preserve meaningful player progress when practical, but do not confuse that with preserving every prototype artifact. During pre-release development, resetting or regenerating project-owned prototype data is acceptable when it is the better path to the game we intend to build. Backward compatibility is a means to protect players, not a goal that outranks the vision; make consequential breaking changes deliberate and document their effects.
 
+## VIII. Personal saga and narrative direction
+
+The game's identity is a personal saga set in a living world, experienced through adventure. The detailed rationale and guidance live in [Narrative Direction](design/narrative-direction.md).
+
+- **Personal saga first.** The character's chosen life and adventures are the central experience. The world is larger than the player and exists independently of them; the player is not assigned a predetermined identity or grand destiny.
+- **Player-shaped life, world-shaped possibilities.** The player decides what matters to their character, while world history, people, circumstances, capabilities, and consequences shape what is possible.
+- **A focused set of meaningful pursuits.** Support activities with depth and shared systems rather than attempting to simulate hundreds of careers or building a full life simulator.
+- **Authored quality with procedural breadth.** Procedural systems create coherent circumstances, opportunities, and consequences. Deliberate authorship creates distinctive characters, memorable quests, and exceptional narrative experiences. Neither replaces the other.
+- **Complete adventures within a continuing life.** Major adventures should feel like meaningful chapters with a satisfying resolution, without requiring the wider world or the character's life to end.
+- **Emotional priorities.** Fulfilment and earned accomplishment are the strongest intended outcomes of major adventures; reflection follows. Attachment and wonder enrich experiences but are not mandatory ingredients in every one.
+- **Proportionate consequences.** Not every action must change a kingdom or become a major quest. Consequences should follow plausible causes and affect people and systems at a scale justified by the event.
+- **Stories are invitations, not obligations.** Authored narratives should be meaningful opportunities, not mandatory routes. Personal ambitions and emergent situations can be equally valid reasons to act.
+- **Content volume is not narrative quality.** Do not treat endless interchangeable generated tasks as a substitute for distinctive authored experiences.
+
 ## How to apply these principles
 
 - Treat this document as the current product-direction authority when older prose conflicts with it.
