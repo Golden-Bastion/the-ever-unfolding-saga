@@ -1,4 +1,4 @@
-# Primary Player Experience: Exploration, Combat, and World Judgment
+# Primary Player Experience: Adventure, Exploration, Combat, and World Response
 
 This specification describes the intended moment-to-moment and long-term player experience. It complements the [game vision](game-vision.md), [narrative direction](narrative-direction.md), [design principles](../design-principles.md), [NPC behaviour](npc-behavior.md), [world simulation](world-simulation.md), [real-time spatial combat](real-time-spatial-combat.md), and [challenge and difficulty philosophy](challenge-and-difficulty.md). It defines product direction, not implementation status or a commitment to deliver every capability at once.
 
