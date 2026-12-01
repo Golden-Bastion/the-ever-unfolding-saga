@@ -9,6 +9,7 @@ fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
         "Ash".into(),
         "Wanderer".into(),
     );
+    crate::game::world::bootstrap_campaign_content(&mut state);
     state.world.time_points = 6;
     let mira_index = state
         .npcs
