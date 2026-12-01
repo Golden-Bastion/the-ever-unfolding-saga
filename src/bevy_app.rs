@@ -6,8 +6,8 @@
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
 use bevy::camera::visibility::RenderLayers;
-use bevy::log::LogPlugin;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
+use bevy::log::LogPlugin;
 use bevy::prelude::*;
 use bevy_picking::events::PointerRelease;
 

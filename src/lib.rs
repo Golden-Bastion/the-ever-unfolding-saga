@@ -48,10 +48,8 @@ mod spatial_fixtures;
 mod ui_settings;
 
 pub fn run() {
-    let crashview_config = crashview::Config::new(
-        "The Ever-Unfolding Saga",
-        env!("CARGO_PKG_VERSION"),
-    );
+    let crashview_config =
+        crashview::Config::new("The Ever-Unfolding Saga", env!("CARGO_PKG_VERSION"));
     if let Some(report) = crashview::init(crashview_config) {
         crashview::viewer::run(report);
         return;
