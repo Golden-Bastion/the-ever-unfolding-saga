@@ -37,7 +37,7 @@ dirs = "6"
 atomic-write-file = "0.3.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-crashview = { version = "0.1", features = ["viewer", "tracing"] }
+crashview = { git = "https://github.com/right-ward/crashview", rev = "c0d6606be0c0f22be1353efd20f48f85bb0d6d66", features = ["viewer", "tracing"] }
 verdandi = { version = "0.9", default-features = false, features = ["bevy-plugin"] }
 flate2 = "1.1"
 
