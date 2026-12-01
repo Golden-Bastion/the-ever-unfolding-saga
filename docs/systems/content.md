@@ -30,7 +30,7 @@ Content loading validates duplicate IDs, broken references, event definitions, f
 
 An NPC definition may include an optional `knowledge_claims` array. Each claim has a globally stable `id`, a shared `subject_id` and `subject_title`, a statement, and a basis (`direct_observation`, `hearsay`, or `inference`). Hearsay requires a non-empty attribution. Claims with the same subject ID must use the same subject title so the Casebook can compare them consistently. Claim IDs are unique across all NPCs and mods. Mod content extends or replaces claims by stable ID while preserving other claims on that NPC.
 
-NPC-held claims are seeded into persistent NPC state, including existing saves through idempotent additive reconciliation. The player receives no claim merely by entering a location or meeting its source; the player must explicitly ask. The current character stores a snapshot of the statement and provenance, source NPC, and collection time. This keeps acquired knowledge independent of later content changes and successor characters.
+Authored NPCs retain their stable content ID in runtime state; legacy saves are matched by their existing name once and backfilled. NPC-held claims are seeded into persistent NPC state, including existing saves through idempotent additive reconciliation. The player receives no claim merely by entering a location or meeting its source; the player must explicitly ask. The current character stores a snapshot of the statement and provenance, source NPC, and collection time. This keeps acquired knowledge independent of later content changes and successor characters.
 
 ## Authored local-map layouts
 

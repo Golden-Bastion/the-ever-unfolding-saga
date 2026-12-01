@@ -105,10 +105,13 @@ fn authored_claims_are_seeded_and_reconciled_into_existing_npcs() {
         .find(|npc| npc.name == "Bram")
         .expect("base NPC seeded");
     assert_eq!(bram.knowledge_claims.len(), 1);
+    assert_eq!(bram.content_id.as_deref(), Some("npc.bram"));
     bram.knowledge_claims.clear();
+    bram.content_id = None;
     bootstrap_campaign_content(&mut state);
     let bram = state.npcs.iter().find(|npc| npc.name == "Bram").unwrap();
     assert_eq!(bram.knowledge_claims.len(), 1);
+    assert_eq!(bram.content_id.as_deref(), Some("npc.bram"));
     assert_eq!(
         bram.knowledge_claims[0].id,
         "claim.bram.ashen_gate.track_direction"
