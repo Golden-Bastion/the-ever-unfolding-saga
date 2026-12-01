@@ -48,6 +48,15 @@ mod spatial_fixtures;
 mod ui_settings;
 
 pub fn run() {
+    let crashview_config = crashview::Config::new(
+        "The Ever-Unfolding Saga",
+        env!("CARGO_PKG_VERSION"),
+    );
+    if let Some(report) = crashview::init(crashview_config) {
+        crashview::viewer::run(report);
+        return;
+    }
+
     if let Err(error) = game_paths::GamePaths::initialize() {
         panic!("failed to initialize The Ever-Unfolding Saga game storage: {error}");
     }
