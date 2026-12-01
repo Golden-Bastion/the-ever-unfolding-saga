@@ -99,6 +99,7 @@ fn authored_claims_are_seeded_and_reconciled_into_existing_npcs() {
         "Tester".into(),
         "Wanderer".into(),
     );
+    bootstrap_campaign_content(&mut state);
     let bram = state
         .npcs
         .iter_mut()
@@ -126,6 +127,8 @@ fn legacy_npc_and_character_records_default_missing_knowledge_claims() {
         "Tester".into(),
         "Wanderer".into(),
     );
+    let mut state = state;
+    bootstrap_campaign_content(&mut state);
     let npc = state.npcs.first().expect("base NPC exists");
     let mut npc_json = serde_json::to_value(npc).unwrap();
     npc_json.as_object_mut().unwrap().remove("knowledge_claims");
