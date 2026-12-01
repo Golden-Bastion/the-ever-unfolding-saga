@@ -19,7 +19,6 @@ bevy = { version = "0.20.0", default-features = false, features = [
     "2d_bevy_render",
     "ui_bevy_render",
     "std",
-    "backtrace",
     "default_font",
     "bevy_winit",
     "bevy_audio",
