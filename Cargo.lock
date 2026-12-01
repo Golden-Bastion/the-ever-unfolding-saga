@@ -2102,7 +2102,8 @@ dependencies = [
 
 [[package]]
 name = "crashview"
-version = "0.1.1"
+version = "0.1.2"
+source = "git+https://github.com/right-ward/crashview?rev=c1c7034de8eb9013a3801ee5031f9ba63bd12f43#c1c7034de8eb9013a3801ee5031f9ba63bd12f43"
 dependencies = [
  "arboard",
  "bevy",
