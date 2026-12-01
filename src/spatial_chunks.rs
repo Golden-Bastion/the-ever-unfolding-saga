@@ -14,8 +14,7 @@ pub const MILLIMETRES_PER_WORLD_UNIT: i64 = 1_000;
 pub const SPATIAL_CHUNK_EDGE_WORLD_UNITS: i64 = 16;
 
 /// Edge length of a base spatial chunk in millimetres.
-pub const SPATIAL_CHUNK_EDGE_MM: i64 =
-    SPATIAL_CHUNK_EDGE_WORLD_UNITS * MILLIMETRES_PER_WORLD_UNIT;
+pub const SPATIAL_CHUNK_EDGE_MM: i64 = SPATIAL_CHUNK_EDGE_WORLD_UNITS * MILLIMETRES_PER_WORLD_UNIT;
 
 /// Version of the spatial chunk addressing/layout contract.
 pub const SPATIAL_CHUNK_LAYOUT_VERSION: u32 = 1;
@@ -161,8 +160,7 @@ fn checked_chunk_origin(chunk: i64) -> Option<i64> {
 }
 
 fn combine_axis(chunk: i64, offset_mm: u16) -> Option<i64> {
-    let position =
-        i128::from(chunk) * i128::from(SPATIAL_CHUNK_EDGE_MM) + i128::from(offset_mm);
+    let position = i128::from(chunk) * i128::from(SPATIAL_CHUNK_EDGE_MM) + i128::from(offset_mm);
     i64::try_from(position).ok()
 }
 

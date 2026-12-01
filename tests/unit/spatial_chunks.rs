@@ -12,10 +12,7 @@ fn chunk_dimensions_match_the_canonical_metric_scale() {
 fn global_position_splits_into_chunk_and_local_offset_on_all_axes() {
     let address = GlobalSpatialPosition::from_millimetres(16_250, 32_500, -1).chunk_address();
 
-    assert_eq!(
-        address.chunk,
-        SpatialChunkCoordinate { x: 1, y: 2, z: -1 }
-    );
+    assert_eq!(address.chunk, SpatialChunkCoordinate { x: 1, y: 2, z: -1 });
     assert_eq!(
         address.offset,
         SpatialChunkOffset {
@@ -103,7 +100,12 @@ fn chunk_origin_and_neighbors_use_checked_coordinate_arithmetic() {
     );
     assert_eq!(coordinate.checked_offset(-i64::MAX, 0, 0), None);
     assert_eq!(
-        SpatialChunkCoordinate { x: i64::MAX, y: 0, z: 0 }.checked_offset(1, 0, 0),
+        SpatialChunkCoordinate {
+            x: i64::MAX,
+            y: 0,
+            z: 0
+        }
+        .checked_offset(1, 0, 0),
         None
     );
 }
