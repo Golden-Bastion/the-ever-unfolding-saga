@@ -870,7 +870,7 @@ impl CampaignContent {
                     && claim
                         .attribution
                         .as_deref()
-                        .map_or(true, |value| value.trim().is_empty())
+                        .is_none_or(|value| value.trim().is_empty())
                 {
                     issues.push(format!(
                         "hearsay claim {} must identify who the account came from",
