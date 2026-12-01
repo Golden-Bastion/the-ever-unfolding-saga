@@ -32,7 +32,8 @@ fn exact_positive_and_negative_boundaries_use_half_open_chunks() {
     assert_eq!(positive.chunk.x, 1);
     assert_eq!(positive.offset.x_mm, 0);
 
-    let just_before_positive = GlobalSpatialPosition::from_millimetres(15_999, 0, 0).chunk_address();
+    let just_before_positive =
+        GlobalSpatialPosition::from_millimetres(15_999, 0, 0).chunk_address();
     assert_eq!(just_before_positive.chunk.x, 0);
     assert_eq!(just_before_positive.offset.x_mm, 15_999);
 
@@ -63,6 +64,9 @@ fn chunk_address_round_trips_representative_global_positions() {
     for position in positions {
         assert_eq!(position.chunk_address().world_position(), Some(position));
     }
+
+    let minimum = GlobalSpatialPosition::from_millimetres(i64::MIN, 0, 0);
+    assert!(minimum.chunk_address().chunk.origin().is_none());
 }
 
 #[test]
@@ -89,7 +93,15 @@ fn chunk_origin_and_neighbors_use_checked_coordinate_arithmetic() {
         coordinate.checked_offset(1, -1, 0),
         Some(SpatialChunkCoordinate { x: -1, y: 2, z: 4 })
     );
-    assert_eq!(coordinate.checked_offset(i64::MAX, 0, 0), None);
+    assert_eq!(
+        coordinate.checked_offset(i64::MAX, 0, 0),
+        Some(SpatialChunkCoordinate {
+            x: i64::MAX - 2,
+            y: 3,
+            z: 4,
+        })
+    );
+    assert_eq!(coordinate.checked_offset(-i64::MAX, 0, 0), None);
     assert_eq!(
         SpatialChunkCoordinate { x: i64::MAX, y: 0, z: 0 }.checked_offset(1, 0, 0),
         None
