@@ -123,7 +123,7 @@ fn merge_campaign_content(base: &mut CampaignContent, incoming: CampaignContent)
     merge_vec_by_key(&mut base.factions, incoming.factions, |entry| {
         entry.id.clone()
     });
-    merge_vec_by_key(&mut base.npcs, incoming.npcs, |entry| entry.id.clone());
+    merge_npcs(&mut base.npcs, incoming.npcs);
     merge_vec_by_key(
         &mut base.character_parts,
         incoming.character_parts,
@@ -145,6 +145,23 @@ fn merge_campaign_content(base: &mut CampaignContent, incoming: CampaignContent)
         incoming.equipment_items,
         |entry| entry.id.clone(),
     );
+}
+
+fn merge_npcs(base: &mut Vec<NpcContent>, incoming: Vec<NpcContent>) {
+    for mut npc in incoming {
+        if let Some(existing) = base.iter_mut().find(|candidate| candidate.id == npc.id) {
+            let mut claims = existing.knowledge_claims.clone();
+            merge_vec_by_key(
+                &mut claims,
+                std::mem::take(&mut npc.knowledge_claims),
+                |claim| claim.id.clone(),
+            );
+            npc.knowledge_claims = claims;
+            *existing = npc;
+        } else {
+            base.push(npc);
+        }
+    }
 }
 
 fn merge_encounters(base: &mut Vec<EncounterContent>, incoming: Vec<EncounterContent>) {

@@ -29,6 +29,117 @@ fn empty_mod_content() -> CampaignContent {
 }
 
 #[test]
+fn legacy_npc_content_defaults_knowledge_claims_to_empty() {
+    let legacy = serde_json::json!({"id":"npc.legacy","name":"Legacy","title":"Keeper","location_name":"Legacy Place"});
+    let npc: NpcContent =
+        serde_json::from_value(legacy).expect("legacy NPC content should deserialize");
+    assert!(npc.knowledge_claims.is_empty());
+}
+
+#[test]
+fn authored_conflicting_claims_share_a_stable_subject_and_validate() {
+    let content = default_campaign_content();
+    let bram = content
+        .npcs
+        .iter()
+        .find(|npc| npc.id == "npc.bram")
+        .unwrap();
+    let mira = content
+        .npcs
+        .iter()
+        .find(|npc| npc.id == "npc.mira")
+        .unwrap();
+    assert_eq!(
+        bram.knowledge_claims[0].subject_id,
+        mira.knowledge_claims[0].subject_id
+    );
+    assert_ne!(
+        bram.knowledge_claims[0].statement,
+        mira.knowledge_claims[0].statement
+    );
+    assert!(content.validate().is_empty(), "{:?}", content.validate());
+}
+
+#[test]
+fn knowledge_claim_validation_rejects_duplicate_ids_and_unattributed_hearsay() {
+    let mut content = default_campaign_content();
+    let claim = content
+        .npcs
+        .iter()
+        .find(|npc| npc.id == "npc.bram")
+        .unwrap()
+        .knowledge_claims[0]
+        .clone();
+    let mut hearsay = claim.clone();
+    hearsay.id = "claim.test.hearsay".into();
+    hearsay.basis = crate::model::KnowledgeClaimBasis::Hearsay;
+    hearsay.attribution = None;
+    let mira = content
+        .npcs
+        .iter_mut()
+        .find(|npc| npc.id == "npc.mira")
+        .unwrap();
+    mira.knowledge_claims.push(hearsay);
+    mira.knowledge_claims.push(claim);
+    let issues = content.validate();
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("duplicate knowledge claim id")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("must identify who the account came from")));
+}
+
+#[test]
+fn mods_extend_and_override_npc_claims_by_stable_id() {
+    let mut base = default_campaign_content();
+    let mut incoming = empty_mod_content();
+    incoming.npcs.push(NpcContent {
+        id: "npc.bram".into(),
+        name: "Bram the Modded".into(),
+        title: "Gatekeeper".into(),
+        location_name: "Ashen Gate".into(),
+        faction_name: None,
+        memory: Vec::new(),
+        portrait: None,
+        appearance_tags: Vec::new(),
+        knowledge_claims: vec![
+            crate::model::KnowledgeClaim {
+                id: "claim.bram.ashen_gate.track_direction".into(),
+                subject_id: "case.ashen_gate.track_direction".into(),
+                subject_title: "Direction of the tracks".into(),
+                statement: "An amended account.".into(),
+                basis: crate::model::KnowledgeClaimBasis::Inference,
+                attribution: None,
+            },
+            crate::model::KnowledgeClaim {
+                id: "claim.bram.additional".into(),
+                subject_id: "case.additional".into(),
+                subject_title: "Another matter".into(),
+                statement: "A new account.".into(),
+                basis: crate::model::KnowledgeClaimBasis::DirectObservation,
+                attribution: None,
+            },
+        ],
+    });
+    merge_campaign_content(&mut base, incoming);
+    let bram = base.npcs.iter().find(|npc| npc.id == "npc.bram").unwrap();
+    assert_eq!(bram.knowledge_claims.len(), 2);
+    assert_eq!(
+        bram.knowledge_claims
+            .iter()
+            .find(|claim| claim.id == "claim.bram.ashen_gate.track_direction")
+            .unwrap()
+            .statement,
+        "An amended account."
+    );
+    assert!(bram
+        .knowledge_claims
+        .iter()
+        .any(|claim| claim.id == "claim.bram.additional"));
+}
+
+#[test]
 fn legacy_location_content_defaults_authored_exit_sides_to_empty() {
     let legacy = serde_json::json!({
         "id": "location.legacy",
@@ -784,6 +895,8 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
             requires_evidence: vec!["missing.evidence".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.second".into()],
+            requires_claims: vec!["claim.not.present".into()],
+            requires_any_claims: Vec::new(),
         },
         crate::content::definitions::DeductionContent {
             id: "deduction.test.second".into(),
@@ -792,6 +905,8 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
             requires_evidence: Vec::new(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.first".into()],
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
     ];
 
@@ -800,6 +915,9 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
         .iter()
         .any(|issue| issue.contains("requires unknown spatial evidence")));
     assert!(issues.iter().any(|issue| issue.contains("cycle involving")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown knowledge claim")));
 }
 
 #[test]
@@ -816,6 +934,8 @@ fn mods_extend_and_override_deductions_by_stable_id() {
             requires_evidence: vec!["poi.old_shrine.fresh_soot".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         });
     incoming
         .deductions
@@ -826,6 +946,8 @@ fn mods_extend_and_override_deductions_by_stable_id() {
             requires_evidence: vec!["poi.old_shrine.black_altar".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         });
 
     merge_campaign_content(&mut base, incoming);
@@ -869,6 +991,15 @@ fn legacy_campaign_deductions_and_alternative_prerequisites_default_empty() {
     .expect("legacy campaign content should deserialize");
 
     assert!(legacy.deductions.is_empty());
+    let legacy_deduction: crate::content::definitions::DeductionContent =
+        serde_json::from_value(serde_json::json!({
+            "id": "deduction.legacy",
+            "title": "Legacy",
+            "description": "An old conclusion."
+        }))
+        .expect("legacy deductions should deserialize");
+    assert!(legacy_deduction.requires_claims.is_empty());
+    assert!(legacy_deduction.requires_any_claims.is_empty());
     let clue = &legacy.world.locations[0].spatial_discoveries[0];
     assert!(clue.requires_evidence.is_empty());
     assert!(clue.requires_any_evidence.is_empty());

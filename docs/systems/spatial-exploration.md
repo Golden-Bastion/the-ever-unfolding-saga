@@ -116,6 +116,10 @@ The local exploration screen keeps a compact character-status panel in the heade
 
 This is the first HUD layer, not the complete reference layout. Combat telegraphs, enemy vitality, ability controls, a minimap/compass, and local ally orders are not implemented by this change.
 
+## NPC knowledge claims and the Casebook
+
+NPC content may author structured knowledge claims grouped by stable subject IDs. The source NPC retains those claims in persistent world state; they are not automatically shared with nearby actors, faction members, or the player. A conversation offers an explicit collection choice while the NPC has claims the current character has not recorded. Collection stores a snapshot of the claim, source NPC identity, epistemic basis, optional hearsay attribution, and collection world minute on the character. The Casebook displays claims with matching subject IDs together so conflicting accounts can be compared without automatically deciding which is true. These records are character-owned and are not inherited. This content-driven foundation currently supports authored NPC accounts; general NPC-to-NPC rumor transmission and dynamic claim evolution are not implemented.
+
 ## Modular character atlas cache and profiling
 
 Spatial character compositions are keyed by animation dimensions and the ordered stable layer contract: part ID, slot, draw order, asset reference, and placeholder colour. The runtime retains at most 128 composed atlases in a least-recently-used cache. A cache hit refreshes that entry's recency; a new combination can evict the least-recently-used lookup entry instead of leaving the cache permanently unable to retain new appearances after its first 128 combinations. Eviction removes only the cache's reference; an actor already using that image retains its own sprite handle until its scene entity is removed.

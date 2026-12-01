@@ -70,6 +70,8 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
             requires_evidence: evidence_ids.iter().take(2).cloned().collect(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
         crate::content::definitions::DeductionContent {
             id: "deduction.test.locked".into(),
@@ -78,6 +80,8 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
             requires_evidence: Vec::new(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.valid".into()],
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
     ];
     let view = build_character_sheet_view(&state);
@@ -96,6 +100,134 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
     assert_eq!(view.known_conclusions[0].title, "A supported conclusion");
     assert_eq!(view.available_deductions.len(), 1);
     assert_eq!(view.available_deductions[0].id, "deduction.test.locked");
+}
+
+#[test]
+fn authored_conflicting_claims_require_both_accounts_and_physical_evidence() {
+    let mut state = create_new_state(
+        "Claim-Gated Deduction",
+        WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
+    crate::game::world::bootstrap_campaign_content(&mut state);
+    state.character.record_evidence("poi.ashen_gate.dead_road");
+    let deduction_id = "deduction.ashen_gate.track_direction";
+    assert!(!build_character_sheet_view(&state)
+        .available_deductions
+        .iter()
+        .any(|deduction| deduction.id == deduction_id));
+
+    let claims = state
+        .npcs
+        .iter()
+        .filter(|npc| npc.name == "Bram" || npc.name == "Mira")
+        .map(|npc| {
+            (
+                npc.id,
+                npc.content_id.clone(),
+                npc.name.clone(),
+                npc.knowledge_claims[0].clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(claims.len(), 2);
+    for (index, (source_id, source_content_id, source_name, claim)) in
+        claims.into_iter().enumerate()
+    {
+        assert!(state
+            .character
+            .record_knowledge_claim(crate::model::CollectedKnowledgeClaim {
+                claim,
+                source_npc_id: source_id,
+                source_npc_content_id: source_content_id,
+                source_npc_name: source_name,
+                collected_at_minute: index as u64 + 1,
+            }));
+        let view = build_character_sheet_view(&state);
+        let available = view
+            .available_deductions
+            .iter()
+            .find(|deduction| deduction.id == deduction_id);
+        if index == 0 {
+            assert!(
+                available.is_none(),
+                "both conflicting accounts are required"
+            );
+        } else {
+            let available = available.expect("evidence and both accounts unlock the conclusion");
+            assert!(available
+                .supporting_findings
+                .iter()
+                .any(|finding| finding == "Dead Road"));
+            assert!(available
+                .supporting_findings
+                .iter()
+                .any(|finding| finding.contains("The marks begin at the gate")));
+            assert!(available
+                .supporting_findings
+                .iter()
+                .any(|finding| finding.contains("From the market end")));
+        }
+    }
+    assert!(record_deduction(&mut state, deduction_id));
+    assert!(state.character.knows_conclusion(deduction_id));
+}
+
+#[test]
+fn casebook_groups_collected_claims_by_subject_and_keeps_source_metadata() {
+    let mut state = create_new_state(
+        "Claim Casebook",
+        WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
+    crate::game::world::bootstrap_campaign_content(&mut state);
+    let sources = state
+        .npcs
+        .iter()
+        .filter(|npc| npc.name == "Bram" || npc.name == "Mira")
+        .collect::<Vec<_>>();
+    for (npc, day) in sources
+        .into_iter()
+        .map(|npc| (npc, if npc.name == "Bram" { 1_u64 } else { 2_u64 }))
+    {
+        let claim = npc.knowledge_claims[0].clone();
+        assert!(state
+            .character
+            .record_knowledge_claim(crate::model::CollectedKnowledgeClaim {
+                claim,
+                source_npc_id: npc.id,
+                source_npc_content_id: npc.content_id.clone(),
+                source_npc_name: npc.name.clone(),
+                collected_at_minute: day * 1_440,
+            }));
+    }
+    let view = build_character_sheet_view(&state);
+    assert_eq!(view.knowledge_claims.len(), 2);
+    assert_eq!(
+        view.knowledge_claims[0].subject_id,
+        view.knowledge_claims[1].subject_id
+    );
+    assert_eq!(
+        view.knowledge_claims[0].subject_title,
+        "Direction of the Ashen Gate tracks"
+    );
+    assert!(view
+        .knowledge_claims
+        .iter()
+        .any(|claim| claim.source_npc_name == "Bram" && claim.collected_day == 2));
+    assert!(view
+        .knowledge_claims
+        .iter()
+        .any(|claim| claim.source_npc_name == "Mira" && claim.collected_day == 3));
+    let successor = crate::model::Character::new(
+        999,
+        "Successor".into(),
+        "Wanderer".into(),
+        state.character.location_id,
+    );
+    assert!(successor.known_knowledge_claims.is_empty());
 }
 
 #[test]

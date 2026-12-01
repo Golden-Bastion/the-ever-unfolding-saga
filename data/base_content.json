@@ -20,6 +20,18 @@
       "requires_conclusions": [
         "deduction.old_shrine.wick_rite"
       ]
+    },
+    {
+      "id": "deduction.ashen_gate.track_direction",
+      "title": "The Tracks Lead Toward the Market",
+      "description": "Bram and Mira offer opposing readings of the same marks. The physical line begins beside the scraped hinge and runs toward Hollow Market, supporting Bram's interpretation: whoever made the tracks left through the gate. Mira's account records a competing inference, not a settled fact.",
+      "requires_evidence": [
+        "poi.ashen_gate.dead_road"
+      ],
+      "requires_claims": [
+        "claim.bram.ashen_gate.track_direction",
+        "claim.mira.ashen_gate.track_direction"
+      ]
     }
   ],
   "world": {
@@ -237,7 +249,16 @@
       "memory": [
         "Keeps watch on the shrine road."
       ],
-      "portrait": "  .-.\n (o o)\n  |=|\n /| |\\\\\n / \\ /\\\\\n"
+      "portrait": "  .-.\n (o o)\n  |=|\n /| |\\\\\n / \\ /\\\\\n",
+      "knowledge_claims": [
+        {
+          "id": "claim.mira.ashen_gate.track_direction",
+          "subject_id": "case.ashen_gate.track_direction",
+          "subject_title": "Direction of the Ashen Gate tracks",
+          "statement": "From the market end, the marks point back toward the gate. Whoever made them came from Hollow Market.",
+          "basis": "inference"
+        }
+      ]
     },
     {
       "id": "npc.bram",
@@ -248,7 +269,16 @@
       "memory": [
         "Counts every traveler who passes the gate."
       ],
-      "portrait": "  _____\n (___  )\n (o o)/\n /|=|\\\\\n /_| |_\\\\\n"
+      "portrait": "  _____\n (___  )\n (o o)/\n /|=|\\\\\n /_| |_\\\\\n",
+      "knowledge_claims": [
+        {
+          "id": "claim.bram.ashen_gate.track_direction",
+          "subject_id": "case.ashen_gate.track_direction",
+          "subject_title": "Direction of the Ashen Gate tracks",
+          "statement": "The marks begin at the gate. Whoever made them came through here and went toward Hollow Market.",
+          "basis": "inference"
+        }
+      ]
     },
     {
       "id": "npc.ilyra",

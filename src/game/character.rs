@@ -1,4 +1,4 @@
-use crate::model::{GameState, WitnessReportSource, WitnessedEvent};
+use crate::model::{GameState, KnowledgeClaimBasis, WitnessReportSource, WitnessedEvent};
 use crate::presentation::{
     AttributesView, CharacterSheetView, CharacterView, ConditionView, DeductionView, EvidenceView,
     FactionView, WitnessReportView,
@@ -129,6 +129,35 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
                 }
             })
             .collect(),
+        knowledge_claims: {
+            let mut claims = character.known_knowledge_claims.iter().collect::<Vec<_>>();
+            claims.sort_by(|a, b| {
+                a.claim
+                    .subject_id
+                    .cmp(&b.claim.subject_id)
+                    .then_with(|| a.claim.id.cmp(&b.claim.id))
+            });
+            claims
+                .into_iter()
+                .map(|record| {
+                    let basis_label = match &record.claim.basis {
+                        KnowledgeClaimBasis::DirectObservation => "Direct observation",
+                        KnowledgeClaimBasis::Hearsay => "Hearsay",
+                        KnowledgeClaimBasis::Inference => "Personal inference",
+                    };
+                    crate::presentation::KnowledgeClaimView {
+                        id: record.claim.id.clone(),
+                        subject_id: record.claim.subject_id.clone(),
+                        subject_title: record.claim.subject_title.clone(),
+                        statement: record.claim.statement.clone(),
+                        basis_label: basis_label.to_string(),
+                        attribution: record.claim.attribution.clone(),
+                        source_npc_name: record.source_npc_name.clone(),
+                        collected_day: (record.collected_at_minute / 1_440 + 1) as u32,
+                    }
+                })
+                .collect()
+        },
         notes: character.notes.clone(),
     }
 }
@@ -151,6 +180,15 @@ fn deduction_is_available_to(
             .requires_conclusions
             .iter()
             .all(|required| character.knows_conclusion(required))
+        && deduction
+            .requires_claims
+            .iter()
+            .all(|required| character.knows_knowledge_claim(required))
+        && (deduction.requires_any_claims.is_empty()
+            || deduction
+                .requires_any_claims
+                .iter()
+                .any(|required| character.knows_knowledge_claim(required)))
 }
 
 fn available_deductions(state: &GameState) -> Vec<DeductionView> {
@@ -171,6 +209,14 @@ fn available_deductions(state: &GameState) -> Vec<DeductionView> {
                     .cloned(),
             );
             supporting_ids.extend(deduction.requires_conclusions.clone());
+            supporting_ids.extend(deduction.requires_claims.clone());
+            supporting_ids.extend(
+                deduction
+                    .requires_any_claims
+                    .iter()
+                    .filter(|required| state.character.knows_knowledge_claim(required))
+                    .cloned(),
+            );
             let supporting_findings = supporting_ids
                 .iter()
                 .map(|id| {
@@ -187,6 +233,16 @@ fn available_deductions(state: &GameState) -> Vec<DeductionView> {
                                 .iter()
                                 .find(|conclusion| conclusion.id == *id)
                                 .map(|conclusion| conclusion.title.clone())
+                        })
+                        .or_else(|| {
+                            content
+                                .npcs
+                                .iter()
+                                .flat_map(|npc| npc.knowledge_claims.iter())
+                                .find(|claim| claim.id == *id)
+                                .map(|claim| {
+                                    format!("{}: {}", claim.subject_title, claim.statement)
+                                })
                         })
                         .unwrap_or_else(|| id.clone())
                 })
