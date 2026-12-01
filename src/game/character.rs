@@ -240,7 +240,9 @@ fn available_deductions(state: &GameState) -> Vec<DeductionView> {
                                 .iter()
                                 .flat_map(|npc| npc.knowledge_claims.iter())
                                 .find(|claim| claim.id == *id)
-                                .map(|claim| format!("{}: {}", claim.subject_title, claim.statement))
+                                .map(|claim| {
+                                    format!("{}: {}", claim.subject_title, claim.statement)
+                                })
                         })
                         .unwrap_or_else(|| id.clone())
                 })

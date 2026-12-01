@@ -915,7 +915,9 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
         .iter()
         .any(|issue| issue.contains("requires unknown spatial evidence")));
     assert!(issues.iter().any(|issue| issue.contains("cycle involving")));
-    assert!(issues.iter().any(|issue| issue.contains("requires unknown knowledge claim")));
+    assert!(issues
+        .iter()
+        .any(|issue| issue.contains("requires unknown knowledge claim")));
 }
 
 #[test]

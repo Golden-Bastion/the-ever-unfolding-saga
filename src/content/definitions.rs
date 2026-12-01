@@ -578,11 +578,20 @@ impl CampaignContent {
                 .chain(deduction.requires_any_claims.iter())
             {
                 if claim_id.trim().is_empty() {
-                    issues.push(format!("deduction {} has an empty claim prerequisite", deduction.id));
+                    issues.push(format!(
+                        "deduction {} has an empty claim prerequisite",
+                        deduction.id
+                    ));
                 } else if !seen_claims.insert(claim_id.as_str()) {
-                    issues.push(format!("deduction {} repeats claim prerequisite {}", deduction.id, claim_id));
+                    issues.push(format!(
+                        "deduction {} repeats claim prerequisite {}",
+                        deduction.id, claim_id
+                    ));
                 } else if !knowledge_claim_ids.contains(claim_id) {
-                    issues.push(format!("deduction {} requires unknown knowledge claim {}", deduction.id, claim_id));
+                    issues.push(format!(
+                        "deduction {} requires unknown knowledge claim {}",
+                        deduction.id, claim_id
+                    ));
                 }
             }
             if deduction.id.trim().is_empty() {
