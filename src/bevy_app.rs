@@ -6,6 +6,7 @@
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
 use bevy::camera::visibility::RenderLayers;
+use bevy::log::LogPlugin;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
 use bevy::prelude::*;
 use bevy_picking::events::PointerRelease;
@@ -27,17 +28,25 @@ pub fn run() {
     // available. Register its message storage explicitly; touch gestures are
     // resolved by our adapter and suppressed before widget activation.
     app.add_message::<PointerRelease>();
-    app.add_plugins(DefaultPlugins.set(WindowPlugin {
-        primary_window: Some(Window {
-            title: WINDOW_TITLE.to_owned(),
-            resolution: window_resolution.into(),
-            #[cfg(not(target_os = "android"))]
-            mode: desktop_window::fullscreen_mode(),
-            resizable: false,
-            ..default()
-        }),
-        ..default()
-    }));
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: WINDOW_TITLE.to_owned(),
+                    resolution: window_resolution.into(),
+                    #[cfg(not(target_os = "android"))]
+                    mode: desktop_window::fullscreen_mode(),
+                    resizable: false,
+                    ..default()
+                }),
+                ..default()
+            })
+            .set(LogPlugin {
+                custom_layer: |_| Some(Box::new(crashview::log_layer())),
+                ..default()
+            }),
+    );
+    app.add_plugins(crashview::viewer::CrashviewHealthyPlugin::default());
     app.add_plugins(TabNavigationPlugin);
     bevy_presentation::install(&mut app);
     audio_settings::install(&mut app);
