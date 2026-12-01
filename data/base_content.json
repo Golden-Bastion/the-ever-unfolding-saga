@@ -20,6 +20,18 @@
       "requires_conclusions": [
         "deduction.old_shrine.wick_rite"
       ]
+    },
+    {
+      "id": "deduction.ashen_gate.track_direction",
+      "title": "The Tracks Lead Toward the Market",
+      "description": "Bram and Mira offer opposing readings of the same marks. The physical line begins beside the scraped hinge and runs toward Hollow Market, supporting Bram's interpretation: whoever made the tracks left through the gate. Mira's account records a competing inference, not a settled fact.",
+      "requires_evidence": [
+        "poi.ashen_gate.dead_road"
+      ],
+      "requires_claims": [
+        "claim.bram.ashen_gate.track_direction",
+        "claim.mira.ashen_gate.track_direction"
+      ]
     }
   ],
   "world": {

@@ -895,6 +895,8 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
             requires_evidence: vec!["missing.evidence".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.second".into()],
+            requires_claims: vec!["claim.not.present".into()],
+            requires_any_claims: Vec::new(),
         },
         crate::content::definitions::DeductionContent {
             id: "deduction.test.second".into(),
@@ -903,6 +905,8 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
             requires_evidence: Vec::new(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.first".into()],
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
     ];
 
@@ -911,6 +915,7 @@ fn investigation_validation_rejects_unknown_deductions_and_cycles() {
         .iter()
         .any(|issue| issue.contains("requires unknown spatial evidence")));
     assert!(issues.iter().any(|issue| issue.contains("cycle involving")));
+    assert!(issues.iter().any(|issue| issue.contains("requires unknown knowledge claim")));
 }
 
 #[test]
@@ -927,6 +932,8 @@ fn mods_extend_and_override_deductions_by_stable_id() {
             requires_evidence: vec!["poi.old_shrine.fresh_soot".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         });
     incoming
         .deductions
@@ -937,6 +944,8 @@ fn mods_extend_and_override_deductions_by_stable_id() {
             requires_evidence: vec!["poi.old_shrine.black_altar".into()],
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         });
 
     merge_campaign_content(&mut base, incoming);

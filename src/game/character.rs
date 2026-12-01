@@ -180,6 +180,15 @@ fn deduction_is_available_to(
             .requires_conclusions
             .iter()
             .all(|required| character.knows_conclusion(required))
+        && deduction
+            .requires_claims
+            .iter()
+            .all(|required| character.knows_knowledge_claim(required))
+        && (deduction.requires_any_claims.is_empty()
+            || deduction
+                .requires_any_claims
+                .iter()
+                .any(|required| character.knows_knowledge_claim(required)))
 }
 
 fn available_deductions(state: &GameState) -> Vec<DeductionView> {
@@ -200,6 +209,14 @@ fn available_deductions(state: &GameState) -> Vec<DeductionView> {
                     .cloned(),
             );
             supporting_ids.extend(deduction.requires_conclusions.clone());
+            supporting_ids.extend(deduction.requires_claims.clone());
+            supporting_ids.extend(
+                deduction
+                    .requires_any_claims
+                    .iter()
+                    .filter(|required| state.character.knows_knowledge_claim(required))
+                    .cloned(),
+            );
             let supporting_findings = supporting_ids
                 .iter()
                 .map(|id| {
@@ -216,6 +233,14 @@ fn available_deductions(state: &GameState) -> Vec<DeductionView> {
                                 .iter()
                                 .find(|conclusion| conclusion.id == *id)
                                 .map(|conclusion| conclusion.title.clone())
+                        })
+                        .or_else(|| {
+                            content
+                                .npcs
+                                .iter()
+                                .flat_map(|npc| npc.knowledge_claims.iter())
+                                .find(|claim| claim.id == *id)
+                                .map(|claim| format!("{}: {}", claim.subject_title, claim.statement))
                         })
                         .unwrap_or_else(|| id.clone())
                 })

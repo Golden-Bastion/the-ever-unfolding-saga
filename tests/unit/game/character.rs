@@ -70,6 +70,8 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
             requires_evidence: evidence_ids.iter().take(2).cloned().collect(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: Vec::new(),
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
         crate::content::definitions::DeductionContent {
             id: "deduction.test.locked".into(),
@@ -78,6 +80,8 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
             requires_evidence: Vec::new(),
             requires_any_evidence: Vec::new(),
             requires_conclusions: vec!["deduction.test.valid".into()],
+            requires_claims: Vec::new(),
+            requires_any_claims: Vec::new(),
         },
     ];
     let view = build_character_sheet_view(&state);
