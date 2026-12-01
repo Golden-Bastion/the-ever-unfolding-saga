@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.52: Global spatial coordinates and chunk addressing
+
+- Added a renderer-independent 3D global-position contract using signed integer millimetres, with X/Z horizontal axes and Y vertical.
+- Added fixed 16-metre cubic chunk coordinates and lossless position/address conversion using Euclidean division, including negative coordinates, exact boundaries, and checked overflow behavior.
+- Calibrated the initial chunk dimension against TEUS Lab's one-metre grid and 8×8-metre scene scale. This is a coordinate/layout baseline, not a claim of measured desktop or Android streaming performance.
+- Kept chunk addresses separate from macro-geography regions, named locations, renderer state, and persistence ownership. No parallel chunk save store or save-format migration was added.
+- Clarified that legacy local maps are migration inputs only; preserve consequential world state without making their container or one-map-per-location model a target constraint.
+- Added focused tests for metric scale, three-axis addressing, positive/negative boundaries, extreme signed coordinates, checked neighbors, malformed offsets, and serialization round-trips.
+- Bumped Rust and Android metadata to 0.53.52.
+
 ### v0.53.51: Authored knowledge claims and testimony foundation
 
 - Added a reusable, content-authored knowledge-claim contract with globally stable claim IDs, shared subject IDs/titles, statements, and explicit epistemic basis (direct observation, hearsay, or inference). Hearsay requires named attribution; provenance is not treated as a truth score.
