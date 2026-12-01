@@ -2080,7 +2080,8 @@ dependencies = [
 [[package]]
 name = "crashview"
 version = "0.1.2"
-source = "git+https://github.com/right-ward/crashview?rev=c0d6606be0c0f22be1353efd20f48f85bb0d6d66#c0d6606be0c0f22be1353efd20f48f85bb0d6d66"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1710cd340e55835eec7d021116fe8ca8f8f364f4270b9776447c75c55e2e6e68"
 dependencies = [
  "bevy",
  "jni 0.21.1",
@@ -5008,7 +5009,8 @@ dependencies = [
 [[package]]
 name = "verdandi"
 version = "0.9.0"
-source = "git+https://github.com/Golden-Bastion/verdandi?rev=d93a3cd2fa3294f9cb4605d18117d5f47712784c#d93a3cd2fa3294f9cb4605d18117d5f47712784c"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d1b9c68983ecaef4c0fd7c9b025533568e4412f6d57f60dd0a6d7d7025f5e30"
 dependencies = [
  "bevy",
 ]
