@@ -853,7 +853,7 @@ impl CampaignContent {
                     ));
                 }
                 if let Some(title) = claim_subject_titles.get(claim.subject_id.as_str()) {
-                    if *title != claim.subject_title {
+                    if *title != claim.subject_title.as_str() {
                         issues.push(format!(
                             "knowledge claim {} uses a different title for subject {}",
                             claim.id, claim.subject_id
