@@ -110,6 +110,7 @@ fn authored_conflicting_claims_require_both_accounts_and_physical_evidence() {
         "Ash".into(),
         "Wanderer".into(),
     );
+    crate::game::world::bootstrap_campaign_content(&mut state);
     state.character.record_evidence("poi.ashen_gate.dead_road");
     let deduction_id = "deduction.ashen_gate.track_direction";
     assert!(!build_character_sheet_view(&state)
@@ -181,6 +182,7 @@ fn casebook_groups_collected_claims_by_subject_and_keeps_source_metadata() {
         "Ash".into(),
         "Wanderer".into(),
     );
+    crate::game::world::bootstrap_campaign_content(&mut state);
     let sources = state
         .npcs
         .iter()
