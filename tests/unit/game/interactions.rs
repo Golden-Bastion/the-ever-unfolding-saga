@@ -26,6 +26,7 @@ fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
     assert_eq!(state.character.known_knowledge_claims.len(), 1);
     let record = &state.character.known_knowledge_claims[0];
     assert_eq!(record.source_npc_id, mira_id);
+    assert_eq!(record.source_npc_content_id.as_deref(), Some("npc.mira"));
     assert_eq!(record.source_npc_name, "Mira");
     assert_eq!(record.claim.subject_id, "case.ashen_gate.track_direction");
     assert_eq!(

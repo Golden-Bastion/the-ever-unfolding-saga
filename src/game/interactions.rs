@@ -418,6 +418,7 @@ pub(crate) fn perform_conversation_choice(
     } else if collecting_knowledge_claims {
         let claims = state.npcs[npc_index].knowledge_claims.clone();
         let source_npc_id = state.npcs[npc_index].id;
+        let source_npc_content_id = state.npcs[npc_index].content_id.clone();
         let source_npc_name = state.npcs[npc_index].name.clone();
         let collected_at_minute = absolute_world_minute(&state.world);
         for claim in claims {
@@ -426,6 +427,7 @@ pub(crate) fn perform_conversation_choice(
                 .record_knowledge_claim(CollectedKnowledgeClaim {
                     claim: claim.clone(),
                     source_npc_id,
+                    source_npc_content_id: source_npc_content_id.clone(),
                     source_npc_name: source_npc_name.clone(),
                     collected_at_minute,
                 })

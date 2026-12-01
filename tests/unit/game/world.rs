@@ -126,9 +126,11 @@ fn legacy_npc_and_character_records_default_missing_knowledge_claims() {
     let npc = state.npcs.first().expect("base NPC exists");
     let mut npc_json = serde_json::to_value(npc).unwrap();
     npc_json.as_object_mut().unwrap().remove("knowledge_claims");
+    npc_json.as_object_mut().unwrap().remove("content_id");
     let restored_npc: crate::model::Npc =
         serde_json::from_value(npc_json).expect("legacy NPC should load");
     assert!(restored_npc.knowledge_claims.is_empty());
+    assert!(restored_npc.content_id.is_none());
 
     let mut character_json = serde_json::to_value(&state.character).unwrap();
     character_json

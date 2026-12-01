@@ -450,6 +450,9 @@ pub struct KnowledgeClaim {
 pub struct CollectedKnowledgeClaim {
     pub claim: KnowledgeClaim,
     pub source_npc_id: EntityId,
+    /// Stable authored NPC identity when the source is campaign content.
+    #[serde(default)]
+    pub source_npc_content_id: Option<String>,
     pub source_npc_name: String,
     pub collected_at_minute: u64,
 }
@@ -631,6 +634,9 @@ pub struct Npc {
     pub name: String,
     pub title: String,
     pub location_id: EntityId,
+    /// Stable campaign identity; procedural NPCs have no authored content ID.
+    #[serde(default)]
+    pub content_id: Option<String>,
     #[serde(default)]
     pub faction_id: Option<EntityId>,
     #[serde(default)]
@@ -1561,6 +1567,7 @@ impl Npc {
             name: name.into(),
             title: title.into(),
             location_id,
+            content_id: None,
             faction_id,
             memory: Vec::new(),
             witness_reports: Vec::new(),

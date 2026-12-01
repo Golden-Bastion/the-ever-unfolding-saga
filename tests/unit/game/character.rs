@@ -121,6 +121,7 @@ fn casebook_groups_collected_claims_by_subject_and_keeps_source_metadata() {
             .record_knowledge_claim(crate::model::CollectedKnowledgeClaim {
                 claim,
                 source_npc_id: npc.id,
+                source_npc_content_id: npc.content_id.clone(),
                 source_npc_name: npc.name.clone(),
                 collected_at_minute: day * 1_440,
             }));
