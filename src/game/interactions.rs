@@ -251,9 +251,15 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
             choice
         });
 
-    let knowledge_claim_choice = npc.knowledge_claims.iter()
+    let knowledge_claim_choice = npc
+        .knowledge_claims
+        .iter()
         .any(|claim| !state.character.knows_knowledge_claim(&claim.id))
-        .then(|| { let choice = options.len(); options.push("Ask about their accounts".to_string()); choice });
+        .then(|| {
+            let choice = options.len();
+            options.push("Ask about their accounts".to_string());
+            choice
+        });
 
     ConversationView {
         player,
@@ -374,7 +380,11 @@ pub(crate) fn perform_conversation_choice(
         .collect();
     let collecting_witness_reports = view.witness_report_choice == Some(choice);
     let collecting_knowledge_claims = view.knowledge_claim_choice == Some(choice);
-    if !collecting_witness_reports && !collecting_knowledge_claims && quest_indices.is_empty() && view.options.len() <= 2 {
+    if !collecting_witness_reports
+        && !collecting_knowledge_claims
+        && quest_indices.is_empty()
+        && view.options.len() <= 2
+    {
         return vec![format!("{} has little to say.", npc_name)];
     }
 
@@ -411,12 +421,35 @@ pub(crate) fn perform_conversation_choice(
         let source_npc_name = state.npcs[npc_index].name.clone();
         let collected_at_minute = absolute_world_minute(&state.world);
         for claim in claims {
-            if !state.character.record_knowledge_claim(CollectedKnowledgeClaim { claim: claim.clone(), source_npc_id, source_npc_name: source_npc_name.clone(), collected_at_minute }) { continue; }
-            let basis = match claim.basis { KnowledgeClaimBasis::DirectObservation => "direct observation", KnowledgeClaimBasis::Hearsay => "hearsay", KnowledgeClaimBasis::Inference => "personal inference" };
-            let attribution = claim.attribution.as_deref().map(|source| format!(" The account was attributed to {source}." )).unwrap_or_default();
-            messages.push(format!("{} says: '{}'. They describe this as {}.{}", npc_name, claim.statement, basis, attribution));
+            if !state
+                .character
+                .record_knowledge_claim(CollectedKnowledgeClaim {
+                    claim: claim.clone(),
+                    source_npc_id,
+                    source_npc_name: source_npc_name.clone(),
+                    collected_at_minute,
+                })
+            {
+                continue;
+            }
+            let basis = match claim.basis {
+                KnowledgeClaimBasis::DirectObservation => "direct observation",
+                KnowledgeClaimBasis::Hearsay => "hearsay",
+                KnowledgeClaimBasis::Inference => "personal inference",
+            };
+            let attribution = claim
+                .attribution
+                .as_deref()
+                .map(|source| format!(" The account was attributed to {source}."))
+                .unwrap_or_default();
+            messages.push(format!(
+                "{} says: '{}'. They describe this as {}.{}",
+                npc_name, claim.statement, basis, attribution
+            ));
         }
-        if messages.is_empty() { messages.push(format!("{} has no new account to share.", npc_name)); }
+        if messages.is_empty() {
+            messages.push(format!("{} has no new account to share.", npc_name));
+        }
     } else {
         match choice {
             0 => {

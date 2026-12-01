@@ -66,8 +66,14 @@ pub(crate) struct WitnessReportView {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct KnowledgeClaimView {
-    pub id: String, pub subject_id: String, pub subject_title: String, pub statement: String,
-    pub basis_label: String, pub attribution: Option<String>, pub source_npc_name: String, pub collected_day: u32,
+    pub id: String,
+    pub subject_id: String,
+    pub subject_title: String,
+    pub statement: String,
+    pub basis_label: String,
+    pub attribution: Option<String>,
+    pub source_npc_name: String,
+    pub collected_day: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

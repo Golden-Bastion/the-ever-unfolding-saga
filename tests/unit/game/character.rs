@@ -100,21 +100,55 @@ fn casebook_offers_only_supported_manual_deductions_and_records_them_per_charact
 
 #[test]
 fn casebook_groups_collected_claims_by_subject_and_keeps_source_metadata() {
-    let mut state = create_new_state("Claim Casebook", WorldMode::New, "Ash".into(), "Wanderer".into());
-    let sources = state.npcs.iter().filter(|npc| npc.name == "Bram" || npc.name == "Mira").collect::<Vec<_>>();
-    for (npc, day) in sources.into_iter().map(|npc| (npc, if npc.name == "Bram" { 1_u64 } else { 2_u64 })) {
+    let mut state = create_new_state(
+        "Claim Casebook",
+        WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
+    let sources = state
+        .npcs
+        .iter()
+        .filter(|npc| npc.name == "Bram" || npc.name == "Mira")
+        .collect::<Vec<_>>();
+    for (npc, day) in sources
+        .into_iter()
+        .map(|npc| (npc, if npc.name == "Bram" { 1_u64 } else { 2_u64 }))
+    {
         let claim = npc.knowledge_claims[0].clone();
-        assert!(state.character.record_knowledge_claim(crate::model::CollectedKnowledgeClaim {
-            claim, source_npc_id: npc.id, source_npc_name: npc.name.clone(), collected_at_minute: day * 1_440,
-        }));
+        assert!(state
+            .character
+            .record_knowledge_claim(crate::model::CollectedKnowledgeClaim {
+                claim,
+                source_npc_id: npc.id,
+                source_npc_name: npc.name.clone(),
+                collected_at_minute: day * 1_440,
+            }));
     }
     let view = build_character_sheet_view(&state);
     assert_eq!(view.knowledge_claims.len(), 2);
-    assert_eq!(view.knowledge_claims[0].subject_id, view.knowledge_claims[1].subject_id);
-    assert_eq!(view.knowledge_claims[0].subject_title, "Direction of the Ashen Gate tracks");
-    assert!(view.knowledge_claims.iter().any(|claim| claim.source_npc_name == "Bram" && claim.collected_day == 2));
-    assert!(view.knowledge_claims.iter().any(|claim| claim.source_npc_name == "Mira" && claim.collected_day == 3));
-    let successor = crate::model::Character::new(999, "Successor".into(), "Wanderer".into(), state.character.location_id);
+    assert_eq!(
+        view.knowledge_claims[0].subject_id,
+        view.knowledge_claims[1].subject_id
+    );
+    assert_eq!(
+        view.knowledge_claims[0].subject_title,
+        "Direction of the Ashen Gate tracks"
+    );
+    assert!(view
+        .knowledge_claims
+        .iter()
+        .any(|claim| claim.source_npc_name == "Bram" && claim.collected_day == 2));
+    assert!(view
+        .knowledge_claims
+        .iter()
+        .any(|claim| claim.source_npc_name == "Mira" && claim.collected_day == 3));
+    let successor = crate::model::Character::new(
+        999,
+        "Successor".into(),
+        "Wanderer".into(),
+        state.character.location_id,
+    );
     assert!(successor.known_knowledge_claims.is_empty());
 }
 

@@ -3,12 +3,23 @@ use crate::model::{create_new_state, WorldMode};
 
 #[test]
 fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
-    let mut state = create_new_state("Claim Conversation", WorldMode::New, "Ash".into(), "Wanderer".into());
+    let mut state = create_new_state(
+        "Claim Conversation",
+        WorldMode::New,
+        "Ash".into(),
+        "Wanderer".into(),
+    );
     state.world.time_points = 6;
-    let mira_index = state.npcs.iter().position(|npc| npc.name == "Mira").expect("Mira seeded");
+    let mira_index = state
+        .npcs
+        .iter()
+        .position(|npc| npc.name == "Mira")
+        .expect("Mira seeded");
     let mira_id = state.npcs[mira_index].id;
     let view = build_conversation_view(&state, mira_index);
-    let choice = view.knowledge_claim_choice.expect("Mira has an authored account");
+    let choice = view
+        .knowledge_claim_choice
+        .expect("Mira has an authored account");
     assert_eq!(view.options[choice], "Ask about their accounts");
     assert!(state.character.known_knowledge_claims.is_empty());
     let messages = perform_conversation_choice(&mut state, mira_id, choice);
@@ -17,10 +28,17 @@ fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
     assert_eq!(record.source_npc_id, mira_id);
     assert_eq!(record.source_npc_name, "Mira");
     assert_eq!(record.claim.subject_id, "case.ashen_gate.track_direction");
-    assert_eq!(record.claim.basis, crate::model::KnowledgeClaimBasis::Inference);
+    assert_eq!(
+        record.claim.basis,
+        crate::model::KnowledgeClaimBasis::Inference
+    );
     assert!(record.collected_at_minute > 0);
-    assert!(messages.iter().any(|message| message.contains("personal inference")));
-    assert!(build_conversation_view(&state, mira_index).knowledge_claim_choice.is_none());
+    assert!(messages
+        .iter()
+        .any(|message| message.contains("personal inference")));
+    assert!(build_conversation_view(&state, mira_index)
+        .knowledge_claim_choice
+        .is_none());
 }
 
 #[test]

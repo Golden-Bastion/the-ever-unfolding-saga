@@ -800,22 +800,69 @@ impl CampaignContent {
         let mut claim_subject_titles = HashMap::<&str, &str>::new();
         validate_unique_ids(
             "knowledge claim",
-            self.npcs.iter().flat_map(|npc| npc.knowledge_claims.iter().map(|claim| claim.id.as_str())),
+            self.npcs
+                .iter()
+                .flat_map(|npc| npc.knowledge_claims.iter().map(|claim| claim.id.as_str())),
             &mut issues,
         );
         for npc in &self.npcs {
             for claim in &npc.knowledge_claims {
-                if claim.id.trim().is_empty() { issues.push(format!("npc {} has a knowledge claim with an empty id", npc.id)); }
-                if claim.subject_id.trim().is_empty() { issues.push(format!("knowledge claim {} has an empty subject id", claim.id)); }
-                if claim.subject_title.trim().is_empty() { issues.push(format!("knowledge claim {} has an empty subject title", claim.id)); }
-                if claim.statement.trim().is_empty() { issues.push(format!("knowledge claim {} has an empty statement", claim.id)); }
-                if claim.basis == KnowledgeClaimBasis::Hearsay && claim.attribution.as_deref().map_or(true, |value| value.trim().is_empty()) {
-                    issues.push(format!("hearsay claim {} must identify who the account came from", claim.id));
+                if claim.id.trim().is_empty() {
+                    issues.push(format!(
+                        "npc {} has a knowledge claim with an empty id",
+                        npc.id
+                    ));
                 }
-                if claim.attribution.as_deref().is_some_and(|value| value.trim().is_empty()) { issues.push(format!("knowledge claim {} has an empty attribution", claim.id)); }
+                if claim.subject_id.trim().is_empty() {
+                    issues.push(format!(
+                        "knowledge claim {} has an empty subject id",
+                        claim.id
+                    ));
+                }
+                if claim.subject_title.trim().is_empty() {
+                    issues.push(format!(
+                        "knowledge claim {} has an empty subject title",
+                        claim.id
+                    ));
+                }
+                if claim.statement.trim().is_empty() {
+                    issues.push(format!(
+                        "knowledge claim {} has an empty statement",
+                        claim.id
+                    ));
+                }
+                if claim.basis == KnowledgeClaimBasis::Hearsay
+                    && claim
+                        .attribution
+                        .as_deref()
+                        .map_or(true, |value| value.trim().is_empty())
+                {
+                    issues.push(format!(
+                        "hearsay claim {} must identify who the account came from",
+                        claim.id
+                    ));
+                }
+                if claim
+                    .attribution
+                    .as_deref()
+                    .is_some_and(|value| value.trim().is_empty())
+                {
+                    issues.push(format!(
+                        "knowledge claim {} has an empty attribution",
+                        claim.id
+                    ));
+                }
                 if let Some(title) = claim_subject_titles.get(claim.subject_id.as_str()) {
-                    if *title != claim.subject_title { issues.push(format!("knowledge claim {} uses a different title for subject {}", claim.id, claim.subject_id)); }
-                } else { claim_subject_titles.insert(claim.subject_id.as_str(), claim.subject_title.as_str()); }
+                    if *title != claim.subject_title {
+                        issues.push(format!(
+                            "knowledge claim {} uses a different title for subject {}",
+                            claim.id, claim.subject_id
+                        ));
+                    }
+                } else {
+                    claim_subject_titles
+                        .insert(claim.subject_id.as_str(), claim.subject_title.as_str());
+                }
             }
         }
 

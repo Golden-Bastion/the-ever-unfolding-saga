@@ -151,10 +151,16 @@ fn merge_npcs(base: &mut Vec<NpcContent>, incoming: Vec<NpcContent>) {
     for mut npc in incoming {
         if let Some(existing) = base.iter_mut().find(|candidate| candidate.id == npc.id) {
             let mut claims = existing.knowledge_claims.clone();
-            merge_vec_by_key(&mut claims, std::mem::take(&mut npc.knowledge_claims), |claim| claim.id.clone());
+            merge_vec_by_key(
+                &mut claims,
+                std::mem::take(&mut npc.knowledge_claims),
+                |claim| claim.id.clone(),
+            );
             npc.knowledge_claims = claims;
             *existing = npc;
-        } else { base.push(npc); }
+        } else {
+            base.push(npc);
+        }
     }
 }
 

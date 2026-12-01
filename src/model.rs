@@ -426,7 +426,11 @@ pub enum WitnessedEvent {
 /// It describes how the source says they know something, not whether it is true.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum KnowledgeClaimBasis { DirectObservation, Hearsay, Inference }
+pub enum KnowledgeClaimBasis {
+    DirectObservation,
+    Hearsay,
+    Inference,
+}
 
 /// A stable, content-authored assertion held by an NPC. Claims sharing a subject
 /// ID address the same question and can be compared without assuming either is true.
@@ -1444,12 +1448,16 @@ impl Character {
     }
 
     pub fn knows_knowledge_claim(&self, claim_id: &str) -> bool {
-        self.known_knowledge_claims.iter().any(|record| record.claim.id == claim_id)
+        self.known_knowledge_claims
+            .iter()
+            .any(|record| record.claim.id == claim_id)
     }
 
     /// Record one account received through an explicit communication channel.
     pub fn record_knowledge_claim(&mut self, record: CollectedKnowledgeClaim) -> bool {
-        if record.claim.id.trim().is_empty() || self.knows_knowledge_claim(&record.claim.id) { return false; }
+        if record.claim.id.trim().is_empty() || self.knows_knowledge_claim(&record.claim.id) {
+            return false;
+        }
         self.known_knowledge_claims.push(record);
         true
     }

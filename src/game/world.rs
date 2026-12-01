@@ -50,12 +50,22 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
     }
 
     for npc_content in &content.npcs {
-        if let Some(existing) = state.npcs.iter_mut().find(|npc| npc.name == npc_content.name) {
+        if let Some(existing) = state
+            .npcs
+            .iter_mut()
+            .find(|npc| npc.name == npc_content.name)
+        {
             // Stable IDs make authored-claim reconciliation additive and idempotent in old saves.
             for claim in &npc_content.knowledge_claims {
-                if let Some(known) = existing.knowledge_claims.iter_mut().find(|known| known.id == claim.id) {
+                if let Some(known) = existing
+                    .knowledge_claims
+                    .iter_mut()
+                    .find(|known| known.id == claim.id)
+                {
                     *known = claim.clone();
-                } else { existing.knowledge_claims.push(claim.clone()); }
+                } else {
+                    existing.knowledge_claims.push(claim.clone());
+                }
             }
             continue;
         }
