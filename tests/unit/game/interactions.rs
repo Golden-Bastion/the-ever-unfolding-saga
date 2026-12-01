@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::{create_new_state, KnowledgeClaimBasis, WorldMode};
+use crate::model::{create_new_state, WorldMode};
 
 #[test]
 fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
@@ -17,7 +17,7 @@ fn authored_claims_are_shared_explicitly_and_keep_their_provenance() {
     assert_eq!(record.source_npc_id, mira_id);
     assert_eq!(record.source_npc_name, "Mira");
     assert_eq!(record.claim.subject_id, "case.ashen_gate.track_direction");
-    assert_eq!(record.claim.basis, KnowledgeClaimBasis::Inference);
+    assert_eq!(record.claim.basis, crate::model::KnowledgeClaimBasis::Inference);
     assert!(record.collected_at_minute > 0);
     assert!(messages.iter().any(|message| message.contains("personal inference")));
     assert!(build_conversation_view(&state, mira_index).knowledge_claim_choice.is_none());

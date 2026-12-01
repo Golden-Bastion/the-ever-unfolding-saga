@@ -104,6 +104,21 @@ fn authored_claims_are_seeded_and_reconciled_into_existing_npcs() {
 }
 
 #[test]
+fn legacy_npc_and_character_records_default_missing_knowledge_claims() {
+    let state = crate::model::create_new_state("Legacy Claims", WorldMode::New, "Tester".into(), "Wanderer".into());
+    let npc = state.npcs.first().expect("base NPC exists");
+    let mut npc_json = serde_json::to_value(npc).unwrap();
+    npc_json.as_object_mut().unwrap().remove("knowledge_claims");
+    let restored_npc: crate::model::Npc = serde_json::from_value(npc_json).expect("legacy NPC should load");
+    assert!(restored_npc.knowledge_claims.is_empty());
+
+    let mut character_json = serde_json::to_value(&state.character).unwrap();
+    character_json.as_object_mut().unwrap().remove("known_knowledge_claims");
+    let restored_character: crate::model::Character = serde_json::from_value(character_json).expect("legacy character should load");
+    assert!(restored_character.known_knowledge_claims.is_empty());
+}
+
+#[test]
 fn generated_bootstrap_is_idempotent() {
     let content = load_campaign_content();
     let seed = 9091;

@@ -133,7 +133,7 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
             let mut claims = character.known_knowledge_claims.iter().collect::<Vec<_>>();
             claims.sort_by(|a, b| a.claim.subject_id.cmp(&b.claim.subject_id).then_with(|| a.claim.id.cmp(&b.claim.id)));
             claims.into_iter().map(|record| {
-                let basis_label = match record.claim.basis { KnowledgeClaimBasis::DirectObservation => "Direct observation", KnowledgeClaimBasis::Hearsay => "Hearsay", KnowledgeClaimBasis::Inference => "Personal inference" };
+                let basis_label = match &record.claim.basis { KnowledgeClaimBasis::DirectObservation => "Direct observation", KnowledgeClaimBasis::Hearsay => "Hearsay", KnowledgeClaimBasis::Inference => "Personal inference" };
                 crate::presentation::KnowledgeClaimView {
                     id: record.claim.id.clone(), subject_id: record.claim.subject_id.clone(), subject_title: record.claim.subject_title.clone(),
                     statement: record.claim.statement.clone(), basis_label: basis_label.to_string(), attribution: record.claim.attribution.clone(),
