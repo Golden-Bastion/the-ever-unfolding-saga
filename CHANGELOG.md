@@ -10,6 +10,7 @@ This file records completed work in the current unreleased development line. Old
 - Added mod-aware claim merging and validation for duplicate IDs, incomplete claims, hearsay attribution, and consistent subject titles.
 - Persisted NPC-held claims and reconciled newly authored claims into existing saves idempotently. Added authored conflicting interpretations of the Ashen Gate tracks from Bram and Mira.
 - Added explicit conversation collection into the current character's Casebook, preserving the statement snapshot, source NPC, basis, attribution, and collection time. Claims sharing a subject are presented together for comparison; no account is automatically declared correct.
+- Extended manual deductions with all-of/any-of claim prerequisites, allowing physical evidence and conflicting accounts to jointly unlock a player-recorded conclusion. The Ashen Gate example requires both claims and the Dead Road evidence before the player can record its direction.
 - Added compatibility defaults and regression coverage for legacy NPC content/saves, claim validation, idempotent seeding, explicit transfer, provenance, Casebook presentation data, and successor inheritance boundaries.
 - Kept general rumor propagation, dynamic corrections, deceptive claims, and NPC-to-NPC communication outside this increment.
 - Bumped Rust and Android metadata to 0.53.51.

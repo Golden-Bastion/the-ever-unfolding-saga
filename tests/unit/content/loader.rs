@@ -991,6 +991,15 @@ fn legacy_campaign_deductions_and_alternative_prerequisites_default_empty() {
     .expect("legacy campaign content should deserialize");
 
     assert!(legacy.deductions.is_empty());
+    let legacy_deduction: crate::content::definitions::DeductionContent =
+        serde_json::from_value(serde_json::json!({
+            "id": "deduction.legacy",
+            "title": "Legacy",
+            "description": "An old conclusion."
+        }))
+        .expect("legacy deductions should deserialize");
+    assert!(legacy_deduction.requires_claims.is_empty());
+    assert!(legacy_deduction.requires_any_claims.is_empty());
     let clue = &legacy.world.locations[0].spatial_discoveries[0];
     assert!(clue.requires_evidence.is_empty());
     assert!(clue.requires_any_evidence.is_empty());
