@@ -50,7 +50,13 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
     }
 
     for npc_content in &content.npcs {
-        if state.npcs.iter().any(|npc| npc.name == npc_content.name) {
+        if let Some(existing) = state.npcs.iter_mut().find(|npc| npc.name == npc_content.name) {
+            // Stable IDs make authored-claim reconciliation additive and idempotent in old saves.
+            for claim in &npc_content.knowledge_claims {
+                if let Some(known) = existing.knowledge_claims.iter_mut().find(|known| known.id == claim.id) {
+                    *known = claim.clone();
+                } else { existing.knowledge_claims.push(claim.clone()); }
+            }
             continue;
         }
         let Some(location_id) = state
@@ -73,6 +79,7 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
             faction_id,
         );
         npc.memory = npc_content.memory.clone();
+        npc.knowledge_claims = npc_content.knowledge_claims.clone();
         state.npcs.push(npc);
         report.npcs_added += 1;
     }

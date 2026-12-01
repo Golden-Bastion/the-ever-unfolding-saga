@@ -422,6 +422,34 @@ pub enum WitnessedEvent {
     },
 }
 
+/// The epistemic basis attached to an authored or acquired knowledge claim.
+/// It describes how the source says they know something, not whether it is true.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum KnowledgeClaimBasis { DirectObservation, Hearsay, Inference }
+
+/// A stable, content-authored assertion held by an NPC. Claims sharing a subject
+/// ID address the same question and can be compared without assuming either is true.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct KnowledgeClaim {
+    pub id: String,
+    pub subject_id: String,
+    pub subject_title: String,
+    pub statement: String,
+    pub basis: KnowledgeClaimBasis,
+    #[serde(default)]
+    pub attribution: Option<String>,
+}
+
+/// A character's own record of a claim received from a particular NPC.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CollectedKnowledgeClaim {
+    pub claim: KnowledgeClaim,
+    pub source_npc_id: EntityId,
+    pub source_npc_name: String,
+    pub collected_at_minute: u64,
+}
+
 /// An NPC's retained first-hand observation, transferable only through an
 /// explicit conversation. The source records provenance, not infallibility.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -452,6 +480,9 @@ pub struct Character {
     /// Witness accounts this character has explicitly collected from their sources.
     #[serde(default)]
     pub known_witness_reports: Vec<WitnessReport>,
+    /// Claims this character explicitly collected; these are not inherited by successors.
+    #[serde(default)]
+    pub known_knowledge_claims: Vec<CollectedKnowledgeClaim>,
     /// Explicit equipment references; equipped items remain in inventory.
     #[serde(default)]
     pub equipped_items: Vec<EquippedItem>,
@@ -603,6 +634,9 @@ pub struct Npc {
     /// Structured first-hand observations retained by this NPC.
     #[serde(default)]
     pub witness_reports: Vec<WitnessReport>,
+    /// Authored claims retained by this NPC and shared only through conversation.
+    #[serde(default)]
+    pub knowledge_claims: Vec<KnowledgeClaim>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -1335,6 +1369,7 @@ impl Character {
             known_evidence_ids: Vec::new(),
             known_conclusion_ids: Vec::new(),
             known_witness_reports: Vec::new(),
+            known_knowledge_claims: Vec::new(),
             equipped_items: Vec::new(),
             tracked_quest_id: None,
             hp: 10,
@@ -1405,6 +1440,17 @@ impl Character {
             return false;
         }
         self.known_witness_reports.push(report);
+        true
+    }
+
+    pub fn knows_knowledge_claim(&self, claim_id: &str) -> bool {
+        self.known_knowledge_claims.iter().any(|record| record.claim.id == claim_id)
+    }
+
+    /// Record one account received through an explicit communication channel.
+    pub fn record_knowledge_claim(&mut self, record: CollectedKnowledgeClaim) -> bool {
+        if record.claim.id.trim().is_empty() || self.knows_knowledge_claim(&record.claim.id) { return false; }
+        self.known_knowledge_claims.push(record);
         true
     }
 
@@ -1510,6 +1556,7 @@ impl Npc {
             faction_id,
             memory: Vec::new(),
             witness_reports: Vec::new(),
+            knowledge_claims: Vec::new(),
         }
     }
 

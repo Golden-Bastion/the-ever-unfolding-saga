@@ -237,7 +237,16 @@
       "memory": [
         "Keeps watch on the shrine road."
       ],
-      "portrait": "  .-.\n (o o)\n  |=|\n /| |\\\\\n / \\ /\\\\\n"
+      "portrait": "  .-.\n (o o)\n  |=|\n /| |\\\\\n / \\ /\\\\\n",
+      "knowledge_claims": [
+        {
+          "id": "claim.mira.ashen_gate.track_direction",
+          "subject_id": "case.ashen_gate.track_direction",
+          "subject_title": "Direction of the Ashen Gate tracks",
+          "statement": "From the market end, the marks point back toward the gate. Whoever made them came from Hollow Market.",
+          "basis": "inference"
+        }
+      ]
     },
     {
       "id": "npc.bram",
@@ -248,7 +257,16 @@
       "memory": [
         "Counts every traveler who passes the gate."
       ],
-      "portrait": "  _____\n (___  )\n (o o)/\n /|=|\\\\\n /_| |_\\\\\n"
+      "portrait": "  _____\n (___  )\n (o o)/\n /|=|\\\\\n /_| |_\\\\\n",
+      "knowledge_claims": [
+        {
+          "id": "claim.bram.ashen_gate.track_direction",
+          "subject_id": "case.ashen_gate.track_direction",
+          "subject_title": "Direction of the Ashen Gate tracks",
+          "statement": "The marks begin at the gate. Whoever made them came through here and went toward Hollow Market.",
+          "basis": "inference"
+        }
+      ]
     },
     {
       "id": "npc.ilyra",

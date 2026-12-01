@@ -65,6 +65,12 @@ pub(crate) struct WitnessReportView {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct KnowledgeClaimView {
+    pub id: String, pub subject_id: String, pub subject_title: String, pub statement: String,
+    pub basis_label: String, pub attribution: Option<String>, pub source_npc_name: String, pub collected_day: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CharacterSheetView {
     pub character: CharacterView,
     pub level: u32,
@@ -81,6 +87,8 @@ pub(crate) struct CharacterSheetView {
     pub available_deductions: Vec<DeductionView>,
     /// Witness accounts this character explicitly collected from NPCs.
     pub witness_reports: Vec<WitnessReportView>,
+    /// Claims explicitly received from NPCs, grouped by subject ID in the view.
+    pub knowledge_claims: Vec<KnowledgeClaimView>,
     pub notes: Vec<String>,
 }
 
@@ -269,6 +277,8 @@ pub(crate) struct ConversationView {
     pub options: Vec<String>,
     /// Index of the explicit dialogue choice that collects unshared witness reports.
     pub witness_report_choice: Option<usize>,
+    /// Explicit dialogue choice for collecting authored NPC-held claims.
+    pub knowledge_claim_choice: Option<usize>,
     pub available: bool,
     pub unavailable_message: Option<String>,
 }
