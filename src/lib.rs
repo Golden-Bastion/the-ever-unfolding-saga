@@ -44,6 +44,7 @@ pub mod rng;
 pub mod spatial;
 mod spatial_animation;
 mod spatial_character;
+pub mod spatial_chunks;
 mod spatial_fixtures;
 mod ui_settings;
 

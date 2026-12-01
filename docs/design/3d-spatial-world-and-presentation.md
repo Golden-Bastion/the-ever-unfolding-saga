@@ -126,13 +126,13 @@ Distinguish three coordinate responsibilities:
 
 These are transformations of one position, not separate authoritative positions. Re-origining a local simulation or render space must not change an entity's global position.
 
-The global representation must remain reliable at very large distances. A high-precision or integer/fixed-point global representation with nearby floating-point coordinates is a possible implementation, but the exact numeric types, precision, and conversion contract remain open for technical design and validation.
+The authoritative global position uses signed integer millimetres on all three axes: 1,000 mm = 1 world unit (metre). X and Z are horizontal; Y is vertical. This provides millimetre precision without floating-point drift over long distances. Convert to nearby floating-point coordinates only after selecting a local origin for physics or rendering. Chunk coordinates and local offsets are derived from the same global position using Euclidean division, including for negative coordinates. Signed 64-bit millimetres have finite representational bounds, so conversions and local-origin calculations must use checked arithmetic.
 
 The world has no predetermined maximum extent. New regions are generated progressively as the player approaches the established frontier. A finite coordinate representation must still have explicit overflow handling; “unbounded” is a world-design goal, not permission to ignore numeric limits.
 
 ## 9. Spatial chunks and streaming
 
-Use uniform base spatial chunk dimensions as the common technical loading unit. Large locations and environments are composed of more chunks, not special map types with unrelated streaming rules. The exact chunk dimensions and vertical partitioning remain open.
+Use uniform 16 × 16 × 16 metre base spatial chunks (16,000 mm per axis) as the common technical loading unit. This cubic layout is the initial production coordinate contract, versioned independently from macro-geography. It is a deliberately simple baseline informed by TEUS Lab's one-metre ground grid and small traversable scene; it is not yet a measured streaming-performance optimum. Desktop and representative Android profiling must validate active-chunk memory, generation/loading latency, frame pacing, and boundary prefetch before broad environments are expanded. Any later dimension/layout change must be explicit rather than silently reinterpreting persisted chunk identities. Large locations and environments are composed of more chunks, not special map types with unrelated streaming rules.
 
 A chunk is not a region, location, biome, or simulation domain. It is a technical unit for spatial generation, loading, memory management, and possibly persistence partitioning. A small location may fit within one chunk or a few chunks; a large settlement, forest, cave system, or underground complex may span many. Different environments may contain very different geometry and entity counts within the same base chunk dimensions.
 
@@ -182,8 +182,6 @@ Validation should eventually cover:
 
 The following are not settled by this specification:
 
-- Exact base chunk dimensions and vertical chunk layout.
-- Exact global coordinate numeric representation and precision strategy.
 - Whether individual geometry types use heightfields, meshes, voxels, or another specific backend in each case.
 - Physics engine configuration and which processes warrant physical simulation.
 - Navigation representation and algorithms for each geometry type.
