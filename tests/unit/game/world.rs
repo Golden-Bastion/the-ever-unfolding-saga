@@ -92,6 +92,18 @@ fn generated_world_bootstrap_populates_generated_entities() {
 }
 
 #[test]
+fn authored_claims_are_seeded_and_reconciled_into_existing_npcs() {
+    let mut state = crate::model::create_new_state("Claim Seeding", WorldMode::New, "Tester".into(), "Wanderer".into());
+    let bram = state.npcs.iter_mut().find(|npc| npc.name == "Bram").expect("base NPC seeded");
+    assert_eq!(bram.knowledge_claims.len(), 1);
+    bram.knowledge_claims.clear();
+    bootstrap_campaign_content(&mut state);
+    let bram = state.npcs.iter().find(|npc| npc.name == "Bram").unwrap();
+    assert_eq!(bram.knowledge_claims.len(), 1);
+    assert_eq!(bram.knowledge_claims[0].id, "claim.bram.ashen_gate.track_direction");
+}
+
+#[test]
 fn generated_bootstrap_is_idempotent() {
     let content = load_campaign_content();
     let seed = 9091;

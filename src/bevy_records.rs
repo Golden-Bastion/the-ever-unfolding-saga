@@ -1350,6 +1350,22 @@ fn render_casebook_tab(
             );
         }
     }
+
+    bevy_presentation::spawn_label(commands, parent, "ACCOUNTS & TESTIMONY");
+    if character.knowledge_claims.is_empty() {
+        bevy_presentation::spawn_muted_label(commands, parent, "No accounts have been collected by this character.");
+    } else {
+        let mut previous_subject: Option<&str> = None;
+        for claim in &character.knowledge_claims {
+            if previous_subject != Some(claim.subject_id.as_str()) {
+                bevy_presentation::spawn_label(commands, parent, &claim.subject_title);
+                previous_subject = Some(claim.subject_id.as_str());
+            }
+            bevy_presentation::spawn_muted_label(commands, parent, &claim.statement);
+            let attribution = claim.attribution.as_deref().map(|source| format!(" | Attributed to {source}")).unwrap_or_default();
+            bevy_presentation::spawn_muted_label(commands, parent, format!("{} | {} | Day {}{}", claim.basis_label, claim.source_npc_name, claim.collected_day, attribution));
+        }
+    }
 }
 
 fn render_journal_tab(
