@@ -4,7 +4,17 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.50: Graceful Android audio shutdown
+### v0.53.51: Authored knowledge claims and testimony foundation
+
+- Added a reusable, content-authored knowledge-claim contract with globally stable claim IDs, shared subject IDs/titles, statements, and explicit epistemic basis (direct observation, hearsay, or inference). Hearsay requires named attribution; provenance is not treated as a truth score.
+- Added mod-aware claim merging and validation for duplicate IDs, incomplete claims, hearsay attribution, and consistent subject titles.
+- Persisted NPC-held claims and reconciled newly authored claims into existing saves idempotently. Added authored conflicting interpretations of the Ashen Gate tracks from Bram and Mira.
+- Added explicit conversation collection into the current character's Casebook, preserving the statement snapshot, source NPC, basis, attribution, and collection time. Claims sharing a subject are presented together for comparison; no account is automatically declared correct.
+- Added compatibility defaults and regression coverage for legacy NPC content/saves, claim validation, idempotent seeding, explicit transfer, provenance, Casebook presentation data, and successor inheritance boundaries.
+- Kept general rumor propagation, dynamic corrections, deceptive claims, and NPC-to-NPC communication outside this increment.
+- Bumped Rust and Android metadata to 0.53.51.
+
+## v0.53.50: Graceful Android audio shutdown
 
 - Routed Android Quit through Bevy's normal `AppExit` flow instead of finishing the Activity while the Bevy app and Verdandi's endless music source remained active.
 - Immediately paused music and muted Verdandi's music, effects, and ambience output paths before Activity teardown; the Activity is now finished only after the exit signal is observed.

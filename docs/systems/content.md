@@ -26,6 +26,12 @@ Broken mod files produce load warnings instead of crashing the game. Mod validat
 
 Content loading validates duplicate IDs, broken references, event definitions, faction references, reputation ranges, and other cross-content dependencies. Invalid definitions are rejected while valid content continues loading when possible.
 
+## Authored NPC knowledge claims
+
+An NPC definition may include an optional `knowledge_claims` array. Each claim has a globally stable `id`, a shared `subject_id` and `subject_title`, a statement, and a basis (`direct_observation`, `hearsay`, or `inference`). Hearsay requires a non-empty attribution. Claims with the same subject ID must use the same subject title so the Casebook can compare them consistently. Claim IDs are unique across all NPCs and mods. Mod content extends or replaces claims by stable ID while preserving other claims on that NPC.
+
+NPC-held claims are seeded into persistent NPC state, including existing saves through idempotent additive reconciliation. The player receives no claim merely by entering a location or meeting its source; the player must explicitly ask. The current character stores a snapshot of the statement and provenance, source NPC, and collection time. This keeps acquired knowledge independent of later content changes and successor characters.
+
 ## Authored local-map layouts
 
 A location may optionally declare a `spatial_layout` identifier. The current built-in identifiers are `shrine_chamber` (Old Shrine), `ashen_gate_causeway` (Ashen Gate), and `hollow_market_square` (Hollow Market). These select deterministic renderer-neutral terrain, props, room membership, and door topology for newly generated local maps. The standard outdoor map now defaults to 64×48 tiles; the gate and market templates require at least 64×16. The shrine chamber remains a compact 32×24 interior and can be generated from maps as small as 24×12. Unknown identifiers and layouts that do not fit the configured dimensions fall back to procedural generation. Authored layout changes do not rewrite established maps saved by a player. The local-map generator version advances when these generation defaults or layouts change, but established saved geometry remains authoritative.

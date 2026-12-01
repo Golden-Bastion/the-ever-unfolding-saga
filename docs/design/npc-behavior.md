@@ -78,6 +78,14 @@ NPCs should make understandable mistakes. Imperfect perception, limited attentio
 
 An NPC's response should reflect reaction time and attention. A character already occupied, distracted, surprised, exhausted, or unaware should not respond as though they had perfect and immediate knowledge.
 
+### Knowledge claims and testimony
+
+An NPC's knowledge may be expressed as an identifiable claim rather than an unstructured memory string. A claim records what is asserted, the subject it addresses, and the source's stated basis: direct observation, hearsay, or personal inference. Hearsay retains its attribution. These labels describe provenance, not truth or a universal reliability score.
+
+Claims with the same stable subject ID address the same question and can be compared in the character's Casebook. Different claims may conflict; collecting them does not resolve the conflict, alter authoritative world facts, or mark one account as correct. Physical evidence, further conversations, and manually recorded deductions remain separate sources of understanding.
+
+NPC-held claims persist with their source and are transferred only through explicit communication. The receiving character records the source NPC, stated basis, attribution, and collection time. This record is character-specific and is not inherited by a successor. Future systems may add explicit NPC-to-NPC transmission, corrections, and evolving claims, but must preserve provenance and avoid implicit faction-wide or proximity-based knowledge sharing.
+
 ## 6. Navigation and tactical awareness
 
 Navigation is more than selecting a shortest path. Actors navigate the authoritative continuous 3D spatial world and should use the environment in ways appropriate to their goals and capabilities. A named location, region boundary, or chunk boundary is not inherently a movement transition.
