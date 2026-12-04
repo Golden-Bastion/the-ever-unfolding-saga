@@ -244,6 +244,7 @@ fn create_corpse(state: &mut GameState, epitaph: String) -> Corpse {
         former_name: state.character.name.clone(),
         former_title: state.character.title.clone(),
         location_id,
+        global_spatial_position: None,
         turn_of_death: state.character.turn,
         inventory,
         equipped_items,

@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{ExplorationSession, LocalMap};
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 pub type EntityId = u64;
 const MAX_HISTORY_ENTRIES: usize = 500;
@@ -605,6 +606,10 @@ pub struct Corpse {
     pub former_name: String,
     pub former_title: String,
     pub location_id: EntityId,
+    /// Absolute world position once this corpse has been placed in the continuous spatial world.
+    /// Older saves retain their location/local-map placement until an explicit migration assigns it.
+    #[serde(default)]
+    pub global_spatial_position: Option<GlobalSpatialPosition>,
     pub turn_of_death: u32,
     pub inventory: Vec<Item>,
     /// Equipment state at death, retained for recovery/history rather than inherited.
@@ -634,6 +639,10 @@ pub struct Npc {
     pub name: String,
     pub title: String,
     pub location_id: EntityId,
+    /// Absolute world position once this NPC has been placed in the continuous spatial world.
+    /// Older saves retain their location/local-map placement until an explicit migration assigns it.
+    #[serde(default)]
+    pub global_spatial_position: Option<GlobalSpatialPosition>,
     /// Stable campaign identity; procedural NPCs have no authored content ID.
     #[serde(default)]
     pub content_id: Option<String>,
@@ -1554,7 +1563,39 @@ impl Faction {
     }
 }
 
+impl Corpse {
+    /// Set or clear the corpse's authoritative absolute global position.
+    ///
+    /// Returns false when the requested value is already stored. No local-map
+    /// tile or terrain-height conversion is performed here.
+    pub fn set_global_spatial_position(
+        &mut self,
+        position: Option<GlobalSpatialPosition>,
+    ) -> bool {
+        if self.global_spatial_position == position {
+            return false;
+        }
+        self.global_spatial_position = position;
+        true
+    }
+}
+
 impl Npc {
+    /// Set or clear the actor's authoritative absolute global position.
+    ///
+    /// Returns false when the requested value is already stored. No local-map
+    /// tile or terrain-height conversion is performed here.
+    pub fn set_global_spatial_position(
+        &mut self,
+        position: Option<GlobalSpatialPosition>,
+    ) -> bool {
+        if self.global_spatial_position == position {
+            return false;
+        }
+        self.global_spatial_position = position;
+        true
+    }
+
     pub fn new(
         id: EntityId,
         name: impl Into<String>,
@@ -1567,6 +1608,7 @@ impl Npc {
             name: name.into(),
             title: title.into(),
             location_id,
+            global_spatial_position: None,
             content_id: None,
             faction_id,
             memory: Vec::new(),

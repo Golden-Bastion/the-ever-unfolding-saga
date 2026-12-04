@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.55: Persistent global positions for world actors
+
+- Added optional absolute global 3D positions to persistent NPC and corpse domain records, using signed integer millimetres on all three axes.
+- Added explicit mutation methods that avoid reporting unchanged positions as updates.
+- Added regression coverage for exact position round-trips, idempotent assignment, clearing, and backward-compatible deserialization when older records omit the field.
+- Kept current location IDs and saved local-map tile placements intact. No positions are fabricated from local grid tiles, macro terrain elevation, or underground strata.
+- Documented that the production local-scene path still consumes map-local placements; global-position-driven geometry, actor streaming, and terrain-height calibration remain future work.
+- Bumped Rust and Android metadata to 0.53.55.
+
 ### v0.53.54: Metric macro-geography coordinates
 
 - Calibrated each horizontal macro-geography sample cell to 32 metres, with sample centres at a 16-metre offset from their cell's lower corner.
