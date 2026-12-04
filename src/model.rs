@@ -1568,10 +1568,7 @@ impl Corpse {
     ///
     /// Returns false when the requested value is already stored. No local-map
     /// tile or terrain-height conversion is performed here.
-    pub fn set_global_spatial_position(
-        &mut self,
-        position: Option<GlobalSpatialPosition>,
-    ) -> bool {
+    pub fn set_global_spatial_position(&mut self, position: Option<GlobalSpatialPosition>) -> bool {
         if self.global_spatial_position == position {
             return false;
         }
@@ -1585,10 +1582,7 @@ impl Npc {
     ///
     /// Returns false when the requested value is already stored. No local-map
     /// tile or terrain-height conversion is performed here.
-    pub fn set_global_spatial_position(
-        &mut self,
-        position: Option<GlobalSpatialPosition>,
-    ) -> bool {
+    pub fn set_global_spatial_position(&mut self, position: Option<GlobalSpatialPosition>) -> bool {
         if self.global_spatial_position == position {
             return false;
         }

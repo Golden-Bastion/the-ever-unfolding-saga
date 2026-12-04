@@ -26,10 +26,9 @@ fn world_actor_global_positions_round_trip_and_default_for_legacy_records() {
         ..Default::default()
     };
     assert!(corpse.set_global_spatial_position(Some(position)));
-    let serialized_corpse =
-        serde_json::to_value(&corpse).expect("corpse should serialize");
-    let restored_corpse: Corpse = serde_json::from_value(serialized_corpse.clone())
-        .expect("corpse should deserialize");
+    let serialized_corpse = serde_json::to_value(&corpse).expect("corpse should serialize");
+    let restored_corpse: Corpse =
+        serde_json::from_value(serialized_corpse.clone()).expect("corpse should deserialize");
     assert_eq!(restored_corpse.global_spatial_position, Some(position));
 
     let mut legacy_corpse = serialized_corpse;
