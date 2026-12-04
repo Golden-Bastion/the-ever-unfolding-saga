@@ -28,6 +28,8 @@ Changing the origin only changes the local displacement. The same global positio
 
 Keep global and local coordinate arithmetic in integer millimetres. Do not repeatedly convert a floating-point transform back into the authoritative global position.
 
+Persistent NPC and corpse domain records now support an optional `global_spatial_position` using this exact signed-millimetre 3D representation. When present, it is an absolute world position, not a local-origin offset or chunk identity. When absent, older entities keep their current location/local-map placement; no automatic conversion is made from `GridPosition` because local tile dimensions and terrain height have not been calibrated as a migration rule. The current local-scene renderer and interaction path still consume `SpatialEntityPlacement` grid positions. They do not yet stream or render actors from their global positions.
+
 ## Geography and current boundaries
 
 Macro-geography retains its own signed sample lattice and 256 × 256 region partition, now calibrated at 32 metres per horizontal sample cell. A sample coordinate identifies a 32 × 32 metre cell; its centre maps to global X/Z after a 16-metre offset from the cell's lower corner. Macro Y maps to spatial Z. A RegionCoordinate partition spans 8.192 km on each horizontal axis. MacroSpatialAddress resolves a global surface position to its containing sample cell and exact non-negative millimetre offsets, preserving global vertical height without treating height as a geography coordinate.

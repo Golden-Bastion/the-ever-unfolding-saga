@@ -1,5 +1,49 @@
 use super::*;
 
+#[test]
+fn world_actor_global_positions_round_trip_and_default_for_legacy_records() {
+    let position = GlobalSpatialPosition::from_millimetres(-32_001, 14_250, 64_000);
+
+    let mut npc = Npc::new(101, "Mira", "Scout", 7, None);
+    assert!(npc.set_global_spatial_position(Some(position)));
+    assert!(!npc.set_global_spatial_position(Some(position)));
+    let serialized_npc = serde_json::to_value(&npc).expect("NPC should serialize");
+    let restored_npc: Npc =
+        serde_json::from_value(serialized_npc.clone()).expect("NPC should deserialize");
+    assert_eq!(restored_npc.global_spatial_position, Some(position));
+
+    let mut legacy_npc = serialized_npc;
+    legacy_npc
+        .as_object_mut()
+        .expect("NPC should serialize as an object")
+        .remove("global_spatial_position");
+    let restored_legacy_npc: Npc =
+        serde_json::from_value(legacy_npc).expect("legacy NPC should remain readable");
+    assert_eq!(restored_legacy_npc.global_spatial_position, None);
+
+    let mut corpse = Corpse {
+        id: 202,
+        ..Default::default()
+    };
+    assert!(corpse.set_global_spatial_position(Some(position)));
+    let serialized_corpse = serde_json::to_value(&corpse).expect("corpse should serialize");
+    let restored_corpse: Corpse =
+        serde_json::from_value(serialized_corpse.clone()).expect("corpse should deserialize");
+    assert_eq!(restored_corpse.global_spatial_position, Some(position));
+
+    let mut legacy_corpse = serialized_corpse;
+    legacy_corpse
+        .as_object_mut()
+        .expect("corpse should serialize as an object")
+        .remove("global_spatial_position");
+    let restored_legacy_corpse: Corpse =
+        serde_json::from_value(legacy_corpse).expect("legacy corpse should remain readable");
+    assert_eq!(restored_legacy_corpse.global_spatial_position, None);
+
+    assert!(npc.set_global_spatial_position(None));
+    assert!(corpse.set_global_spatial_position(None));
+}
+
 fn infrastructure_test_world() -> World {
     let mut world = World::new("Infrastructure", WorldMode::New);
     world.regions.push(Region {
