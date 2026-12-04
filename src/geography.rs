@@ -144,7 +144,7 @@ impl MacroCoordinate {
     }
 
     /// Return this sample centre with physical height derived from normalized
-    /// surface elevation. Ocean samples and underground strata have no result.
+    /// Q16 surface elevation. Negative ocean values and underground strata have no result.
     pub fn surface_position_at_elevation(self, elevation_q16: i32) -> Option<GlobalSpatialPosition> {
         let mut position = self.surface_reference_position()?;
         position.y_mm = terrain::surface_height_above_sea_level_mm(elevation_q16)?;
