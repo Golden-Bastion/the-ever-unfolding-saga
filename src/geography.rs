@@ -42,6 +42,12 @@ pub const REGION_SPAN_MM: i64 = REGION_SAMPLE_RESOLUTION as i64 * MACRO_SAMPLE_S
 /// Version of the independent macro-geography-to-metric coordinate mapping.
 pub const MACRO_SPATIAL_SCALE_VERSION: u32 = 1;
 
+/// Version of the normalized surface-elevation-to-physical-height mapping.
+pub const SURFACE_ELEVATION_SCALE_VERSION: u32 = 1;
+
+/// Physical height represented by normalized surface elevation +1.0.
+pub const SURFACE_ELEVATION_MAX_MM: i64 = 5_000_000;
+
 /// Version of the deterministic macro-geography coordinate/sampling contract.
 pub const GEOGRAPHY_RULESET_VERSION: u32 = 2;
 
@@ -137,12 +143,23 @@ impl MacroCoordinate {
         Self { x, y, stratum }
     }
 
+    /// Return this sample centre with physical height derived from normalized
+    /// Q16 surface elevation. Negative ocean values and underground strata have no result.
+    pub fn surface_position_at_elevation(
+        self,
+        elevation_q16: i32,
+    ) -> Option<GlobalSpatialPosition> {
+        let mut position = self.surface_reference_position()?;
+        position.y_mm = terrain::surface_height_above_sea_level_mm(elevation_q16)?;
+        Some(position)
+    }
+
     /// Return the centre of this surface sample's 32-metre cell at the
     /// horizontal reference plane (Y = 0).
     ///
     /// The macro sample coordinate maps X to global X and macro Y to global Z.
-    /// Terrain elevation is not calibrated into physical height here. Underground
-    /// strata are layer identifiers, not metre-based depth values.
+    /// Use `surface_position_at_elevation` when a calibrated surface height is available.
+    /// Underground strata are layer identifiers, not metre-based depth values.
     pub fn surface_reference_position(self) -> Option<GlobalSpatialPosition> {
         if self.stratum != 0 {
             return None;

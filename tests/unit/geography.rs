@@ -991,3 +991,53 @@ fn neighboring_surface_chunks_are_continuous_and_sampling_order_independent() {
         );
     }
 }
+
+#[test]
+fn surface_elevation_maps_to_physical_height_without_inventing_bathymetry() {
+    assert_eq!(SURFACE_ELEVATION_SCALE_VERSION, 1);
+    assert_eq!(SURFACE_ELEVATION_MAX_MM, 5_000_000);
+    assert_eq!(terrain::surface_height_above_sea_level_mm(-65_536), None);
+    assert_eq!(terrain::surface_height_above_sea_level_mm(0), Some(0));
+    assert_eq!(terrain::surface_height_above_sea_level_mm(1), Some(76));
+    assert_eq!(terrain::surface_height_above_sea_level_mm(3), Some(229));
+    assert_eq!(
+        terrain::surface_height_above_sea_level_mm(32_768),
+        Some(2_500_000)
+    );
+    assert_eq!(
+        terrain::surface_height_above_sea_level_mm(65_536),
+        Some(5_000_000)
+    );
+    assert_eq!(terrain::surface_height_above_sea_level_mm(65_537), None);
+
+    let land = terrain::sample_surface(42, GEOGRAPHY_RULESET_VERSION, MacroCoordinate::new(0, 0))
+        .expect("surface sample should resolve");
+    assert_eq!(
+        land.height_above_sea_level_mm(),
+        terrain::surface_height_above_sea_level_mm(land.elevation_q16())
+    );
+}
+
+#[test]
+fn surface_macro_position_combines_horizontal_cell_centre_and_calibrated_height() {
+    let coordinate = MacroCoordinate::new(-1, 2);
+    assert_eq!(
+        coordinate.surface_position_at_elevation(32_768),
+        Some(GlobalSpatialPosition::from_millimetres(
+            -16_000, 2_500_000, 80_000,
+        ))
+    );
+    assert_eq!(
+        coordinate.surface_position_at_elevation(0),
+        Some(GlobalSpatialPosition::from_millimetres(-16_000, 0, 80_000))
+    );
+    assert_eq!(coordinate.surface_position_at_elevation(-1), None);
+    assert_eq!(
+        MacroCoordinate::in_stratum(-1, 2, -3).surface_position_at_elevation(32_768),
+        None
+    );
+    assert_eq!(
+        MacroCoordinate::new(i64::MAX, 0).surface_position_at_elevation(32_768),
+        None
+    );
+}
