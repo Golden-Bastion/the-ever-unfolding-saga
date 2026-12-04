@@ -73,7 +73,7 @@ impl LocalSurfaceSample {
     }
 
     /// Return the interpolated physical height above sea level in millimetres.
-    /// Ocean samples return None because bathymetry has no calibrated scale.
+    /// Below-sea-level ocean samples return None because bathymetry is uncalibrated.
     pub const fn height_above_sea_level_mm(self) -> Option<i64> {
         terrain::surface_height_above_sea_level_mm(self.elevation_q16)
     }
