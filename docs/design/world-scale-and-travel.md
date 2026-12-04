@@ -8,7 +8,7 @@ The world must feel large enough to support meaningful journeys. It is a continu
 
 **Canonical scale: 1 world unit (WU) = 1 metre.** Use this unit for geometry, character dimensions, movement, physics, collision, navigation, and physical distance. Rendering scale and pixel density are independent of world scale.
 
-The world has no predetermined maximum geographical extent. It expands by generating additional distinct regions at the frontier. Regions are variable-sized natural geographical areas with stable boundaries; their dimensions are not determined by spatial chunk size. Exact dimensions for regions, continents, settlements, and locations remain open and should be established through representative gameplay needs rather than arbitrary universal numbers.
+The world has no predetermined maximum geographical extent. It expands by generating additional distinct regions at the frontier. Regions are geographical areas with stable boundaries; their dimensions are not determined by spatial chunk size. The macro-geography coordinate partition is a separate fixed 256 × 256 sample grid. Its metric spacing is defined below, but this technical partition must not be confused with a spatial chunk or used to force every named location to occupy one local map.
 
 An ordinary outdoor journey should feel substantial without making movement artificially slow. Interiors can remain compact when their fiction calls for it. A large settlement, wilderness, ruin complex, or underground network can span many spatial chunks.
 
@@ -35,7 +35,9 @@ The current route-travel implementation derives a relative journey cost from per
 3. **Region:** a variable-sized natural geographical area with stable boundaries, containing or referencing natural geography, locations, and travel infrastructure.
 4. **World:** the progressively generated collection of connected regions, with coherent continental geography, watersheds, coastlines, settlements, underground networks, and travel infrastructure.
 
-The physical unit is 1 WU per metre, represented globally as signed integer millimetres. The initial spatial chunk is a 16-metre cube (16,000 mm per axis); it is a technical loading unit, not a natural or player-facing boundary. Regional extents and representative location sizes remain open and should be calibrated through outdoor, settlement, interior, and underground gameplay.
+The physical unit is 1 WU per metre, represented globally as signed integer millimetres. The initial spatial chunk is a 16-metre cube (16,000 mm per axis); it is a technical loading unit, not a natural or player-facing boundary.
+
+Surface macro-geography uses a separate metric grid: one sample cell spans 32 metres on each horizontal axis. A MacroCoordinate (x, y, 0) identifies that cell, whose centre is at ((x × 32 m) + 16 m, 0, (y × 32 m) + 16 m) in global X/Y/Z coordinates. A 256 × 256 macro-geography region partition therefore spans 8.192 km × 8.192 km and contains 512 × 512 base spatial-chunk widths. MacroSpatialAddress preserves exact within-cell millimetre offsets and physical height when addressing a surface position. The mapping uses checked arithmetic and Euclidean division, including for negative coordinates. It does not calibrate terrain elevation into physical height or assign metre depths to underground strata; stratum values remain layer identities until a separate vertical scale is designed.
 
 ## Implementation constraints
 
@@ -45,3 +47,4 @@ The physical unit is 1 WU per metre, represented globally as signed integer mill
 - Treat existing local maps as migration inputs only. Preserve consequential domain state, but do not retain the one-map-per-location representation merely for compatibility; the target world is reconstructed from authoritative world state and deterministic geometry.
 - Design for desktop and Android together. Large worlds should use bounded active rendering, deterministic generation, and sensible memory budgets rather than spawning every tile in a region at once.
 - Use shared global geography coordinates for continuity, but do not equate macro samples, technical coordinate partitions, spatial chunks, natural regions, or rendered geometry.
+- Keep the 32-metre horizontal macro-cell mapping independent from the procedural geography ruleset and the 16-metre spatial-chunk layout. A future change to either contract must be explicit and versioned; never infer vertical terrain height or underground depth from the horizontal mapping.

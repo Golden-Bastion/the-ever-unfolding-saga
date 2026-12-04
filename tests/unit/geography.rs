@@ -1,6 +1,91 @@
 use super::*;
 
 #[test]
+fn metric_macro_grid_maps_sample_centres_and_region_extents() {
+    assert_eq!(MACRO_SAMPLE_SPACING_MM, 32_000);
+    assert_eq!(REGION_SPAN_MM, 8_192_000);
+    assert_eq!(MACRO_SPATIAL_SCALE_VERSION, 1);
+
+    assert_eq!(
+        MacroCoordinate::new(0, 0).surface_reference_position(),
+        Some(GlobalSpatialPosition::from_millimetres(16_000, 0, 16_000))
+    );
+    assert_eq!(
+        MacroCoordinate::new(-1, -1).surface_reference_position(),
+        Some(GlobalSpatialPosition::from_millimetres(-16_000, 0, -16_000))
+    );
+    assert_eq!(
+        RegionCoordinate::new(2, -3).surface_origin(),
+        Some(GlobalSpatialPosition::from_millimetres(16_384_000, 0, -24_576_000))
+    );
+    assert_eq!(
+        RegionCoordinate::new(-1, 0).surface_origin(),
+        Some(GlobalSpatialPosition::from_millimetres(-8_192_000, 0, 0))
+    );
+}
+
+#[test]
+fn metric_macro_mapping_rejects_underground_depth_assumptions_and_overflow() {
+    assert_eq!(
+        MacroCoordinate::in_stratum(0, 0, -1).surface_reference_position(),
+        None
+    );
+    assert_eq!(RegionCoordinate::in_stratum(0, 0, -1).surface_origin(), None);
+    assert_eq!(
+        MacroCoordinate::new(i64::MAX, 0).surface_reference_position(),
+        None
+    );
+    assert_eq!(
+        RegionCoordinate::new(i64::MAX, 0).surface_origin(),
+        None
+    );
+}
+
+#[test]
+fn macro_spatial_addresses_round_trip_height_and_negative_cell_offsets() {
+    let positions = [
+        GlobalSpatialPosition::from_millimetres(0, 17_250, 0),
+        GlobalSpatialPosition::from_millimetres(31_999, -4_500, 32_000),
+        GlobalSpatialPosition::from_millimetres(-1, 2_700, -32_001),
+        GlobalSpatialPosition::from_millimetres(-32_000, i64::MIN, 64_000),
+    ];
+
+    for position in positions {
+        let address = MacroSpatialAddress::from_surface_position(position);
+        assert_eq!(address.global_position(), Some(position));
+    }
+
+    let negative = MacroSpatialAddress::from_surface_position(
+        GlobalSpatialPosition::from_millimetres(-1, 0, -32_001),
+    );
+    assert_eq!(negative.sample, MacroCoordinate::new(-1, -2));
+    assert_eq!(negative.offset_x_mm, 31_999);
+    assert_eq!(negative.offset_z_mm, 31_999);
+
+    let boundary = MacroSpatialAddress::from_surface_position(
+        GlobalSpatialPosition::from_millimetres(-32_000, 0, 32_000),
+    );
+    assert_eq!(boundary.sample, MacroCoordinate::new(-1, 1));
+    assert_eq!(boundary.offset_x_mm, 0);
+    assert_eq!(boundary.offset_z_mm, 0);
+}
+
+#[test]
+fn macro_spatial_address_rejects_malformed_offsets_and_unmapped_strata() {
+    let mut address = MacroSpatialAddress::from_surface_position(
+        GlobalSpatialPosition::from_millimetres(1_000, 2_000, 3_000),
+    );
+    address.offset_x_mm = MACRO_SAMPLE_SPACING_MM as u16;
+    assert_eq!(address.global_position(), None);
+
+    let mut underground = MacroSpatialAddress::from_surface_position(
+        GlobalSpatialPosition::from_millimetres(1_000, 2_000, 3_000),
+    );
+    underground.sample.stratum = -1;
+    assert_eq!(underground.global_position(), None);
+}
+
+#[test]
 fn region_local_samples_map_to_global_coordinates() {
     let region = RegionCoordinate::new(2, -3);
 
