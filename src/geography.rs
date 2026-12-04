@@ -155,8 +155,8 @@ impl MacroCoordinate {
     /// horizontal reference plane (Y = 0).
     ///
     /// The macro sample coordinate maps X to global X and macro Y to global Z.
-    /// Terrain elevation is not calibrated into physical height here. Underground
-    /// strata are layer identifiers, not metre-based depth values.
+    /// Use `surface_position_at_elevation` when a calibrated surface height is available.
+    /// Underground strata are layer identifiers, not metre-based depth values.
     pub fn surface_reference_position(self) -> Option<GlobalSpatialPosition> {
         if self.stratum != 0 {
             return None;
