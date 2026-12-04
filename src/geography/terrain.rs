@@ -15,7 +15,7 @@ const Q16_ONE: i64 = 1 << 16;
 /// Zero and negative values represent sea level/ocean classification, not a
 /// measured ocean-floor depth. Values outside the normalized range are rejected.
 pub const fn surface_height_above_sea_level_mm(elevation_q16: i32) -> Option<i64> {
-    if elevation_q16 <= 0 || elevation_q16 as i64 > Q16_ONE {
+    if elevation_q16 < 0 || elevation_q16 as i64 > Q16_ONE {
         return None;
     }
 
@@ -55,7 +55,7 @@ impl SurfaceTerrainSample {
         self.elevation_q16 as f32 / Q16_ONE as f32
     }
 
-    /// Return physical height above sea level in millimetres, or None for ocean.
+    /// Return physical height above sea level in millimetres, or None below sea level.
     pub const fn height_above_sea_level_mm(self) -> Option<i64> {
         surface_height_above_sea_level_mm(self.elevation_q16)
     }
