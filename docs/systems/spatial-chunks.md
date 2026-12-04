@@ -30,9 +30,11 @@ Keep global and local coordinate arithmetic in integer millimetres. Do not repea
 
 ## Geography and current boundaries
 
-Macro-geography uses its own signed sample lattice and 256 × 256 sample region partition. Macro samples are not metres, local playable tiles, or spatial chunks. There is not yet a physical metres-per-macro-sample mapping, so this module does not derive macro-geography samples or terrain geometry from a spatial chunk coordinate.
+Macro-geography retains its own signed sample lattice and 256 × 256 region partition, now calibrated at 32 metres per horizontal sample cell. A sample coordinate identifies a 32 × 32 metre cell; its centre maps to global X/Z after a 16-metre offset from the cell's lower corner. Macro Y maps to spatial Z. A RegionCoordinate partition spans 8.192 km on each horizontal axis. MacroSpatialAddress resolves a global surface position to its containing sample cell and exact non-negative millimetre offsets, preserving global vertical height without treating height as a geography coordinate.
 
-The current implementation provides coordinate addressing and rebasing only. It does not yet generate chunk geometry, persist chunk-owned changes, schedule loading/unloading, manage Bevy entities by chunk, or connect existing location-owned local maps to global 3D positions. Those require the authoritative world-entity placement and macro-scale contracts; they must not be inferred from the old one-map-per-location layout.
+The mapping is independent from the 16-metre cubic spatial-chunk layout and from GEOGRAPHY_RULESET_VERSION; changing physical calibration does not reroll deterministic terrain. Only surface geography has a physical vertical reference plane. Underground strata remain layer identifiers, not calibrated depths, and terrain elevation remains dimensionless geography data rather than physical Y.
+
+The current implementation provides global/local coordinate frames, chunk addressing, and macro-to-metric addressing. It does not yet generate chunk geometry, persist chunk-owned changes, schedule loading/unloading, manage Bevy entities by chunk, or connect existing location-owned local maps to global 3D positions. Those require authoritative world-entity placement and geometry reconstruction; they must not be inferred from the old one-map-per-location layout.
 
 ## Validation coverage
 

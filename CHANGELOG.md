@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.54: Metric macro-geography coordinates
+
+- Calibrated each horizontal macro-geography sample cell to 32 metres, with sample centres at a 16-metre offset from their cell's lower corner.
+- Established the physical extent of a 256 × 256 macro-geography region-coordinate partition as 8.192 km × 8.192 km, independent of the 16-metre cubic spatial-chunk grid.
+- Added checked conversion from surface macro coordinates to global reference-plane positions and exact macro-cell addressing from signed-millimetre world positions, retaining within-cell offsets and vertical height.
+- Used Euclidean division for negative positions and added regression coverage for positive/negative boundaries, round-trips, malformed offsets, partition extents, underground-stratum rejection, and signed overflow.
+- Kept physical calibration separate from deterministic terrain generation, GEOGRAPHY_RULESET_VERSION, save data, terrain elevation, and underground depth. No existing world or map is migrated or regenerated.
+- Bumped Rust and Android metadata to 0.53.54.
+
 ### v0.53.53: Local spatial coordinate frames and rebasing
 
 - Added an exact runtime spatial origin and signed-millimetre local positions, with checked global-to-local and local-to-global transforms.

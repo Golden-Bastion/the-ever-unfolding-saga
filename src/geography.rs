@@ -1,13 +1,15 @@
 //! Renderer-independent macro-geography coordinates and deterministic sampling keys.
 //!
-//! A region is a fixed 256 × 256 chunk in the global macro-sample lattice. Global
-//! sample coordinates are signed so expansion works in every direction from the
-//! world origin. Vertical strata keep underground geography addressable without
-//! changing the shared horizontal coordinate system. Terrain, mountains, coast,
+//! A region partition is a fixed 256 × 256 set of 32-metre surface sample cells.
+//! Global sample coordinates are signed so expansion works in every direction
+//! from the world origin. Vertical strata keep underground geography addressable
+//! without assigning them a physical depth. Terrain, mountains, coast,
 //! climate, watershed, river, depression, waterbody, and hydrology submodules build
 //! deterministic surface and underground geography fields on this contract.
 
 use serde::{Deserialize, Serialize};
+
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 pub mod caves;
 pub mod climate;
@@ -28,8 +30,17 @@ pub mod vertical;
 pub mod waterbodies;
 pub mod watershed;
 
-/// Number of macro-geography samples along each side of a region chunk.
+/// Number of macro-geography samples along each side of a region partition.
 pub const REGION_SAMPLE_RESOLUTION: u16 = 256;
+
+/// Horizontal spacing represented by one macro-geography sample cell.
+pub const MACRO_SAMPLE_SPACING_MM: i64 = 32_000;
+
+/// Physical width and depth of one 256 × 256 macro-geography region partition.
+pub const REGION_SPAN_MM: i64 = REGION_SAMPLE_RESOLUTION as i64 * MACRO_SAMPLE_SPACING_MM;
+
+/// Version of the independent macro-geography-to-metric coordinate mapping.
+pub const MACRO_SPATIAL_SCALE_VERSION: u32 = 1;
 
 /// Version of the deterministic macro-geography coordinate/sampling contract.
 pub const GEOGRAPHY_RULESET_VERSION: u32 = 2;
@@ -58,6 +69,22 @@ impl RegionCoordinate {
     /// Construct a coordinate on an explicit vertical geography stratum.
     pub const fn in_stratum(x: i64, y: i64, stratum: i32) -> Self {
         Self { x, y, stratum }
+    }
+
+    /// Return the lower horizontal corner of this surface macro-geography partition.
+    ///
+    /// A partition spans 256 × 32 metres on X/Z. Underground strata have no
+    /// calibrated physical depth, so this conversion is surface-only.
+    pub fn surface_origin(self) -> Option<GlobalSpatialPosition> {
+        if self.stratum != 0 {
+            return None;
+        }
+
+        Some(GlobalSpatialPosition {
+            x_mm: i64::try_from(i128::from(self.x) * i128::from(REGION_SPAN_MM)).ok()?,
+            y_mm: 0,
+            z_mm: i64::try_from(i128::from(self.y) * i128::from(REGION_SPAN_MM)).ok()?,
+        })
     }
 
     /// Convert a region-local sample position into the global sample lattice.
@@ -110,6 +137,31 @@ impl MacroCoordinate {
         Self { x, y, stratum }
     }
 
+    /// Return the centre of this surface sample's 32-metre cell at the
+    /// horizontal reference plane (Y = 0).
+    ///
+    /// The macro sample coordinate maps X to global X and macro Y to global Z.
+    /// Terrain elevation is not calibrated into physical height here. Underground
+    /// strata are layer identifiers, not metre-based depth values.
+    pub fn surface_reference_position(self) -> Option<GlobalSpatialPosition> {
+        if self.stratum != 0 {
+            return None;
+        }
+
+        let half_cell = i128::from(MACRO_SAMPLE_SPACING_MM / 2);
+        Some(GlobalSpatialPosition {
+            x_mm: i64::try_from(
+                i128::from(self.x) * i128::from(MACRO_SAMPLE_SPACING_MM) + half_cell,
+            )
+            .ok()?,
+            y_mm: 0,
+            z_mm: i64::try_from(
+                i128::from(self.y) * i128::from(MACRO_SAMPLE_SPACING_MM) + half_cell,
+            )
+            .ok()?,
+        })
+    }
+
     /// Resolve this global sample into its owning region chunk and local index.
     ///
     /// Euclidean division is intentional: negative coordinates map to negative
@@ -124,6 +176,63 @@ impl MacroCoordinate {
         let local_x = self.x.rem_euclid(resolution) as u16;
         let local_y = self.y.rem_euclid(resolution) as u16;
         (region, local_x, local_y)
+    }
+}
+
+/// Exact horizontal macro-cell address for one global surface position.
+///
+/// The integer sample coordinate identifies the 32 × 32 metre cell containing
+/// the position. Offsets are measured from that cell's lower X/Z corner and
+/// always lie in [0, MACRO_SAMPLE_SPACING_MM). The original physical height is
+/// retained but is not used to select the macro cell.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct MacroSpatialAddress {
+    pub sample: MacroCoordinate,
+    pub offset_x_mm: u16,
+    pub offset_z_mm: u16,
+    pub height_mm: i64,
+}
+
+impl MacroSpatialAddress {
+    /// Address a global position on the surface macro-geography grid.
+    ///
+    /// Euclidean division gives consistent cells and non-negative offsets for
+    /// negative positions. Vertical height is preserved independently.
+    pub fn from_surface_position(position: GlobalSpatialPosition) -> Self {
+        Self {
+            sample: MacroCoordinate::new(
+                position.x_mm.div_euclid(MACRO_SAMPLE_SPACING_MM),
+                position.z_mm.div_euclid(MACRO_SAMPLE_SPACING_MM),
+            ),
+            offset_x_mm: position.x_mm.rem_euclid(MACRO_SAMPLE_SPACING_MM) as u16,
+            offset_z_mm: position.z_mm.rem_euclid(MACRO_SAMPLE_SPACING_MM) as u16,
+            height_mm: position.y_mm,
+        }
+    }
+
+    /// Reconstruct the exact global position, rejecting malformed offsets or
+    /// an underground sample coordinate with no established physical depth.
+    pub fn global_position(self) -> Option<GlobalSpatialPosition> {
+        if self.sample.stratum != 0
+            || i64::from(self.offset_x_mm) >= MACRO_SAMPLE_SPACING_MM
+            || i64::from(self.offset_z_mm) >= MACRO_SAMPLE_SPACING_MM
+        {
+            return None;
+        }
+
+        Some(GlobalSpatialPosition {
+            x_mm: i64::try_from(
+                i128::from(self.sample.x) * i128::from(MACRO_SAMPLE_SPACING_MM)
+                    + i128::from(self.offset_x_mm),
+            )
+            .ok()?,
+            y_mm: self.height_mm,
+            z_mm: i64::try_from(
+                i128::from(self.sample.y) * i128::from(MACRO_SAMPLE_SPACING_MM)
+                    + i128::from(self.offset_z_mm),
+            )
+            .ok()?,
+        })
     }
 }
 
