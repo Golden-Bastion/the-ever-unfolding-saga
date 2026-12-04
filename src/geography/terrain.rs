@@ -9,6 +9,20 @@
 use super::{coordinate_seed, mountains, MacroCoordinate};
 
 const Q16_ONE: i64 = 1 << 16;
+
+/// Convert positive normalized Q16 surface elevation to millimetres above sea level.
+///
+/// Zero and negative values represent sea level/ocean classification, not a
+/// measured ocean-floor depth. Values outside the normalized range are rejected.
+pub const fn surface_height_above_sea_level_mm(elevation_q16: i32) -> Option<i64> {
+    if elevation_q16 <= 0 || elevation_q16 as i64 > Q16_ONE {
+        return None;
+    }
+
+    let numerator = elevation_q16 as i128 * super::SURFACE_ELEVATION_MAX_MM as i128;
+    let rounded = (numerator + (Q16_ONE / 2) as i128) / Q16_ONE as i128;
+    Some(rounded as i64)
+}
 const CONTINENTAL_CELL_SAMPLES: i64 = 8_192;
 const REGIONAL_CELL_SAMPLES: i64 = 3_072;
 const DETAIL_CELL_SAMPLES: i64 = 768;
@@ -39,6 +53,11 @@ impl SurfaceTerrainSample {
     /// authoritative land/ocean classification uses the fixed-point value.
     pub fn elevation(self) -> f32 {
         self.elevation_q16 as f32 / Q16_ONE as f32
+    }
+
+    /// Return physical height above sea level in millimetres, or None for ocean.
+    pub const fn height_above_sea_level_mm(self) -> Option<i64> {
+        surface_height_above_sea_level_mm(self.elevation_q16)
     }
 
     /// Whether this sample lies above the generated sea-level threshold.
