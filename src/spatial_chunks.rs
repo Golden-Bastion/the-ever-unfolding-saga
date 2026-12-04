@@ -278,7 +278,6 @@ fn combine_axis(chunk: i64, offset_mm: u16) -> Option<i64> {
     i64::try_from(position).ok()
 }
 
-
 #[cfg(test)]
 #[path = "../tests/unit/spatial_chunks.rs"]
 mod tests;

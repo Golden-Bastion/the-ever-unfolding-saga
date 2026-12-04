@@ -145,7 +145,9 @@ fn rebasing_changes_local_coordinates_without_changing_global_identity() {
         -2_499_000, 1_248_000, 8_500,
     ));
 
-    let first_local = first_origin.to_local(global).expect("first frame should fit");
+    let first_local = first_origin
+        .to_local(global)
+        .expect("first frame should fit");
     let second_local = second_origin
         .to_local(global)
         .expect("nearby rebased frame should fit");
@@ -180,10 +182,9 @@ fn f32_conversion_requires_a_nearby_origin_and_retains_millimetre_resolution() {
     .expect("the documented limit should convert");
     assert_eq!(at_limit, [8_000.0, -8_000.0, 0.001]);
 
-    let one_millimetre_closer =
-        LocalSpatialPosition::from_millimetres(7_999_999, 0, 0)
-            .to_world_units_f32()
-            .expect("one millimetre inside the limit should convert");
+    let one_millimetre_closer = LocalSpatialPosition::from_millimetres(7_999_999, 0, 0)
+        .to_world_units_f32()
+        .expect("one millimetre inside the limit should convert");
     assert_ne!(at_limit[0], one_millimetre_closer[0]);
 
     let outside_limit = LocalSpatialPosition::from_millimetres(8_000_001, 0, 0);
