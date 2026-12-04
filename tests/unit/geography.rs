@@ -22,6 +22,31 @@ fn metric_macro_grid_maps_sample_centres_and_region_extents() {
         RegionCoordinate::new(-1, 0).surface_origin(),
         Some(GlobalSpatialPosition::from_millimetres(-8_192_000, 0, 0))
     );
+
+    let partition = RegionCoordinate::new(2, -3);
+    let origin = partition.surface_origin().unwrap();
+    let sample = partition.global_sample(73, 181).unwrap();
+    assert_eq!(
+        sample.surface_reference_position(),
+        Some(GlobalSpatialPosition::from_millimetres(
+            origin.x_mm + 73 * MACRO_SAMPLE_SPACING_MM + 16_000,
+            0,
+            origin.z_mm + 181 * MACRO_SAMPLE_SPACING_MM + 16_000,
+        ))
+    );
+
+    let west = RegionCoordinate::new(-1, 0)
+        .global_sample(255, 42)
+        .unwrap()
+        .surface_reference_position()
+        .unwrap();
+    let east = RegionCoordinate::new(0, 0)
+        .global_sample(0, 42)
+        .unwrap()
+        .surface_reference_position()
+        .unwrap();
+    assert_eq!(east.x_mm - west.x_mm, MACRO_SAMPLE_SPACING_MM);
+    assert_eq!(east.z_mm, west.z_mm);
 }
 
 #[test]
