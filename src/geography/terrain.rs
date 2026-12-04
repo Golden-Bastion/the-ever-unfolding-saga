@@ -12,7 +12,7 @@ const Q16_ONE: i64 = 1 << 16;
 
 /// Convert positive normalized Q16 surface elevation to millimetres above sea level.
 ///
-/// Zero and negative values represent sea level/ocean classification, not a
+/// Zero maps to sea level; negative values are ocean classification, not a
 /// measured ocean-floor depth. Values outside the normalized range are rejected.
 pub const fn surface_height_above_sea_level_mm(elevation_q16: i32) -> Option<i64> {
     if elevation_q16 < 0 || elevation_q16 as i64 > Q16_ONE {
