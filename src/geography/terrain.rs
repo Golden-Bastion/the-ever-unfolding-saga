@@ -10,7 +10,7 @@ use super::{coordinate_seed, mountains, MacroCoordinate};
 
 const Q16_ONE: i64 = 1 << 16;
 
-/// Convert positive normalized Q16 surface elevation to millimetres above sea level.
+/// Convert normalized Q16 surface elevation to millimetres above sea level.
 ///
 /// Zero maps to sea level; negative values are ocean classification, not a
 /// measured ocean-floor depth. Values outside the normalized range are rejected.
