@@ -23,6 +23,7 @@ pub const fn surface_height_above_sea_level_mm(elevation_q16: i32) -> Option<i64
     let rounded = (numerator + (Q16_ONE / 2) as i128) / Q16_ONE as i128;
     Some(rounded as i64)
 }
+
 const CONTINENTAL_CELL_SAMPLES: i64 = 8_192;
 const REGIONAL_CELL_SAMPLES: i64 = 3_072;
 const DETAIL_CELL_SAMPLES: i64 = 768;
