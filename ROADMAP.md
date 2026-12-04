@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.52.**
+**Repository version at this roadmap revision: 0.53.53.**
+
+**Added in v0.53.53:** added exact global-to-local coordinate rebasing and chunk-local position conversion. Runtime origins use checked signed-millimetre deltas, so moving the origin never changes global identity. Conversion to Bevy-compatible f32 metres is explicitly bounded to eight kilometres per axis to retain millimetre-scale resolution. This remains a coordinate-frame foundation; world-entity placement, macro-sample physical calibration, chunk geometry generation, and streaming are still open.
 
 **Added in v0.53.52:** established renderer-neutral global spatial coordinates in signed millimetres and fixed 16-metre cubic chunk addressing. The address contract uses Euclidean division on all three axes, checked reconstruction, and explicit negative-boundary/overflow coverage. The 16-metre dimension is an initial baseline informed by the Lab's one-metre grid, not a measured streaming optimum; representative desktop/Android budgets remain required. This adds no chunk persistence or streaming implementation yet, and keeps chunk state derived from authoritative world/domain state rather than the legacy local-map container.
 

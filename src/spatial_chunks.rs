@@ -19,6 +19,95 @@ pub const SPATIAL_CHUNK_EDGE_MM: i64 = SPATIAL_CHUNK_EDGE_WORLD_UNITS * MILLIMET
 /// Version of the spatial chunk addressing/layout contract.
 pub const SPATIAL_CHUNK_LAYOUT_VERSION: u32 = 1;
 
+/// Maximum per-axis local offset that can be converted to f32 world units while
+/// retaining millimetre-scale resolution. Larger offsets require re-origining.
+pub const MAX_F32_LOCAL_OFFSET_MM: u64 = 8_000_000;
+
+/// A nearby origin for simulation, physics, or rendering coordinates.
+///
+/// Origins are runtime coordinate frames, not persistent world identities. Moving
+/// the origin changes local coordinates but never changes global positions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SpatialOrigin {
+    global_position: GlobalSpatialPosition,
+}
+
+impl SpatialOrigin {
+    pub const fn new(global_position: GlobalSpatialPosition) -> Self {
+        Self { global_position }
+    }
+
+    pub const fn global_position(self) -> GlobalSpatialPosition {
+        self.global_position
+    }
+
+    /// Express a global position as an exact millimetre offset from this origin.
+    ///
+    /// Returns None when the difference cannot fit in signed 64-bit millimetres.
+    pub fn to_local(self, global: GlobalSpatialPosition) -> Option<LocalSpatialPosition> {
+        Some(LocalSpatialPosition {
+            x_mm: global.x_mm.checked_sub(self.global_position.x_mm)?,
+            y_mm: global.y_mm.checked_sub(self.global_position.y_mm)?,
+            z_mm: global.z_mm.checked_sub(self.global_position.z_mm)?,
+        })
+    }
+
+    /// Reconstruct the authoritative global position from an exact local offset.
+    pub fn to_global(self, local: LocalSpatialPosition) -> Option<GlobalSpatialPosition> {
+        Some(GlobalSpatialPosition {
+            x_mm: self.global_position.x_mm.checked_add(local.x_mm)?,
+            y_mm: self.global_position.y_mm.checked_add(local.y_mm)?,
+            z_mm: self.global_position.z_mm.checked_add(local.z_mm)?,
+        })
+    }
+}
+
+/// Exact position relative to a nearby spatial origin, in millimetres.
+///
+/// Keep this representation for coordinate arithmetic and identity-preserving
+/// rebasing. Convert to floating-point world units only at the physics/rendering
+/// boundary and only while the local offset remains within the documented range.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct LocalSpatialPosition {
+    pub x_mm: i64,
+    pub y_mm: i64,
+    pub z_mm: i64,
+}
+
+impl LocalSpatialPosition {
+    pub const ORIGIN: Self = Self {
+        x_mm: 0,
+        y_mm: 0,
+        z_mm: 0,
+    };
+
+    pub const fn from_millimetres(x_mm: i64, y_mm: i64, z_mm: i64) -> Self {
+        Self { x_mm, y_mm, z_mm }
+    }
+
+    /// Convert to Bevy-compatible metres while preserving at least millimetre
+    /// resolution on each axis. Rebase first when any axis exceeds eight kilometres.
+    pub fn to_world_units_f32(self) -> Option<[f32; 3]> {
+        let within_precision_range = [
+            self.x_mm.unsigned_abs(),
+            self.y_mm.unsigned_abs(),
+            self.z_mm.unsigned_abs(),
+        ]
+        .into_iter()
+        .all(|offset| offset <= MAX_F32_LOCAL_OFFSET_MM);
+
+        if !within_precision_range {
+            return None;
+        }
+
+        Some([
+            self.x_mm as f32 / MILLIMETRES_PER_WORLD_UNIT as f32,
+            self.y_mm as f32 / MILLIMETRES_PER_WORLD_UNIT as f32,
+            self.z_mm as f32 / MILLIMETRES_PER_WORLD_UNIT as f32,
+        ])
+    }
+}
+
 /// Authoritative global position in signed millimetres.
 ///
 /// X and Z are the horizontal axes; Y is vertical. Integer millimetres avoid
@@ -75,6 +164,22 @@ impl SpatialChunkCoordinate {
             y_mm: checked_chunk_origin(self.y)?,
             z_mm: checked_chunk_origin(self.z)?,
         })
+    }
+
+    /// Convert a chunk-local millimetre offset into a global position.
+    ///
+    /// Returns None if any local component lies outside the chunk's half-open bounds
+    /// or if the resulting global position exceeds the signed 64-bit range.
+    pub fn position_at(self, local: LocalSpatialPosition) -> Option<GlobalSpatialPosition> {
+        SpatialChunkAddress {
+            chunk: self,
+            offset: SpatialChunkOffset {
+                x_mm: u16::try_from(local.x_mm).ok()?,
+                y_mm: u16::try_from(local.y_mm).ok()?,
+                z_mm: u16::try_from(local.z_mm).ok()?,
+            },
+        }
+        .world_position()
     }
 
     /// Return an adjacent chunk coordinate, or None on signed-coordinate overflow.
@@ -144,6 +249,15 @@ impl SpatialChunkAddress {
             y_mm: combine_axis(self.chunk.y, self.offset.y_mm)?,
             z_mm: combine_axis(self.chunk.z, self.offset.z_mm)?,
         })
+    }
+
+    /// Return this address's exact chunk-local position in millimetres.
+    pub const fn local_position(self) -> LocalSpatialPosition {
+        LocalSpatialPosition {
+            x_mm: self.offset.x_mm as i64,
+            y_mm: self.offset.y_mm as i64,
+            z_mm: self.offset.z_mm as i64,
+        }
     }
 }
 

@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.53: Local spatial coordinate frames and rebasing
+
+- Added an exact runtime spatial origin and signed-millimetre local positions, with checked global-to-local and local-to-global transforms.
+- Added chunk-local position conversion back to exact global coordinates without floating-point arithmetic.
+- Added a guarded conversion to f32 world units. The current helper rejects local offsets beyond eight kilometres per axis so millimetre-scale resolution is retained; callers must re-origin before exceeding that range.
+- Added regression coverage for rebasing identity, positive/negative offsets, signed overflow, chunk-local bounds, and the f32 precision boundary.
+- Kept local origins transient and renderer-neutral; no persistent chunk state, save migration, geometry generator, or streaming runtime was introduced.
+- Bumped Rust and Android metadata to 0.53.53.
+
 ### v0.53.52: Global spatial coordinates and chunk addressing
 
 - Added a renderer-independent 3D global-position contract using signed integer millimetres, with X/Z horizontal axes and Y vertical.
