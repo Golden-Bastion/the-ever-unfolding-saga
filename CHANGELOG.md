@@ -8,7 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Calibrated normalized surface elevation to physical height above sea level: Q16 +1.0 is 5,000 metres, with deterministic nearest-millimetre conversion.
 - Added a separately versioned surface vertical-scale contract and checked macro-sample position construction using the calibrated height.
-- Kept zero/negative elevations as sea-level/ocean classification; no ocean-floor depth is inferred. Underground strata and interior floor heights remain uncalibrated.
+- Mapped zero to sea level and kept negative elevations as ocean classification; no ocean-floor depth is inferred. Underground strata and interior floor heights remain uncalibrated.
 - Added regression coverage for endpoints, midpoint, rounding, invalid values, negative macro coordinates, underground rejection, and coordinate overflow.
 - Preserved deterministic geography output, GEOGRAPHY_RULESET_VERSION, and existing save data.
 - Bumped Rust and Android metadata to 0.53.56.
