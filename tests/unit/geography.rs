@@ -999,6 +999,7 @@ fn surface_elevation_maps_to_physical_height_without_inventing_bathymetry() {
     assert_eq!(terrain::surface_height_above_sea_level_mm(-65_536), None);
     assert_eq!(terrain::surface_height_above_sea_level_mm(0), Some(0));
     assert_eq!(terrain::surface_height_above_sea_level_mm(1), Some(76));
+    assert_eq!(terrain::surface_height_above_sea_level_mm(3), Some(229));
     assert_eq!(
         terrain::surface_height_above_sea_level_mm(32_768),
         Some(2_500_000)
@@ -1009,8 +1010,12 @@ fn surface_elevation_maps_to_physical_height_without_inventing_bathymetry() {
     );
     assert_eq!(terrain::surface_height_above_sea_level_mm(65_537), None);
 
-    let land = terrain::sample_surface(42, GEOGRAPHY_RULESET_VERSION, MacroCoordinate::new(0, 0))
-        .expect("surface sample should resolve");
+    let land = terrain::sample_surface(
+        42,
+        GEOGRAPHY_RULESET_VERSION,
+        MacroCoordinate::new(0, 0),
+    )
+    .expect("surface sample should resolve");
     assert_eq!(
         land.height_above_sea_level_mm(),
         terrain::surface_height_above_sea_level_mm(land.elevation_q16())
