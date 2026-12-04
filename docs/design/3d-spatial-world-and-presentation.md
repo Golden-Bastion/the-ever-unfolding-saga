@@ -124,7 +124,7 @@ Distinguish three coordinate responsibilities:
 2. **Regional coordinates** express that same position relative to a stable geographical region identity.
 3. **Local coordinates** express it relative to a nearby simulation, physics, or rendering origin.
 
-These are transformations of one position, not separate authoritative positions. Re-origining a local simulation or render space must not change an entity's global position.
+These are transformations of one position, not separate authoritative positions. Re-origining a local simulation or render space must not change an entity's global position. Keep local offsets exact in millimetres for coordinate arithmetic; convert them to floating-point world units only after selecting a nearby origin.
 
 The authoritative global position uses signed integer millimetres on all three axes: 1,000 mm = 1 world unit (metre). X and Z are horizontal; Y is vertical. This provides millimetre precision without floating-point drift over long distances. Convert to nearby floating-point coordinates only after selecting a local origin for physics or rendering. Chunk coordinates and local offsets are derived from the same global position using Euclidean division, including for negative coordinates. Signed 64-bit millimetres have finite representational bounds, so conversions and local-origin calculations must use checked arithmetic.
 

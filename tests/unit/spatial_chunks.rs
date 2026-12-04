@@ -122,3 +122,101 @@ fn coordinate_types_round_trip_through_save_serialization() {
     assert_eq!(decoded, address);
     assert_eq!(decoded.world_position(), Some(position));
 }
+
+#[test]
+fn local_origin_transforms_round_trip_global_positions() {
+    let origin_position = GlobalSpatialPosition::from_millimetres(100_000, -40_000, 12_000);
+    let global = GlobalSpatialPosition::from_millimetres(112_345, -42_500, 15_999);
+    let origin = SpatialOrigin::new(origin_position);
+
+    let local = origin.to_local(global).expect("nearby delta should fit");
+    assert_eq!(
+        local,
+        LocalSpatialPosition::from_millimetres(12_345, -2_500, 3_999)
+    );
+    assert_eq!(origin.to_global(local), Some(global));
+}
+
+#[test]
+fn rebasing_changes_local_coordinates_without_changing_global_identity() {
+    let global = GlobalSpatialPosition::from_millimetres(-2_500_000, 1_250_000, 8_000);
+    let first_origin = SpatialOrigin::new(GlobalSpatialPosition::ORIGIN);
+    let second_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        -2_499_000, 1_248_000, 8_500,
+    ));
+
+    let first_local = first_origin.to_local(global).expect("first frame should fit");
+    let second_local = second_origin
+        .to_local(global)
+        .expect("nearby rebased frame should fit");
+
+    assert_ne!(first_local, second_local);
+    assert_eq!(first_origin.to_global(first_local), Some(global));
+    assert_eq!(second_origin.to_global(second_local), Some(global));
+}
+
+#[test]
+fn local_origin_arithmetic_rejects_signed_overflow() {
+    let origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(i64::MIN, 0, 0));
+    let distant = GlobalSpatialPosition::from_millimetres(i64::MAX, 0, 0);
+    assert_eq!(origin.to_local(distant), None);
+
+    let maximum_origin =
+        SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(i64::MAX, 0, 0));
+    assert_eq!(
+        maximum_origin.to_global(LocalSpatialPosition::from_millimetres(1, 0, 0)),
+        None
+    );
+}
+
+#[test]
+fn f32_conversion_requires_a_nearby_origin_and_retains_millimetre_resolution() {
+    let at_limit = LocalSpatialPosition::from_millimetres(
+        MAX_F32_LOCAL_OFFSET_MM as i64,
+        -(MAX_F32_LOCAL_OFFSET_MM as i64),
+        1,
+    )
+    .to_world_units_f32()
+    .expect("the documented limit should convert");
+    assert_eq!(at_limit, [8_000.0, -8_000.0, 0.001]);
+
+    let one_millimetre_closer =
+        LocalSpatialPosition::from_millimetres(7_999_999, 0, 0)
+            .to_world_units_f32()
+            .expect("one millimetre inside the limit should convert");
+    assert_ne!(at_limit[0], one_millimetre_closer[0]);
+
+    let outside_limit = LocalSpatialPosition::from_millimetres(8_000_001, 0, 0);
+    assert_eq!(outside_limit.to_world_units_f32(), None);
+    assert_eq!(
+        LocalSpatialPosition::from_millimetres(i64::MIN, 0, 0).to_world_units_f32(),
+        None
+    );
+}
+
+#[test]
+fn chunk_local_positions_convert_to_global_without_float_arithmetic() {
+    let position = GlobalSpatialPosition::from_millimetres(16_250, 32_500, -1);
+    let address = position.chunk_address();
+    assert_eq!(
+        address.local_position(),
+        LocalSpatialPosition::from_millimetres(250, 500, 15_999)
+    );
+    assert_eq!(
+        address.chunk.position_at(address.local_position()),
+        Some(position)
+    );
+
+    assert_eq!(
+        address
+            .chunk
+            .position_at(LocalSpatialPosition::from_millimetres(16_000, 0, 0)),
+        None
+    );
+    assert_eq!(
+        address
+            .chunk
+            .position_at(LocalSpatialPosition::from_millimetres(-1, 0, 0)),
+        None
+    );
+}
