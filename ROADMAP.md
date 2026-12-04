@@ -14,9 +14,11 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.55.**
+**Repository version at this roadmap revision: 0.53.56.**
 
-**Added in v0.53.55:** added optional absolute global spatial positions to persistent NPC and corpse records. Positions use the established signed-millimetre 3D coordinate contract and are stored with the entity domain records rather than loaded maps or chunks. Older saves default to no global position; existing local-map placements are not converted because tile scale and terrain height are not an authoritative migration source. Runtime actor streaming/rendering from these global positions, terrain-height calibration, chunk geometry, and bounded streaming remain open.
+**Added in v0.53.56:** calibrated normalized surface elevation into physical height above sea level: Q16 `+1.0` equals 5,000 metres, zero is sea level, and negative values remain ocean classification rather than inferred bathymetry. The conversion has its own scale version and does not alter procedural geography or existing saves. Interior floor heights, underground depth, local tile-to-global placement, runtime actor integration, chunk geometry, and bounded streaming remain open.
+
+**Added in v0.53.55:** added optional absolute global spatial positions to persistent NPC and corpse records. Positions use the established signed-millimetre 3D coordinate contract and are stored with the entity domain records rather than loaded maps or chunks. Older saves default to no global position; existing local-map placements are not converted because tile scale and physical height were not an authoritative migration source. Runtime actor streaming/rendering from these global positions, chunk geometry, and bounded streaming remain open.
 
 **Added in v0.53.54:** calibrated the horizontal macro-geography grid at 32 metres per sample cell and established checked conversions between global signed-millimetre positions, macro-cell addresses, sample centres, and 8.192-kilometre region-coordinate partitions. The mapping preserves within-cell offsets and physical height, handles negative coordinates with Euclidean division, and leaves terrain elevation and underground depth uncalibrated. This does not alter procedural geography output or the geography ruleset. Authoritative entity placement, chunk geometry, and streaming remain open.
 
