@@ -16,7 +16,11 @@ fn metric_macro_grid_maps_sample_centres_and_region_extents() {
     );
     assert_eq!(
         RegionCoordinate::new(2, -3).surface_origin(),
-        Some(GlobalSpatialPosition::from_millimetres(16_384_000, 0, -24_576_000))
+        Some(GlobalSpatialPosition::from_millimetres(
+            16_384_000,
+            0,
+            -24_576_000
+        ))
     );
     assert_eq!(
         RegionCoordinate::new(-1, 0).surface_origin(),
@@ -55,15 +59,15 @@ fn metric_macro_mapping_rejects_underground_depth_assumptions_and_overflow() {
         MacroCoordinate::in_stratum(0, 0, -1).surface_reference_position(),
         None
     );
-    assert_eq!(RegionCoordinate::in_stratum(0, 0, -1).surface_origin(), None);
+    assert_eq!(
+        RegionCoordinate::in_stratum(0, 0, -1).surface_origin(),
+        None
+    );
     assert_eq!(
         MacroCoordinate::new(i64::MAX, 0).surface_reference_position(),
         None
     );
-    assert_eq!(
-        RegionCoordinate::new(i64::MAX, 0).surface_origin(),
-        None
-    );
+    assert_eq!(RegionCoordinate::new(i64::MAX, 0).surface_origin(), None);
 }
 
 #[test]

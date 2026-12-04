@@ -37,8 +37,7 @@ pub const REGION_SAMPLE_RESOLUTION: u16 = 256;
 pub const MACRO_SAMPLE_SPACING_MM: i64 = 32_000;
 
 /// Physical width and depth of one 256 × 256 macro-geography region partition.
-pub const REGION_SPAN_MM: i64 =
-    REGION_SAMPLE_RESOLUTION as i64 * MACRO_SAMPLE_SPACING_MM;
+pub const REGION_SPAN_MM: i64 = REGION_SAMPLE_RESOLUTION as i64 * MACRO_SAMPLE_SPACING_MM;
 
 /// Version of the independent macro-geography-to-metric coordinate mapping.
 pub const MACRO_SPATIAL_SCALE_VERSION: u32 = 1;
