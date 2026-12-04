@@ -998,7 +998,7 @@ fn surface_elevation_maps_to_physical_height_without_inventing_bathymetry() {
     assert_eq!(SURFACE_ELEVATION_SCALE_VERSION, 1);
     assert_eq!(SURFACE_ELEVATION_MAX_MM, 5_000_000);
     assert_eq!(terrain::surface_height_above_sea_level_mm(-65_536), None);
-    assert_eq!(terrain::surface_height_above_sea_level_mm(0), None);
+    assert_eq!(terrain::surface_height_above_sea_level_mm(0), Some(0));
     assert_eq!(terrain::surface_height_above_sea_level_mm(1), Some(76));
     assert_eq!(terrain::surface_height_above_sea_level_mm(32_768), Some(2_500_000));
     assert_eq!(terrain::surface_height_above_sea_level_mm(65_536), Some(5_000_000));
@@ -1023,7 +1023,10 @@ fn surface_macro_position_combines_horizontal_cell_centre_and_calibrated_height(
             80_000,
         ))
     );
-    assert_eq!(coordinate.surface_position_at_elevation(0), None);
+    assert_eq!(
+        coordinate.surface_position_at_elevation(0),
+        Some(GlobalSpatialPosition::from_millimetres(-16_000, 0, 80_000))
+    );
     assert_eq!(coordinate.surface_position_at_elevation(-1), None);
     assert_eq!(
         MacroCoordinate::in_stratum(-1, 2, -3).surface_position_at_elevation(32_768),
