@@ -3,10 +3,11 @@
 //! Surface heightfields and their residency cache are derived runtime data.
 //! Persistent world state remains authoritative and can reconstruct evicted chunks.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::rivers::RiverWidthClass;
-use std::collections::{BTreeMap, BTreeSet};
 use crate::spatial_chunks::{GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM};
 
 /// Number of one-metre horizontal intervals in a 16-metre surface chunk.
@@ -210,8 +211,14 @@ impl SurfaceChunkStreamingPlan {
         for dz in -radius..=radius {
             for dx in -radius..=radius {
                 let coordinate = SurfaceChunkCoordinate {
-                    x: origin.x.checked_add(dx).ok_or(ChunkStreamingError::CoordinateOverflow)?,
-                    z: origin.z.checked_add(dz).ok_or(ChunkStreamingError::CoordinateOverflow)?,
+                    x: origin
+                        .x
+                        .checked_add(dx)
+                        .ok_or(ChunkStreamingError::CoordinateOverflow)?,
+                    z: origin
+                        .z
+                        .checked_add(dz)
+                        .ok_or(ChunkStreamingError::CoordinateOverflow)?,
                 };
                 if dx.abs() <= active_radius && dz.abs() <= active_radius {
                     active.push(coordinate);
