@@ -2775,7 +2775,9 @@ fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
 fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
     let mut state = SpatialExplorationState::default();
     let previous_position = Vec2::new(7.5, 9.5);
+    let previous_surface = positive_elevation_test_surface();
     state.position = previous_position;
+    state.surface = Some(previous_surface.clone());
     let map = crate::spatial::generate_local_map_with_layout(
         0x5445_5553,
         "benchmark.spatial.test",
@@ -2785,19 +2787,244 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
         },
         None,
     );
-    let entry_position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
-
     start_benchmark_scene(&mut state, map);
 
     assert!(state.benchmark_mode);
     assert!(state.benchmark_map.is_some());
-    assert_eq!(state.position, entry_position);
+    assert!(state.surface.is_some());
+    assert_ne!(state.surface, Some(previous_surface.clone()));
+    assert!(state.surface.as_ref().is_some_and(|surface| {
+        global_surface_position_at_local_position(surface, state.position).is_some()
+    }));
+    assert_eq!(
+        state.benchmark_previous_surface,
+        Some(previous_surface.clone())
+    );
     assert!(state.dirty);
+
+    let second_map = crate::spatial::generate_local_map_with_layout(
+        0x5445_5554,
+        "benchmark.spatial.test.second",
+        crate::spatial::LocalMapConfig {
+            width: 32,
+            height: 24,
+        },
+        None,
+    );
+    start_benchmark_scene(&mut state, second_map);
+    assert_eq!(
+        state.benchmark_previous_surface,
+        Some(previous_surface.clone())
+    );
 
     stop_benchmark_scene(&mut state);
 
     assert!(!state.benchmark_mode);
     assert!(state.benchmark_map.is_none());
+    assert_eq!(state.surface, Some(previous_surface));
+    assert_eq!(state.surface_chunk_residency.resident_count(), 0);
     assert_eq!(state.position, previous_position);
     assert!(state.benchmark_cleanup_pending);
+}
+
+#[test]
+fn surface_chunk_residency_radius_tracks_viewport_and_stays_bounded() {
+    let default = surface_chunk_streaming_config(None);
+    assert_eq!(default.active_radius, 3);
+    assert_eq!(default.prefetch_radius, 4);
+    assert_eq!(default.max_resident_chunks, 81);
+    assert_eq!(SURFACE_CHUNK_ACTIVE_TILE_SPAN, 56);
+
+    let landscape = surface_chunk_streaming_config(Some((Vec2::new(1_280.0, 720.0), 1.0)));
+    assert_eq!(landscape.active_radius, 4);
+    assert_eq!(landscape.prefetch_radius, 5);
+    assert_eq!(landscape.max_resident_chunks, 121);
+
+    let portrait = surface_chunk_streaming_config(Some((Vec2::new(720.0, 1_600.0), 1.0)));
+    assert_eq!(
+        portrait.active_radius,
+        SurfaceChunkStreamingConfig::MAX_RADIUS
+    );
+    assert_eq!(
+        portrait.prefetch_radius,
+        SurfaceChunkStreamingConfig::MAX_RADIUS
+    );
+    assert_eq!(portrait.max_resident_chunks, 289);
+}
+
+#[test]
+fn outdoor_scene_chunk_filter_uses_active_residency_and_preserves_interior_fallback() {
+    let surface = positive_elevation_test_surface();
+    let player_global = global_surface_position_at_local_position(&surface, Vec2::new(32.5, 24.5))
+        .expect("the fixture centre should be calibrated");
+    let plan = SurfaceChunkStreamingPlan::around(
+        player_global,
+        SurfaceChunkStreamingConfig {
+            active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
+            prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
+            max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
+        },
+    )
+    .unwrap();
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
+    state.surface_chunk_residency.reconcile(&surface, &plan);
+
+    assert!(surface_tile_is_active(
+        &state,
+        GridPosition { x: 32, y: 24 },
+        true,
+    ));
+    assert!(!surface_tile_is_active(
+        &state,
+        GridPosition { x: 63, y: 47 },
+        true,
+    ));
+
+    state.surface = None;
+    assert!(surface_tile_is_active(
+        &state,
+        GridPosition { x: 63, y: 47 },
+        false,
+    ));
+}
+
+#[test]
+fn outdoor_chunk_filter_keeps_water_tiles_without_calibrated_elevation() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| !sample.is_land() && sample.elevation_q16() < 0)
+        })
+        .expect("the fixture should contain an ocean anchor");
+    let surface = LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
+        .expect("the water fixture should produce a local projection");
+    let water_tile = (0..surface.dimensions().1)
+        .flat_map(|y| (0..surface.dimensions().0).map(move |x| GridPosition { x, y }))
+        .find(|position| {
+            surface
+                .sample_at_tile(position.x, position.y)
+                .is_some_and(|sample| sample.height_above_sea_level_mm().is_none())
+        })
+        .expect("the ocean-centred fixture should contain uncalibrated water tiles");
+    assert!(surface
+        .global_position_at_tile_center(water_tile.x, water_tile.y)
+        .is_none());
+    let (x_mm, z_mm) = surface
+        .global_horizontal_position_at_tile_center(water_tile.x, water_tile.y)
+        .expect("water still has calibrated horizontal coordinates");
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(x_mm, 0, z_mm),
+        SurfaceChunkStreamingConfig {
+            active_radius: 0,
+            prefetch_radius: 0,
+            max_resident_chunks: 1,
+        },
+    )
+    .unwrap();
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
+    state.surface_chunk_residency.reconcile(&surface, &plan);
+
+    assert!(surface_tile_is_active(&state, water_tile, true));
+}
+
+#[test]
+fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
+    let surface = positive_elevation_test_surface();
+    let player_global = global_surface_position_at_local_position(&surface, Vec2::new(32.5, 24.5))
+        .expect("the fixture centre should be calibrated");
+    let plan = SurfaceChunkStreamingPlan::around(
+        player_global,
+        SurfaceChunkStreamingConfig {
+            active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
+            prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
+            max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
+        },
+    )
+    .unwrap();
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
+    state.surface_chunk_residency.reconcile(&surface, &plan);
+
+    let distant_global = GlobalSpatialPosition::from_millimetres(
+        player_global.x_mm + 8 * crate::spatial_chunks::SPATIAL_CHUNK_EDGE_MM,
+        player_global.y_mm,
+        player_global.z_mm,
+    );
+    assert!(!surface_actor_is_active(
+        &state,
+        GridPosition { x: 32, y: 24 },
+        Some(distant_global),
+        true,
+    ));
+    assert!(surface_actor_is_active(
+        &state,
+        GridPosition { x: 63, y: 47 },
+        Some(player_global),
+        true,
+    ));
+    assert!(surface_actor_is_active(
+        &state,
+        GridPosition { x: 32, y: 24 },
+        None,
+        true,
+    ));
+    assert!(!surface_actor_is_active(
+        &state,
+        GridPosition { x: 63, y: 47 },
+        None,
+        true,
+    ));
+}
+
+#[test]
+fn outdoor_scene_falls_back_to_legacy_tiles_outside_surface_projection_bounds() {
+    let surface = positive_elevation_test_surface();
+    let player_global = global_surface_position_at_local_position(&surface, Vec2::new(32.5, 24.5))
+        .expect("the fixture centre should be calibrated");
+    let plan = SurfaceChunkStreamingPlan::around(
+        player_global,
+        SurfaceChunkStreamingConfig {
+            active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
+            prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
+            max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
+        },
+    )
+    .unwrap();
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
+    state.surface_chunk_residency.reconcile(&surface, &plan);
+
+    assert!(surface_tile_is_active(
+        &state,
+        GridPosition { x: 32, y: 24 },
+        true,
+    ));
+    assert!(surface_tile_is_active(
+        &state,
+        GridPosition { x: 100, y: 100 },
+        true,
+    ));
+    assert!(surface_actor_is_active(
+        &state,
+        GridPosition { x: 100, y: 100 },
+        None,
+        true,
+    ));
 }

@@ -104,6 +104,45 @@ fn map_dimensions_define_fixed_four_metre_tiles_and_exact_global_positions() {
 }
 
 #[test]
+fn global_horizontal_positions_remain_available_without_surface_elevation() {
+    let seed = 7_321;
+    let water_anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| !sample.is_land() && sample.elevation_q16() < 0)
+        })
+        .expect("the fixture should contain an ocean anchor");
+    let anchor_position = water_anchor.surface_reference_position().unwrap();
+    let surface =
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, water_anchor, 64, 48)
+            .unwrap();
+    let center_offset = (
+        64 * LOCAL_SURFACE_TILE_SIZE_MM / 2,
+        48 * LOCAL_SURFACE_TILE_SIZE_MM / 2,
+    );
+
+    assert!(surface
+        .global_position_at_map_offset_mm(center_offset.0, center_offset.1)
+        .is_none());
+    assert_eq!(
+        surface.global_horizontal_position_at_map_offset_mm(center_offset.0, center_offset.1),
+        Some((anchor_position.x_mm, anchor_position.z_mm))
+    );
+    assert!(surface
+        .global_horizontal_position_at_tile_center(32, 24)
+        .is_some());
+    assert!(surface
+        .global_horizontal_position_at_tile_center(64, 24)
+        .is_none());
+}
+
+#[test]
 fn continuous_local_offsets_preserve_sub_tile_global_movement() {
     let seed = 7_321;
     let anchor = (-32_768..32_768)

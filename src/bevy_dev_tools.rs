@@ -37,10 +37,14 @@ use crate::spatial::{
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
 use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
+use crate::spatial_chunks::GlobalSpatialPosition;
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
-use crate::spatial_streaming::{SurfaceChunkCoordinate, SurfaceHeightfieldChunk};
+use crate::spatial_streaming::{
+    SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
+    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
+};
 
 const CHARACTER_LAB_ACTIONS: &[(&str, &str)] = &[
     ("display", "Toggle selected layer visibility"),
@@ -2812,6 +2816,52 @@ fn execute_benchmark_workload(
             }
             std::hint::black_box(chunks);
         }
+        BenchmarkWorkload::SurfaceChunkResidency => {
+            let (width, height) = benchmark_spatial_dimensions(scale);
+            let surface = LocalSurfaceMap::sample_location(
+                seed,
+                GEOGRAPHY_RULESET_VERSION,
+                MacroCoordinate::ORIGIN,
+                width,
+                height,
+            )
+            .ok_or_else(|| "Unable to sample benchmark surface projection.".to_string())?;
+            let config = SurfaceChunkStreamingConfig {
+                active_radius: 3,
+                prefetch_radius: 4,
+                max_resident_chunks: 81,
+            };
+            let mut residency = SurfaceChunkResidency::default();
+            for step in -2_i64..=5 {
+                let position = GlobalSpatialPosition::from_millimetres(
+                    step * crate::spatial_chunks::SPATIAL_CHUNK_EDGE_MM,
+                    0,
+                    0,
+                );
+                let plan = SurfaceChunkStreamingPlan::around(position, config)
+                    .map_err(|error| format!("Invalid benchmark streaming plan: {error:?}"))?;
+                residency.reconcile(&surface, &plan);
+            }
+            std::hint::black_box(residency);
+
+            if scale >= 3 {
+                let maximum_radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
+                let maximum_edge = usize::from(maximum_radius) * 2 + 1;
+                let maximum_config = SurfaceChunkStreamingConfig {
+                    active_radius: maximum_radius,
+                    prefetch_radius: maximum_radius,
+                    max_resident_chunks: maximum_edge.saturating_mul(maximum_edge),
+                };
+                let maximum_plan = SurfaceChunkStreamingPlan::around(
+                    GlobalSpatialPosition::ORIGIN,
+                    maximum_config,
+                )
+                .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
+                let mut maximum_residency = SurfaceChunkResidency::default();
+                maximum_residency.reconcile(&surface, &maximum_plan);
+                std::hint::black_box(maximum_residency);
+            }
+        }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
                 1 => (3, 12, 8),
@@ -2942,6 +2992,15 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
             let count = usize::from(scale.saturating_mul(2)).pow(2);
             format!("{count} chunks, 17x17 one-metre vertices each")
         }
+        BenchmarkWorkload::SurfaceChunkResidency => {
+            if scale >= 3 {
+                "81 resident baseline, 289 maximum active, 8 chunk-boundary shifts".to_string()
+            } else {
+                format!(
+                    "81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale"
+                )
+            }
+        }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (regions, locations) = match scale {
                 1 => (3, 12),
@@ -3014,8 +3073,7 @@ fn advance_benchmark(
             if state.benchmark_lab.original_camera_scale.is_none() {
                 if let Some(mut camera) = spatial_camera.iter_mut().next() {
                     state.benchmark_lab.original_camera_scale = Some(camera.scale);
-                    let (max_width, max_height) = benchmark_spatial_dimensions(3);
-                    let span = f32::from(max_width + max_height);
+                    let span = f32::from(bevy_spatial::SURFACE_CHUNK_ACTIVE_TILE_SPAN);
                     let (view_width, view_height) = windows
                         .iter()
                         .next()
@@ -3026,9 +3084,8 @@ fn advance_benchmark(
                             )
                         })
                         .unwrap_or((1280.0, 720.0));
-                    let zoom =
-                        ((span * 24.0 / view_width).max(span * 12.0 / view_height) * 1.10).max(1.0);
-                    camera.scale = Vec3::splat(zoom);
+                    let zoom = (span * 24.0 / view_width).min(span * 12.0 / view_height) * 0.95;
+                    camera.scale = Vec3::splat(zoom.max(0.1));
                 }
             }
             run.scene_setup_ns =

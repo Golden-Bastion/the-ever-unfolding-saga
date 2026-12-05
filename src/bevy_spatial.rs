@@ -37,6 +37,7 @@ use crate::geography::routes::{
     RouteCrossingKind, RouteHeading, RouteInfrastructure, RouteLandscapeKind, RouteLandscapeSample,
     RouteProfile,
 };
+use crate::geography::GEOGRAPHY_RULESET_VERSION;
 use crate::input::InputEvent;
 use crate::interaction_actions::{
     discover_available_interactions, AvailableInteraction, InteractionActionKind, InteractionTarget,
@@ -50,7 +51,11 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::GlobalSpatialPosition;
+use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
+use crate::spatial_streaming::{
+    SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
+    SurfaceChunkStreamingPlan,
+};
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 
@@ -105,6 +110,15 @@ const MAX_MOVEMENT_STEP_DISTANCE: f32 = PLAYER_COLLISION_HALF_EXTENT * 0.5;
 const DEPTH_STEP: f32 = 0.08;
 const GROUND_TERRAIN_DEPTH: f32 = -1.0;
 const MAX_SURFACE_DETAILS_PER_MAP: usize = 256;
+// Provisional camera-coverage bounds for the current 4 m isometric local-map renderer.
+// These are not production memory/performance budgets; device profiling must tune them.
+const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
+const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
+const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
+pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
+    + 1)
+    * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
+    * 2;
 const WALL_TOP_DEPTH_BIAS: f32 = 0.002;
 const WALL_FACE_DEPTH_BIAS: f32 = -0.002;
 const PLAYER_DEPTH_OFFSET: f32 = 0.04;
@@ -364,6 +378,7 @@ pub(crate) struct SpatialExplorationState {
     benchmark_mode: bool,
     benchmark_map: Option<LocalMap>,
     benchmark_previous_position: Option<Vec2>,
+    benchmark_previous_surface: Option<LocalSurfaceMap>,
     benchmark_cleanup_pending: bool,
     dirty: bool,
     last_navigation_screen: Option<ScreenId>,
@@ -373,6 +388,7 @@ pub(crate) struct SpatialExplorationState {
     clock_elapsed_seconds: f64,
     biome: Option<Biome>,
     surface: Option<LocalSurfaceMap>,
+    surface_chunk_residency: SurfaceChunkResidency,
     geology: Option<(GeologicalMaterial, crate::geography::MacroCoordinate)>,
     footstep_distance_remainder: f32,
     footstep_sequence: u64,
@@ -394,11 +410,57 @@ impl SpatialExplorationState {
 /// Temporarily renders a generated map through the normal spatial scene
 /// renderer while Benchmark Lab is open. Campaign and World Lab state remain
 /// untouched.
+fn benchmark_surface_anchor(seed: u64) -> crate::geography::MacroCoordinate {
+    (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| crate::geography::MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            crate::geography::terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .unwrap_or(crate::geography::MacroCoordinate::ORIGIN)
+}
+
 pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: LocalMap) {
     if state.benchmark_previous_position.is_none() {
         state.benchmark_previous_position = Some(state.position);
     }
     state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
+    if !state.benchmark_mode {
+        state.benchmark_previous_surface = state.surface.take();
+    }
+    state.surface = LocalSurfaceMap::sample_location(
+        map.seed,
+        GEOGRAPHY_RULESET_VERSION,
+        benchmark_surface_anchor(map.seed),
+        map.width,
+        map.height,
+    );
+    state.surface_chunk_residency.clear();
+    if let Some(surface) = state.surface.as_ref() {
+        let entry_has_calibrated_surface =
+            global_surface_position_at_local_position(surface, state.position).is_some();
+        if !entry_has_calibrated_surface {
+            if let Some(position) = (0..map.height)
+                .flat_map(|y| (0..map.width).map(move |x| GridPosition { x, y }))
+                .find(|position| {
+                    map.is_walkable(*position)
+                        && global_surface_position_at_local_position(
+                            surface,
+                            Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5),
+                        )
+                        .is_some()
+                })
+            {
+                state.position =
+                    Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
+            }
+        }
+    }
     state.benchmark_map = Some(map);
     state.benchmark_mode = true;
     state.benchmark_cleanup_pending = false;
@@ -411,6 +473,8 @@ pub(crate) fn stop_benchmark_scene(state: &mut SpatialExplorationState) {
     }
     state.benchmark_mode = false;
     state.benchmark_map = None;
+    state.surface = state.benchmark_previous_surface.take();
+    state.surface_chunk_residency.clear();
     if let Some(position) = state.benchmark_previous_position.take() {
         state.position = position;
     }
@@ -665,6 +729,7 @@ pub(crate) fn start_sandbox_playtest(
     state.sandbox_mode = true;
     state.biome = None;
     state.surface = None;
+    state.surface_chunk_residency.clear();
     state.geology = None;
     state.location_notice = None;
     state.location_notice_remaining_seconds = 0.0;
@@ -904,6 +969,7 @@ pub(crate) fn enter(
     game: &GameState,
     navigation: &mut NavigationState,
 ) {
+    state.surface_chunk_residency.clear();
     state.sandbox_mode = false;
     state.route_transit = None;
     state.clock_elapsed_seconds = 0.0;
@@ -2089,6 +2155,143 @@ fn global_surface_position_at_local_position(
         .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
 }
 
+fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceChunkStreamingConfig {
+    let active_radius = camera_view
+        .filter(|(viewport, scale)| {
+            viewport.x.is_finite()
+                && viewport.y.is_finite()
+                && viewport.x > 0.0
+                && viewport.y > 0.0
+                && scale.is_finite()
+                && *scale > 0.0
+        })
+        .map(|(viewport, scale)| {
+            let required_projected_span = (viewport.x * scale / TILE_HALF_WIDTH)
+                .max(viewport.y * scale / TILE_HALF_HEIGHT)
+                * 1.05
+                + 8.0; // Reserve one projected chunk-width for player/chunk-origin misalignment.
+            let tile_units_per_chunk = (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as f32;
+            let required_chunk_diameter = required_projected_span / (tile_units_per_chunk * 2.0);
+            (((required_chunk_diameter - 1.0) / 2.0)
+                .ceil()
+                .max(SURFACE_CHUNK_ACTIVE_RADIUS as f32)
+                .min(SurfaceChunkStreamingConfig::MAX_RADIUS as f32)) as u8
+        })
+        .unwrap_or(SURFACE_CHUNK_ACTIVE_RADIUS);
+    let prefetch_radius = (if active_radius == SURFACE_CHUNK_ACTIVE_RADIUS {
+        SURFACE_CHUNK_PREFETCH_RADIUS
+    } else {
+        active_radius.saturating_add(1)
+    })
+    .min(SurfaceChunkStreamingConfig::MAX_RADIUS);
+    let resident_edge = usize::from(prefetch_radius) * 2 + 1;
+    let max_resident_chunks = if active_radius == SURFACE_CHUNK_ACTIVE_RADIUS
+        && prefetch_radius == SURFACE_CHUNK_PREFETCH_RADIUS
+    {
+        SURFACE_CHUNK_MAX_RESIDENT
+    } else {
+        resident_edge.saturating_mul(resident_edge)
+    };
+    SurfaceChunkStreamingConfig {
+        active_radius,
+        prefetch_radius,
+        max_resident_chunks,
+    }
+}
+
+fn refresh_surface_chunk_residency(
+    state: &mut SpatialExplorationState,
+    camera_view: Option<(Vec2, f32)>,
+) -> bool {
+    let Some(surface) = state.surface.as_ref() else {
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let Some(global_position) = global_surface_position_at_local_position(surface, state.position)
+    else {
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let config = surface_chunk_streaming_config(camera_view);
+    let Ok(plan) = SurfaceChunkStreamingPlan::around(global_position, config) else {
+        warn!("Could not construct bounded outdoor surface chunk plan");
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let delta = state.surface_chunk_residency.reconcile(surface, &plan);
+    if delta.plan_changed {
+        info!(
+            "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={}",
+            plan.origin.x,
+            plan.origin.z,
+            state.surface_chunk_residency.active_count(),
+            state.surface_chunk_residency.prefetch_count(),
+            state.surface_chunk_residency.resident_count(),
+            state.surface_chunk_residency.geometry_count(),
+            state.surface_chunk_residency.missing_geometry_count(),
+            state.surface_chunk_residency.omitted_prefetch_chunks(),
+            state.surface_chunk_residency.estimated_geometry_bytes(),
+            delta.loaded,
+            delta.evicted,
+            delta.promoted,
+            delta.demoted,
+        );
+    }
+    delta.plan_changed
+}
+
+fn surface_tile_is_active(
+    state: &SpatialExplorationState,
+    position: GridPosition,
+    streaming_enabled: bool,
+) -> bool {
+    if !streaming_enabled {
+        return true;
+    }
+    let Some(surface) = state.surface.as_ref() else {
+        return true;
+    };
+    if state.surface_chunk_residency.active_count() == 0 {
+        return true;
+    }
+    let Some((x_mm, z_mm)) =
+        surface.global_horizontal_position_at_tile_center(position.x, position.y)
+    else {
+        return true;
+    };
+    state
+        .surface_chunk_residency
+        .is_active(SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
+}
+
+fn surface_actor_is_active(
+    state: &SpatialExplorationState,
+    local_position: GridPosition,
+    global_position: Option<GlobalSpatialPosition>,
+    streaming_enabled: bool,
+) -> bool {
+    if !streaming_enabled {
+        return true;
+    }
+    let Some(surface) = state.surface.as_ref() else {
+        return true;
+    };
+    if state.surface_chunk_residency.active_count() == 0 {
+        return true;
+    }
+    let coordinate = global_position
+        .map(SurfaceChunkCoordinate::from_global_position)
+        .or_else(|| {
+            surface
+                .global_horizontal_position_at_tile_center(local_position.x, local_position.y)
+                .map(|(x_mm, z_mm)| SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
+        });
+    coordinate.is_none_or(|coordinate| state.surface_chunk_residency.is_active(coordinate))
+}
+
 fn local_exploration_position_at_global_surface_position(
     surface: &LocalSurfaceMap,
     position: GlobalSpatialPosition,
@@ -3270,13 +3473,25 @@ fn render_spatial_screen(
     mut state: ResMut<SpatialExplorationState>,
     roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
+    cameras: Query<(&Camera, &Transform), With<SpatialWorldCamera>>,
 ) {
     let benchmark_active =
         state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
     if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
         || (!benchmark_active && navigation.current_screen != Some(ScreenId::SpatialExploration))
     {
+        state.surface_chunk_residency.clear();
         return;
+    }
+    let camera_view = cameras.iter().find_map(|(camera, transform)| {
+        let viewport = camera.logical_viewport_size()?;
+        let scale = transform.scale.x.abs().max(transform.scale.y.abs());
+        Some((viewport, scale))
+    });
+    if (benchmark_active || !state.sandbox_mode)
+        && refresh_surface_chunk_residency(&mut state, camera_view)
+    {
+        state.dirty = true;
     }
 
     let world_time = if state.sandbox_mode || benchmark_active {
@@ -3322,12 +3537,16 @@ fn render_spatial_screen(
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
+    let surface_streaming_enabled = state.surface.is_some();
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
     let mut geological_details_spawned = 0;
     for y in 0..map.height {
         for x in 0..map.width {
             let position = GridPosition { x, y };
+            if !surface_tile_is_active(&state, position, surface_streaming_enabled) {
+                continue;
+            }
             let terrain = map.terrain_at(position).unwrap_or(Terrain::Wall);
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
@@ -3426,6 +3645,9 @@ fn render_spatial_screen(
     }
 
     for prop in &map.props {
+        if !surface_tile_is_active(&state, prop.position, surface_streaming_enabled) {
+            continue;
+        }
         let (image_index, ground_position, sprite_size) = match prop.kind {
             SpatialPropKind::Pillar => (
                 0,
@@ -3463,6 +3685,9 @@ fn render_spatial_screen(
     }
 
     for exit in &map.exits {
+        if !surface_tile_is_active(&state, exit.position, surface_streaming_enabled) {
+            continue;
+        }
         let ferry_landing = exit
             .route_id
             .as_deref()
@@ -3538,7 +3763,9 @@ fn render_spatial_screen(
         }
     }
 
-    for poi in map.points_of_interest.iter().filter(|poi| poi.discovered) {
+    for poi in map.points_of_interest.iter().filter(|poi| {
+        poi.discovered && surface_tile_is_active(&state, poi.position, surface_streaming_enabled)
+    }) {
         let poi_grid = Vec2::new(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
@@ -3597,6 +3824,26 @@ fn render_spatial_screen(
         if !exists {
             continue;
         }
+        let global_position = game.and_then(|game| match placement.kind {
+            SpatialEntityKind::Npc => game
+                .npcs
+                .iter()
+                .find(|npc| npc.id == placement.entity_id)
+                .and_then(|npc| npc.global_spatial_position),
+            SpatialEntityKind::Corpse => game
+                .corpses
+                .iter()
+                .find(|corpse| corpse.id == placement.entity_id)
+                .and_then(|corpse| corpse.global_spatial_position),
+        });
+        if !surface_actor_is_active(
+            &state,
+            placement.position,
+            global_position,
+            surface_streaming_enabled,
+        ) {
+            continue;
+        }
         let visual_kind = match placement.kind {
             SpatialEntityKind::Npc => SpatialActorVisualKind::Npc,
             SpatialEntityKind::Corpse => SpatialActorVisualKind::Corpse,
@@ -3651,6 +3898,9 @@ fn render_spatial_screen(
     }
 
     for encounter in &map.encounters {
+        if !surface_tile_is_active(&state, encounter.position, surface_streaming_enabled) {
+            continue;
+        }
         let visual_kind = match encounter.status {
             SpatialEncounterStatus::Active => SpatialActorVisualKind::HostileEncounter,
             SpatialEncounterStatus::Defeated => SpatialActorVisualKind::DefeatedEncounter,

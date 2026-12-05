@@ -927,6 +927,12 @@ fn benchmark_workloads_execute_their_real_generator_and_compositor_paths() {
             0x5445_5553,
         )
         .is_ok());
+        assert!(execute_benchmark_workload(
+            BenchmarkWorkload::SurfaceChunkResidency,
+            scale,
+            0x5445_5553,
+        )
+        .is_ok());
     }
 }
 

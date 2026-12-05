@@ -71,7 +71,7 @@ src/
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
-├── bevy_spatial.rs          # Bevy spatial exploration rendering, movement, camera, controls, and transient ferry scenes
+├── bevy_spatial.rs          # Bevy spatial exploration, active outdoor chunk rendering, movement, camera, and transient ferry scenes
 ├── bevy_console.rs          # developer-console presentation and input
 ├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
 ├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
@@ -121,7 +121,7 @@ src/
 │   └── climate.rs           # deterministic surface climate and biome classification
 ├── spatial.rs               # renderer-neutral local-map model and deterministic generation
 ├── spatial_chunks.rs        # global/local coordinate frames and 16 m cubic chunk addressing
-├── spatial_streaming.rs     # transient one-metre surface heightfields and bounded chunk-selection plans
+├── spatial_streaming.rs     # transient one-metre surface heightfields, bounded plans, and active/prefetch geometry residency
 ├── spatial_animation.rs     # shared directional idle/walk animation contract and playback state
 ├── spatial_character.rs     # renderer-neutral RGBA layer composition and geometric placeholders
 ├── persistence.rs           # save/load and migrations
@@ -139,7 +139,7 @@ The exact module list may evolve, but new modules should represent meaningful re
 
 The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. TEUS Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
 
-The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` reconstruction/planning foundation, and `bevy_spatial.rs` renderer describe the existing implementation. They must not be mistaken for the final world contract. The target architecture separates:
+The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, and `bevy_spatial.rs` renderer (including viewport-derived active-chunk culling for existing outdoor local maps) describe the current transitional implementation. They must not be mistaken for the final world contract. The target architecture separates:
 
 - **World and geography state:** stable world/region/location identities, global coordinates, shared geographical fields, routes, persistent modifications, and domain entities.
 - **Spatial geometry:** streamed chunks and environment-specific geometry representations, with common gameplay-facing collision, traversal, navigation, and spatial-query contracts.

@@ -4,6 +4,18 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.61: Runtime outdoor surface chunk residency
+
+- Added a bounded horizontal active/prefetch residency plan for transitional outdoor surface chunks, using a viewport-derived active window (minimum 7 × 7, maximum 17 × 17) with one additional prefetch ring when the cap allows.
+- Added an incremental CPU geometry cache that reuses overlapping heightfields, promotes/demotes chunks between active and prefetch tiers, evicts chunks outside the window, and retains partial map-edge chunks without fabricating missing geometry.
+- Updated the outdoor Bevy renderer to instantiate local terrain, walls, props, passages, discovered points, encounters, NPCs, and corpses only for active chunks. NPC/corpse chunk activation uses authoritative global positions when available, with legacy local-tile fallback.
+- Added runtime diagnostics for residency counts, geometry coverage, estimated cached payload bytes, and lifecycle deltas.
+- Extended Benchmark Lab with an eight-boundary-shift residency workload and routed the spatial-scene frame-pacing workload through active outdoor chunk culling.
+- Preserved full local-map and world actor state across chunk eviction. Interiors and underground maps remain on their existing local-scene path.
+- This remains streaming within the existing bounded outdoor local map. Prefetch is CPU-side geometry only; the renderer refreshes the active scene subset as a group when the window changes. Continuous multi-area traversal, global actor simulation, GPU mesh residency, persistent chunk modifications, and measured production budgets remain unfinished.
+- Added regression coverage for bounded planning, cache reuse/eviction/promotion/demotion, partial edge coverage, active scene filtering, and global actor-position precedence.
+- Bumped Rust and Android metadata to 0.53.61.
+
 ### v0.53.60: Surface heightfield reconstruction and bounded chunk planning
 
 - Added a renderer-neutral 17 × 17 one-metre heightfield representation for each 16 × 16 m outdoor surface chunk, reconstructed from the existing continuous local-surface projection.
