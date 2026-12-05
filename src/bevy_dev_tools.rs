@@ -24,7 +24,9 @@ use crate::character_appearance::generate_character_portrait;
 use crate::content::{loader::load_campaign_content_report, CharacterPartContent};
 use crate::game_paths::GamePaths;
 use crate::geography::routes::{RouteHeading, RouteProfile};
-use crate::geography::{local_surface::LocalSurfaceMap, MacroCoordinate, GEOGRAPHY_RULESET_VERSION};
+use crate::geography::{
+    local_surface::LocalSurfaceMap, MacroCoordinate, GEOGRAPHY_RULESET_VERSION,
+};
 use crate::input::InputEvent;
 use crate::model::{GameState, RouteDirection, ThreatState, WorldGenerationMetadata, WorldRoute};
 use crate::presentation::{CharacterPortraitLayerView, CharacterPortraitView};
@@ -2786,7 +2788,7 @@ fn execute_benchmark_workload(
         }
         BenchmarkWorkload::SurfaceChunkReconstruction => {
             let chunk_radius = i64::from(scale);
-            let map_dimension = u16::try_from(scale).unwrap_or(1).saturating_mul(8);
+            let map_dimension = u16::from(scale).saturating_mul(8);
             let surface = LocalSurfaceMap::sample_location(
                 seed,
                 GEOGRAPHY_RULESET_VERSION,
@@ -2802,7 +2804,9 @@ fn execute_benchmark_workload(
                         &surface,
                         SurfaceChunkCoordinate { x, z },
                     )
-                    .ok_or_else(|| "Benchmark surface chunk fell outside its source map.".to_string())?;
+                    .ok_or_else(|| {
+                        "Benchmark surface chunk fell outside its source map.".to_string()
+                    })?;
                     chunks.push(chunk);
                 }
             }
