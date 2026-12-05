@@ -16,7 +16,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 **Repository version at this roadmap revision: 0.53.60.**
 
-**Added in v0.53.60:** introduced renderer-neutral 17 × 17 one-metre outdoor heightfields aligned to 16 m horizontal chunk footprints, with shared-edge sampling and land-only triangles where calibrated heights exist. Added a deterministic bounded 3D active/prefetch chunk-selection planner with explicit capacity validation and truncation. These are reconstruction/planning foundations only; Bevy residency, actor simulation/rendering, persistent modifications, multi-area traversal, and expanded outdoor dimensions remain unfinished.
+**Added in v0.53.60:** introduced renderer-neutral 17 × 17 one-metre outdoor heightfields aligned to 16 m horizontal chunk footprints, with shared-edge sampling and land-only triangles where calibrated heights exist. Added a deterministic bounded 3D active/prefetch chunk-selection planner with explicit capacity validation and truncation. A repeatable Benchmark Lab workload now measures reconstruction at 4, 16, and 36 chunks. These are reconstruction/planning foundations only; Bevy residency, actor simulation/rendering, persistent modifications, multi-area traversal, and expanded outdoor dimensions remain unfinished.
 
 **Added in v0.53.59:** persisted the active character's optional global position on calibrated outdoor surfaces. Continuous sub-tile movement maps to signed-millimetre global coordinates and sampled surface height; a matching saved global position restores the sub-tile local position on re-entry, and death carries it into the persistent corpse record. Interiors and underground spaces remain local-only until their vertical mappings are calibrated.
 
