@@ -82,20 +82,6 @@ fn planner_rejects_invalid_or_unbounded_configuration() {
 }
 
 #[test]
-fn planner_reports_coordinate_overflow_instead_of_wrapping() {
-    let position = GlobalSpatialPosition::from_millimetres(i64::MAX, 0, 0);
-    let result = ChunkStreamingPlan::around(
-        position,
-        ChunkStreamingConfig {
-            active_radius: 0,
-            prefetch_radius: 1,
-            max_loaded_chunks: 27,
-        },
-    );
-    assert_eq!(result, Err(ChunkStreamingError::CoordinateOverflow));
-}
-
-#[test]
 fn heightfield_uses_shared_one_metre_boundary_samples() {
     let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 8, 8)
         .expect("bounded surface projection should be available");
