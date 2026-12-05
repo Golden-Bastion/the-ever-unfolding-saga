@@ -2796,8 +2796,8 @@ fn execute_benchmark_workload(
             )
             .ok_or_else(|| "Unable to sample benchmark surface projection.".to_string())?;
             let mut chunks = Vec::new();
-            for z in -chunk_radius..chunk_radius {
-                for x in -chunk_radius..chunk_radius {
+            for z in (1 - chunk_radius)..=chunk_radius {
+                for x in (1 - chunk_radius)..=chunk_radius {
                     let chunk = SurfaceHeightfieldChunk::from_local_surface_map(
                         &surface,
                         SurfaceChunkCoordinate { x, z },
