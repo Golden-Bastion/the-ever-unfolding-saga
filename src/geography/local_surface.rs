@@ -313,34 +313,28 @@ impl LocalSurfaceMap {
         offset_z_mm: i64,
     ) -> Option<LocalSurfaceSample> {
         let (width_mm, height_mm) = self.physical_extent_mm();
-        if offset_x_mm < 0
-            || offset_z_mm < 0
-            || offset_x_mm > width_mm
-            || offset_z_mm > height_mm
-        {
+        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
             return None;
         }
 
         let x_q16 = i64::try_from(
             i128::from(self.anchor.x) * i128::from(RIVER_POSITION_SCALE)
-                + i128::from(offset_x_mm - width_mm / 2)
-                    * i128::from(RIVER_POSITION_SCALE)
+                + i128::from(offset_x_mm - width_mm / 2) * i128::from(RIVER_POSITION_SCALE)
                     / i128::from(MACRO_SAMPLE_SPACING_MM),
         )
         .ok()?;
         let z_q16 = i64::try_from(
             i128::from(self.anchor.y) * i128::from(RIVER_POSITION_SCALE)
-                + i128::from(offset_z_mm - height_mm / 2)
-                    * i128::from(RIVER_POSITION_SCALE)
+                + i128::from(offset_z_mm - height_mm / 2) * i128::from(RIVER_POSITION_SCALE)
                     / i128::from(MACRO_SAMPLE_SPACING_MM),
         )
         .ok()?;
         let mut sample = self.sample_at_geography_position(x_q16, z_q16)?;
 
-        let tile_x = (offset_x_mm / LOCAL_SURFACE_TILE_SIZE_MM)
-            .min(i64::from(self.tile_width - 1)) as usize;
-        let tile_y = (offset_z_mm / LOCAL_SURFACE_TILE_SIZE_MM)
-            .min(i64::from(self.tile_height - 1)) as usize;
+        let tile_x =
+            (offset_x_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_width - 1)) as usize;
+        let tile_y = (offset_z_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_height - 1))
+            as usize;
         let tile_index = tile_y
             .checked_mul(usize::from(self.tile_width))?
             .checked_add(tile_x)?;

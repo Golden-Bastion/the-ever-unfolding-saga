@@ -7,9 +7,7 @@
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::rivers::RiverWidthClass;
-use crate::spatial_chunks::{
-    GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM,
-};
+use crate::spatial_chunks::{GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM};
 
 /// Number of one-metre horizontal intervals in a 16-metre surface chunk.
 pub const SURFACE_CHUNK_INTERVALS: u16 = 16;
@@ -93,8 +91,7 @@ impl SurfaceHeightfieldChunk {
                 )
                 .ok()?;
                 let local_z_mm = u16::try_from(
-                    i64::from(row)
-                        * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
+                    i64::from(row) * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
                 )
                 .ok()?;
                 let global = GlobalSpatialPosition::from_millimetres(
@@ -184,9 +181,7 @@ impl ChunkStreamingConfig {
     pub const MAX_RADIUS: u8 = 8;
 
     pub fn validate(self) -> Result<Self, ChunkStreamingError> {
-        if self.active_radius > self.prefetch_radius
-            || self.prefetch_radius > Self::MAX_RADIUS
-        {
+        if self.active_radius > self.prefetch_radius || self.prefetch_radius > Self::MAX_RADIUS {
             return Err(ChunkStreamingError::InvalidRadius);
         }
         let active_edge = usize::from(self.active_radius) * 2 + 1;
@@ -264,9 +259,7 @@ impl ChunkStreamingPlan {
                 request.coordinate.z,
             )
         });
-        let omitted_prefetch_chunks = requests
-            .len()
-            .saturating_sub(config.max_loaded_chunks);
+        let omitted_prefetch_chunks = requests.len().saturating_sub(config.max_loaded_chunks);
         requests.truncate(config.max_loaded_chunks);
 
         Ok(Self {
