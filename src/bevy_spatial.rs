@@ -2151,6 +2151,9 @@ fn surface_tile_is_active(state: &SpatialExplorationState, position: GridPositio
     let Some(surface) = state.surface.as_ref() else {
         return true;
     };
+    if state.surface_chunk_residency.active_count() == 0 {
+        return true;
+    }
     surface
         .global_position_at_tile_center(position.x, position.y)
         .is_some_and(|global| {
@@ -2168,6 +2171,9 @@ fn surface_actor_is_active(
     let Some(surface) = state.surface.as_ref() else {
         return true;
     };
+    if state.surface_chunk_residency.active_count() == 0 {
+        return true;
+    }
     let global_position = global_position.or_else(|| {
         surface.global_position_at_tile_center(local_position.x, local_position.y)
     });
