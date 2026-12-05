@@ -7,6 +7,7 @@
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::rivers::RiverWidthClass;
+use std::collections::{BTreeMap, BTreeSet};
 use crate::spatial_chunks::{GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM};
 
 /// Number of one-metre horizontal intervals in a 16-metre surface chunk.
@@ -22,7 +23,7 @@ pub const SURFACE_CHUNK_VERTEX_COUNT: usize =
 /// Heightfields are surface geometry, so their address uses global X/Z chunk
 /// coordinates. The sampled elevation remains an absolute global Y value.
 /// Volumetric geometry continues to use the full 3D SpatialChunkCoordinate.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SurfaceChunkCoordinate {
     pub x: i64,
     pub z: i64,
@@ -149,6 +150,251 @@ impl SurfaceHeightfieldChunk {
                     .len()
                     .saturating_mul(std::mem::size_of::<[u16; 3]>()),
             )
+    }
+}
+
+
+/// Explicit horizontal streaming bounds for the transitional outdoor renderer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfaceChunkStreamingConfig {
+    pub active_radius: u8,
+    pub prefetch_radius: u8,
+    pub max_resident_chunks: usize,
+}
+
+impl SurfaceChunkStreamingConfig {
+    pub const MAX_RADIUS: u8 = 8;
+
+    pub fn validate(self) -> Result<Self, ChunkStreamingError> {
+        if self.active_radius > self.prefetch_radius
+            || self.prefetch_radius > Self::MAX_RADIUS
+        {
+            return Err(ChunkStreamingError::InvalidRadius);
+        }
+        let active_edge = usize::from(self.active_radius) * 2 + 1;
+        let minimum_capacity = active_edge.saturating_mul(active_edge);
+        if self.max_resident_chunks < minimum_capacity {
+            return Err(ChunkStreamingError::InsufficientActiveCapacity {
+                required: minimum_capacity,
+                supplied: self.max_resident_chunks,
+            });
+        }
+        Ok(self)
+    }
+}
+
+/// Two-dimensional active/prefetch plan for calibrated outdoor surface chunks.
+///
+/// Surface chunks are addressed in global X/Z; vertical separation is retained
+/// in the full cubic planner for volumetric environments. Ordering is stable and
+/// nearer candidates are considered before farther prefetch candidates.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SurfaceChunkStreamingPlan {
+    pub origin: SurfaceChunkCoordinate,
+    pub active: Vec<SurfaceChunkCoordinate>,
+    pub prefetch: Vec<SurfaceChunkCoordinate>,
+    pub omitted_prefetch_chunks: usize,
+}
+
+impl SurfaceChunkStreamingPlan {
+    pub fn around(
+        position: GlobalSpatialPosition,
+        config: SurfaceChunkStreamingConfig,
+    ) -> Result<Self, ChunkStreamingError> {
+        let config = config.validate()?;
+        let origin = SurfaceChunkCoordinate::from_global_position(position);
+        let radius = i64::from(config.prefetch_radius);
+        let active_radius = i64::from(config.active_radius);
+        let mut active = Vec::new();
+        let mut prefetch = Vec::new();
+
+        for dz in -radius..=radius {
+            for dx in -radius..=radius {
+                let coordinate = SurfaceChunkCoordinate {
+                    x: origin.x.checked_add(dx).ok_or(ChunkStreamingError::CoordinateOverflow)?,
+                    z: origin.z.checked_add(dz).ok_or(ChunkStreamingError::CoordinateOverflow)?,
+                };
+                if dx.abs() <= active_radius && dz.abs() <= active_radius {
+                    active.push(coordinate);
+                } else {
+                    prefetch.push((dx * dx + dz * dz, coordinate));
+                }
+            }
+        }
+        prefetch.sort_by_key(|(distance_squared, coordinate)| {
+            (*distance_squared, coordinate.z, coordinate.x)
+        });
+        let omitted_prefetch_chunks = prefetch
+            .len()
+            .saturating_add(active.len())
+            .saturating_sub(config.max_resident_chunks);
+        prefetch.truncate(prefetch.len().saturating_sub(omitted_prefetch_chunks));
+        let prefetch = prefetch
+            .into_iter()
+            .map(|(_, coordinate)| coordinate)
+            .collect();
+
+        Ok(Self {
+            origin,
+            active,
+            prefetch,
+            omitted_prefetch_chunks,
+        })
+    }
+}
+
+/// One surface chunk retained by the runtime residency cache.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResidentSurfaceChunk {
+    pub tier: ChunkLoadTier,
+    /// None when the transitional local surface does not cover the full chunk.
+    /// The active legacy tile projection can still render its covered cells.
+    pub geometry: Option<SurfaceHeightfieldChunk>,
+}
+
+/// Result of reconciling the resident cache against a new player-centred plan.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SurfaceChunkResidencyDelta {
+    pub loaded: usize,
+    pub evicted: usize,
+    pub promoted: usize,
+    pub demoted: usize,
+    pub plan_changed: bool,
+}
+
+/// Transient cache of active and prefetched outdoor chunk geometry.
+///
+/// This cache owns no persistent gameplay facts. Eviction drops only derived
+/// geometry; the source surface projection and saved local-map state remain
+/// authoritative and can reconstruct the same chunk later.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SurfaceChunkResidency {
+    origin: Option<SurfaceChunkCoordinate>,
+    chunks: BTreeMap<SurfaceChunkCoordinate, ResidentSurfaceChunk>,
+    active: BTreeSet<SurfaceChunkCoordinate>,
+    prefetch: BTreeSet<SurfaceChunkCoordinate>,
+    omitted_prefetch_chunks: usize,
+}
+
+impl SurfaceChunkResidency {
+    pub fn reconcile(
+        &mut self,
+        surface: &LocalSurfaceMap,
+        plan: &SurfaceChunkStreamingPlan,
+    ) -> SurfaceChunkResidencyDelta {
+        let mut desired = BTreeMap::new();
+        for coordinate in &plan.active {
+            desired.insert(*coordinate, ChunkLoadTier::Active);
+        }
+        for coordinate in &plan.prefetch {
+            desired.insert(*coordinate, ChunkLoadTier::Prefetch);
+        }
+
+        let old_active = self.active.clone();
+        let old_prefetch = self.prefetch.clone();
+        let old_origin = self.origin;
+        let mut delta = SurfaceChunkResidencyDelta {
+            plan_changed: old_origin != Some(plan.origin)
+                || old_active != plan.active.iter().copied().collect()
+                || old_prefetch != plan.prefetch.iter().copied().collect(),
+            ..Default::default()
+        };
+
+        self.chunks.retain(|coordinate, _| {
+            let keep = desired.contains_key(coordinate);
+            if !keep {
+                delta.evicted += 1;
+            }
+            keep
+        });
+
+        for (coordinate, tier) in desired {
+            if let Some(resident) = self.chunks.get_mut(&coordinate) {
+                if resident.tier != tier {
+                    match tier {
+                        ChunkLoadTier::Active => delta.promoted += 1,
+                        ChunkLoadTier::Prefetch => delta.demoted += 1,
+                    }
+                    resident.tier = tier;
+                }
+            } else {
+                self.chunks.insert(
+                    coordinate,
+                    ResidentSurfaceChunk {
+                        tier,
+                        geometry: SurfaceHeightfieldChunk::from_local_surface_map(
+                            surface,
+                            coordinate,
+                        ),
+                    },
+                );
+                delta.loaded += 1;
+            }
+        }
+
+        self.origin = Some(plan.origin);
+        self.active = plan.active.iter().copied().collect();
+        self.prefetch = plan.prefetch.iter().copied().collect();
+        self.omitted_prefetch_chunks = plan.omitted_prefetch_chunks;
+        delta
+    }
+
+    pub fn clear(&mut self) {
+        self.origin = None;
+        self.chunks.clear();
+        self.active.clear();
+        self.prefetch.clear();
+        self.omitted_prefetch_chunks = 0;
+    }
+
+    pub fn is_active(&self, coordinate: SurfaceChunkCoordinate) -> bool {
+        self.active.contains(&coordinate)
+    }
+
+    pub fn chunk(&self, coordinate: SurfaceChunkCoordinate) -> Option<&ResidentSurfaceChunk> {
+        self.chunks.get(&coordinate)
+    }
+
+    pub fn active_count(&self) -> usize {
+        self.active.len()
+    }
+
+    pub fn prefetch_count(&self) -> usize {
+        self.prefetch.len()
+    }
+
+    pub fn resident_count(&self) -> usize {
+        self.chunks.len()
+    }
+
+    pub fn geometry_count(&self) -> usize {
+        self.chunks
+            .values()
+            .filter(|resident| resident.geometry.is_some())
+            .count()
+    }
+
+    pub fn missing_geometry_count(&self) -> usize {
+        self.chunks
+            .values()
+            .filter(|resident| resident.geometry.is_none())
+            .count()
+    }
+
+    pub fn estimated_geometry_bytes(&self) -> usize {
+        self.chunks
+            .values()
+            .filter_map(|resident| resident.geometry.as_ref())
+            .map(SurfaceHeightfieldChunk::estimated_payload_bytes)
+            .sum()
+    }
+
+    pub fn omitted_prefetch_chunks(&self) -> usize {
+        self.omitted_prefetch_chunks
+    }
+
+    pub fn origin(&self) -> Option<SurfaceChunkCoordinate> {
+        self.origin
     }
 }
 
