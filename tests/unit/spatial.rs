@@ -43,6 +43,152 @@ fn default_local_maps_provide_a_substantially_larger_exploration_area() {
 }
 
 #[test]
+fn global_actor_positions_reconcile_local_placements_without_fallback_relocation() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .expect("the fixture should contain a positive-elevation land anchor");
+    let surface =
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
+    let mut map = generate_local_map(
+        seed,
+        "location.global_actor_sync",
+        LocalMapConfig::default(),
+    );
+
+    let candidates = (1..map.height - 1)
+        .flat_map(|y| (1..map.width - 1).map(move |x| GridPosition { x, y }))
+        .filter(|position| map.interactable_placement_is_valid(*position, None))
+        .filter(|position| {
+            surface
+                .global_position_at_tile_center(position.x, position.y)
+                .is_some()
+        })
+        .take(2)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        candidates.len(),
+        2,
+        "fixture should contain two valid cells"
+    );
+    let original = candidates[0];
+    let global_target = candidates[1];
+    map.interactables.push(SpatialEntityPlacement {
+        entity_id: 77,
+        kind: SpatialEntityKind::Npc,
+        position: original,
+    });
+
+    let global_position = surface
+        .global_position_at_tile_center(global_target.x, global_target.y)
+        .unwrap();
+    let projected = project_spatial_entity_global_positions(&map, &surface);
+    assert_eq!(
+        projected,
+        vec![(
+            77,
+            SpatialEntityKind::Npc,
+            surface
+                .global_position_at_tile_center(original.x, original.y)
+                .unwrap()
+        )]
+    );
+
+    reconcile_surface_spatial_entity_placements(
+        &mut map,
+        &[(77, SpatialEntityKind::Npc, Some(global_position))],
+        &surface,
+    );
+    assert_eq!(map.interactables[0].position, global_target);
+    assert_eq!(
+        project_spatial_entity_global_positions(&map, &surface),
+        vec![(77, SpatialEntityKind::Npc, global_position)]
+    );
+
+    let elevated = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+        global_position.x_mm,
+        global_position.y_mm + 1_000,
+        global_position.z_mm,
+    );
+    reconcile_surface_spatial_entity_placements(
+        &mut map,
+        &[(77, SpatialEntityKind::Npc, Some(elevated))],
+        &surface,
+    );
+    assert!(
+        map.interactables.is_empty(),
+        "positions that do not match the calibrated surface height must not be projected"
+    );
+
+    let (width_mm, _) = surface.physical_extent_mm();
+    let anchor_position = anchor.surface_reference_position().unwrap();
+    let outside = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+        anchor_position.x_mm + width_mm / 2 + 1,
+        global_position.y_mm,
+        anchor_position.z_mm,
+    );
+    reconcile_surface_spatial_entity_placements(
+        &mut map,
+        &[(77, SpatialEntityKind::Npc, Some(outside))],
+        &surface,
+    );
+    assert!(map.interactables.is_empty());
+}
+
+#[test]
+fn missing_global_actor_positions_keep_legacy_local_placements() {
+    let mut map = generate_local_map(
+        42,
+        "location.legacy_actor_position",
+        LocalMapConfig::default(),
+    );
+    let position = GridPosition { x: 5, y: 5 };
+    if !map.interactable_placement_is_valid(position, None) {
+        let candidate = (1..map.height - 1)
+            .flat_map(|y| (1..map.width - 1).map(move |x| GridPosition { x, y }))
+            .find(|position| map.interactable_placement_is_valid(*position, None))
+            .unwrap();
+        map.interactables.push(SpatialEntityPlacement {
+            entity_id: 81,
+            kind: SpatialEntityKind::Corpse,
+            position: candidate,
+        });
+    } else {
+        map.interactables.push(SpatialEntityPlacement {
+            entity_id: 81,
+            kind: SpatialEntityKind::Corpse,
+            position,
+        });
+    }
+    let original = map.interactables[0].position;
+    let surface = LocalSurfaceMap::sample_location(
+        7_321,
+        GEOGRAPHY_RULESET_VERSION,
+        MacroCoordinate::new(1_237, -842),
+        64,
+        48,
+    )
+    .unwrap();
+
+    reconcile_surface_spatial_entity_placements(
+        &mut map,
+        &[(81, SpatialEntityKind::Corpse, None)],
+        &surface,
+    );
+
+    assert_eq!(map.interactables[0].position, original);
+}
+
+#[test]
 fn different_location_ids_generate_distinct_maps() {
     let a = generate_local_map(42, "location.old_shrine", LocalMapConfig::default());
     let b = generate_local_map(42, "location.ashen_gate", LocalMapConfig::default());

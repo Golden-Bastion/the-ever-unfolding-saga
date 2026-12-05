@@ -14,9 +14,11 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.57.**
+**Repository version at this roadmap revision: 0.53.58.**
 
-**Added in v0.53.57:** established a fixed 4 m horizontal tile scale for transitional outdoor local surfaces. Map dimensions now determine physical coverage, continuous local offsets convert to global X/Z millimetres, and surface Y is sampled from the same metric projection. The location's footprint radius remains placement/clearance metadata rather than a map-resizing control. Runtime global actor integration, interior floor heights, underground depth, chunk geometry, and bounded streaming remain open.
+**Added in v0.53.58:** connected persistent NPC/corpse global positions to generic outdoor local maps. Existing local tile placements initialize missing global positions from tile centres; already-stored global positions resolve back to local placements when they fall within the map and the target cell remains valid. Invalid or out-of-bounds global actors are not relocated, and interior/underground maps retain their local representation until vertical mapping is calibrated.
+
+**Added in v0.53.57:** established a fixed 4 m horizontal tile scale for transitional outdoor local surfaces. Map dimensions now determine physical coverage, continuous local offsets convert to global X/Z millimetres, and surface Y is sampled from the same metric projection. The location's footprint radius remains placement/clearance metadata rather than a map-resizing control. Player global position, chunk geometry, chunk-driven actor simulation/rendering, and bounded streaming remain open.
 
 **Added in v0.53.56:** calibrated normalized surface elevation into physical height above sea level: Q16 `+1.0` equals 5,000 metres, zero is sea level, and negative values remain ocean classification rather than inferred bathymetry. The conversion has its own scale version and does not alter procedural geography or existing saves. Interior floor heights and underground depth remain open.
 

@@ -132,6 +132,63 @@ fn continuous_local_offsets_preserve_sub_tile_global_movement() {
 }
 
 #[test]
+fn global_surface_positions_resolve_back_to_their_local_tiles() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .expect("the fixture should contain a positive-elevation land anchor");
+
+    for (width, height) in [(64, 48), (80, 56), (96, 64), (32, 24)] {
+        let surface = LocalSurfaceMap::sample_location(
+            seed,
+            GEOGRAPHY_RULESET_VERSION,
+            anchor,
+            width,
+            height,
+        )
+        .unwrap();
+        for (tile_x, tile_y) in [(width / 2, height / 2), (width / 2 + 1, height / 2 + 1)] {
+            let global = surface
+                .global_position_at_tile_center(tile_x, tile_y)
+                .expect("interior surface tile should have a calibrated ground height");
+            let expected_offset = (
+                i64::from(tile_x) * LOCAL_SURFACE_TILE_SIZE_MM + LOCAL_SURFACE_TILE_SIZE_MM / 2,
+                i64::from(tile_y) * LOCAL_SURFACE_TILE_SIZE_MM + LOCAL_SURFACE_TILE_SIZE_MM / 2,
+            );
+            assert_eq!(
+                surface.map_offset_mm_at_global_position(global),
+                Some(expected_offset)
+            );
+            assert_eq!(
+                surface.tile_for_global_position(global),
+                Some(crate::geography::local_surface::LocalSurfaceTile {
+                    x: tile_x,
+                    y: tile_y,
+                })
+            );
+        }
+
+        let anchor_position = anchor.surface_reference_position().unwrap();
+        let outside = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+            anchor_position.x_mm + i64::from(width) * LOCAL_SURFACE_TILE_SIZE_MM / 2 + 1,
+            0,
+            anchor_position.z_mm,
+        );
+        assert!(surface.map_offset_mm_at_global_position(outside).is_none());
+        assert!(surface.tile_for_global_position(outside).is_none());
+    }
+}
+
+#[test]
 fn route_edge_projection_uses_the_exact_metric_map_boundary() {
     use crate::geography::local_surface::LocalSurfaceEdgeSide;
 

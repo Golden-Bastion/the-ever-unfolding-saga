@@ -320,6 +320,48 @@ impl LocalSurfaceMap {
         self.global_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
     }
 
+    /// Resolve a global surface position to its continuous offset from this map's
+    /// minimum X/Z corner. The global Y value is preserved by the caller and does
+    /// not select a horizontal map coordinate.
+    pub fn map_offset_mm_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+    ) -> Option<(i64, i64)> {
+        let (width_mm, height_mm) = self.physical_extent_mm();
+        let anchor = self.anchor.surface_reference_position()?;
+        let offset_x_mm = position
+            .x_mm
+            .checked_sub(anchor.x_mm)?
+            .checked_add(width_mm / 2)?;
+        let offset_z_mm = position
+            .z_mm
+            .checked_sub(anchor.z_mm)?
+            .checked_add(height_mm / 2)?;
+        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
+            return None;
+        }
+        Some((offset_x_mm, offset_z_mm))
+    }
+
+    /// Resolve a global position to the local tile containing its horizontal location.
+    /// Positions on the inclusive maximum map edge resolve to the final tile.
+    pub fn tile_for_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+    ) -> Option<LocalSurfaceTile> {
+        let (offset_x_mm, offset_z_mm) = self.map_offset_mm_at_global_position(position)?;
+        Some(LocalSurfaceTile {
+            x: u16::try_from(
+                (offset_x_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_width - 1)),
+            )
+            .ok()?,
+            y: u16::try_from(
+                (offset_z_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_height - 1)),
+            )
+            .ok()?,
+        })
+    }
+
     /// Project the first route segment leaving this location onto its actual metric map edge.
     ///
     /// Route paths are stored from endpoint A to endpoint B. The supplied endpoint
