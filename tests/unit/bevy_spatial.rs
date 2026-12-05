@@ -72,8 +72,7 @@ fn player_global_surface_projection_rejects_invalid_or_mismatched_positions() {
         global_position.z_mm,
     );
     assert!(
-        local_exploration_position_at_global_surface_position(&surface, outside_position)
-            .is_none()
+        local_exploration_position_at_global_surface_position(&surface, outside_position).is_none()
     );
 }
 

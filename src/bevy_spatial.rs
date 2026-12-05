@@ -42,7 +42,6 @@ use crate::interaction_actions::{
     discover_available_interactions, AvailableInteraction, InteractionActionKind, InteractionTarget,
 };
 use crate::model::{Condition, EntityId, ExplorationPosition, GameState};
-use crate::spatial_chunks::GlobalSpatialPosition;
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_cave_connections, configure_map_frontiers,
     configure_map_routes, ensure_spatial_entity_placements, generate_local_map_with_layout,
@@ -51,6 +50,7 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
+use crate::spatial_chunks::GlobalSpatialPosition;
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 
@@ -2078,18 +2078,15 @@ fn global_surface_position_at_local_position(
         if !coordinate.is_finite() || coordinate < 0.0 {
             return None;
         }
-        let millimetres =
-            (f64::from(coordinate) * LOCAL_SURFACE_TILE_SIZE_MM as f64).round();
+        let millimetres = (f64::from(coordinate) * LOCAL_SURFACE_TILE_SIZE_MM as f64).round();
         if !millimetres.is_finite() || millimetres < 0.0 || millimetres > i64::MAX as f64 {
             return None;
         }
         Some(millimetres as i64)
     }
 
-    surface.global_position_at_map_offset_mm(
-        tile_offset_mm(position.x)?,
-        tile_offset_mm(position.y)?,
-    )
+    surface
+        .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
 }
 
 fn local_exploration_position_at_global_surface_position(

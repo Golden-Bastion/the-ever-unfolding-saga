@@ -128,7 +128,10 @@ fn death_moves_equipment_and_captures_a_renderer_neutral_corpse_snapshot() {
     assert!(successor.character.equipped_items.is_empty());
     assert_eq!(successor.corpses[0].inventory.len(), 1);
     assert_eq!(successor.corpses[0].equipped_items.len(), 1);
-    assert_eq!(successor.corpses[0].global_spatial_position, Some(global_position));
+    assert_eq!(
+        successor.corpses[0].global_spatial_position,
+        Some(global_position)
+    );
 
     let serialized = serde_json::to_value(corpse).expect("corpse should serialize");
     let restored: crate::model::Corpse =

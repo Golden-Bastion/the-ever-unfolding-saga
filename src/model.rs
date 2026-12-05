@@ -1419,10 +1419,7 @@ impl Character {
     /// Set or clear this character's authoritative absolute global position.
     ///
     /// Returns false when the requested value is already stored.
-    pub fn set_global_spatial_position(
-        &mut self,
-        position: Option<GlobalSpatialPosition>,
-    ) -> bool {
+    pub fn set_global_spatial_position(&mut self, position: Option<GlobalSpatialPosition>) -> bool {
         if self.global_spatial_position == position {
             return false;
         }
