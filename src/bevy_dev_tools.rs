@@ -3060,9 +3060,10 @@ fn advance_benchmark(
                             )
                         })
                         .unwrap_or((1280.0, 720.0));
-                    let zoom =
-                        ((span * 24.0 / view_width).max(span * 12.0 / view_height) * 1.10).max(1.0);
-                    camera.scale = Vec3::splat(zoom);
+                    let zoom = (span * 24.0 / view_width)
+                        .min(span * 12.0 / view_height)
+                        * 0.95;
+                    camera.scale = Vec3::splat(zoom.max(0.1));
                 }
             }
             run.scene_setup_ns =
