@@ -46,6 +46,7 @@ mod spatial_animation;
 mod spatial_character;
 pub mod spatial_chunks;
 mod spatial_fixtures;
+pub mod spatial_streaming;
 mod ui_settings;
 
 pub fn run() {

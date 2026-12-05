@@ -4,6 +4,17 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.60: Surface heightfield reconstruction and bounded chunk planning
+
+- Added a renderer-neutral 17 × 17 one-metre heightfield representation for each 16 × 16 m outdoor surface chunk, reconstructed from the existing continuous local-surface projection.
+- Shared chunk-edge vertices sample identical global positions, preserving deterministic seam heights across adjacent chunks and generation order.
+- Retained ocean samples without inventing bathymetry; land triangles are emitted only where all four cell corners have calibrated surface heights.
+- Added a bounded, deterministic 3D chunk-selection planner with separate active and prefetch tiers, a validated active-capacity floor, stable prioritization, and explicit prefetch truncation.
+- Added a repeatable Developer Tools Benchmark Lab workload for reconstructing 4, 16, and 36 surface chunks at increasing scales.
+- Kept chunk geometry and selection transient. This does not yet load/unload Bevy entities, move actors between chunks, persist geometry modifications, or expand existing local-map bounds.
+- Added regression tests for shared heightfield seams, source-map bounds, negative chunk addressing, deterministic ordering, capacity validation, and prefetch limits.
+- Bumped Rust and Android metadata to 0.53.60.
+
 ### v0.53.59: Persistent global position for the active character
 
 - Added an optional absolute global position to the active character, preserving compatibility with existing saves and character creation.

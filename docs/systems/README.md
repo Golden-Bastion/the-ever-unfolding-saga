@@ -18,7 +18,7 @@ These documents describe current implementation behavior, data ownership, runtim
 ## World and development infrastructure
 
 - [Macro-geography](macro-geography.md) — current deterministic terrain, climate, hydrology, rivers, lakes, mountains, caves, route geometry, and persistent geography modifications.
-- [Spatial coordinates and chunks](spatial-chunks.md) — current global/local coordinate frames, chunk addressing, exact rebasing, and the limits of floating-point conversion.
+- [Spatial coordinates and chunks](spatial-chunks.md) — current global/local coordinate frames, chunk addressing, one-metre surface heightfield reconstruction, bounded chunk selection, exact rebasing, and the limits of floating-point conversion.
 - [Benchmark Lab](benchmark-lab.md) — in-game repeatable performance workloads, profiling observations, and measurement boundaries.
 
 ## Migration and transition records
