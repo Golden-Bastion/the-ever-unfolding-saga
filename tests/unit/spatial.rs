@@ -103,6 +103,21 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
         vec![(77, SpatialEntityKind::Npc, global_position)]
     );
 
+    let elevated = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+        global_position.x_mm,
+        global_position.y_mm + 1_000,
+        global_position.z_mm,
+    );
+    reconcile_surface_spatial_entity_placements(
+        &mut map,
+        &[(77, SpatialEntityKind::Npc, Some(elevated))],
+        &surface,
+    );
+    assert!(
+        map.interactables.is_empty(),
+        "positions that do not match the calibrated surface height must not be projected"
+    );
+
     let (width_mm, height_mm) = surface.physical_extent_mm();
     let anchor_position = anchor.surface_reference_position().unwrap();
     let outside = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
