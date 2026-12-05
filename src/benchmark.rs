@@ -9,15 +9,17 @@ pub(crate) enum BenchmarkWorkload {
     CharacterComposition,
     LocalMapGeneration,
     WorldGraphGeneration,
+    SurfaceChunkReconstruction,
     SpatialSceneRendering,
     AssetPreparation,
 }
 
 impl BenchmarkWorkload {
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::CharacterComposition,
         Self::LocalMapGeneration,
         Self::WorldGraphGeneration,
+        Self::SurfaceChunkReconstruction,
         Self::SpatialSceneRendering,
         Self::AssetPreparation,
     ];
@@ -35,6 +37,7 @@ impl BenchmarkWorkload {
             Self::CharacterComposition => "Character atlas composition",
             Self::LocalMapGeneration => "Procedural local-map generation",
             Self::WorldGraphGeneration => "World-graph generation",
+            Self::SurfaceChunkReconstruction => "Outdoor surface chunk reconstruction",
             Self::SpatialSceneRendering => "Spatial-scene rendering",
             Self::AssetPreparation => "Asset loading and preparation",
         }
@@ -50,6 +53,9 @@ impl BenchmarkWorkload {
             }
             Self::WorldGraphGeneration => {
                 "Runs the real deterministic connected world-graph generator without content loading."
+            }
+            Self::SurfaceChunkReconstruction => {
+                "Reconstructs deterministic one-metre heightfields from the production macro-geography projection at increasing chunk counts."
             }
             Self::SpatialSceneRendering => {
                 "Builds a texture-backed spatial scene from a production-generated map and measures rendered frame pacing."
