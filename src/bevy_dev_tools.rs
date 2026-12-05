@@ -40,7 +40,10 @@ use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
-use crate::spatial_streaming::{SurfaceChunkCoordinate, SurfaceHeightfieldChunk};
+use crate::spatial_streaming::{
+    SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
+    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
+};
 
 const CHARACTER_LAB_ACTIONS: &[(&str, &str)] = &[
     ("display", "Toggle selected layer visibility"),
@@ -2812,6 +2815,34 @@ fn execute_benchmark_workload(
             }
             std::hint::black_box(chunks);
         }
+        BenchmarkWorkload::SurfaceChunkResidency => {
+            let (width, height) = benchmark_spatial_dimensions(scale);
+            let surface = LocalSurfaceMap::sample_location(
+                seed,
+                GEOGRAPHY_RULESET_VERSION,
+                MacroCoordinate::ORIGIN,
+                width,
+                height,
+            )
+            .ok_or_else(|| "Unable to sample benchmark surface projection.".to_string())?;
+            let config = SurfaceChunkStreamingConfig {
+                active_radius: 3,
+                prefetch_radius: 4,
+                max_resident_chunks: 81,
+            };
+            let mut residency = SurfaceChunkResidency::default();
+            for step in -2_i64..=5 {
+                let position = GlobalSpatialPosition::from_millimetres(
+                    step * crate::spatial_chunks::SPATIAL_CHUNK_EDGE_MM,
+                    0,
+                    0,
+                );
+                let plan = SurfaceChunkStreamingPlan::around(position, config)
+                    .map_err(|error| format!("Invalid benchmark streaming plan: {error:?}"))?;
+                residency.reconcile(&surface, &plan);
+            }
+            std::hint::black_box(residency);
+        }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
                 1 => (3, 12, 8),
@@ -2941,6 +2972,9 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
         BenchmarkWorkload::SurfaceChunkReconstruction => {
             let count = usize::from(scale.saturating_mul(2)).pow(2);
             format!("{count} chunks, 17x17 one-metre vertices each")
+        }
+        BenchmarkWorkload::SurfaceChunkResidency => {
+            format!("81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale")
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (regions, locations) = match scale {
