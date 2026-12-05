@@ -2179,7 +2179,7 @@ fn surface_chunk_streaming_config(
             let required_projected_span = (viewport.x * scale / TILE_HALF_WIDTH)
                 .max(viewport.y * scale / TILE_HALF_HEIGHT)
                 * 1.05
-                + 8.0;
+                + 8.0; // Allow for the player's offset from the centre of the global chunk.
             let tile_units_per_chunk =
                 (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as f32;
             let required_chunk_diameter = required_projected_span / (tile_units_per_chunk * 2.0);
