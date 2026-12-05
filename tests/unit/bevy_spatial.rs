@@ -2866,8 +2866,10 @@ fn outdoor_scene_chunk_filter_uses_active_residency_and_preserves_interior_fallb
         },
     )
     .unwrap();
-    let mut state = SpatialExplorationState::default();
-    state.surface = Some(surface.clone());
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
     state.surface_chunk_residency.reconcile(&surface, &plan);
 
     assert!(surface_tile_is_active(
@@ -2929,8 +2931,10 @@ fn outdoor_chunk_filter_keeps_water_tiles_without_calibrated_elevation() {
         },
     )
     .unwrap();
-    let mut state = SpatialExplorationState::default();
-    state.surface = Some(surface.clone());
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
     state.surface_chunk_residency.reconcile(&surface, &plan);
 
     assert!(surface_tile_is_active(&state, water_tile, true));
@@ -2950,8 +2954,10 @@ fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
         },
     )
     .unwrap();
-    let mut state = SpatialExplorationState::default();
-    state.surface = Some(surface.clone());
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
     state.surface_chunk_residency.reconcile(&surface, &plan);
 
     let distant_global = GlobalSpatialPosition::from_millimetres(
@@ -2999,8 +3005,10 @@ fn outdoor_scene_falls_back_to_legacy_tiles_outside_surface_projection_bounds() 
         },
     )
     .unwrap();
-    let mut state = SpatialExplorationState::default();
-    state.surface = Some(surface.clone());
+    let mut state = SpatialExplorationState {
+        surface: Some(surface.clone()),
+        ..Default::default()
+    };
     state.surface_chunk_residency.reconcile(&surface, &plan);
 
     assert!(surface_tile_is_active(
