@@ -188,6 +188,32 @@ fn surface_streaming_plan_rejects_capacity_below_active_square() {
 }
 
 #[test]
+fn surface_streaming_plan_rejects_invalid_radius_bounds() {
+    assert_eq!(
+        SurfaceChunkStreamingPlan::around(
+            GlobalSpatialPosition::ORIGIN,
+            SurfaceChunkStreamingConfig {
+                active_radius: 2,
+                prefetch_radius: 1,
+                max_resident_chunks: 25,
+            },
+        ),
+        Err(ChunkStreamingError::InvalidRadius)
+    );
+    assert_eq!(
+        SurfaceChunkStreamingPlan::around(
+            GlobalSpatialPosition::ORIGIN,
+            SurfaceChunkStreamingConfig {
+                active_radius: 0,
+                prefetch_radius: SurfaceChunkStreamingConfig::MAX_RADIUS + 1,
+                max_resident_chunks: 1,
+            },
+        ),
+        Err(ChunkStreamingError::InvalidRadius)
+    );
+}
+
+#[test]
 fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
     let surface = LocalSurfaceMap::sample_location(
         1234,
