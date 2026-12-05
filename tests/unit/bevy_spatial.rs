@@ -2775,7 +2775,9 @@ fn spatial_character_cache_keys_are_stable_and_include_layer_contracts() {
 fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
     let mut state = SpatialExplorationState::default();
     let previous_position = Vec2::new(7.5, 9.5);
+    let previous_surface = positive_elevation_test_surface();
     state.position = previous_position;
+    state.surface = Some(previous_surface.clone());
     let map = crate::spatial::generate_local_map_with_layout(
         0x5445_5553,
         "benchmark.spatial.test",
@@ -2791,6 +2793,8 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
 
     assert!(state.benchmark_mode);
     assert!(state.benchmark_map.is_some());
+    assert!(state.surface.is_some());
+    assert_ne!(state.surface, Some(previous_surface.clone()));
     assert_eq!(state.position, entry_position);
     assert!(state.dirty);
 
@@ -2798,6 +2802,8 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
 
     assert!(!state.benchmark_mode);
     assert!(state.benchmark_map.is_none());
+    assert_eq!(state.surface, Some(previous_surface));
+    assert_eq!(state.surface_chunk_residency.resident_count(), 0);
     assert_eq!(state.position, previous_position);
     assert!(state.benchmark_cleanup_pending);
 }
