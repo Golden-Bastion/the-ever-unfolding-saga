@@ -290,13 +290,13 @@ impl SurfaceChunkResidency {
             desired.insert(*coordinate, ChunkLoadTier::Prefetch);
         }
 
-        let old_active = self.active.clone();
-        let old_prefetch = self.prefetch.clone();
+        let next_active = plan.active.iter().copied().collect::<BTreeSet<_>>();
+        let next_prefetch = plan.prefetch.iter().copied().collect::<BTreeSet<_>>();
         let old_origin = self.origin;
         let mut delta = SurfaceChunkResidencyDelta {
             plan_changed: old_origin != Some(plan.origin)
-                || old_active != plan.active.iter().copied().collect()
-                || old_prefetch != plan.prefetch.iter().copied().collect(),
+                || self.active != next_active
+                || self.prefetch != next_prefetch,
             ..Default::default()
         };
 
@@ -333,8 +333,8 @@ impl SurfaceChunkResidency {
         }
 
         self.origin = Some(plan.origin);
-        self.active = plan.active.iter().copied().collect();
-        self.prefetch = plan.prefetch.iter().copied().collect();
+        self.active = next_active;
+        self.prefetch = next_prefetch;
         self.omitted_prefetch_chunks = plan.omitted_prefetch_chunks;
         delta
     }
