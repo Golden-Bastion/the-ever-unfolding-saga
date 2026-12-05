@@ -9,6 +9,7 @@ This file records completed work in the current unreleased development line. Old
 - Added an optional absolute global position to the active character, preserving compatibility with existing saves and character creation.
 - Synchronized continuous sub-tile outdoor movement to signed-millimetre global coordinates and calibrated surface elevation.
 - Restored a matching saved global position to the same continuous local position when re-entering its outdoor location.
+- Preserved the active character's global position on their persistent corpse record when death occurs.
 - Kept interiors and underground maps on their local representation until their vertical mappings are calibrated.
 - Added regression coverage for character save compatibility, sub-tile position round trips, out-of-bounds positions, and surface-height mismatches.
 - Bumped Rust and Android metadata to 0.53.59.

@@ -86,6 +86,11 @@ fn death_moves_equipment_and_captures_a_renderer_neutral_corpse_snapshot() {
         .character
         .conditions
         .push(crate::model::Condition::new("Wounded", 3, 1));
+    let global_position =
+        crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(80_000, 350_000, -120_000);
+    assert!(state
+        .character
+        .set_global_spatial_position(Some(global_position)));
 
     mark_character_dead(&mut state, "A test defeat".into(), "Ashen Gate");
 
@@ -94,6 +99,7 @@ fn death_moves_equipment_and_captures_a_renderer_neutral_corpse_snapshot() {
     assert!(state.character.equipped_items.is_empty());
     assert_eq!(state.corpses.len(), 1);
     let corpse = &state.corpses[0];
+    assert_eq!(corpse.global_spatial_position, Some(global_position));
     assert_eq!(corpse.inventory.len(), 1);
     assert_eq!(corpse.inventory[0].id, item_id);
     assert_eq!(corpse.equipped_items.len(), 1);
@@ -122,6 +128,7 @@ fn death_moves_equipment_and_captures_a_renderer_neutral_corpse_snapshot() {
     assert!(successor.character.equipped_items.is_empty());
     assert_eq!(successor.corpses[0].inventory.len(), 1);
     assert_eq!(successor.corpses[0].equipped_items.len(), 1);
+    assert_eq!(successor.corpses[0].global_spatial_position, Some(global_position));
 
     let serialized = serde_json::to_value(corpse).expect("corpse should serialize");
     let restored: crate::model::Corpse =
