@@ -12,6 +12,7 @@ use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::rivers::RiverWidthClass;
 use crate::geography::routes::RouteProfile;
 use crate::rng::DeterministicRng;
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 14;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
@@ -2741,6 +2742,84 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
             position,
         });
     }
+}
+
+
+/// Project the map's persistent world-owned actor placements into global surface
+/// coordinates. The caller is responsible for invoking this only for generic
+/// outdoor maps with a calibrated surface projection.
+pub fn project_spatial_entity_global_positions(
+    map: &LocalMap,
+    surface: &LocalSurfaceMap,
+) -> Vec<(u64, SpatialEntityKind, GlobalSpatialPosition)> {
+    let mut positions = map
+        .interactables
+        .iter()
+        .filter_map(|placement| {
+            surface
+                .global_position_at_tile_center(placement.position.x, placement.position.y)
+                .map(|position| (placement.entity_id, placement.kind, position))
+        })
+        .collect::<Vec<_>>();
+    positions.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+    positions
+}
+
+/// Reconcile the local interaction placements for actors whose global positions
+/// are already authoritative. Actors without a global position retain their
+/// existing local placement or receive the established deterministic fallback.
+/// An actor with a global position outside this map or on an invalid local cell
+/// is not relocated to an unrelated tile.
+pub fn reconcile_surface_spatial_entity_placements(
+    map: &mut LocalMap,
+    entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
+    surface: &LocalSurfaceMap,
+) {
+    let mut entities = entities.to_vec();
+    entities.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+
+    let mut legacy_entities = Vec::new();
+    for (entity_id, kind, global_position) in entities {
+        let Some(global_position) = global_position else {
+            legacy_entities.push((entity_id, kind));
+            continue;
+        };
+
+        let tile = surface.tile_for_global_position(global_position);
+        let position = tile.map(|tile| GridPosition {
+            x: tile.x,
+            y: tile.y,
+        });
+        let valid = position.is_some_and(|position| {
+            map.interactable_placement_is_valid(position, Some(entity_id))
+        });
+
+        if valid {
+            let position = position.expect("a valid actor placement has a position");
+            if let Some(existing) = map
+                .interactables
+                .iter_mut()
+                .find(|existing| existing.entity_id == entity_id && existing.kind == kind)
+            {
+                existing.position = position;
+            } else {
+                map.interactables.push(SpatialEntityPlacement {
+                    entity_id,
+                    kind,
+                    position,
+                });
+            }
+        } else {
+            map.interactables
+                .retain(|existing| !(existing.entity_id == entity_id && existing.kind == kind));
+        }
+    }
+
+    ensure_spatial_entity_placements(map, &legacy_entities);
 }
 
 fn prop_candidates(map: &LocalMap, kind: SpatialPropKind) -> Vec<GridPosition> {
