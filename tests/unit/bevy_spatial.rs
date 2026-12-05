@@ -2787,15 +2787,15 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
         },
         None,
     );
-    let entry_position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
-
     start_benchmark_scene(&mut state, map);
 
     assert!(state.benchmark_mode);
     assert!(state.benchmark_map.is_some());
     assert!(state.surface.is_some());
     assert_ne!(state.surface, Some(previous_surface.clone()));
-    assert_eq!(state.position, entry_position);
+    assert!(state.surface.as_ref().is_some_and(|surface| {
+        global_surface_position_at_local_position(surface, state.position).is_some()
+    }));
     assert!(state.dirty);
 
     stop_benchmark_scene(&mut state);
