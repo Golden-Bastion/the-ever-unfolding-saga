@@ -5740,7 +5740,6 @@ fn location_surface(
         world_seed,
         ruleset_version,
         geography.anchor,
-        geography.footprint_radius_samples,
         map_config.width,
         map_config.height,
     )
