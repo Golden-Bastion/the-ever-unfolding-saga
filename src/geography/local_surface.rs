@@ -137,13 +137,6 @@ pub struct LocalSurfaceMap {
 }
 
 impl LocalSurfaceMap {
-    /// Sample a location footprint for the requested local-map dimensions.
-    ///
-    /// Broad terrain uses at most 17 × 17 macro positions. River geometry is
-    /// then checked at local tile centres against cached channel segments. This
-    /// second pass is also bounded: at most 289 distinct coarse query cells and
-    /// nine candidate source cells per query. Macro samples are never treated
-    /// as individual playable tiles or physical distance units.
     /// Sample the fixed-metric physical extent implied by the requested local-map dimensions.
     ///
     /// Every local tile represents exactly 4 × 4 metres. The map is centred on
@@ -335,7 +328,7 @@ impl LocalSurfaceMap {
         self.global_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
     }
 
-    /// Project the first route segment leaving this location onto its actual footprint edge.
+    /// Project the first route segment leaving this location onto its actual metric map edge.
     ///
     /// Route paths are stored from endpoint A to endpoint B. The supplied endpoint
     /// must match this surface map's persisted location anchor; legacy or malformed
@@ -399,7 +392,7 @@ impl LocalSurfaceMap {
     }
 
     /// Convert an exact global Q16 geography position to the local tile containing it.
-    /// Positions outside the footprint are rejected rather than clamped to an edge.
+    /// Positions outside the metric map bounds are rejected rather than clamped to an edge.
     pub fn tile_for_position(&self, position: RiverPosition) -> Option<LocalSurfaceTile> {
         Some(LocalSurfaceTile {
             x: coordinate_to_tile(
