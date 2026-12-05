@@ -115,7 +115,7 @@ fn global_horizontal_positions_remain_available_without_surface_elevation() {
         })
         .find(|coordinate| {
             terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
-                .is_some_and(|sample| !sample.is_land())
+                .is_some_and(|sample| !sample.is_land() && sample.elevation_q16() < 0)
         })
         .expect("the fixture should contain an ocean anchor");
     let anchor_position = water_anchor.surface_reference_position().unwrap();
