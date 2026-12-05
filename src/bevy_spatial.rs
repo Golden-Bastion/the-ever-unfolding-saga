@@ -51,6 +51,10 @@ use crate::spatial::{
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
 use crate::spatial_chunks::GlobalSpatialPosition;
+use crate::spatial_streaming::{
+    SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
+    SurfaceChunkStreamingPlan,
+};
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 
@@ -105,6 +109,11 @@ const MAX_MOVEMENT_STEP_DISTANCE: f32 = PLAYER_COLLISION_HALF_EXTENT * 0.5;
 const DEPTH_STEP: f32 = 0.08;
 const GROUND_TERRAIN_DEPTH: f32 = -1.0;
 const MAX_SURFACE_DETAILS_PER_MAP: usize = 256;
+// Provisional camera-coverage bounds for the current 4 m isometric local-map renderer.
+// These are not production memory/performance budgets; device profiling must tune them.
+const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
+const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
+const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
 const WALL_TOP_DEPTH_BIAS: f32 = 0.002;
 const WALL_FACE_DEPTH_BIAS: f32 = -0.002;
 const PLAYER_DEPTH_OFFSET: f32 = 0.04;
@@ -373,6 +382,7 @@ pub(crate) struct SpatialExplorationState {
     clock_elapsed_seconds: f64,
     biome: Option<Biome>,
     surface: Option<LocalSurfaceMap>,
+    surface_chunk_residency: SurfaceChunkResidency,
     geology: Option<(GeologicalMaterial, crate::geography::MacroCoordinate)>,
     footstep_distance_remainder: f32,
     footstep_sequence: u64,
@@ -2087,6 +2097,84 @@ fn global_surface_position_at_local_position(
 
     surface
         .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
+}
+
+fn refresh_surface_chunk_residency(state: &mut SpatialExplorationState) -> bool {
+    let Some(surface) = state.surface.as_ref() else {
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let Some(global_position) = global_surface_position_at_local_position(surface, state.position)
+    else {
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let config = SurfaceChunkStreamingConfig {
+        active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
+        prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
+        max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
+    };
+    let Ok(plan) = SurfaceChunkStreamingPlan::around(global_position, config) else {
+        warn!("Could not construct bounded outdoor surface chunk plan");
+        let changed = state.surface_chunk_residency.resident_count() > 0;
+        state.surface_chunk_residency.clear();
+        return changed;
+    };
+    let delta = state
+        .surface_chunk_residency
+        .reconcile(surface, &plan);
+    if delta.plan_changed {
+        info!(
+            "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={}",
+            plan.origin.x,
+            plan.origin.z,
+            state.surface_chunk_residency.active_count(),
+            state.surface_chunk_residency.prefetch_count(),
+            state.surface_chunk_residency.resident_count(),
+            state.surface_chunk_residency.geometry_count(),
+            state.surface_chunk_residency.missing_geometry_count(),
+            state.surface_chunk_residency.omitted_prefetch_chunks(),
+            state.surface_chunk_residency.estimated_geometry_bytes(),
+            delta.loaded,
+            delta.evicted,
+            delta.promoted,
+            delta.demoted,
+        );
+    }
+    delta.plan_changed
+}
+
+fn surface_tile_is_active(state: &SpatialExplorationState, position: GridPosition) -> bool {
+    let Some(surface) = state.surface.as_ref() else {
+        return true;
+    };
+    surface
+        .global_position_at_tile_center(position.x, position.y)
+        .is_some_and(|global| {
+            state
+                .surface_chunk_residency
+                .is_active(SurfaceChunkCoordinate::from_global_position(global))
+        })
+}
+
+fn surface_actor_is_active(
+    state: &SpatialExplorationState,
+    local_position: GridPosition,
+    global_position: Option<GlobalSpatialPosition>,
+) -> bool {
+    let Some(surface) = state.surface.as_ref() else {
+        return true;
+    };
+    let global_position = global_position.or_else(|| {
+        surface.global_position_at_tile_center(local_position.x, local_position.y)
+    });
+    global_position.is_some_and(|global| {
+        state
+            .surface_chunk_residency
+            .is_active(SurfaceChunkCoordinate::from_global_position(global))
+    })
 }
 
 fn local_exploration_position_at_global_surface_position(
