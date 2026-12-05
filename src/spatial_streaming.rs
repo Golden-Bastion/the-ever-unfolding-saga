@@ -298,6 +298,9 @@ impl SurfaceChunkResidency {
                 || self.prefetch != next_prefetch,
             ..Default::default()
         };
+        if !delta.plan_changed {
+            return delta;
+        }
 
         self.chunks.retain(|coordinate, _| {
             let keep = desired.contains_key(coordinate);
