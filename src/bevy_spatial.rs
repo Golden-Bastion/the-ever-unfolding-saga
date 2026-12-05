@@ -2161,7 +2161,43 @@ fn global_surface_position_at_local_position(
         .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
 }
 
-fn refresh_surface_chunk_residency(state: &mut SpatialExplorationState) -> bool {
+fn surface_chunk_streaming_config(
+    camera_view: Option<(Vec2, f32)>,
+) -> SurfaceChunkStreamingConfig {
+    let active_radius = camera_view
+        .filter(|(viewport, scale)| {
+            viewport.x.is_finite()
+                && viewport.y.is_finite()
+                && viewport.x > 0.0
+                && viewport.y > 0.0
+                && scale.is_finite()
+                && *scale > 0.0
+        })
+        .map(|(viewport, scale)| {
+            let required_span = (viewport.x * scale / TILE_HALF_WIDTH)
+                .max(viewport.y * scale / TILE_HALF_HEIGHT)
+                * 1.05;
+            (((required_span / 8.0) - 1.0) / 2.0)
+                .ceil()
+                .max(SURFACE_CHUNK_ACTIVE_RADIUS as f32)
+                .min(SurfaceChunkStreamingConfig::MAX_RADIUS as f32) as u8
+        })
+        .unwrap_or(SURFACE_CHUNK_ACTIVE_RADIUS);
+    let prefetch_radius = active_radius
+        .saturating_add(1)
+        .min(SurfaceChunkStreamingConfig::MAX_RADIUS);
+    let resident_edge = usize::from(prefetch_radius) * 2 + 1;
+    SurfaceChunkStreamingConfig {
+        active_radius,
+        prefetch_radius,
+        max_resident_chunks: resident_edge.saturating_mul(resident_edge),
+    }
+}
+
+fn refresh_surface_chunk_residency(
+    state: &mut SpatialExplorationState,
+    camera_view: Option<(Vec2, f32)>,
+) -> bool {
     let Some(surface) = state.surface.as_ref() else {
         let changed = state.surface_chunk_residency.resident_count() > 0;
         state.surface_chunk_residency.clear();
@@ -2173,11 +2209,7 @@ fn refresh_surface_chunk_residency(state: &mut SpatialExplorationState) -> bool 
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let config = SurfaceChunkStreamingConfig {
-        active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
-        prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
-        max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
-    };
+    let config = surface_chunk_streaming_config(camera_view);
     let Ok(plan) = SurfaceChunkStreamingPlan::around(global_position, config) else {
         warn!("Could not construct bounded outdoor surface chunk plan");
         let changed = state.surface_chunk_residency.resident_count() > 0;
@@ -3437,6 +3469,7 @@ fn render_spatial_screen(
     mut state: ResMut<SpatialExplorationState>,
     roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
+    cameras: Query<(&Camera, &Transform), With<SpatialWorldCamera>>,
 ) {
     let benchmark_active =
         state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
@@ -3446,8 +3479,13 @@ fn render_spatial_screen(
         state.surface_chunk_residency.clear();
         return;
     }
+    let camera_view = cameras.iter().find_map(|(camera, transform)| {
+        let viewport = camera.logical_viewport_size()?;
+        let scale = transform.scale.x.abs().max(transform.scale.y.abs());
+        Some((viewport, scale))
+    });
     if (benchmark_active || !state.sandbox_mode)
-        && refresh_surface_chunk_residency(&mut state)
+        && refresh_surface_chunk_residency(&mut state, camera_view)
     {
         state.dirty = true;
     }
