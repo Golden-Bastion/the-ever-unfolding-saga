@@ -2176,13 +2176,16 @@ fn surface_chunk_streaming_config(
                 && *scale > 0.0
         })
         .map(|(viewport, scale)| {
-            let required_span = (viewport.x * scale / TILE_HALF_WIDTH)
+            let required_projected_span = (viewport.x * scale / TILE_HALF_WIDTH)
                 .max(viewport.y * scale / TILE_HALF_HEIGHT)
                 * 1.05;
-            (((required_span / 8.0) - 1.0) / 2.0)
+            let tile_units_per_chunk =
+                (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as f32;
+            let required_chunk_diameter = required_projected_span / (tile_units_per_chunk * 2.0);
+            (((required_chunk_diameter - 1.0) / 2.0)
                 .ceil()
                 .max(SURFACE_CHUNK_ACTIVE_RADIUS as f32)
-                .min(SurfaceChunkStreamingConfig::MAX_RADIUS as f32) as u8
+                .min(SurfaceChunkStreamingConfig::MAX_RADIUS as f32)) as u8
         })
         .unwrap_or(SURFACE_CHUNK_ACTIVE_RADIUS);
     let prefetch_radius = (if active_radius == SURFACE_CHUNK_ACTIVE_RADIUS {
