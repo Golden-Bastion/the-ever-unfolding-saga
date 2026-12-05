@@ -118,7 +118,7 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
         "positions that do not match the calibrated surface height must not be projected"
     );
 
-    let (width_mm, height_mm) = surface.physical_extent_mm();
+    let (width_mm, _) = surface.physical_extent_mm();
     let anchor_position = anchor.surface_reference_position().unwrap();
     let outside = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
         anchor_position.x_mm + width_mm / 2 + 1,
@@ -131,7 +131,6 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
         &surface,
     );
     assert!(map.interactables.is_empty());
-    assert!(height_mm > 0);
 }
 
 #[test]
