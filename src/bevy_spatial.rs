@@ -914,6 +914,7 @@ pub(crate) fn enter(
     game: &GameState,
     navigation: &mut NavigationState,
 ) {
+    state.surface_chunk_residency.clear();
     state.sandbox_mode = false;
     state.route_transit = None;
     state.clock_elapsed_seconds = 0.0;
@@ -3364,7 +3365,11 @@ fn render_spatial_screen(
     if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
         || (!benchmark_active && navigation.current_screen != Some(ScreenId::SpatialExploration))
     {
+        state.surface_chunk_residency.clear();
         return;
+    }
+    if !benchmark_active && !state.sandbox_mode && refresh_surface_chunk_residency(&mut state) {
+        state.dirty = true;
     }
 
     let world_time = if state.sandbox_mode || benchmark_active {
@@ -3416,6 +3421,9 @@ fn render_spatial_screen(
     for y in 0..map.height {
         for x in 0..map.width {
             let position = GridPosition { x, y };
+            if !surface_tile_is_active(&state, position) {
+                continue;
+            }
             let terrain = map.terrain_at(position).unwrap_or(Terrain::Wall);
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
@@ -3514,6 +3522,9 @@ fn render_spatial_screen(
     }
 
     for prop in &map.props {
+        if !surface_tile_is_active(&state, prop.position) {
+            continue;
+        }
         let (image_index, ground_position, sprite_size) = match prop.kind {
             SpatialPropKind::Pillar => (
                 0,
@@ -3551,6 +3562,9 @@ fn render_spatial_screen(
     }
 
     for exit in &map.exits {
+        if !surface_tile_is_active(&state, exit.position) {
+            continue;
+        }
         let ferry_landing = exit
             .route_id
             .as_deref()
@@ -3626,7 +3640,11 @@ fn render_spatial_screen(
         }
     }
 
-    for poi in map.points_of_interest.iter().filter(|poi| poi.discovered) {
+    for poi in map
+        .points_of_interest
+        .iter()
+        .filter(|poi| poi.discovered && surface_tile_is_active(&state, poi.position))
+    {
         let poi_grid = Vec2::new(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
@@ -3685,6 +3703,21 @@ fn render_spatial_screen(
         if !exists {
             continue;
         }
+        let global_position = game.and_then(|game| match placement.kind {
+            SpatialEntityKind::Npc => game
+                .npcs
+                .iter()
+                .find(|npc| npc.id == placement.entity_id)
+                .and_then(|npc| npc.global_spatial_position),
+            SpatialEntityKind::Corpse => game
+                .corpses
+                .iter()
+                .find(|corpse| corpse.id == placement.entity_id)
+                .and_then(|corpse| corpse.global_spatial_position),
+        });
+        if !surface_actor_is_active(&state, placement.position, global_position) {
+            continue;
+        }
         let visual_kind = match placement.kind {
             SpatialEntityKind::Npc => SpatialActorVisualKind::Npc,
             SpatialEntityKind::Corpse => SpatialActorVisualKind::Corpse,
@@ -3739,6 +3772,9 @@ fn render_spatial_screen(
     }
 
     for encounter in &map.encounters {
+        if !surface_tile_is_active(&state, encounter.position) {
+            continue;
+        }
         let visual_kind = match encounter.status {
             SpatialEncounterStatus::Active => SpatialActorVisualKind::HostileEncounter,
             SpatialEncounterStatus::Defeated => SpatialActorVisualKind::DefeatedEncounter,
