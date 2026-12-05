@@ -6,7 +6,6 @@
 
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
-use crate::geography::MacroCoordinate;
 use crate::geography::rivers::RiverWidthClass;
 use crate::spatial_chunks::{
     GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM,
