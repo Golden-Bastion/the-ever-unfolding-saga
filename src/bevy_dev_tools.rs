@@ -2994,7 +2994,7 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
         }
         BenchmarkWorkload::SurfaceChunkResidency => {
             if scale >= 3 {
-                format!("81 resident baseline, 289 maximum active, 8 chunk-boundary shifts")
+                "81 resident baseline, 289 maximum active, 8 chunk-boundary shifts".to_string()
             } else {
                 format!(
                     "81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale"
