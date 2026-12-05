@@ -3001,7 +3001,11 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
             format!("{count} chunks, 17x17 one-metre vertices each")
         }
         BenchmarkWorkload::SurfaceChunkResidency => {
-            format!("81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale")
+            if scale >= 3 {
+                format!("81 resident baseline, 289 maximum active, 8 chunk-boundary shifts")
+            } else {
+                format!("81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale")
+            }
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (regions, locations) = match scale {
