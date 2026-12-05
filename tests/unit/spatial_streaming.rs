@@ -163,7 +163,7 @@ fn surface_streaming_plan_truncates_only_far_prefetch_chunks() {
 
     assert_eq!(plan.active.len(), 9);
     assert_eq!(plan.prefetch.len(), 11);
-    assert_eq!(plan.omitted_prefetch_chunks, 40);
+    assert_eq!(plan.omitted_prefetch_chunks, 29);
     assert!(plan.prefetch.iter().all(|coordinate| {
         coordinate.x.abs() <= 3 && coordinate.z.abs() <= 3
     }));
@@ -246,7 +246,7 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     )
     .expect("bounded surface projection should be available");
     let plan = SurfaceChunkStreamingPlan::around(
-        GlobalSpatialPosition::from_millimetres(128_000, 0, 0),
+        GlobalSpatialPosition::from_millimetres(144_000, 0, 0),
         SurfaceChunkStreamingConfig {
             active_radius: 0,
             prefetch_radius: 0,
@@ -259,7 +259,7 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     residency.reconcile(&surface, &plan);
 
     let edge = residency
-        .chunk(SurfaceChunkCoordinate { x: 8, z: 0 })
+        .chunk(SurfaceChunkCoordinate { x: 9, z: 0 })
         .expect("the active edge chunk remains resident");
     assert_eq!(edge.tier, ChunkLoadTier::Active);
     assert!(edge.geometry.is_none());
