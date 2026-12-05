@@ -10,6 +10,7 @@ This file records completed work in the current unreleased development line. Old
 - Shared chunk-edge vertices sample identical global positions, preserving deterministic seam heights across adjacent chunks and generation order.
 - Retained ocean samples without inventing bathymetry; land triangles are emitted only where all four cell corners have calibrated surface heights.
 - Added a bounded, deterministic 3D chunk-selection planner with separate active and prefetch tiers, a validated active-capacity floor, stable prioritization, and explicit prefetch truncation.
+- Added a repeatable Developer Tools Benchmark Lab workload for reconstructing 4, 16, and 36 surface chunks at increasing scales.
 - Kept chunk geometry and selection transient. This does not yet load/unload Bevy entities, move actors between chunks, persist geometry modifications, or expand existing local-map bounds.
 - Added regression tests for shared heightfield seams, source-map bounds, negative chunk addressing, deterministic ordering, capacity validation, and prefetch limits.
 - Bumped Rust and Android metadata to 0.53.60.
