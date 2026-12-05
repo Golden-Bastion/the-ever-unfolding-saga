@@ -2789,7 +2789,15 @@ pub fn reconcile_surface_spatial_entity_placements(
             continue;
         };
 
-        let tile = surface.tile_for_global_position(global_position);
+        let matches_surface_height = surface
+            .map_offset_mm_at_global_position(global_position)
+            .and_then(|(offset_x_mm, offset_z_mm)| {
+                surface.global_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
+            })
+            .is_some_and(|ground| ground.y_mm == global_position.y_mm);
+        let tile = matches_surface_height
+            .then(|| surface.tile_for_global_position(global_position))
+            .flatten();
         let position = tile.map(|tile| GridPosition {
             x: tile.x,
             y: tile.y,
