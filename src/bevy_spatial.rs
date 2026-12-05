@@ -29,7 +29,6 @@ use crate::character_appearance::{
 };
 use crate::geography::climate::{self, Biome};
 use crate::geography::frontier;
-use crate::geography::GEOGRAPHY_RULESET_VERSION;
 use crate::geography::geology::{self, GeologicalMaterial};
 use crate::geography::local_surface::{
     LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
@@ -38,6 +37,7 @@ use crate::geography::routes::{
     RouteCrossingKind, RouteHeading, RouteInfrastructure, RouteLandscapeKind, RouteLandscapeSample,
     RouteProfile,
 };
+use crate::geography::GEOGRAPHY_RULESET_VERSION;
 use crate::input::InputEvent;
 use crate::interaction_actions::{
     discover_available_interactions, AvailableInteraction, InteractionActionKind, InteractionTarget,
