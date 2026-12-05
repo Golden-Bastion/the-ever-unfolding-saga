@@ -14,9 +14,11 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.60.**
+**Repository version at this roadmap revision: 0.53.61.**
 
-**Added in v0.53.60:** introduced renderer-neutral 17 × 17 one-metre outdoor heightfields aligned to 16 m horizontal chunk footprints, with shared-edge sampling and land-only triangles where calibrated heights exist. Added a deterministic bounded 3D active/prefetch chunk-selection planner with explicit capacity validation and truncation. A repeatable Benchmark Lab workload now measures reconstruction at 4, 16, and 36 chunks. These are reconstruction/planning foundations only; Bevy residency, actor simulation/rendering, persistent modifications, multi-area traversal, and expanded outdoor dimensions remain unfinished.
+**Added in v0.53.61:** added bounded active/prefetch residency for transitional outdoor surface chunks, including overlap reuse, promotion/demotion, eviction, active-chunk scene culling, and global-position-aware NPC/corpse activation. Benchmark Lab now measures residency-window movement and the active outdoor scene path. The current 7 × 7 active / 9 × 9 resident window is provisional, not a production budget. This is still streaming inside one bounded local map; continuous multi-area traversal, cross-location actor simulation, GPU mesh residency, persistent chunk modifications, measured desktop/Android budgets, and expanded outdoor dimensions remain unfinished.
+
+**Added in v0.53.60:** introduced renderer-neutral 17 × 17 one-metre outdoor heightfields aligned to 16 m horizontal chunk footprints, with shared-edge sampling and land-only triangles where calibrated heights exist. Added a deterministic bounded 3D active/prefetch chunk-selection planner with explicit capacity validation and truncation. A repeatable Benchmark Lab workload measures reconstruction at 4, 16, and 36 chunks.
 
 **Added in v0.53.59:** persisted the active character's optional global position on calibrated outdoor surfaces. Continuous sub-tile movement maps to signed-millimetre global coordinates and sampled surface height; a matching saved global position restores the sub-tile local position on re-entry, and death carries it into the persistent corpse record. Interiors and underground spaces remain local-only until their vertical mappings are calibrated.
 
