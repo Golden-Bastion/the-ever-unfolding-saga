@@ -2809,6 +2809,25 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
 }
 
 #[test]
+fn surface_chunk_residency_radius_tracks_viewport_and_stays_bounded() {
+    let default = surface_chunk_streaming_config(None);
+    assert_eq!(default.active_radius, 3);
+    assert_eq!(default.prefetch_radius, 4);
+    assert_eq!(default.max_resident_chunks, 81);
+    assert_eq!(SURFACE_CHUNK_ACTIVE_TILE_SPAN, 56);
+
+    let landscape = surface_chunk_streaming_config(Some((Vec2::new(1_280.0, 720.0), 1.0)));
+    assert_eq!(landscape.active_radius, 4);
+    assert_eq!(landscape.prefetch_radius, 5);
+    assert_eq!(landscape.max_resident_chunks, 121);
+
+    let portrait = surface_chunk_streaming_config(Some((Vec2::new(720.0, 1_600.0), 1.0)));
+    assert_eq!(portrait.active_radius, SurfaceChunkStreamingConfig::MAX_RADIUS);
+    assert_eq!(portrait.prefetch_radius, SurfaceChunkStreamingConfig::MAX_RADIUS);
+    assert_eq!(portrait.max_resident_chunks, 289);
+}
+
+#[test]
 fn outdoor_scene_chunk_filter_uses_active_residency_and_preserves_interior_fallback() {
     let surface = positive_elevation_test_surface();
     let player_global =
