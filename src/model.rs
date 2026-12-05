@@ -500,6 +500,10 @@ pub struct Character {
     pub hp: i32,
     pub max_hp: i32,
     pub location_id: EntityId,
+    /// Absolute position while the character occupies calibrated outdoor surface space.
+    /// Uncalibrated interiors and underground locations retain their local representation.
+    #[serde(default)]
+    pub global_spatial_position: Option<GlobalSpatialPosition>,
     pub inventory: Vec<Item>,
     pub alive: bool,
     pub turn: u32,
@@ -1394,6 +1398,7 @@ impl Character {
             hp: 10,
             max_hp: 10,
             location_id,
+            global_spatial_position: None,
             inventory: Vec::new(),
             alive: true,
             turn: 0,
@@ -1409,6 +1414,17 @@ impl Character {
             exploration_session: None,
             exploration_position: None,
         }
+    }
+
+    /// Set or clear this character's authoritative absolute global position.
+    ///
+    /// Returns false when the requested value is already stored.
+    pub fn set_global_spatial_position(&mut self, position: Option<GlobalSpatialPosition>) -> bool {
+        if self.global_spatial_position == position {
+            return false;
+        }
+        self.global_spatial_position = position;
+        true
     }
 
     pub fn display_name(&self) -> String {

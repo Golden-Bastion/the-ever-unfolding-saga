@@ -1,5 +1,80 @@
 use super::*;
+use crate::geography::local_surface::LocalSurfaceMap;
+use crate::geography::{terrain, MacroCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{configure_map_exits, generate_local_map};
+
+fn positive_elevation_test_surface() -> LocalSurfaceMap {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .expect("the fixture should contain a positive-elevation land anchor");
+
+    LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
+        .expect("the fixture should produce an outdoor surface")
+}
+
+#[test]
+fn player_global_surface_position_round_trips_continuous_local_offsets() {
+    let surface = positive_elevation_test_surface();
+    let local_position = Vec2::new(32.09375, 24.15625);
+
+    let global_position = global_surface_position_at_local_position(&surface, local_position)
+        .expect("the in-bounds land position should have a calibrated global position");
+
+    assert_eq!(
+        surface.map_offset_mm_at_global_position(global_position),
+        Some((128_375, 96_625))
+    );
+    assert_eq!(
+        local_exploration_position_at_global_surface_position(&surface, global_position),
+        Some(local_position)
+    );
+}
+
+#[test]
+fn player_global_surface_projection_rejects_invalid_or_mismatched_positions() {
+    let surface = positive_elevation_test_surface();
+
+    for position in [
+        Vec2::new(-0.25, 24.0),
+        Vec2::new(64.1, 24.0),
+        Vec2::new(32.0, f32::NAN),
+        Vec2::new(f32::INFINITY, 24.0),
+    ] {
+        assert!(global_surface_position_at_local_position(&surface, position).is_none());
+    }
+
+    let global_position =
+        global_surface_position_at_local_position(&surface, Vec2::new(32.0, 24.0))
+            .expect("the surface centre should have a calibrated position");
+    let elevated_position = GlobalSpatialPosition::from_millimetres(
+        global_position.x_mm,
+        global_position.y_mm + 1,
+        global_position.z_mm,
+    );
+    assert!(
+        local_exploration_position_at_global_surface_position(&surface, elevated_position)
+            .is_none()
+    );
+
+    let outside_position = GlobalSpatialPosition::from_millimetres(
+        global_position.x_mm + 1_000_000,
+        global_position.y_mm,
+        global_position.z_mm,
+    );
+    assert!(
+        local_exploration_position_at_global_surface_position(&surface, outside_position).is_none()
+    );
+}
 
 #[test]
 fn footstep_stride_distance_is_direction_independent_in_screen_space() {

@@ -30,7 +30,9 @@ use crate::character_appearance::{
 use crate::geography::climate::{self, Biome};
 use crate::geography::frontier;
 use crate::geography::geology::{self, GeologicalMaterial};
-use crate::geography::local_surface::{LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature};
+use crate::geography::local_surface::{
+    LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
+};
 use crate::geography::routes::{
     RouteCrossingKind, RouteHeading, RouteInfrastructure, RouteLandscapeKind, RouteLandscapeSample,
     RouteProfile,
@@ -48,6 +50,7 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
+use crate::spatial_chunks::GlobalSpatialPosition;
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 
@@ -1129,26 +1132,31 @@ pub(crate) fn enter(
     sync_map_interactable_placements(&mut map, game, location.id, state.surface.as_ref());
     state.maps.insert(location_id.clone(), map);
     let map = state.maps.get(&location_id).expect("map was just inserted");
-    let saved_position = game
+    let matching_session = game
         .character
         .exploration_session
         .as_ref()
-        .filter(|session| session.location_id == location_id)
+        .filter(|session| session.location_id == location_id);
+    let saved_global_position = matching_session
+        .and(game.character.global_spatial_position)
+        .and_then(|global_position| {
+            state.surface.as_ref().and_then(|surface| {
+                local_exploration_position_at_global_surface_position(surface, global_position)
+            })
+        });
+    let saved_position = matching_session
         .and(game.character.exploration_position)
         .map(|position| Vec2::new(position.x, position.y))
         .or_else(|| {
-            game.character
-                .exploration_session
-                .as_ref()
-                .filter(|session| session.location_id == location_id)
-                .map(|session| {
-                    Vec2::new(
-                        f32::from(session.position.x) + 0.5,
-                        f32::from(session.position.y) + 0.5,
-                    )
-                })
+            matching_session.map(|session| {
+                Vec2::new(
+                    f32::from(session.position.x) + 0.5,
+                    f32::from(session.position.y) + 0.5,
+                )
+            })
         });
-    let position = saved_position
+    let position = saved_global_position
+        .or(saved_position)
         .filter(|position| {
             position.x >= 0.0
                 && position.y >= 0.0
@@ -1156,6 +1164,7 @@ pub(crate) fn enter(
                     x: position.x.floor() as u16,
                     y: position.y.floor() as u16,
                 })
+                && is_position_walkable(map, *position)
         })
         .unwrap_or(Vec2::new(
             f32::from(map.entry.x) + 0.5,
@@ -2061,6 +2070,41 @@ fn spatial_input(
     }
 }
 
+fn global_surface_position_at_local_position(
+    surface: &LocalSurfaceMap,
+    position: Vec2,
+) -> Option<GlobalSpatialPosition> {
+    fn tile_offset_mm(coordinate: f32) -> Option<i64> {
+        if !coordinate.is_finite() || coordinate < 0.0 {
+            return None;
+        }
+        let millimetres = (f64::from(coordinate) * LOCAL_SURFACE_TILE_SIZE_MM as f64).round();
+        if !millimetres.is_finite() || millimetres < 0.0 || millimetres > i64::MAX as f64 {
+            return None;
+        }
+        Some(millimetres as i64)
+    }
+
+    surface
+        .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
+}
+
+fn local_exploration_position_at_global_surface_position(
+    surface: &LocalSurfaceMap,
+    position: GlobalSpatialPosition,
+) -> Option<Vec2> {
+    let (offset_x_mm, offset_z_mm) = surface.map_offset_mm_at_global_position(position)?;
+    let projected_ground = surface.global_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
+    if projected_ground != position {
+        return None;
+    }
+
+    Some(Vec2::new(
+        offset_x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+        offset_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+    ))
+}
+
 fn sync_spatial_to_game(state: &SpatialExplorationState, lifecycle: &mut LifecycleState) {
     if state.sandbox_mode {
         return;
@@ -2118,6 +2162,16 @@ fn sync_spatial_to_game(state: &SpatialExplorationState, lifecycle: &mut Lifecyc
     if game_session.state.character.exploration_position != Some(position) {
         game_session.state.character.exploration_position = Some(position);
     }
+
+    let global_position = state
+        .surface
+        .as_ref()
+        .filter(|_| is_position_walkable(map, state.position))
+        .and_then(|surface| global_surface_position_at_local_position(surface, state.position));
+    game_session
+        .state
+        .character
+        .set_global_spatial_position(global_position);
 
     // The first authoritative global position for a world actor is migrated
     // from its stable local placement only when this location has a calibrated

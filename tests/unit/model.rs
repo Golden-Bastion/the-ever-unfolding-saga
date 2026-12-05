@@ -42,6 +42,24 @@ fn world_actor_global_positions_round_trip_and_default_for_legacy_records() {
 
     assert!(npc.set_global_spatial_position(None));
     assert!(corpse.set_global_spatial_position(None));
+
+    let mut character = Character::new(303, "Ash".into(), "Wanderer".into(), 7);
+    assert!(character.set_global_spatial_position(Some(position)));
+    assert!(!character.set_global_spatial_position(Some(position)));
+    let serialized_character =
+        serde_json::to_value(&character).expect("character should serialize");
+    let restored_character: Character =
+        serde_json::from_value(serialized_character.clone()).expect("character should deserialize");
+    assert_eq!(restored_character.global_spatial_position, Some(position));
+
+    let mut legacy_character = serialized_character;
+    legacy_character
+        .as_object_mut()
+        .expect("character should serialize as an object")
+        .remove("global_spatial_position");
+    let restored_legacy_character: Character =
+        serde_json::from_value(legacy_character).expect("legacy character should remain readable");
+    assert_eq!(restored_legacy_character.global_spatial_position, None);
 }
 
 fn infrastructure_test_world() -> World {
