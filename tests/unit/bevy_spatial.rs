@@ -2992,5 +2992,16 @@ fn outdoor_scene_falls_back_to_legacy_tiles_when_chunk_origin_is_unavailable() {
         GridPosition { x: 63, y: 47 },
         true,
     ));
+    assert!(surface_tile_is_active(
+        &state,
+        GridPosition { x: 100, y: 100 },
+        true,
+    ));
+    assert!(surface_actor_is_active(
+        &state,
+        GridPosition { x: 100, y: 100 },
+        None,
+        true,
+    ));
 }
 
