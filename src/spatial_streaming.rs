@@ -4,10 +4,8 @@
 //! world state remains authoritative; callers may rebuild these transient
 //! products whenever a chunk becomes relevant.
 
-use crate::geography::local_surface::{
-    LocalSurfaceMap, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
-};
 use crate::geography::climate::Biome;
+use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::MacroCoordinate;
 use crate::geography::rivers::RiverWidthClass;
 use crate::spatial_chunks::{
