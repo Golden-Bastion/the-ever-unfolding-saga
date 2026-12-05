@@ -24,6 +24,7 @@ use crate::character_appearance::generate_character_portrait;
 use crate::content::{loader::load_campaign_content_report, CharacterPartContent};
 use crate::game_paths::GamePaths;
 use crate::geography::routes::{RouteHeading, RouteProfile};
+use crate::geography::{local_surface::LocalSurfaceMap, MacroCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::input::InputEvent;
 use crate::model::{GameState, RouteDirection, ThreatState, WorldGenerationMetadata, WorldRoute};
 use crate::presentation::{CharacterPortraitLayerView, CharacterPortraitView};
@@ -34,6 +35,7 @@ use crate::spatial::{
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
 use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
+use crate::spatial_streaming::{SurfaceChunkCoordinate, SurfaceHeightfieldChunk};
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
@@ -2782,6 +2784,30 @@ fn execute_benchmark_workload(
             );
             std::hint::black_box(map);
         }
+        BenchmarkWorkload::SurfaceChunkReconstruction => {
+            let chunk_radius = i64::from(scale);
+            let map_dimension = u16::try_from(scale).unwrap_or(1).saturating_mul(8);
+            let surface = LocalSurfaceMap::sample_location(
+                seed,
+                GEOGRAPHY_RULESET_VERSION,
+                MacroCoordinate::ORIGIN,
+                map_dimension,
+                map_dimension,
+            )
+            .ok_or_else(|| "Unable to sample benchmark surface projection.".to_string())?;
+            let mut chunks = Vec::new();
+            for z in -chunk_radius..chunk_radius {
+                for x in -chunk_radius..chunk_radius {
+                    let chunk = SurfaceHeightfieldChunk::from_local_surface_map(
+                        &surface,
+                        SurfaceChunkCoordinate { x, z },
+                    )
+                    .ok_or_else(|| "Benchmark surface chunk fell outside its source map.".to_string())?;
+                    chunks.push(chunk);
+                }
+            }
+            std::hint::black_box(chunks);
+        }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
                 1 => (3, 12, 8),
@@ -2907,6 +2933,10 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
                 _ => (128, 96),
             };
             format!("{width}x{height} tiles")
+        }
+        BenchmarkWorkload::SurfaceChunkReconstruction => {
+            let count = usize::from(scale.saturating_mul(2)).pow(2);
+            format!("{count} chunks, 17x17 one-metre vertices each")
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (regions, locations) = match scale {
