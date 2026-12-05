@@ -2289,7 +2289,7 @@ fn surface_actor_is_active(
                 .global_horizontal_position_at_tile_center(local_position.x, local_position.y)
                 .map(|(x_mm, z_mm)| SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
         });
-    coordinate.map_or(true, |coordinate| {
+    coordinate.is_none_or(|coordinate| {
         state.surface_chunk_residency.is_active(coordinate)
     })
 }
