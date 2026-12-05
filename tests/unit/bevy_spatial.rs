@@ -2983,13 +2983,27 @@ fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
 }
 
 #[test]
-fn outdoor_scene_falls_back_to_legacy_tiles_when_chunk_origin_is_unavailable() {
+fn outdoor_scene_falls_back_to_legacy_tiles_outside_surface_projection_bounds() {
+    let surface = positive_elevation_test_surface();
+    let player_global =
+        global_surface_position_at_local_position(&surface, Vec2::new(32.5, 24.5))
+            .expect("the fixture centre should be calibrated");
+    let plan = SurfaceChunkStreamingPlan::around(
+        player_global,
+        SurfaceChunkStreamingConfig {
+            active_radius: SURFACE_CHUNK_ACTIVE_RADIUS,
+            prefetch_radius: SURFACE_CHUNK_PREFETCH_RADIUS,
+            max_resident_chunks: SURFACE_CHUNK_MAX_RESIDENT,
+        },
+    )
+    .unwrap();
     let mut state = SpatialExplorationState::default();
-    state.surface = Some(positive_elevation_test_surface());
+    state.surface = Some(surface.clone());
+    state.surface_chunk_residency.reconcile(&surface, &plan);
 
     assert!(surface_tile_is_active(
         &state,
-        GridPosition { x: 63, y: 47 },
+        GridPosition { x: 32, y: 24 },
         true,
     ));
     assert!(surface_tile_is_active(
