@@ -2849,6 +2849,56 @@ fn outdoor_scene_chunk_filter_uses_active_residency_and_preserves_interior_fallb
 }
 
 #[test]
+fn outdoor_chunk_filter_keeps_water_tiles_without_calibrated_elevation() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| !sample.is_land() && sample.elevation_q16() < 0)
+        })
+        .expect("the fixture should contain an ocean anchor");
+    let surface =
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
+            .expect("the water fixture should produce a local projection");
+    let water_tile = (0..surface.dimensions().1)
+        .flat_map(|y| (0..surface.dimensions().0).map(move |x| GridPosition { x, y }))
+        .find(|position| {
+            surface
+                .sample_at_tile(position.x, position.y)
+                .is_some_and(|sample| sample.height_above_sea_level_mm().is_none())
+        })
+        .expect("the ocean-centred fixture should contain uncalibrated water tiles");
+    assert!(surface
+        .global_position_at_tile_center(water_tile.x, water_tile.y)
+        .is_none());
+    let (x_mm, z_mm) = surface
+        .global_horizontal_position_at_tile_center(water_tile.x, water_tile.y)
+        .expect("water still has calibrated horizontal coordinates");
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(x_mm, 0, z_mm),
+        SurfaceChunkStreamingConfig {
+            active_radius: 0,
+            prefetch_radius: 0,
+            max_resident_chunks: 1,
+        },
+    )
+    .unwrap();
+    let mut state = SpatialExplorationState::default();
+    state.surface = Some(surface.clone());
+    state
+        .surface_chunk_residency
+        .reconcile(&surface, &plan);
+
+    assert!(surface_tile_is_active(&state, water_tile, true));
+}
+
+#[test]
 fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
     let surface = positive_elevation_test_surface();
     let player_global =
