@@ -306,7 +306,8 @@ impl SurfaceChunkResidency {
         let mut delta = SurfaceChunkResidencyDelta {
             plan_changed: old_origin != Some(plan.origin)
                 || self.active != next_active
-                || self.prefetch != next_prefetch,
+                || self.prefetch != next_prefetch
+                || self.omitted_prefetch_chunks != plan.omitted_prefetch_chunks,
             ..Default::default()
         };
         if !delta.plan_changed {
