@@ -69,7 +69,7 @@ fn looted_corpses_keep_spatial_actor_placements_without_becoming_searchable() {
         LocalMapConfig::default(),
     );
 
-    sync_map_interactable_placements(&mut map, &game, location_id);
+    sync_map_interactable_placements(&mut map, &game, location_id, None);
 
     assert!(map.interactables.iter().any(|placement| {
         placement.entity_id == 807 && placement.kind == SpatialEntityKind::Corpse
