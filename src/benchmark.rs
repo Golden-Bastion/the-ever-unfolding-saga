@@ -61,7 +61,7 @@ impl BenchmarkWorkload {
                 "Reconstructs deterministic one-metre heightfields from the production macro-geography projection at increasing chunk counts."
             }
             Self::SurfaceChunkResidency => {
-                "Moves a bounded player-centred residency window across a production surface projection, measuring chunk reconstruction, reuse, promotion, and eviction."
+                "Builds a production local-surface projection, then moves a bounded player-centred residency window through eight chunk-boundary shifts to measure reconstruction, reuse, promotion, and eviction."
             }
             Self::SpatialSceneRendering => {
                 "Builds a texture-backed spatial scene from a production-generated map and measures rendered frame pacing."
