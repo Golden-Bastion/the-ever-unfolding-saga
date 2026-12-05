@@ -3049,8 +3049,7 @@ fn advance_benchmark(
             if state.benchmark_lab.original_camera_scale.is_none() {
                 if let Some(mut camera) = spatial_camera.iter_mut().next() {
                     state.benchmark_lab.original_camera_scale = Some(camera.scale);
-                    let (max_width, max_height) = benchmark_spatial_dimensions(3);
-                    let span = f32::from(max_width + max_height);
+                    let span = f32::from(bevy_spatial::SURFACE_CHUNK_ACTIVE_TILE_SPAN);
                     let (view_width, view_height) = windows
                         .iter()
                         .next()
