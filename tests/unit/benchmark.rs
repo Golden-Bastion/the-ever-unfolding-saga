@@ -36,6 +36,10 @@ fn workload_and_profile_selection_cycles_in_a_stable_order() {
     );
     assert_eq!(
         BenchmarkWorkload::WorldGraphGeneration.next(),
+        BenchmarkWorkload::SurfaceChunkReconstruction
+    );
+    assert_eq!(
+        BenchmarkWorkload::SurfaceChunkReconstruction.next(),
         BenchmarkWorkload::SpatialSceneRendering
     );
     assert_eq!(
@@ -46,7 +50,7 @@ fn workload_and_profile_selection_cycles_in_a_stable_order() {
         BenchmarkWorkload::AssetPreparation.next(),
         BenchmarkWorkload::CharacterComposition
     );
-    assert_eq!(BenchmarkWorkload::ALL.len(), 5);
+    assert_eq!(BenchmarkWorkload::ALL.len(), 6);
     assert_eq!(BenchmarkProfile::Standard.next(), BenchmarkProfile::Stress);
     assert_eq!(BenchmarkProfile::Stress.next(), BenchmarkProfile::Scaling);
     assert_eq!(BenchmarkProfile::Scaling.next(), BenchmarkProfile::Standard);
