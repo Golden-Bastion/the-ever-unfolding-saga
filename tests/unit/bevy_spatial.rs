@@ -2825,17 +2825,20 @@ fn outdoor_scene_chunk_filter_uses_active_residency_and_preserves_interior_fallb
 
     assert!(surface_tile_is_active(
         &state,
-        GridPosition { x: 32, y: 24 }
+        GridPosition { x: 32, y: 24 },
+        true,
     ));
     assert!(!surface_tile_is_active(
         &state,
-        GridPosition { x: 63, y: 47 }
+        GridPosition { x: 63, y: 47 },
+        true,
     ));
 
     state.surface = None;
     assert!(surface_tile_is_active(
         &state,
-        GridPosition { x: 63, y: 47 }
+        GridPosition { x: 63, y: 47 },
+        false,
     ));
 }
 
@@ -2869,11 +2872,13 @@ fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
         &state,
         GridPosition { x: 32, y: 24 },
         Some(distant_global),
+        true,
     ));
     assert!(surface_actor_is_active(
         &state,
         GridPosition { x: 63, y: 47 },
         Some(player_global),
+        true,
     ));
 }
 
