@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.58: Persistent global positions for outdoor actors
+
+- Connected NPC and corpse global-position fields to generic outdoor local maps.
+- Lazily initialized missing global positions from persisted tile-centre placements using calibrated surface elevation.
+- Resolved existing global positions back into local placements when in bounds and valid, without relocating actors onto unrelated cells.
+- Preserved legacy local placements for actors without global positions and retained the existing local representation for interiors and underground maps.
+- Added regression coverage for global/local round trips, actor placement reconciliation, out-of-bounds handling, and legacy fallback.
+- Bumped Rust and Android metadata to 0.53.58.
+
 ### v0.53.57: Fixed-metric local surface projection
 
 - Established a fixed 4,000 mm (4 m) horizontal scale for transitional outdoor local-map tiles.
