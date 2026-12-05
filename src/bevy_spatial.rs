@@ -373,6 +373,7 @@ pub(crate) struct SpatialExplorationState {
     benchmark_mode: bool,
     benchmark_map: Option<LocalMap>,
     benchmark_previous_position: Option<Vec2>,
+    benchmark_previous_surface: Option<LocalSurfaceMap>,
     benchmark_cleanup_pending: bool,
     dirty: bool,
     last_navigation_screen: Option<ScreenId>,
@@ -409,6 +410,15 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
         state.benchmark_previous_position = Some(state.position);
     }
     state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
+    state.benchmark_previous_surface = state.surface.take();
+    state.surface = LocalSurfaceMap::sample_location(
+        map.seed,
+        GEOGRAPHY_RULESET_VERSION,
+        crate::geography::MacroCoordinate::ORIGIN,
+        map.width,
+        map.height,
+    );
+    state.surface_chunk_residency.clear();
     state.benchmark_map = Some(map);
     state.benchmark_mode = true;
     state.benchmark_cleanup_pending = false;
@@ -421,6 +431,8 @@ pub(crate) fn stop_benchmark_scene(state: &mut SpatialExplorationState) {
     }
     state.benchmark_mode = false;
     state.benchmark_map = None;
+    state.surface = state.benchmark_previous_surface.take();
+    state.surface_chunk_residency.clear();
     if let Some(position) = state.benchmark_previous_position.take() {
         state.position = position;
     }
@@ -3385,7 +3397,7 @@ fn render_spatial_screen(
         state.surface_chunk_residency.clear();
         return;
     }
-    if !benchmark_active && !state.sandbox_mode && refresh_surface_chunk_residency(&mut state) {
+    if !state.sandbox_mode && refresh_surface_chunk_residency(&mut state) {
         state.dirty = true;
     }
 
@@ -3432,7 +3444,7 @@ fn render_spatial_screen(
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
-    let surface_streaming_enabled = !benchmark_active && !state.sandbox_mode;
+    let surface_streaming_enabled = !state.sandbox_mode;
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
     let mut geological_details_spawned = 0;
