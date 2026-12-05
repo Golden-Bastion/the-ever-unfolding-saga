@@ -91,11 +91,13 @@ impl SurfaceHeightfieldChunk {
         for row in 0..=SURFACE_CHUNK_INTERVALS {
             for column in 0..=SURFACE_CHUNK_INTERVALS {
                 let local_x_mm = u16::try_from(
-                    i64::from(column) * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
+                    i64::from(column)
+                        * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
                 )
                 .ok()?;
                 let local_z_mm = u16::try_from(
-                    i64::from(row) * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
+                    i64::from(row)
+                        * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
                 )
                 .ok()?;
                 let global = GlobalSpatialPosition::from_millimetres(
@@ -128,7 +130,8 @@ impl SurfaceHeightfieldChunk {
                 let bottom_right = bottom_left.checked_add(1)?;
                 let corners = [top_left, top_right, bottom_left, bottom_right];
                 if corners.iter().all(|index| {
-                    vertices[usize::from(*index)].elevation_mm.is_some()
+                    let vertex = &vertices[usize::from(*index)];
+                    vertex.elevation_mm.is_some() && vertex.water == SurfaceWaterFeature::Land
                 }) {
                     triangles.push([top_left, bottom_left, top_right]);
                     triangles.push([top_right, bottom_left, bottom_right]);
