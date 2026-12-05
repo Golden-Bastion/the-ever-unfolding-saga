@@ -37,6 +37,7 @@ use crate::spatial::{
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
 use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
+use crate::spatial_chunks::GlobalSpatialPosition;
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
