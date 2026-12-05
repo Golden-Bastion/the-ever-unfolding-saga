@@ -2267,13 +2267,14 @@ fn surface_tile_is_active(
     if state.surface_chunk_residency.active_count() == 0 {
         return true;
     }
-    surface
-        .global_horizontal_position_at_tile_center(position.x, position.y)
-        .is_some_and(|(x_mm, z_mm)| {
-            state
-                .surface_chunk_residency
-                .is_active(SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
-        })
+    let Some((x_mm, z_mm)) =
+        surface.global_horizontal_position_at_tile_center(position.x, position.y)
+    else {
+        return true;
+    };
+    state
+        .surface_chunk_residency
+        .is_active(SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
 }
 
 fn surface_actor_is_active(
@@ -2300,7 +2301,9 @@ fn surface_actor_is_active(
                     SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm)
                 })
         });
-    coordinate.is_some_and(|coordinate| state.surface_chunk_residency.is_active(coordinate))
+    coordinate.map_or(true, |coordinate| {
+        state.surface_chunk_residency.is_active(coordinate)
+    })
 }
 
 fn local_exploration_position_at_global_surface_position(
