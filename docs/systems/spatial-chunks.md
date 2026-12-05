@@ -52,6 +52,8 @@ The mapping is independent from the 16-metre cubic spatial-chunk layout and from
 
 The current implementation provides global/local coordinate frames, chunk addressing, macro-to-metric addressing, a fixed-metric transform for transitional outdoor local surfaces, a one-metre sampled surface-heightfield data representation, a bounded chunk-selection planner, and a local-placement bridge for global NPC/corpse positions. It still does not schedule actual loading/unloading, manage Bevy entities by chunk, persist chunk-owned changes, or simulate/render global actors directly. Existing local maps remain the source projection for heightfield reconstruction and are not yet replaced by a continuous streamed world. The old one-map-per-location layout remains transitional and must not become the target world architecture.
 
+The benchmark measures the current reconstruction path only. It is not a substitute for profiling actual chunk residency, GPU mesh upload, actor counts, frame pacing during traversal, or unload/reload behavior on representative devices.
+
 ## Validation coverage
 
 The unit tests cover metric constants, 3D chunk addressing, positive and negative half-open boundaries, global-position round-trips, invalid offsets, checked chunk origins/neighbors, exact local rebasing, origin changes without identity changes, overflow rejection, guarded f32 conversion, serde round-trips, local-surface metric extents and continuous sub-tile transforms, shared heightfield seams, source-map bounds, deterministic active/prefetch ordering, capacity validation, and bounded prefetch truncation.
