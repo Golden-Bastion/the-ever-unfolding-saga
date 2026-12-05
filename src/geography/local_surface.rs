@@ -162,12 +162,8 @@ impl LocalSurfaceMap {
             return None;
         }
 
-        let radius_x_q16 = i64::from(tile_width)
-            .checked_mul(RIVER_POSITION_SCALE)?
-            / 16;
-        let radius_y_q16 = i64::from(tile_height)
-            .checked_mul(RIVER_POSITION_SCALE)?
-            / 16;
+        let radius_x_q16 = i64::from(tile_width).checked_mul(RIVER_POSITION_SCALE)? / 16;
+        let radius_y_q16 = i64::from(tile_height).checked_mul(RIVER_POSITION_SCALE)? / 16;
         let x_coordinates = sample_axis(anchor.x, radius_x_q16)?;
         let y_coordinates = sample_axis(anchor.y, radius_y_q16)?;
         let sample_origin_x = *x_coordinates.first()?;
@@ -278,11 +274,7 @@ impl LocalSurfaceMap {
         offset_z_mm: i64,
     ) -> Option<GlobalSpatialPosition> {
         let (width_mm, height_mm) = self.physical_extent_mm();
-        if offset_x_mm < 0
-            || offset_z_mm < 0
-            || offset_x_mm > width_mm
-            || offset_z_mm > height_mm
-        {
+        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
             return None;
         }
 
@@ -424,10 +416,14 @@ impl LocalSurfaceMap {
         if tile_x >= self.tile_width || tile_y >= self.tile_height {
             return None;
         }
-        let position =
-            tile_center_position(self.anchor, tile_x, tile_y, self.tile_width, self.tile_height)?;
-        let mut sample =
-            self.sample_at_geography_position(position.x_q16, position.y_q16)?;
+        let position = tile_center_position(
+            self.anchor,
+            tile_x,
+            tile_y,
+            self.tile_width,
+            self.tile_height,
+        )?;
+        let mut sample = self.sample_at_geography_position(position.x_q16, position.y_q16)?;
 
         let index = usize::from(tile_y) * usize::from(self.tile_width) + usize::from(tile_x);
         if let Some(width) = self.river_tiles.get(index).copied().flatten() {
@@ -506,8 +502,13 @@ impl LocalSurfaceMap {
         if tile_x >= self.tile_width || tile_y >= self.tile_height {
             return None;
         }
-        let position =
-            tile_center_position(self.anchor, tile_x, tile_y, self.tile_width, self.tile_height)?;
+        let position = tile_center_position(
+            self.anchor,
+            tile_x,
+            tile_y,
+            self.tile_width,
+            self.tile_height,
+        )?;
         let (x0, x1, fraction_x) =
             sample_grid_position_q16(position.x_q16, self.sample_origin_x, self.sample_width)?;
         let (y0, y1, fraction_y) =

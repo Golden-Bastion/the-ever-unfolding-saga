@@ -8,11 +8,9 @@ fn location_projection_is_deterministic_and_keeps_macro_and_tile_resolutions_sep
     let seed = 41;
     let anchor = MacroCoordinate::new(1_237, -842);
     let first =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
     let second =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
 
     assert_eq!(first, second);
     assert_eq!(first.dimensions(), (64, 48));
@@ -52,9 +50,14 @@ fn map_dimensions_define_fixed_four_metre_tiles_and_exact_global_positions() {
     ];
 
     for (width, height, expected_samples) in cases {
-        let surface =
-            LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, width, height)
-                .unwrap();
+        let surface = LocalSurfaceMap::sample_location(
+            seed,
+            GEOGRAPHY_RULESET_VERSION,
+            anchor,
+            width,
+            height,
+        )
+        .unwrap();
         assert_eq!(
             surface.physical_extent_mm(),
             (
@@ -96,9 +99,7 @@ fn map_dimensions_define_fixed_four_metre_tiles_and_exact_global_positions() {
         assert!(surface
             .global_position_at_tile_center(width, height / 2)
             .is_none());
-        assert!(surface
-            .global_position_at_map_offset_mm(-1, 0)
-            .is_none());
+        assert!(surface.global_position_at_map_offset_mm(-1, 0).is_none());
     }
 }
 
@@ -229,8 +230,7 @@ fn generated_river_channels_occupy_only_their_local_tile_footprint() {
 
     let (seed, anchor) = fixture;
     let surface =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
 
     let center = surface.sample_at_tile(32, 24).unwrap();
     assert!(center.is_river());
@@ -312,8 +312,7 @@ fn surface_samples_retain_elevation_shoreline_and_moisture_for_presentation() {
     let seed = 41;
     let anchor = MacroCoordinate::new(1_237, -842);
     let surface =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
     let sample = surface.grid_sample(4, 3).unwrap();
     let terrain = terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, anchor).unwrap();
     let climate = climate::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, anchor).unwrap();
@@ -389,8 +388,7 @@ fn interpolation_is_symmetric_around_the_location_anchor() {
     let seed = 41;
     let anchor = MacroCoordinate::new(1_237, -842);
     let surface =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
     let anchor_sample = surface.grid_sample(4, 3).unwrap();
     let surrounding = [
         surface.sample_at_tile(31, 23).unwrap(),
