@@ -31,9 +31,13 @@ pub struct SurfaceChunkCoordinate {
 
 impl SurfaceChunkCoordinate {
     pub fn from_global_position(position: GlobalSpatialPosition) -> Self {
+        Self::from_horizontal_position(position.x_mm, position.z_mm)
+    }
+
+    pub fn from_horizontal_position(x_mm: i64, z_mm: i64) -> Self {
         Self {
-            x: position.x_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM),
-            z: position.z_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM),
+            x: x_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM),
+            z: z_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM),
         }
     }
 
