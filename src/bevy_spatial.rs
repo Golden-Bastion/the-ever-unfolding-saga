@@ -433,7 +433,9 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
         state.benchmark_previous_position = Some(state.position);
     }
     state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
-    state.benchmark_previous_surface = state.surface.take();
+    if !state.benchmark_mode {
+        state.benchmark_previous_surface = state.surface.take();
+    }
     state.surface = LocalSurfaceMap::sample_location(
         map.seed,
         GEOGRAPHY_RULESET_VERSION,
