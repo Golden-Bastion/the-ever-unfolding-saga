@@ -50,7 +50,7 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::GlobalSpatialPosition;
+use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
     SurfaceChunkStreamingPlan,
@@ -114,6 +114,10 @@ const MAX_SURFACE_DETAILS_PER_MAP: usize = 256;
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
 const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
 const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
+pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 =
+    (SURFACE_CHUNK_ACTIVE_RADIUS * 2 + 1)
+        * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
+        * 2;
 const WALL_TOP_DEPTH_BIAS: f32 = 0.002;
 const WALL_FACE_DEPTH_BIAS: f32 = -0.002;
 const PLAYER_DEPTH_OFFSET: f32 = 0.04;
@@ -2135,9 +2139,7 @@ fn refresh_surface_chunk_residency(state: &mut SpatialExplorationState) -> bool 
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let delta = state
-        .surface_chunk_residency
-        .reconcile(surface, &plan);
+    let delta = state.surface_chunk_residency.reconcile(surface, &plan);
     if delta.plan_changed {
         info!(
             "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={}",
@@ -3397,7 +3399,9 @@ fn render_spatial_screen(
         state.surface_chunk_residency.clear();
         return;
     }
-    if !state.sandbox_mode && refresh_surface_chunk_residency(&mut state) {
+    if (benchmark_active || !state.sandbox_mode)
+        && refresh_surface_chunk_residency(&mut state)
+    {
         state.dirty = true;
     }
 
@@ -3444,7 +3448,7 @@ fn render_spatial_screen(
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
-    let surface_streaming_enabled = !state.sandbox_mode;
+    let surface_streaming_enabled = state.surface.is_some();
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
     let mut geological_details_spawned = 0;
