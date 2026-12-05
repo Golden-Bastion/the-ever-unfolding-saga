@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.57: Fixed-metric local surface projection
+
+- Established a fixed 4,000 mm (4 m) horizontal scale for transitional outdoor local-map tiles.
+- Made map dimensions determine physical bounds, with continuous local millimetre offsets mapping to global X/Z positions around the persisted macro anchor.
+- Sampled terrain elevation and river geometry against the same metric projection, including non-integer macro-sample half-extents for custom map dimensions.
+- Kept location `footprint_radius_samples` as placement/clearance metadata instead of using it to stretch or resize local maps.
+- Added regression coverage for default and World Lab map extents, sub-tile positions, metric sampling bounds, and route-edge projection.
+- Advanced the local-map generator version to 14 and bumped Rust and Android metadata to 0.53.57.
+
 ### v0.53.56: Physical surface elevation calibration
 
 - Calibrated normalized surface elevation to physical height above sea level: Q16 +1.0 is 5,000 metres, with deterministic nearest-millimetre conversion.

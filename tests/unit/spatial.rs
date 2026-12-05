@@ -2324,7 +2324,6 @@ fn geography_shaped_outdoor_maps_are_open_and_keep_the_discovery_reachable() {
         seed,
         GEOGRAPHY_RULESET_VERSION,
         anchor,
-        0,
         DEFAULT_MAP_WIDTH,
         DEFAULT_MAP_HEIGHT,
     )

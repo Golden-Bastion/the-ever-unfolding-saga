@@ -2656,7 +2656,6 @@ fn surface_detail_variation_is_stable_for_a_tile_and_changes_with_position() {
         41,
         crate::geography::GEOGRAPHY_RULESET_VERSION,
         anchor,
-        4,
         64,
         48,
     )
