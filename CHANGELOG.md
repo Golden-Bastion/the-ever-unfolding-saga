@@ -6,7 +6,7 @@ This file records completed work in the current unreleased development line. Old
 
 ### v0.53.61: Runtime outdoor surface chunk residency
 
-- Added a bounded horizontal active/prefetch residency plan for transitional outdoor surface chunks, using a provisional 7 × 7 active window and 9 × 9 total resident window.
+- Added a bounded horizontal active/prefetch residency plan for transitional outdoor surface chunks, using a viewport-derived active window (minimum 7 × 7, maximum 17 × 17) with one additional prefetch ring when the cap allows.
 - Added an incremental CPU geometry cache that reuses overlapping heightfields, promotes/demotes chunks between active and prefetch tiers, evicts chunks outside the window, and retains partial map-edge chunks without fabricating missing geometry.
 - Updated the outdoor Bevy renderer to instantiate local terrain, walls, props, passages, discovered points, encounters, NPCs, and corpses only for active chunks. NPC/corpse chunk activation uses authoritative global positions when available, with legacy local-tile fallback.
 - Added runtime diagnostics for residency counts, geometry coverage, estimated cached payload bytes, and lifecycle deltas.
