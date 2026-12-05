@@ -2147,7 +2147,14 @@ fn refresh_surface_chunk_residency(state: &mut SpatialExplorationState) -> bool 
     delta.plan_changed
 }
 
-fn surface_tile_is_active(state: &SpatialExplorationState, position: GridPosition) -> bool {
+fn surface_tile_is_active(
+    state: &SpatialExplorationState,
+    position: GridPosition,
+    streaming_enabled: bool,
+) -> bool {
+    if !streaming_enabled {
+        return true;
+    }
     let Some(surface) = state.surface.as_ref() else {
         return true;
     };
@@ -2167,7 +2174,11 @@ fn surface_actor_is_active(
     state: &SpatialExplorationState,
     local_position: GridPosition,
     global_position: Option<GlobalSpatialPosition>,
+    streaming_enabled: bool,
 ) -> bool {
+    if !streaming_enabled {
+        return true;
+    }
     let Some(surface) = state.surface.as_ref() else {
         return true;
     };
@@ -3421,13 +3432,14 @@ fn render_spatial_screen(
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
+    let surface_streaming_enabled = !benchmark_active && !state.sandbox_mode;
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
     let mut geological_details_spawned = 0;
     for y in 0..map.height {
         for x in 0..map.width {
             let position = GridPosition { x, y };
-            if !surface_tile_is_active(&state, position) {
+            if !surface_tile_is_active(&state, position, surface_streaming_enabled) {
                 continue;
             }
             let terrain = map.terrain_at(position).unwrap_or(Terrain::Wall);
@@ -3528,7 +3540,7 @@ fn render_spatial_screen(
     }
 
     for prop in &map.props {
-        if !surface_tile_is_active(&state, prop.position) {
+        if !surface_tile_is_active(&state, prop.position, surface_streaming_enabled) {
             continue;
         }
         let (image_index, ground_position, sprite_size) = match prop.kind {
@@ -3568,7 +3580,7 @@ fn render_spatial_screen(
     }
 
     for exit in &map.exits {
-        if !surface_tile_is_active(&state, exit.position) {
+        if !surface_tile_is_active(&state, exit.position, surface_streaming_enabled) {
             continue;
         }
         let ferry_landing = exit
@@ -3649,7 +3661,7 @@ fn render_spatial_screen(
     for poi in map
         .points_of_interest
         .iter()
-        .filter(|poi| poi.discovered && surface_tile_is_active(&state, poi.position))
+        .filter(|poi| poi.discovered && surface_tile_is_active(&state, poi.position, surface_streaming_enabled))
     {
         let poi_grid = Vec2::new(
             f32::from(poi.position.x) + 0.5,
@@ -3721,7 +3733,12 @@ fn render_spatial_screen(
                 .find(|corpse| corpse.id == placement.entity_id)
                 .and_then(|corpse| corpse.global_spatial_position),
         });
-        if !surface_actor_is_active(&state, placement.position, global_position) {
+        if !surface_actor_is_active(
+            &state,
+            placement.position,
+            global_position,
+            surface_streaming_enabled,
+        ) {
             continue;
         }
         let visual_kind = match placement.kind {
@@ -3778,7 +3795,7 @@ fn render_spatial_screen(
     }
 
     for encounter in &map.encounters {
-        if !surface_tile_is_active(&state, encounter.position) {
+        if !surface_tile_is_active(&state, encounter.position, surface_streaming_enabled) {
             continue;
         }
         let visual_kind = match encounter.status {
