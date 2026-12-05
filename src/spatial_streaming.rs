@@ -157,7 +157,6 @@ impl SurfaceHeightfieldChunk {
     }
 }
 
-
 /// Explicit horizontal streaming bounds for the transitional outdoor renderer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SurfaceChunkStreamingConfig {
@@ -170,9 +169,7 @@ impl SurfaceChunkStreamingConfig {
     pub const MAX_RADIUS: u8 = 8;
 
     pub fn validate(self) -> Result<Self, ChunkStreamingError> {
-        if self.active_radius > self.prefetch_radius
-            || self.prefetch_radius > Self::MAX_RADIUS
-        {
+        if self.active_radius > self.prefetch_radius || self.prefetch_radius > Self::MAX_RADIUS {
             return Err(ChunkStreamingError::InvalidRadius);
         }
         let active_edge = usize::from(self.active_radius) * 2 + 1;
@@ -337,8 +334,7 @@ impl SurfaceChunkResidency {
                     ResidentSurfaceChunk {
                         tier,
                         geometry: SurfaceHeightfieldChunk::from_local_surface_map(
-                            surface,
-                            coordinate,
+                            surface, coordinate,
                         ),
                     },
                 );

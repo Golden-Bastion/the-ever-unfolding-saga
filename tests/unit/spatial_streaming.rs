@@ -164,9 +164,10 @@ fn surface_streaming_plan_truncates_only_far_prefetch_chunks() {
     assert_eq!(plan.active.len(), 9);
     assert_eq!(plan.prefetch.len(), 11);
     assert_eq!(plan.omitted_prefetch_chunks, 29);
-    assert!(plan.prefetch.iter().all(|coordinate| {
-        coordinate.x.abs() <= 3 && coordinate.z.abs() <= 3
-    }));
+    assert!(plan
+        .prefetch
+        .iter()
+        .all(|coordinate| { coordinate.x.abs() <= 3 && coordinate.z.abs() <= 3 }));
 }
 
 #[test]
@@ -215,14 +216,8 @@ fn surface_streaming_plan_rejects_invalid_radius_bounds() {
 
 #[test]
 fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
-    let surface = LocalSurfaceMap::sample_location(
-        1234,
-        2,
-        MacroCoordinate::ORIGIN,
-        64,
-        48,
-    )
-    .expect("bounded surface projection should be available");
+    let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 64, 48)
+        .expect("bounded surface projection should be available");
     let config = SurfaceChunkStreamingConfig {
         active_radius: 0,
         prefetch_radius: 1,
@@ -263,14 +258,8 @@ fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
 
 #[test]
 fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() {
-    let surface = LocalSurfaceMap::sample_location(
-        1234,
-        2,
-        MacroCoordinate::ORIGIN,
-        64,
-        48,
-    )
-    .expect("bounded surface projection should be available");
+    let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 64, 48)
+        .expect("bounded surface projection should be available");
     let plan = SurfaceChunkStreamingPlan::around(
         GlobalSpatialPosition::from_millimetres(144_000, 0, 0),
         SurfaceChunkStreamingConfig {
@@ -291,4 +280,3 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     assert!(edge.geometry.is_none());
     assert_eq!(residency.missing_geometry_count(), 1);
 }
-

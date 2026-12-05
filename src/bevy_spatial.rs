@@ -114,10 +114,10 @@ const MAX_SURFACE_DETAILS_PER_MAP: usize = 256;
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
 const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
 const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
-pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 =
-    ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2 + 1)
-        * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
-        * 2;
+pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
+    + 1)
+    * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
+    * 2;
 const WALL_TOP_DEPTH_BIAS: f32 = 0.002;
 const WALL_FACE_DEPTH_BIAS: f32 = -0.002;
 const PLAYER_DEPTH_OFFSET: f32 = 0.04;
@@ -418,12 +418,8 @@ fn benchmark_surface_anchor(seed: u64) -> crate::geography::MacroCoordinate {
                 .map(move |x| crate::geography::MacroCoordinate::new(x, y))
         })
         .find(|coordinate| {
-            crate::geography::terrain::sample_surface(
-                seed,
-                GEOGRAPHY_RULESET_VERSION,
-                *coordinate,
-            )
-            .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+            crate::geography::terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
         })
         .unwrap_or(crate::geography::MacroCoordinate::ORIGIN)
 }
@@ -454,18 +450,13 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
                     map.is_walkable(*position)
                         && global_surface_position_at_local_position(
                             surface,
-                            Vec2::new(
-                                f32::from(position.x) + 0.5,
-                                f32::from(position.y) + 0.5,
-                            ),
+                            Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5),
                         )
                         .is_some()
                 })
             {
-                state.position = Vec2::new(
-                    f32::from(position.x) + 0.5,
-                    f32::from(position.y) + 0.5,
-                );
+                state.position =
+                    Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
             }
         }
     }
@@ -2163,9 +2154,7 @@ fn global_surface_position_at_local_position(
         .global_position_at_map_offset_mm(tile_offset_mm(position.x)?, tile_offset_mm(position.y)?)
 }
 
-fn surface_chunk_streaming_config(
-    camera_view: Option<(Vec2, f32)>,
-) -> SurfaceChunkStreamingConfig {
+fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceChunkStreamingConfig {
     let active_radius = camera_view
         .filter(|(viewport, scale)| {
             viewport.x.is_finite()
@@ -2180,8 +2169,7 @@ fn surface_chunk_streaming_config(
                 .max(viewport.y * scale / TILE_HALF_HEIGHT)
                 * 1.05
                 + 8.0; // Reserve one projected chunk-width for player/chunk-origin misalignment.
-            let tile_units_per_chunk =
-                (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as f32;
+            let tile_units_per_chunk = (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as f32;
             let required_chunk_diameter = required_projected_span / (tile_units_per_chunk * 2.0);
             (((required_chunk_diameter - 1.0) / 2.0)
                 .ceil()
@@ -2298,9 +2286,7 @@ fn surface_actor_is_active(
         .or_else(|| {
             surface
                 .global_horizontal_position_at_tile_center(local_position.x, local_position.y)
-                .map(|(x_mm, z_mm)| {
-                    SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm)
-                })
+                .map(|(x_mm, z_mm)| SurfaceChunkCoordinate::from_horizontal_position(x_mm, z_mm))
         });
     coordinate.map_or(true, |coordinate| {
         state.surface_chunk_residency.is_active(coordinate)
@@ -3778,11 +3764,9 @@ fn render_spatial_screen(
         }
     }
 
-    for poi in map
-        .points_of_interest
-        .iter()
-        .filter(|poi| poi.discovered && surface_tile_is_active(&state, poi.position, surface_streaming_enabled))
-    {
+    for poi in map.points_of_interest.iter().filter(|poi| {
+        poi.discovered && surface_tile_is_active(&state, poi.position, surface_streaming_enabled)
+    }) {
         let poi_grid = Vec2::new(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,

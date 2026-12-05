@@ -2996,7 +2996,9 @@ fn benchmark_scale_label(workload: BenchmarkWorkload, scale: u8) -> String {
             if scale >= 3 {
                 format!("81 resident baseline, 289 maximum active, 8 chunk-boundary shifts")
             } else {
-                format!("81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale")
+                format!(
+                    "81 resident chunks, 49 active, 8 chunk-boundary shifts on {scale}x map scale"
+                )
             }
         }
         BenchmarkWorkload::WorldGraphGeneration => {
@@ -3082,9 +3084,7 @@ fn advance_benchmark(
                             )
                         })
                         .unwrap_or((1280.0, 720.0));
-                    let zoom = (span * 24.0 / view_width)
-                        .min(span * 12.0 / view_height)
-                        * 0.95;
+                    let zoom = (span * 24.0 / view_width).min(span * 12.0 / view_height) * 0.95;
                     camera.scale = Vec3::splat(zoom.max(0.1));
                 }
             }

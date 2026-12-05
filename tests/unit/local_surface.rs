@@ -119,14 +119,9 @@ fn global_horizontal_positions_remain_available_without_surface_elevation() {
         })
         .expect("the fixture should contain an ocean anchor");
     let anchor_position = water_anchor.surface_reference_position().unwrap();
-    let surface = LocalSurfaceMap::sample_location(
-        seed,
-        GEOGRAPHY_RULESET_VERSION,
-        water_anchor,
-        64,
-        48,
-    )
-    .unwrap();
+    let surface =
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, water_anchor, 64, 48)
+            .unwrap();
     let center_offset = (
         64 * LOCAL_SURFACE_TILE_SIZE_MM / 2,
         48 * LOCAL_SURFACE_TILE_SIZE_MM / 2,
