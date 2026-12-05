@@ -2744,7 +2744,6 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
     }
 }
 
-
 /// Project the map's persistent world-owned actor placements into global surface
 /// coordinates. The caller is responsible for invoking this only for generic
 /// outdoor maps with a calibrated surface projection.
@@ -2802,9 +2801,8 @@ pub fn reconcile_surface_spatial_entity_placements(
             x: tile.x,
             y: tile.y,
         });
-        let valid = position.is_some_and(|position| {
-            map.interactable_placement_is_valid(position, Some(entity_id))
-        });
+        let valid = position
+            .is_some_and(|position| map.interactable_placement_is_valid(position, Some(entity_id)));
 
         if valid {
             let position = position.expect("a valid actor placement has a position");

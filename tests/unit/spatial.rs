@@ -58,9 +58,12 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
         })
         .expect("the fixture should contain a positive-elevation land anchor");
     let surface =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .unwrap();
-    let mut map = generate_local_map(seed, "location.global_actor_sync", LocalMapConfig::default());
+        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48).unwrap();
+    let mut map = generate_local_map(
+        seed,
+        "location.global_actor_sync",
+        LocalMapConfig::default(),
+    );
 
     let candidates = (1..map.height - 1)
         .flat_map(|y| (1..map.width - 1).map(move |x| GridPosition { x, y }))
@@ -72,7 +75,11 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
         })
         .take(2)
         .collect::<Vec<_>>();
-    assert_eq!(candidates.len(), 2, "fixture should contain two valid cells");
+    assert_eq!(
+        candidates.len(),
+        2,
+        "fixture should contain two valid cells"
+    );
     let original = candidates[0];
     let global_target = candidates[1];
     map.interactables.push(SpatialEntityPlacement {
@@ -87,9 +94,13 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
     let projected = project_spatial_entity_global_positions(&map, &surface);
     assert_eq!(
         projected,
-        vec![(77, SpatialEntityKind::Npc, surface
-            .global_position_at_tile_center(original.x, original.y)
-            .unwrap())]
+        vec![(
+            77,
+            SpatialEntityKind::Npc,
+            surface
+                .global_position_at_tile_center(original.x, original.y)
+                .unwrap()
+        )]
     );
 
     reconcile_surface_spatial_entity_placements(
@@ -135,7 +146,11 @@ fn global_actor_positions_reconcile_local_placements_without_fallback_relocation
 
 #[test]
 fn missing_global_actor_positions_keep_legacy_local_placements() {
-    let mut map = generate_local_map(42, "location.legacy_actor_position", LocalMapConfig::default());
+    let mut map = generate_local_map(
+        42,
+        "location.legacy_actor_position",
+        LocalMapConfig::default(),
+    );
     let position = GridPosition { x: 5, y: 5 };
     if !map.interactable_placement_is_valid(position, None) {
         let candidate = (1..map.height - 1)

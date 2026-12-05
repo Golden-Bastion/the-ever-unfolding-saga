@@ -337,11 +337,7 @@ impl LocalSurfaceMap {
             .z_mm
             .checked_sub(anchor.z_mm)?
             .checked_add(height_mm / 2)?;
-        if offset_x_mm < 0
-            || offset_z_mm < 0
-            || offset_x_mm > width_mm
-            || offset_z_mm > height_mm
-        {
+        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
             return None;
         }
         Some((offset_x_mm, offset_z_mm))
@@ -356,13 +352,11 @@ impl LocalSurfaceMap {
         let (offset_x_mm, offset_z_mm) = self.map_offset_mm_at_global_position(position)?;
         Some(LocalSurfaceTile {
             x: u16::try_from(
-                (offset_x_mm / LOCAL_SURFACE_TILE_SIZE_MM)
-                    .min(i64::from(self.tile_width - 1)),
+                (offset_x_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_width - 1)),
             )
             .ok()?,
             y: u16::try_from(
-                (offset_z_mm / LOCAL_SURFACE_TILE_SIZE_MM)
-                    .min(i64::from(self.tile_height - 1)),
+                (offset_z_mm / LOCAL_SURFACE_TILE_SIZE_MM).min(i64::from(self.tile_height - 1)),
             )
             .ok()?,
         })

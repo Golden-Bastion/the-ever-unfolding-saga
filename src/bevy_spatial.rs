@@ -1195,7 +1195,13 @@ fn sync_map_interactable_placements(
             game.corpses
                 .iter()
                 .filter(|corpse| corpse.location_id == location_id)
-                .map(|corpse| (corpse.id, SpatialEntityKind::Corpse, corpse.global_spatial_position)),
+                .map(|corpse| {
+                    (
+                        corpse.id,
+                        SpatialEntityKind::Corpse,
+                        corpse.global_spatial_position,
+                    )
+                }),
         )
         .collect::<Vec<_>>();
     entities.sort_by_key(|(entity_id, kind, _)| {
@@ -2139,11 +2145,10 @@ fn sync_spatial_to_game(state: &SpatialExplorationState, lifecycle: &mut Lifecyc
                     }
                 }
                 SpatialEntityKind::Corpse => {
-                    if let Some(corpse) = game_session
-                        .state
-                        .corpses
-                        .iter_mut()
-                        .find(|corpse| corpse.id == entity_id && corpse.location_id == location_id)
+                    if let Some(corpse) =
+                        game_session.state.corpses.iter_mut().find(|corpse| {
+                            corpse.id == entity_id && corpse.location_id == location_id
+                        })
                     {
                         if corpse.global_spatial_position.is_none() {
                             corpse.set_global_spatial_position(Some(global_position));

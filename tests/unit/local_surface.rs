@@ -148,9 +148,14 @@ fn global_surface_positions_resolve_back_to_their_local_tiles() {
         .expect("the fixture should contain a positive-elevation land anchor");
 
     for (width, height) in [(64, 48), (80, 56), (96, 64), (32, 24)] {
-        let surface =
-            LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, width, height)
-                .unwrap();
+        let surface = LocalSurfaceMap::sample_location(
+            seed,
+            GEOGRAPHY_RULESET_VERSION,
+            anchor,
+            width,
+            height,
+        )
+        .unwrap();
         for (tile_x, tile_y) in [(width / 2, height / 2), (width / 2 + 1, height / 2 + 1)] {
             let global = surface
                 .global_position_at_tile_center(tile_x, tile_y)
