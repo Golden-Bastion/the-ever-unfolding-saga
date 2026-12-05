@@ -735,6 +735,7 @@ pub(crate) fn start_sandbox_playtest(
     state.sandbox_mode = true;
     state.biome = None;
     state.surface = None;
+    state.surface_chunk_residency.clear();
     state.geology = None;
     state.location_notice = None;
     state.location_notice_remaining_seconds = 0.0;
