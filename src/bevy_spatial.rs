@@ -409,6 +409,25 @@ impl SpatialExplorationState {
 /// Temporarily renders a generated map through the normal spatial scene
 /// renderer while Benchmark Lab is open. Campaign and World Lab state remain
 /// untouched.
+fn benchmark_surface_anchor(seed: u64) -> crate::geography::MacroCoordinate {
+    (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| crate::geography::MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            crate::geography::terrain::sample_surface(
+                seed,
+                GEOGRAPHY_RULESET_VERSION,
+                *coordinate,
+            )
+            .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .unwrap_or(crate::geography::MacroCoordinate::ORIGIN)
+}
+
 pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: LocalMap) {
     if state.benchmark_previous_position.is_none() {
         state.benchmark_previous_position = Some(state.position);
@@ -418,11 +437,36 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
     state.surface = LocalSurfaceMap::sample_location(
         map.seed,
         GEOGRAPHY_RULESET_VERSION,
-        crate::geography::MacroCoordinate::ORIGIN,
+        benchmark_surface_anchor(map.seed),
         map.width,
         map.height,
     );
     state.surface_chunk_residency.clear();
+    if let Some(surface) = state.surface.as_ref() {
+        let entry_has_calibrated_surface =
+            global_surface_position_at_local_position(surface, state.position).is_some();
+        if !entry_has_calibrated_surface {
+            if let Some(position) = (0..map.height)
+                .flat_map(|y| (0..map.width).map(move |x| GridPosition { x, y }))
+                .find(|position| {
+                    map.is_walkable(*position)
+                        && global_surface_position_at_local_position(
+                            surface,
+                            Vec2::new(
+                                f32::from(position.x) + 0.5,
+                                f32::from(position.y) + 0.5,
+                            ),
+                        )
+                        .is_some()
+                })
+            {
+                state.position = Vec2::new(
+                    f32::from(position.x) + 0.5,
+                    f32::from(position.y) + 0.5,
+                );
+            }
+        }
+    }
     state.benchmark_map = Some(map);
     state.benchmark_mode = true;
     state.benchmark_cleanup_pending = false;
