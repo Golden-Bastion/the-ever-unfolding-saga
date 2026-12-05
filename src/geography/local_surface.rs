@@ -268,21 +268,55 @@ impl LocalSurfaceMap {
     /// The map is centred on the macro anchor. Surface Y is interpolated from
     /// the same metric projection; ocean bathymetry and non-surface strata
     /// remain unsupported.
+    /// Resolve a continuous map offset to global horizontal X/Z without requiring
+    /// calibrated surface elevation. This remains available over ocean and other
+    /// water classifications whose bathymetry is not yet defined.
+    pub fn global_horizontal_position_at_map_offset_mm(
+        &self,
+        offset_x_mm: i64,
+        offset_z_mm: i64,
+    ) -> Option<(i64, i64)> {
+        let (width_mm, height_mm) = self.physical_extent_mm();
+        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
+            return None;
+        }
+        let anchor = self.anchor.surface_reference_position()?;
+        let delta_x_mm = offset_x_mm.checked_sub(width_mm / 2)?;
+        let delta_z_mm = offset_z_mm.checked_sub(height_mm / 2)?;
+        let x_mm = i64::try_from(i128::from(anchor.x_mm) + i128::from(delta_x_mm)).ok()?;
+        let z_mm = i64::try_from(i128::from(anchor.z_mm) + i128::from(delta_z_mm)).ok()?;
+        Some((x_mm, z_mm))
+    }
+
+    /// Return the global horizontal position of a local tile centre, including
+    /// water tiles for which physical surface elevation is not yet calibrated.
+    pub fn global_horizontal_position_at_tile_center(
+        &self,
+        tile_x: u16,
+        tile_y: u16,
+    ) -> Option<(i64, i64)> {
+        if tile_x >= self.tile_width || tile_y >= self.tile_height {
+            return None;
+        }
+        let offset_x_mm = i64::from(tile_x)
+            .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+            .checked_add(LOCAL_SURFACE_TILE_SIZE_MM / 2)?;
+        let offset_z_mm = i64::from(tile_y)
+            .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+            .checked_add(LOCAL_SURFACE_TILE_SIZE_MM / 2)?;
+        self.global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
+    }
+
     pub fn global_position_at_map_offset_mm(
         &self,
         offset_x_mm: i64,
         offset_z_mm: i64,
     ) -> Option<GlobalSpatialPosition> {
+        let (x_mm, z_mm) =
+            self.global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
         let (width_mm, height_mm) = self.physical_extent_mm();
-        if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
-            return None;
-        }
-
-        let anchor_position = self.anchor.surface_reference_position()?;
         let delta_x_mm = offset_x_mm.checked_sub(width_mm / 2)?;
         let delta_z_mm = offset_z_mm.checked_sub(height_mm / 2)?;
-        let x_mm = i64::try_from(i128::from(anchor_position.x_mm) + i128::from(delta_x_mm)).ok()?;
-        let z_mm = i64::try_from(i128::from(anchor_position.z_mm) + i128::from(delta_z_mm)).ok()?;
 
         let x_q16 = i64::try_from(
             i128::from(self.anchor.x) * i128::from(RIVER_POSITION_SCALE)
