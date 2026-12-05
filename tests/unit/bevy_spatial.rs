@@ -2796,7 +2796,20 @@ fn benchmark_scene_is_transient_and_restores_the_previous_player_position() {
     assert!(state.surface.as_ref().is_some_and(|surface| {
         global_surface_position_at_local_position(surface, state.position).is_some()
     }));
+    assert_eq!(state.benchmark_previous_surface, Some(previous_surface.clone()));
     assert!(state.dirty);
+
+    let second_map = crate::spatial::generate_local_map_with_layout(
+        0x5445_5554,
+        "benchmark.spatial.test.second",
+        crate::spatial::LocalMapConfig {
+            width: 32,
+            height: 24,
+        },
+        None,
+    );
+    start_benchmark_scene(&mut state, second_map);
+    assert_eq!(state.benchmark_previous_surface, Some(previous_surface.clone()));
 
     stop_benchmark_scene(&mut state);
 
