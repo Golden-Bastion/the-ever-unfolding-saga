@@ -104,6 +104,7 @@ fn heightfield_uses_shared_one_metre_boundary_samples() {
         assert_eq!(left.elevation_mm, right.elevation_mm);
         assert_eq!(left.biome, right.biome);
         assert_eq!(left.water, right.water);
+        assert_eq!(left.river_width, right.river_width);
     }
 }
 
