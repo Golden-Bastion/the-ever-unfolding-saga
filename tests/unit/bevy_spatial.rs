@@ -2886,6 +2886,18 @@ fn outdoor_actor_chunk_activation_prefers_authoritative_global_position() {
         Some(player_global),
         true,
     ));
+    assert!(surface_actor_is_active(
+        &state,
+        GridPosition { x: 32, y: 24 },
+        None,
+        true,
+    ));
+    assert!(!surface_actor_is_active(
+        &state,
+        GridPosition { x: 63, y: 47 },
+        None,
+        true,
+    ));
 }
 
 #[test]
