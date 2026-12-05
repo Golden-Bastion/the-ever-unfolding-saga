@@ -71,7 +71,7 @@ src/
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
-├── bevy_spatial.rs          # Bevy spatial exploration rendering, movement, camera, controls, and transient ferry scenes
+├── bevy_spatial.rs          # Bevy spatial exploration, active outdoor chunk rendering, movement, camera, and transient ferry scenes
 ├── bevy_console.rs          # developer-console presentation and input
 ├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
 ├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
@@ -121,7 +121,7 @@ src/
 │   └── climate.rs           # deterministic surface climate and biome classification
 ├── spatial.rs               # renderer-neutral local-map model and deterministic generation
 ├── spatial_chunks.rs        # global/local coordinate frames and 16 m cubic chunk addressing
-├── spatial_streaming.rs     # transient one-metre surface heightfields and bounded chunk-selection plans
+├── spatial_streaming.rs     # transient one-metre surface heightfields, bounded plans, and active/prefetch geometry residency
 ├── spatial_animation.rs     # shared directional idle/walk animation contract and playback state
 ├── spatial_character.rs     # renderer-neutral RGBA layer composition and geometric placeholders
 ├── persistence.rs           # save/load and migrations
