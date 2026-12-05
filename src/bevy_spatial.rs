@@ -43,7 +43,8 @@ use crate::model::{Condition, EntityId, ExplorationPosition, GameState};
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_cave_connections, configure_map_frontiers,
     configure_map_routes, ensure_spatial_entity_placements, generate_local_map_with_layout,
-    generate_local_map_with_surface_and_crossings, ExplorationSession, GridPosition, LocalMap,
+    generate_local_map_with_surface_and_crossings, project_spatial_entity_global_positions,
+    reconcile_surface_spatial_entity_placements, ExplorationSession, GridPosition, LocalMap,
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
@@ -1125,7 +1126,7 @@ pub(crate) fn enter(
         &mut map,
         avoid_position,
     );
-    sync_map_interactable_placements(&mut map, game, location.id);
+    sync_map_interactable_placements(&mut map, game, location.id, surface.as_ref());
     state.maps.insert(location_id.clone(), map);
     let map = state.maps.get(&location_id).expect("map was just inserted");
     let saved_position = game
@@ -1179,23 +1180,37 @@ pub(crate) fn enter(
     navigation.selected = 0;
 }
 
-fn sync_map_interactable_placements(map: &mut LocalMap, game: &GameState, location_id: EntityId) {
+fn sync_map_interactable_placements(
+    map: &mut LocalMap,
+    game: &GameState,
+    location_id: EntityId,
+    surface: Option<&LocalSurfaceMap>,
+) {
     let mut entities = game
         .npcs
         .iter()
         .filter(|npc| npc.location_id == location_id)
-        .map(|npc| (npc.id, SpatialEntityKind::Npc))
+        .map(|npc| (npc.id, SpatialEntityKind::Npc, npc.global_spatial_position))
         .chain(
             game.corpses
                 .iter()
                 .filter(|corpse| corpse.location_id == location_id)
-                .map(|corpse| (corpse.id, SpatialEntityKind::Corpse)),
+                .map(|corpse| (corpse.id, SpatialEntityKind::Corpse, corpse.global_spatial_position)),
         )
         .collect::<Vec<_>>();
-    entities.sort_by_key(|(entity_id, kind)| {
+    entities.sort_by_key(|(entity_id, kind, _)| {
         (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
     });
-    ensure_spatial_entity_placements(map, &entities);
+
+    if let Some(surface) = surface {
+        reconcile_surface_spatial_entity_placements(map, &entities, surface);
+    } else {
+        let legacy_entities = entities
+            .into_iter()
+            .map(|(entity_id, kind, _)| (entity_id, kind))
+            .collect::<Vec<_>>();
+        ensure_spatial_entity_placements(map, &legacy_entities);
+    }
 }
 
 fn setup_spatial_render_assets(
@@ -2096,6 +2111,47 @@ fn sync_spatial_to_game(state: &SpatialExplorationState, lifecycle: &mut Lifecyc
     };
     if game_session.state.character.exploration_position != Some(position) {
         game_session.state.character.exploration_position = Some(position);
+    }
+
+    // The first authoritative global position for a world actor is migrated
+    // from its stable local placement only when this location has a calibrated
+    // outdoor surface. Existing global positions remain authoritative.
+    if let (Some(surface), Some(location_id)) = (
+        state.surface.as_ref(),
+        map.location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<EntityId>().ok()),
+    ) {
+        for (entity_id, kind, global_position) in
+            project_spatial_entity_global_positions(map, surface)
+        {
+            match kind {
+                SpatialEntityKind::Npc => {
+                    if let Some(npc) = game_session
+                        .state
+                        .npcs
+                        .iter_mut()
+                        .find(|npc| npc.id == entity_id && npc.location_id == location_id)
+                    {
+                        if npc.global_spatial_position.is_none() {
+                            npc.set_global_spatial_position(Some(global_position));
+                        }
+                    }
+                }
+                SpatialEntityKind::Corpse => {
+                    if let Some(corpse) = game_session
+                        .state
+                        .corpses
+                        .iter_mut()
+                        .find(|corpse| corpse.id == entity_id && corpse.location_id == location_id)
+                    {
+                        if corpse.global_spatial_position.is_none() {
+                            corpse.set_global_spatial_position(Some(global_position));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
