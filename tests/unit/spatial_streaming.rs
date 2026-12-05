@@ -128,3 +128,141 @@ fn heightfield_rejects_chunks_not_fully_covered_by_the_source_map() {
     )
     .is_none());
 }
+
+#[test]
+fn surface_streaming_plan_bounds_active_and_prefetch_sets() {
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(-1, 0, 16_000),
+        SurfaceChunkStreamingConfig {
+            active_radius: 1,
+            prefetch_radius: 2,
+            max_resident_chunks: 25,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(plan.origin, SurfaceChunkCoordinate { x: -1, z: 1 });
+    assert_eq!(plan.active.len(), 9);
+    assert_eq!(plan.prefetch.len(), 16);
+    assert_eq!(plan.omitted_prefetch_chunks, 0);
+    assert!(plan.active.contains(&plan.origin));
+    assert!(!plan.prefetch.contains(&plan.origin));
+}
+
+#[test]
+fn surface_streaming_plan_truncates_only_far_prefetch_chunks() {
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::ORIGIN,
+        SurfaceChunkStreamingConfig {
+            active_radius: 1,
+            prefetch_radius: 3,
+            max_resident_chunks: 20,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(plan.active.len(), 9);
+    assert_eq!(plan.prefetch.len(), 11);
+    assert_eq!(plan.omitted_prefetch_chunks, 40);
+    assert!(plan.prefetch.iter().all(|coordinate| {
+        coordinate.x.abs() <= 3 && coordinate.z.abs() <= 3
+    }));
+}
+
+#[test]
+fn surface_streaming_plan_rejects_capacity_below_active_square() {
+    assert_eq!(
+        SurfaceChunkStreamingPlan::around(
+            GlobalSpatialPosition::ORIGIN,
+            SurfaceChunkStreamingConfig {
+                active_radius: 1,
+                prefetch_radius: 2,
+                max_resident_chunks: 8,
+            },
+        ),
+        Err(ChunkStreamingError::InsufficientActiveCapacity {
+            required: 9,
+            supplied: 8,
+        })
+    );
+}
+
+#[test]
+fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
+    let surface = LocalSurfaceMap::sample_location(
+        1234,
+        2,
+        MacroCoordinate::ORIGIN,
+        64,
+        48,
+    )
+    .expect("bounded surface projection should be available");
+    let config = SurfaceChunkStreamingConfig {
+        active_radius: 0,
+        prefetch_radius: 1,
+        max_resident_chunks: 9,
+    };
+    let first_plan =
+        SurfaceChunkStreamingPlan::around(GlobalSpatialPosition::ORIGIN, config).unwrap();
+    let mut residency = SurfaceChunkResidency::default();
+
+    let first = residency.reconcile(&surface, &first_plan);
+    assert_eq!(first.loaded, 9);
+    assert_eq!(first.evicted, 0);
+    assert!(first.plan_changed);
+    assert_eq!(residency.active_count(), 1);
+    assert_eq!(residency.prefetch_count(), 8);
+    assert_eq!(residency.resident_count(), 9);
+    assert_eq!(residency.geometry_count(), 9);
+
+    let unchanged = residency.reconcile(&surface, &first_plan);
+    assert_eq!(unchanged.loaded, 0);
+    assert_eq!(unchanged.evicted, 0);
+    assert!(!unchanged.plan_changed);
+
+    let next_plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(16_000, 0, 0),
+        config,
+    )
+    .unwrap();
+    let shifted = residency.reconcile(&surface, &next_plan);
+    assert_eq!(shifted.loaded, 3);
+    assert_eq!(shifted.evicted, 3);
+    assert_eq!(shifted.promoted, 1);
+    assert_eq!(shifted.demoted, 1);
+    assert_eq!(residency.resident_count(), 9);
+    assert!(residency.is_active(SurfaceChunkCoordinate { x: 1, z: 0 }));
+    assert!(!residency.is_active(SurfaceChunkCoordinate { x: 0, z: 0 }));
+}
+
+#[test]
+fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() {
+    let surface = LocalSurfaceMap::sample_location(
+        1234,
+        2,
+        MacroCoordinate::ORIGIN,
+        64,
+        48,
+    )
+    .expect("bounded surface projection should be available");
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(128_000, 0, 0),
+        SurfaceChunkStreamingConfig {
+            active_radius: 0,
+            prefetch_radius: 0,
+            max_resident_chunks: 1,
+        },
+    )
+    .unwrap();
+    let mut residency = SurfaceChunkResidency::default();
+
+    residency.reconcile(&surface, &plan);
+
+    let edge = residency
+        .chunk(SurfaceChunkCoordinate { x: 8, z: 0 })
+        .expect("the active edge chunk remains resident");
+    assert_eq!(edge.tier, ChunkLoadTier::Active);
+    assert!(edge.geometry.is_none());
+    assert_eq!(residency.missing_geometry_count(), 1);
+}
+
