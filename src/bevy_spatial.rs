@@ -2183,14 +2183,24 @@ fn surface_chunk_streaming_config(
                 .min(SurfaceChunkStreamingConfig::MAX_RADIUS as f32) as u8
         })
         .unwrap_or(SURFACE_CHUNK_ACTIVE_RADIUS);
-    let prefetch_radius = active_radius
-        .saturating_add(1)
-        .min(SurfaceChunkStreamingConfig::MAX_RADIUS);
+    let prefetch_radius = if active_radius == SURFACE_CHUNK_ACTIVE_RADIUS {
+        SURFACE_CHUNK_PREFETCH_RADIUS
+    } else {
+        active_radius.saturating_add(1)
+    }
+    .min(SurfaceChunkStreamingConfig::MAX_RADIUS);
     let resident_edge = usize::from(prefetch_radius) * 2 + 1;
+    let max_resident_chunks = if active_radius == SURFACE_CHUNK_ACTIVE_RADIUS
+        && prefetch_radius == SURFACE_CHUNK_PREFETCH_RADIUS
+    {
+        SURFACE_CHUNK_MAX_RESIDENT
+    } else {
+        resident_edge.saturating_mul(resident_edge)
+    };
     SurfaceChunkStreamingConfig {
         active_radius,
         prefetch_radius,
-        max_resident_chunks: resident_edge.saturating_mul(resident_edge),
+        max_resident_chunks,
     }
 }
 
