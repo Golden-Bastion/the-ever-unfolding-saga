@@ -1126,7 +1126,7 @@ pub(crate) fn enter(
         &mut map,
         avoid_position,
     );
-    sync_map_interactable_placements(&mut map, game, location.id, surface.as_ref());
+    sync_map_interactable_placements(&mut map, game, location.id, state.surface.as_ref());
     state.maps.insert(location_id.clone(), map);
     let map = state.maps.get(&location_id).expect("map was just inserted");
     let saved_position = game
