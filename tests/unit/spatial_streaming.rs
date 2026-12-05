@@ -1,4 +1,14 @@
 use super::*;
+use crate::geography::MacroCoordinate;
+
+#[test]
+fn surface_chunk_coordinates_follow_negative_euclidean_boundaries() {
+    let coordinate = SurfaceChunkCoordinate::from_global_position(
+        GlobalSpatialPosition::from_millimetres(-1, 0, 16_000),
+    );
+    assert_eq!(coordinate, SurfaceChunkCoordinate { x: -1, z: 1 });
+    assert_eq!(coordinate.origin_xz_mm(), Some((-16_000, 16_000)));
+}
 
 #[test]
 fn planner_keeps_the_active_cube_and_bounds_prefetch_candidates() {
