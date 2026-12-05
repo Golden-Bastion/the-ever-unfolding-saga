@@ -139,7 +139,7 @@ The exact module list may evolve, but new modules should represent meaningful re
 
 The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. TEUS Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
 
-The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` reconstruction/planning foundation, and `bevy_spatial.rs` renderer describe the existing implementation. They must not be mistaken for the final world contract. The target architecture separates:
+The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, and `bevy_spatial.rs` renderer (including viewport-derived active-chunk culling for existing outdoor local maps) describe the current transitional implementation. They must not be mistaken for the final world contract. The target architecture separates:
 
 - **World and geography state:** stable world/region/location identities, global coordinates, shared geographical fields, routes, persistent modifications, and domain entities.
 - **Spatial geometry:** streamed chunks and environment-specific geometry representations, with common gameplay-facing collision, traversal, navigation, and spatial-query contracts.
