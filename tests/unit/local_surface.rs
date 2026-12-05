@@ -40,7 +40,7 @@ fn map_dimensions_define_fixed_four_metre_tiles_and_exact_global_positions() {
         })
         .find(|coordinate| {
             terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
-                .is_some_and(|sample| sample.is_land())
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
         })
         .expect("the fixture should contain a surface-land anchor");
     let anchor_position = anchor.surface_reference_position().unwrap();
@@ -114,7 +114,7 @@ fn continuous_local_offsets_preserve_sub_tile_global_movement() {
         })
         .find(|coordinate| {
             terrain::sample_surface(seed, GEOGRAPHY_RULESET_VERSION, *coordinate)
-                .is_some_and(|sample| sample.is_land())
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
         })
         .expect("the fixture should contain a surface-land anchor");
     let surface =
@@ -131,7 +131,7 @@ fn continuous_local_offsets_preserve_sub_tile_global_movement() {
 }
 
 #[test]
-fn route_edge_projection_uses_the_exact_aspect_corrected_footprint_boundary() {
+fn route_edge_projection_uses_the_exact_metric_map_boundary() {
     use crate::geography::local_surface::LocalSurfaceEdgeSide;
 
     let anchor = MacroCoordinate::new(1_237, -842);
@@ -366,7 +366,7 @@ fn continuous_surface_fields_are_bilinearly_interpolated_but_categories_remain_n
             sample(Biome::Tundra, 200, 2_000, 20_000, u16::MAX),
             sample(Biome::Alpine, 300, 3_000, 30_000, 0),
         ],
-        river_tiles: vec![None; 16],
+        river_tiles: vec![None; 15 * 15],
     };
 
     // Tile (1, 1) lies one quarter of the way between the four sample centers.
