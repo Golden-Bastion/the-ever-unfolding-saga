@@ -1,8 +1,7 @@
-//! Renderer-neutral surface chunk geometry and bounded 3D chunk selection.
+//! Renderer-neutral surface geometry, bounded chunk planning, and transient residency.
 //!
-//! This is a reconstruction/planning layer, not a residency manager. Persistent
-//! world state remains authoritative; callers may rebuild these transient
-//! products whenever a chunk becomes relevant.
+//! Surface heightfields and their residency cache are derived runtime data.
+//! Persistent world state remains authoritative and can reconstruct evicted chunks.
 
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
