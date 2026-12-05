@@ -2845,14 +2845,6 @@ fn execute_benchmark_workload(
             std::hint::black_box(residency);
 
             if scale >= 3 {
-                let maximum_surface = LocalSurfaceMap::sample_location(
-                    seed,
-                    GEOGRAPHY_RULESET_VERSION,
-                    MacroCoordinate::ORIGIN,
-                    96,
-                    96,
-                )
-                .ok_or_else(|| "Unable to sample maximum-radius benchmark projection.".to_string())?;
                 let maximum_radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
                 let maximum_edge = usize::from(maximum_radius) * 2 + 1;
                 let maximum_config = SurfaceChunkStreamingConfig {
@@ -2866,7 +2858,7 @@ fn execute_benchmark_workload(
                 )
                 .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
                 let mut maximum_residency = SurfaceChunkResidency::default();
-                maximum_residency.reconcile(&maximum_surface, &maximum_plan);
+                maximum_residency.reconcile(&surface, &maximum_plan);
                 std::hint::black_box(maximum_residency);
             }
         }
