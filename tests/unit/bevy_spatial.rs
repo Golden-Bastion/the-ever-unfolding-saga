@@ -2,6 +2,7 @@ use super::*;
 use crate::geography::local_surface::LocalSurfaceMap;
 use crate::geography::{terrain, MacroCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{configure_map_exits, generate_local_map};
+use crate::spatial_streaming::SurfaceHeightfieldVertex;
 
 fn positive_elevation_test_surface() -> LocalSurfaceMap {
     let seed = 7_321;
@@ -3095,7 +3096,7 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
 fn outdoor_actor_projection_uses_the_same_surface_elevation_as_terrain() {
     let surface = positive_elevation_test_surface();
     let map = generate_local_map(7_321, "location.surface_projection.test", Default::default());
-    let local_position = Vec2::new(32.5, 24.5);
+    let local_position = Vec2::new(32.0, 24.0);
     let flat = map_to_world(local_position, Some(&map));
     let elevated = map_to_world_on_surface(local_position, &map, Some(&surface));
     assert!(elevated.y > flat.y);
