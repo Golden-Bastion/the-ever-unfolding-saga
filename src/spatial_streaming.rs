@@ -365,6 +365,16 @@ impl SurfaceChunkResidency {
         self.chunks.get(&coordinate)
     }
 
+    /// Stable iteration over chunks currently required for immediate rendering.
+    pub fn active_coordinates(&self) -> impl Iterator<Item = SurfaceChunkCoordinate> + '_ {
+        self.active.iter().copied()
+    }
+
+    /// Stable iteration over all retained active and prefetched chunks.
+    pub fn resident_coordinates(&self) -> impl Iterator<Item = SurfaceChunkCoordinate> + '_ {
+        self.chunks.keys().copied()
+    }
+
     pub fn active_count(&self) -> usize {
         self.active.len()
     }
