@@ -55,7 +55,7 @@ use crate::spatial::{
 use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
-    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk, SurfaceHeightfieldVertex,
+    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
@@ -3534,6 +3534,9 @@ fn render_spatial_screen(
         || (!benchmark_active && navigation.current_screen != Some(ScreenId::SpatialExploration))
     {
         state.surface_chunk_residency.clear();
+        if state.surface.is_none() {
+            clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
+        }
         return;
     }
     let camera_view = cameras.iter().find_map(|(camera, transform)| {
@@ -3585,7 +3588,7 @@ fn render_spatial_screen(
             .and_then(|session| state.maps.get(&session.location_id))
     };
     let Some(map) = map else {
-        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache, &mut meshes);
+        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
         return;
     };
     let time_points = world_time.map(|(_, points, _)| points);
@@ -3611,7 +3614,7 @@ fn render_spatial_screen(
             }
         }
     } else {
-        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache, &mut meshes);
+        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
     }
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
@@ -6763,7 +6766,10 @@ fn map_to_world_with_surface_sample(
     sample: Option<LocalSurfaceSample>,
 ) -> Vec2 {
     let mut projected = map_to_world(position, Some(map));
-    if let Some(elevation_mm) = sample.and_then(LocalSurfaceSample::height_above_sea_level_mm) {
+    if let Some(elevation_mm) = sample
+        .filter(|sample| sample.water() == SurfaceWaterFeature::Land)
+        .and_then(LocalSurfaceSample::height_above_sea_level_mm)
+    {
         projected.y += surface_height_screen_offset(elevation_mm);
     }
     projected
@@ -6842,14 +6848,9 @@ fn update_surface_terrain_mesh_cache(
     }
 
     let resident = residency.resident_coordinates().collect::<HashSet<_>>();
-    cache.meshes.retain(|coordinate, handle| {
-        if resident.contains(coordinate) {
-            true
-        } else {
-            let _ = meshes.remove(handle.id());
-            false
-        }
-    });
+    // Dropping the cached strong handle lets Bevy release the render-world asset
+    // after any previous scene entities using it have been despawned.
+    cache.meshes.retain(|coordinate, _handle| resident.contains(coordinate));
 
     for coordinate in residency.active_coordinates() {
         if cache.meshes.contains_key(&coordinate) {
@@ -6867,13 +6868,7 @@ fn update_surface_terrain_mesh_cache(
     }
 }
 
-fn clear_surface_terrain_mesh_cache(
-    cache: &mut SurfaceTerrainMeshCache,
-    meshes: &mut Assets<Mesh>,
-) {
-    for handle in cache.meshes.values() {
-        let _ = meshes.remove(handle.id());
-    }
+fn clear_surface_terrain_mesh_cache(cache: &mut SurfaceTerrainMeshCache) {
     cache.meshes.clear();
     cache.key = None;
 }
