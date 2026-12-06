@@ -3111,6 +3111,58 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
             "shared boundary row {row} must use the exact same projected vertex"
         );
     }
+
+    let (surface_width, _) = surface.dimensions();
+    let east_chunk_offset = (i64::from(surface_width) * LOCAL_SURFACE_TILE_SIZE_MM / 2)
+        .div_euclid(SPATIAL_CHUNK_EDGE_MM)
+        + 1;
+    let first_outside_coordinate = SurfaceChunkCoordinate {
+        x: centre.x + east_chunk_offset,
+        z: centre.z,
+    };
+    let second_outside_coordinate = SurfaceChunkCoordinate {
+        x: first_outside_coordinate.x + 1,
+        z: first_outside_coordinate.z,
+    };
+    let (outside_x_mm, outside_z_mm) = first_outside_coordinate
+        .origin_xz_mm()
+        .expect("outside chunk should have a representable global origin");
+    assert!(surface
+        .map_offset_mm_at_global_position(GlobalSpatialPosition::from_millimetres(
+            outside_x_mm,
+            0,
+            outside_z_mm,
+        ))
+        .is_none());
+    let outside_first = surface_heightfield_mesh(
+        &surface,
+        &map,
+        &make_chunk(first_outside_coordinate),
+    )
+    .expect("global chunk geometry beyond the local map should still render");
+    let outside_second = surface_heightfield_mesh(
+        &surface,
+        &map,
+        &make_chunk(second_outside_coordinate),
+    )
+    .expect("the adjacent outside chunk should still render");
+    let outside_first_positions = match outside_first.attribute(Mesh::ATTRIBUTE_POSITION) {
+        Some(bevy::mesh::VertexAttributeValues::Float32x3(values)) => values,
+        other => panic!("expected float3 positions, got {other:?}"),
+    };
+    let outside_second_positions = match outside_second.attribute(Mesh::ATTRIBUTE_POSITION) {
+        Some(bevy::mesh::VertexAttributeValues::Float32x3(values)) => values,
+        other => panic!("expected float3 positions, got {other:?}"),
+    };
+    assert_eq!(outside_first_positions.len(), 17 * 17);
+    assert_eq!(outside_second_positions.len(), 17 * 17);
+    for row in 0..17 {
+        assert_eq!(
+            outside_first_positions[row * 17 + 16],
+            outside_second_positions[row * 17],
+            "outside shared boundary row {row} must remain exactly coincident"
+        );
+    }
 }
 
 #[test]
