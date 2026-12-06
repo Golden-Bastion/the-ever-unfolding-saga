@@ -565,7 +565,7 @@ fn global_surface_sampler_matches_even_sized_local_projections_and_extends_beyon
         "the unbounded projection should preserve the anchor-relative map frame"
     );
     let outside_west = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
-        anchor_position.x_mm - 32_000,
+        anchor_position.x_mm - 64 * LOCAL_SURFACE_TILE_SIZE_MM / 2 - 32_000,
         0,
         anchor_position.z_mm,
     );
