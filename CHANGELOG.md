@@ -12,7 +12,6 @@ This file records completed work in the current unreleased development line. Old
 - Retained the bounded local-map reconstruction API for transitional callers and compatibility tests. Existing movement, collision, tile interactions, actors, and location presentation remain local-map bounded; this increment does not yet enable seamless multi-area traversal.
 - Added parity, negative-coordinate determinism, out-of-bounds reconstruction, global residency, and persistent-edit coverage. No save schema, geography ruleset, or dependency changes. Bumped Rust and Android metadata to 0.53.64.
 
-
 ### v0.53.63: Persistent outdoor surface deformation
 
 - Added sparse, world-owned elevation deltas keyed by absolute global one-metre X/Z vertex coordinates. The records are independent of local maps and runtime chunk residency, sorted for deterministic lookup, and remove cleanly when a delta is reset to zero.

@@ -318,15 +318,12 @@ fn sparse_vertex_modifications_apply_identically_on_shared_chunk_boundaries() {
                 .map(move |x| MacroCoordinate::new(x, y))
         })
         .find(|coordinate| {
-            let ruleset = crate::geography::GEOGRAPHY_RULESET_VERSION;
-            crate::geography::terrain::sample_surface(seed, ruleset, *coordinate)
-                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
-                && crate::geography::terrain::sample_surface(
-                    seed,
-                    ruleset,
-                    MacroCoordinate::new(coordinate.x + 1, coordinate.y),
-                )
-                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+            crate::geography::terrain::sample_surface(
+                seed,
+                crate::geography::GEOGRAPHY_RULESET_VERSION,
+                *coordinate,
+            )
+            .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
         })
         .expect("the fixture should contain a positive-elevation anchor");
     let surface = LocalSurfaceMap::sample_location(

@@ -96,8 +96,8 @@ impl SurfaceHeightfieldChunk {
 
     /// Reconstruct deterministic geometry and overlay sparse world-owned vertex changes.
     ///
-    /// Modifications must be sorted by global X/Z as maintained by World and save-load
-    /// normalization.
+    /// `modifications` must be sorted by global `(x_mm, z_mm)` as maintained by
+    /// `World::set_surface_vertex_elevation_delta` and save-load normalization.
     pub fn from_local_surface_map_with_modifications(
         surface: &LocalSurfaceMap,
         coordinate: SurfaceChunkCoordinate,
