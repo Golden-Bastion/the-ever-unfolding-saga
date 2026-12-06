@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.63: Persistent outdoor surface deformation
+
+- Added sparse, world-owned elevation deltas keyed by absolute global one-metre X/Z vertex coordinates. The records are independent of local maps and runtime chunk residency, sorted for deterministic lookup, and remove cleanly when a delta is reset to zero.
+- Added save/load compatibility through serde defaults and load-time normalization. Existing saves without terrain edits load unchanged; malformed off-lattice, zero, and duplicate records are normalized deterministically without changing the save-envelope version.
+- Applied saved deltas over deterministic generated land heights during heightfield reconstruction. Shared boundary vertices receive identical modifications from either adjacent chunk; unknown ocean bathymetry remains unknown.
+- Rebuilt only resident chunks whose inclusive vertex bounds intersect changed records. Active render meshes use matching per-chunk modification signatures, preserving unrelated heightfields and GPU mesh handles.
+- Added regression coverage for sparse mutation semantics, old-save defaults, save round trips, normalization, shared seams, chunk eviction/reconstruction, and local invalidation.
+- Updated spatial/persistence documentation and roadmap. Bumped Rust and Android metadata to 0.53.63.
+
 ### v0.53.62: Projected outdoor terrain meshes
 
 - Rendered existing one-metre outdoor heightfields as projected isometric `Mesh2d` terrain meshes, one per active chunk with complete land geometry. Shared global edge samples project to identical screen positions across adjacent chunks.

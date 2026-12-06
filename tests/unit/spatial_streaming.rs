@@ -227,7 +227,7 @@ fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
         SurfaceChunkStreamingPlan::around(GlobalSpatialPosition::ORIGIN, config).unwrap();
     let mut residency = SurfaceChunkResidency::default();
 
-    let first = residency.reconcile(&surface, &first_plan);
+    let first = residency.reconcile(&surface, &first_plan, &[], 0);
     assert_eq!(first.loaded, 9);
     assert_eq!(first.evicted, 0);
     assert!(first.plan_changed);
@@ -236,7 +236,7 @@ fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
     assert_eq!(residency.resident_count(), 9);
     assert_eq!(residency.geometry_count(), 9);
 
-    let unchanged = residency.reconcile(&surface, &first_plan);
+    let unchanged = residency.reconcile(&surface, &first_plan, &[], 0);
     assert_eq!(unchanged.loaded, 0);
     assert_eq!(unchanged.evicted, 0);
     assert!(!unchanged.plan_changed);
@@ -246,7 +246,7 @@ fn residency_cache_reuses_overlapping_chunks_and_evicts_departed_chunks() {
         config,
     )
     .unwrap();
-    let shifted = residency.reconcile(&surface, &next_plan);
+    let shifted = residency.reconcile(&surface, &next_plan, &[], 0);
     assert_eq!(shifted.loaded, 3);
     assert_eq!(shifted.evicted, 3);
     assert_eq!(shifted.promoted, 1);
@@ -271,7 +271,7 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     .unwrap();
     let mut residency = SurfaceChunkResidency::default();
 
-    residency.reconcile(&surface, &plan);
+    residency.reconcile(&surface, &plan, &[], 0);
 
     let edge = residency
         .chunk(SurfaceChunkCoordinate { x: 9, z: 0 })
@@ -295,7 +295,7 @@ fn residency_exposes_stable_active_and_resident_coordinate_sets() {
     )
     .unwrap();
     let mut residency = SurfaceChunkResidency::default();
-    residency.reconcile(&surface, &plan);
+    residency.reconcile(&surface, &plan, &[], 0);
     let active = residency.active_coordinates().collect::<Vec<_>>();
     let resident = residency.resident_coordinates().collect::<Vec<_>>();
     assert_eq!(active, plan.active);
@@ -304,4 +304,213 @@ fn residency_exposes_stable_active_and_resident_coordinate_sets() {
         .iter()
         .all(|coordinate| resident.contains(coordinate)));
     assert!(resident.windows(2).all(|pair| pair[0] < pair[1]));
+}
+
+#[test]
+fn sparse_vertex_modifications_apply_identically_on_shared_chunk_boundaries() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            crate::geography::terrain::sample_surface(
+                seed,
+                crate::geography::GEOGRAPHY_RULESET_VERSION,
+                *coordinate,
+            )
+            .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .expect("the fixture should contain a positive-elevation anchor");
+    let surface = LocalSurfaceMap::sample_location(
+        seed,
+        crate::geography::GEOGRAPHY_RULESET_VERSION,
+        anchor,
+        64,
+        48,
+    )
+    .expect("the fixture should produce an outdoor surface");
+    let anchor_position = anchor
+        .surface_reference_position()
+        .expect("the anchor should resolve globally");
+    let centre = SurfaceChunkCoordinate::from_global_position(anchor_position);
+
+    let mut seam = None;
+    'search: for z in (centre.z - 5)..=(centre.z + 5) {
+        for x in (centre.x - 6)..=(centre.x + 6) {
+            let left_coordinate = SurfaceChunkCoordinate { x, z };
+            let right_coordinate = SurfaceChunkCoordinate { x: x + 1, z };
+            let Some(left) =
+                SurfaceHeightfieldChunk::from_local_surface_map(&surface, left_coordinate)
+            else {
+                continue;
+            };
+            let Some(right) =
+                SurfaceHeightfieldChunk::from_local_surface_map(&surface, right_coordinate)
+            else {
+                continue;
+            };
+            for row in 0..=usize::from(SURFACE_CHUNK_INTERVALS) {
+                let left_vertex = &left.vertices[row * 17 + 16];
+                let right_vertex = &right.vertices[row * 17];
+                if left_vertex.water == SurfaceWaterFeature::Land
+                    && right_vertex.water == SurfaceWaterFeature::Land
+                    && left_vertex.elevation_mm.is_some()
+                    && right_vertex.elevation_mm.is_some()
+                {
+                    seam = Some((
+                        left_coordinate,
+                        right_coordinate,
+                        row,
+                        left_vertex.elevation_mm.unwrap(),
+                    ));
+                    break 'search;
+                }
+            }
+        }
+    }
+    let (left_coordinate, right_coordinate, row, base_elevation) =
+        seam.expect("the fixture should contain an adjacent land seam");
+
+    let (origin_x_mm, origin_z_mm) = left_coordinate.origin_xz_mm().unwrap();
+    let x_mm = origin_x_mm + SPATIAL_CHUNK_EDGE_MM;
+    let z_mm = origin_z_mm + row as i64 * 1_000;
+    let modification = SurfaceVertexModification {
+        x_mm,
+        z_mm,
+        elevation_delta_mm: 1_375,
+    };
+    let modifications = [modification];
+
+    let left = SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
+        &surface,
+        left_coordinate,
+        &modifications,
+    )
+    .expect("modified left chunk should reconstruct");
+    let right = SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
+        &surface,
+        right_coordinate,
+        &modifications,
+    )
+    .expect("modified right chunk should reconstruct");
+
+    let left_vertex = &left.vertices[row * 17 + 16];
+    let right_vertex = &right.vertices[row * 17];
+    assert_eq!(left_vertex.elevation_mm, Some(base_elevation + 1_375));
+    assert_eq!(left_vertex.elevation_mm, right_vertex.elevation_mm);
+    assert_eq!(left_vertex.water, right_vertex.water);
+}
+
+#[test]
+fn residency_refreshes_changed_geometry_and_reconstructs_it_after_eviction() {
+    let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 64, 48)
+        .expect("bounded surface projection should be available");
+    let coordinate = SurfaceChunkCoordinate { x: 0, z: 0 };
+    let base = SurfaceHeightfieldChunk::from_local_surface_map(&surface, coordinate)
+        .expect("the origin chunk should be covered");
+    let (origin_x_mm, origin_z_mm) = coordinate.origin_xz_mm().unwrap();
+    let (vertex_index, vertex) = base
+        .vertices
+        .iter()
+        .enumerate()
+        .find(|(_, vertex)| {
+            vertex.water == SurfaceWaterFeature::Land
+                && vertex.elevation_mm.is_some()
+                && vertex.x_mm > 0
+                && i64::from(vertex.x_mm) < SPATIAL_CHUNK_EDGE_MM
+                && vertex.z_mm > 0
+                && i64::from(vertex.z_mm) < SPATIAL_CHUNK_EDGE_MM
+        })
+        .expect("the origin chunk should contain at least one land vertex");
+    let x_mm = origin_x_mm + i64::from(vertex.x_mm);
+    let z_mm = origin_z_mm + i64::from(vertex.z_mm);
+    let base_elevation = vertex.elevation_mm.unwrap();
+    let modifications = [SurfaceVertexModification {
+        x_mm,
+        z_mm,
+        elevation_delta_mm: 640,
+    }];
+
+    let config = SurfaceChunkStreamingConfig {
+        active_radius: 1,
+        prefetch_radius: 1,
+        max_resident_chunks: 9,
+    };
+    let origin_plan = SurfaceChunkStreamingPlan::around(GlobalSpatialPosition::ORIGIN, config)
+        .expect("origin residency plan should be valid");
+    let mut residency = SurfaceChunkResidency::default();
+    residency.reconcile(&surface, &origin_plan, &[], 0);
+    let changed = residency.reconcile(&surface, &origin_plan, &modifications, 1);
+    assert!(changed.modifications_changed);
+    assert_eq!(changed.geometry_rebuilt, 1);
+    assert_eq!(changed.active_geometry_rebuilt, 1);
+    let modified = residency
+        .chunk(coordinate)
+        .and_then(|chunk| chunk.geometry.as_ref())
+        .expect("the changed resident chunk should retain geometry");
+    assert_eq!(
+        modified.vertices[vertex_index].elevation_mm,
+        Some(base_elevation + 640)
+    );
+
+    let away_plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::from_millimetres(48_000, 0, 0),
+        config,
+    )
+    .expect("adjacent residency plan should be valid");
+    let away = residency.reconcile(&surface, &away_plan, &modifications, 1);
+    assert_eq!(away.evicted, 9);
+    assert!(residency.chunk(coordinate).is_none());
+
+    residency.reconcile(&surface, &origin_plan, &modifications, 1);
+    let reconstructed = residency
+        .chunk(coordinate)
+        .and_then(|chunk| chunk.geometry.as_ref())
+        .expect("the evicted chunk should reconstruct from persistent modifications");
+    assert_eq!(
+        reconstructed.vertices[vertex_index].elevation_mm,
+        Some(base_elevation + 640)
+    );
+}
+
+#[test]
+fn terrain_edit_signatures_invalidate_only_intersecting_chunks_and_shared_edges() {
+    let interior = [SurfaceVertexModification {
+        x_mm: 8_000,
+        z_mm: 8_000,
+        elevation_delta_mm: 500,
+    }];
+    let origin = SurfaceChunkCoordinate { x: 0, z: 0 };
+    let east = SurfaceChunkCoordinate { x: 1, z: 0 };
+    let empty_origin = surface_vertex_modification_signature(origin, &[]);
+    let empty_east = surface_vertex_modification_signature(east, &[]);
+
+    assert_ne!(
+        surface_vertex_modification_signature(origin, &interior),
+        empty_origin
+    );
+    assert_eq!(
+        surface_vertex_modification_signature(east, &interior),
+        empty_east,
+        "an edit inside one chunk must not invalidate an unrelated neighbor"
+    );
+
+    let shared_edge = [SurfaceVertexModification {
+        x_mm: SPATIAL_CHUNK_EDGE_MM,
+        z_mm: 8_000,
+        elevation_delta_mm: -750,
+    }];
+    assert_ne!(
+        surface_vertex_modification_signature(origin, &shared_edge),
+        empty_origin
+    );
+    assert_ne!(
+        surface_vertex_modification_signature(east, &shared_edge),
+        empty_east,
+        "a shared-edge edit must invalidate both chunks that sample the vertex"
+    );
 }

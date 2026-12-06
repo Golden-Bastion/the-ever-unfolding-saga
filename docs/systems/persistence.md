@@ -42,7 +42,7 @@ Collection-level backup and cloud synchronization are outside the current scope.
 
 ## World and character boundaries
 
-Character-specific state includes progression, conditions, learned evidence IDs, collected knowledge claims, and the personal quest log. NPC-held authored claims persist with their source NPC; collecting one copies its statement and provenance into the current character's Casebook, and successors do not inherit that record. World-persistent state includes faction memories, completed quest deeds, corpses, physical local-map discovery/examination flags, history, event cooldowns, and world time.
+Character-specific state includes progression, conditions, learned evidence IDs, collected knowledge claims, and the personal quest log. NPC-held authored claims persist with their source NPC; collecting one copies its statement and provenance into the current character's Casebook, and successors do not inherit that record. World-persistent state includes faction memories, completed quest deeds, corpses, physical local-map discovery/examination flags, history, event cooldowns, world time, and sparse outdoor surface vertex modifications. Surface deformation records are stored on the world using absolute global one-metre X/Z coordinates and elevation deltas relative to deterministic generated terrain; they are not owned by a loaded local map or runtime chunk.
 
 When a character dies, the next character can inherit the world without inheriting the dead character's personal quest log, faction reputation, or learned evidence IDs. Corpse contents, physical local-map discoveries, and other persistent traces remain available to later lives.
 
@@ -50,7 +50,7 @@ When a character dies, the next character can inherit the world without inheriti
 
 Saving is tied to safe meditation rather than quitting. The start and load flows explicitly select compatible saves instead of silently loading a save. Loading preserves the selected save slot as the active path, including imported slots with collision-safe filenames.
 
-Loading validates runtime references and reports broken or inconsistent save data clearly.
+Loading validates runtime references and reports broken or inconsistent save data clearly. Surface vertex modification records are normalized during world-load normalization: off-lattice coordinates and zero deltas are discarded, duplicate coordinates resolve to the last serialized record, and the resulting collection is sorted for deterministic reconstruction. The optional field defaults to empty in older saves, so this addition does not require a save-envelope version change.
 
 ## Compatibility
 

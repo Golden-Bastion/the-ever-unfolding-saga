@@ -43,7 +43,9 @@ use crate::input::InputEvent;
 use crate::interaction_actions::{
     discover_available_interactions, AvailableInteraction, InteractionActionKind, InteractionTarget,
 };
-use crate::model::{Condition, EntityId, ExplorationPosition, GameState};
+use crate::model::{
+    Condition, EntityId, ExplorationPosition, GameState, SurfaceVertexModification,
+};
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_cave_connections, configure_map_frontiers,
     configure_map_routes, ensure_spatial_entity_placements, generate_local_map_with_layout,
@@ -347,6 +349,7 @@ impl SurfaceTerrainMeshCacheKey {
 struct SurfaceTerrainMeshCache {
     key: Option<SurfaceTerrainMeshCacheKey>,
     meshes: HashMap<SurfaceChunkCoordinate, Handle<Mesh>>,
+    modification_signatures: HashMap<SurfaceChunkCoordinate, u64>,
 }
 
 #[derive(Default)]
@@ -2253,6 +2256,8 @@ fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceCh
 fn refresh_surface_chunk_residency(
     state: &mut SpatialExplorationState,
     camera_view: Option<(Vec2, f32)>,
+    modifications: &[SurfaceVertexModification],
+    modification_revision: u64,
 ) -> bool {
     let Some(surface) = state.surface.as_ref() else {
         let changed = state.surface_chunk_residency.resident_count() > 0;
@@ -2272,10 +2277,15 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let delta = state.surface_chunk_residency.reconcile(surface, &plan);
-    if delta.plan_changed {
+    let delta = state.surface_chunk_residency.reconcile(
+        surface,
+        &plan,
+        modifications,
+        modification_revision,
+    );
+    if delta.plan_changed || delta.modifications_changed {
         info!(
-            "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={}",
+            "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={} rebuilt_after_world_modification={}",
             plan.origin.x,
             plan.origin.z,
             state.surface_chunk_residency.active_count(),
@@ -2289,9 +2299,10 @@ fn refresh_surface_chunk_residency(
             delta.evicted,
             delta.promoted,
             delta.demoted,
+            delta.geometry_rebuilt,
         );
     }
-    delta.plan_changed
+    delta.plan_changed || delta.active_geometry_rebuilt > 0
 }
 
 fn surface_tile_is_active(
@@ -3544,8 +3555,28 @@ fn render_spatial_screen(
         let scale = transform.scale.x.abs().max(transform.scale.y.abs());
         Some((viewport, scale))
     });
+    let (surface_modifications, surface_modification_revision) =
+        if benchmark_active || state.sandbox_mode {
+            (&[][..], 0)
+        } else {
+            lifecycle
+                .session
+                .as_ref()
+                .map(|session| {
+                    (
+                        session.state.world.surface_vertex_modifications(),
+                        session.state.world.surface_vertex_modification_revision(),
+                    )
+                })
+                .unwrap_or((&[][..], 0))
+        };
     if (benchmark_active || !state.sandbox_mode)
-        && refresh_surface_chunk_residency(&mut state, camera_view)
+        && refresh_surface_chunk_residency(
+            &mut state,
+            camera_view,
+            surface_modifications,
+            surface_modification_revision,
+        )
     {
         state.dirty = true;
     }
@@ -6858,25 +6889,35 @@ fn update_surface_terrain_mesh_cache(
     cache
         .meshes
         .retain(|coordinate, _handle| resident.contains(coordinate));
+    cache
+        .modification_signatures
+        .retain(|coordinate, _signature| resident.contains(coordinate));
 
     for coordinate in residency.active_coordinates() {
-        if cache.meshes.contains_key(&coordinate) {
+        let Some(resident_chunk) = residency.chunk(coordinate) else {
+            continue;
+        };
+        let signature = resident_chunk.modification_signature;
+        if cache.modification_signatures.get(&coordinate) == Some(&signature)
+            && cache.meshes.contains_key(&coordinate)
+        {
             continue;
         }
-        let Some(chunk) = residency
-            .chunk(coordinate)
-            .and_then(|resident| resident.geometry.as_ref())
-        else {
+        cache.meshes.remove(&coordinate);
+        cache.modification_signatures.remove(&coordinate);
+        let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
         if let Some(mesh) = surface_heightfield_mesh(surface, map, chunk) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
+            cache.modification_signatures.insert(coordinate, signature);
         }
     }
 }
 
 fn clear_surface_terrain_mesh_cache(cache: &mut SurfaceTerrainMeshCache) {
     cache.meshes.clear();
+    cache.modification_signatures.clear();
     cache.key = None;
 }
 
