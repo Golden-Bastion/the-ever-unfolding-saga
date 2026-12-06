@@ -32,7 +32,8 @@ use crate::geography::climate::{self, Biome};
 use crate::geography::frontier;
 use crate::geography::geology::{self, GeologicalMaterial};
 use crate::geography::local_surface::{
-    LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
+    GlobalSurfaceSampler, LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature,
+    LOCAL_SURFACE_TILE_SIZE_MM,
 };
 use crate::geography::routes::{
     RouteCrossingKind, RouteHeading, RouteInfrastructure, RouteLandscapeKind, RouteLandscapeSample,
@@ -425,6 +426,7 @@ pub(crate) struct SpatialExplorationState {
     benchmark_map: Option<LocalMap>,
     benchmark_previous_position: Option<Vec2>,
     benchmark_previous_surface: Option<LocalSurfaceMap>,
+    benchmark_previous_surface_sampler: Option<GlobalSurfaceSampler>,
     benchmark_cleanup_pending: bool,
     dirty: bool,
     last_navigation_screen: Option<ScreenId>,
@@ -434,6 +436,7 @@ pub(crate) struct SpatialExplorationState {
     clock_elapsed_seconds: f64,
     biome: Option<Biome>,
     surface: Option<LocalSurfaceMap>,
+    surface_sampler: Option<GlobalSurfaceSampler>,
     surface_chunk_residency: SurfaceChunkResidency,
     geology: Option<(GeologicalMaterial, crate::geography::MacroCoordinate)>,
     footstep_distance_remainder: f32,
@@ -478,6 +481,7 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
     state.position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
     if !state.benchmark_mode {
         state.benchmark_previous_surface = state.surface.take();
+        state.benchmark_previous_surface_sampler = state.surface_sampler.take();
     }
     state.surface = LocalSurfaceMap::sample_location(
         map.seed,
@@ -486,6 +490,10 @@ pub(crate) fn start_benchmark_scene(state: &mut SpatialExplorationState, map: Lo
         map.width,
         map.height,
     );
+    state.surface_sampler = state
+        .surface
+        .as_ref()
+        .map(|_| GlobalSurfaceSampler::new(map.seed, GEOGRAPHY_RULESET_VERSION));
     state.surface_chunk_residency.clear();
     if let Some(surface) = state.surface.as_ref() {
         let entry_has_calibrated_surface =
@@ -520,6 +528,7 @@ pub(crate) fn stop_benchmark_scene(state: &mut SpatialExplorationState) {
     state.benchmark_mode = false;
     state.benchmark_map = None;
     state.surface = state.benchmark_previous_surface.take();
+    state.surface_sampler = state.benchmark_previous_surface_sampler.take();
     state.surface_chunk_residency.clear();
     if let Some(position) = state.benchmark_previous_position.take() {
         state.position = position;
@@ -775,6 +784,7 @@ pub(crate) fn start_sandbox_playtest(
     state.sandbox_mode = true;
     state.biome = None;
     state.surface = None;
+    state.surface_sampler = None;
     state.surface_chunk_residency.clear();
     state.geology = None;
     state.location_notice = None;
@@ -1017,6 +1027,7 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.surface_sampler = None;
     state.sandbox_mode = false;
     state.route_transit = None;
     state.clock_elapsed_seconds = 0.0;
@@ -1213,6 +1224,10 @@ pub(crate) fn enter(
         location_biome(game, location.id)
     };
     state.surface = surface;
+    state.surface_sampler = state
+        .surface
+        .as_ref()
+        .map(|_| world_surface_sampler(game));
     state.geology = location_geology(game, location.id);
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.
@@ -2277,12 +2292,21 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let delta = state.surface_chunk_residency.reconcile(
-        surface,
-        &plan,
-        modifications,
-        modification_revision,
-    );
+    let delta = if let Some(sampler) = state.surface_sampler.as_mut() {
+        state.surface_chunk_residency.reconcile_global(
+            sampler,
+            &plan,
+            modifications,
+            modification_revision,
+        )
+    } else {
+        state.surface_chunk_residency.reconcile(
+            surface,
+            &plan,
+            modifications,
+            modification_revision,
+        )
+    };
     if delta.plan_changed || delta.modifications_changed {
         info!(
             "Outdoor chunk residency: origin=({}, {}) active={} prefetch={} resident={} geometry={} missing_source_coverage={} omitted_prefetch={} geometry_bytes={} loaded={} evicted={} promoted={} demoted={} rebuilt_after_world_modification={}",
@@ -6192,16 +6216,7 @@ fn local_map_config_for_layout(layout: Option<&str>) -> LocalMapConfig {
     }
 }
 
-fn location_surface(
-    game: &GameState,
-    location_id: EntityId,
-    map_config: LocalMapConfig,
-) -> Option<LocalSurfaceMap> {
-    let geography = game
-        .world
-        .location_geography
-        .iter()
-        .find(|record| record.location_id == location_id)?;
+fn world_surface_context(game: &GameState) -> (u64, u32) {
     let generation = game.world.generation;
     let world_seed = game
         .world
@@ -6213,6 +6228,25 @@ fn location_surface(
             .map(|metadata| metadata.geography_ruleset_version)
             .unwrap_or(0),
     );
+    (world_seed, ruleset_version)
+}
+
+fn world_surface_sampler(game: &GameState) -> GlobalSurfaceSampler {
+    let (world_seed, ruleset_version) = world_surface_context(game);
+    GlobalSurfaceSampler::new(world_seed, ruleset_version)
+}
+
+fn location_surface(
+    game: &GameState,
+    location_id: EntityId,
+    map_config: LocalMapConfig,
+) -> Option<LocalSurfaceMap> {
+    let geography = game
+        .world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location_id)?;
+    let (world_seed, ruleset_version) = world_surface_context(game);
 
     LocalSurfaceMap::sample_location(
         world_seed,

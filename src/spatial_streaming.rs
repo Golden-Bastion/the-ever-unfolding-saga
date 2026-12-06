@@ -6,7 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::geography::climate::Biome;
-use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
+use crate::geography::local_surface::{
+    GlobalSurfaceSampler, LocalSurfaceMap, LocalSurfaceSample, SurfaceWaterFeature,
+};
 use crate::geography::rivers::RiverWidthClass;
 use crate::model::SurfaceVertexModification;
 use crate::spatial_chunks::{
@@ -94,12 +96,52 @@ impl SurfaceHeightfieldChunk {
 
     /// Reconstruct deterministic geometry and overlay sparse world-owned vertex changes.
     ///
-    /// `modifications` must be sorted by global `(x_mm, z_mm)` as maintained by
-    /// `World::set_surface_vertex_elevation_delta` and save-load normalization.
+    /// Modifications must be sorted by global X/Z as maintained by World and save-load
+    /// normalization.
     pub fn from_local_surface_map_with_modifications(
         surface: &LocalSurfaceMap,
         coordinate: SurfaceChunkCoordinate,
         modifications: &[SurfaceVertexModification],
+    ) -> Option<Self> {
+        Self::from_surface_samples_with_modifications(
+            coordinate,
+            modifications,
+            |global_x_mm, global_z_mm| {
+                let global =
+                    GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm);
+                let (map_x_mm, map_z_mm) =
+                    surface.map_offset_mm_at_global_position(global)?;
+                surface.sample_at_map_offset_mm(map_x_mm, map_z_mm)
+            },
+        )
+    }
+
+    /// Reconstruct a heightfield directly from unbounded, deterministic world geography.
+    ///
+    /// Unlike the transitional local-map path, this source can complete chunks
+    /// that cross or lie beyond a location's former rectangular map bounds.
+    pub fn from_global_surface_sampler(
+        sampler: &mut GlobalSurfaceSampler,
+        coordinate: SurfaceChunkCoordinate,
+    ) -> Option<Self> {
+        Self::from_global_surface_sampler_with_modifications(sampler, coordinate, &[])
+    }
+
+    /// Reconstruct global terrain and overlay sparse world-owned vertex changes.
+    pub fn from_global_surface_sampler_with_modifications(
+        sampler: &mut GlobalSurfaceSampler,
+        coordinate: SurfaceChunkCoordinate,
+        modifications: &[SurfaceVertexModification],
+    ) -> Option<Self> {
+        Self::from_surface_samples_with_modifications(coordinate, modifications, |x_mm, z_mm| {
+            sampler.sample_at_global_position(x_mm, z_mm)
+        })
+    }
+
+    fn from_surface_samples_with_modifications(
+        coordinate: SurfaceChunkCoordinate,
+        modifications: &[SurfaceVertexModification],
+        mut sample_at_global_position: impl FnMut(i64, i64) -> Option<LocalSurfaceSample>,
     ) -> Option<Self> {
         let (origin_x_mm, origin_z_mm) = coordinate.origin_xz_mm()?;
         let mut vertices = Vec::with_capacity(SURFACE_CHUNK_VERTEX_COUNT);
@@ -117,9 +159,7 @@ impl SurfaceHeightfieldChunk {
                 .ok()?;
                 let global_x_mm = origin_x_mm.checked_add(i64::from(local_x_mm))?;
                 let global_z_mm = origin_z_mm.checked_add(i64::from(local_z_mm))?;
-                let global = GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm);
-                let (map_x_mm, map_z_mm) = surface.map_offset_mm_at_global_position(global)?;
-                let sample = surface.sample_at_map_offset_mm(map_x_mm, map_z_mm)?;
+                let sample = sample_at_global_position(global_x_mm, global_z_mm)?;
                 let base_elevation_mm = sample.height_above_sea_level_mm();
                 let elevation_delta_mm =
                     surface_vertex_elevation_delta(global_x_mm, global_z_mm, modifications);
@@ -377,6 +417,52 @@ impl SurfaceChunkResidency {
         modifications: &[SurfaceVertexModification],
         modification_revision: u64,
     ) -> SurfaceChunkResidencyDelta {
+        self.reconcile_with(
+            plan,
+            modifications,
+            modification_revision,
+            |coordinate, modifications| {
+                SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
+                    surface,
+                    coordinate,
+                    modifications,
+                )
+            },
+        )
+    }
+
+    /// Reconcile residency using global geography rather than a bounded location map.
+    pub fn reconcile_global(
+        &mut self,
+        sampler: &mut GlobalSurfaceSampler,
+        plan: &SurfaceChunkStreamingPlan,
+        modifications: &[SurfaceVertexModification],
+        modification_revision: u64,
+    ) -> SurfaceChunkResidencyDelta {
+        self.reconcile_with(
+            plan,
+            modifications,
+            modification_revision,
+            |coordinate, modifications| {
+                SurfaceHeightfieldChunk::from_global_surface_sampler_with_modifications(
+                    sampler,
+                    coordinate,
+                    modifications,
+                )
+            },
+        )
+    }
+
+    fn reconcile_with(
+        &mut self,
+        plan: &SurfaceChunkStreamingPlan,
+        modifications: &[SurfaceVertexModification],
+        modification_revision: u64,
+        mut reconstruct: impl FnMut(
+            SurfaceChunkCoordinate,
+            &[SurfaceVertexModification],
+        ) -> Option<SurfaceHeightfieldChunk>,
+    ) -> SurfaceChunkResidencyDelta {
         let mut desired = BTreeMap::new();
         for coordinate in &plan.active {
             desired.insert(*coordinate, ChunkLoadTier::Active);
@@ -420,11 +506,7 @@ impl SurfaceChunkResidency {
                     surface_vertex_modification_signature(coordinate, modifications);
                 if resident.modification_signature != modification_signature {
                     resident.geometry =
-                        SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
-                            surface,
-                            coordinate,
-                            modifications,
-                        );
+                        reconstruct(coordinate, modifications);
                     resident.modification_signature = modification_signature;
                     delta.geometry_rebuilt += 1;
                     if resident.tier == ChunkLoadTier::Active {
@@ -438,11 +520,7 @@ impl SurfaceChunkResidency {
                     ResidentSurfaceChunk {
                         tier,
                         geometry:
-                            SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
-                                surface,
-                                coordinate,
-                                modifications,
-                            ),
+                            reconstruct(coordinate, modifications),
                         modification_signature: surface_vertex_modification_signature(
                             coordinate,
                             modifications,
