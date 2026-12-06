@@ -25,7 +25,8 @@ use crate::content::{loader::load_campaign_content_report, CharacterPartContent}
 use crate::game_paths::GamePaths;
 use crate::geography::routes::{RouteHeading, RouteProfile};
 use crate::geography::{
-    local_surface::LocalSurfaceMap, MacroCoordinate, GEOGRAPHY_RULESET_VERSION,
+    local_surface::{GlobalSurfaceSampler, LocalSurfaceMap, LOCAL_SURFACE_TILE_SIZE_MM},
+    MacroCoordinate, GEOGRAPHY_RULESET_VERSION,
 };
 use crate::input::InputEvent;
 use crate::model::{GameState, RouteDirection, ThreatState, WorldGenerationMetadata, WorldRoute};
@@ -37,7 +38,7 @@ use crate::spatial::{
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
 use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
-use crate::spatial_chunks::GlobalSpatialPosition;
+use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
 #[cfg(not(target_os = "android"))]
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
@@ -2818,29 +2819,22 @@ fn execute_benchmark_workload(
         }
         BenchmarkWorkload::SurfaceChunkResidency => {
             let (width, height) = benchmark_spatial_dimensions(scale);
-            let surface = LocalSurfaceMap::sample_location(
-                seed,
-                GEOGRAPHY_RULESET_VERSION,
-                MacroCoordinate::ORIGIN,
-                width,
-                height,
-            )
-            .ok_or_else(|| "Unable to sample benchmark surface projection.".to_string())?;
+            let anchor = MacroCoordinate::ORIGIN
+                .surface_reference_position()
+                .ok_or_else(|| "Unable to resolve benchmark surface anchor.".to_string())?;
+            let shift_positions = benchmark_surface_residency_shift_positions(anchor, width)
+                .ok_or_else(|| "Unable to calculate benchmark boundary shifts.".to_string())?;
+            let mut sampler = GlobalSurfaceSampler::new(seed, GEOGRAPHY_RULESET_VERSION);
             let config = SurfaceChunkStreamingConfig {
                 active_radius: 3,
                 prefetch_radius: 4,
                 max_resident_chunks: 81,
             };
             let mut residency = SurfaceChunkResidency::default();
-            for step in -2_i64..=5 {
-                let position = GlobalSpatialPosition::from_millimetres(
-                    step * crate::spatial_chunks::SPATIAL_CHUNK_EDGE_MM,
-                    0,
-                    0,
-                );
+            for position in shift_positions {
                 let plan = SurfaceChunkStreamingPlan::around(position, config)
                     .map_err(|error| format!("Invalid benchmark streaming plan: {error:?}"))?;
-                residency.reconcile(&surface, &plan, &[], 0);
+                residency.reconcile_global(&mut sampler, &plan, &[], 0);
             }
             std::hint::black_box(residency);
 
@@ -2852,13 +2846,16 @@ fn execute_benchmark_workload(
                     prefetch_radius: maximum_radius,
                     max_resident_chunks: maximum_edge.saturating_mul(maximum_edge),
                 };
+                let maximum_position =
+                    benchmark_surface_residency_max_window_center(anchor, width, height, maximum_radius)
+                        .ok_or_else(|| "Unable to calculate maximum-window benchmark position.".to_string())?;
                 let maximum_plan = SurfaceChunkStreamingPlan::around(
-                    GlobalSpatialPosition::ORIGIN,
+                    maximum_position,
                     maximum_config,
                 )
                 .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
                 let mut maximum_residency = SurfaceChunkResidency::default();
-                maximum_residency.reconcile(&surface, &maximum_plan, &[], 0);
+                maximum_residency.reconcile_global(&mut sampler, &maximum_plan, &[], 0);
                 std::hint::black_box(maximum_residency);
             }
         }
@@ -2895,6 +2892,57 @@ fn execute_asset_preparation_workload(scale: u8, images: &mut Assets<Image>) -> 
         let _ = images.remove(image.id());
     }
     Ok(())
+}
+
+fn benchmark_surface_residency_shift_positions(
+    anchor: GlobalSpatialPosition,
+    map_width: u16,
+) -> Option<Vec<GlobalSpatialPosition>> {
+    let map_half_width_mm = i64::from(map_width)
+        .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+        .checked_div(2)?;
+    let east_map_edge_mm = anchor.x_mm.checked_add(map_half_width_mm)?;
+
+    (-2_i64..=5)
+        .map(|shift| {
+            let offset_mm = shift.checked_mul(SPATIAL_CHUNK_EDGE_MM)?;
+            let x_mm = east_map_edge_mm.checked_add(offset_mm)?;
+            Some(GlobalSpatialPosition::from_millimetres(
+                x_mm,
+                anchor.y_mm,
+                anchor.z_mm,
+            ))
+        })
+        .collect()
+}
+
+fn benchmark_surface_residency_max_window_center(
+    anchor: GlobalSpatialPosition,
+    map_width: u16,
+    map_height: u16,
+    active_radius: u8,
+) -> Option<GlobalSpatialPosition> {
+    let map_half_width_mm = i64::from(map_width)
+        .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+        .checked_div(2)?;
+    let map_half_height_mm = i64::from(map_height)
+        .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+        .checked_div(2)?;
+    let outside_margin_mm = i64::from(active_radius)
+        .checked_add(1)?
+        .checked_mul(SPATIAL_CHUNK_EDGE_MM)?;
+
+    Some(GlobalSpatialPosition::from_millimetres(
+        anchor
+            .x_mm
+            .checked_add(map_half_width_mm)?
+            .checked_add(outside_margin_mm)?,
+        anchor.y_mm,
+        anchor
+            .z_mm
+            .checked_add(map_half_height_mm)?
+            .checked_add(outside_margin_mm)?,
+    ))
 }
 
 fn benchmark_spatial_dimensions(scale: u8) -> (u16, u16) {
