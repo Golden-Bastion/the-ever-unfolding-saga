@@ -2846,9 +2846,13 @@ fn execute_benchmark_workload(
                     prefetch_radius: maximum_radius,
                     max_resident_chunks: maximum_edge.saturating_mul(maximum_edge),
                 };
-                let maximum_position =
-                    benchmark_surface_residency_max_window_center(anchor, width, height, maximum_radius)
-                        .ok_or_else(|| "Unable to calculate maximum-window benchmark position.".to_string())?;
+                let maximum_position = benchmark_surface_residency_max_window_center(
+                    anchor,
+                    width,
+                    height,
+                    maximum_radius,
+                )
+                .ok_or_else(|| "Unable to calculate maximum-window benchmark position.".to_string())?;
                 let maximum_plan = SurfaceChunkStreamingPlan::around(
                     maximum_position,
                     maximum_config,
