@@ -8,7 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::geography::climate::Biome;
 use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
 use crate::geography::rivers::RiverWidthClass;
-use crate::spatial_chunks::{GlobalSpatialPosition, SpatialChunkCoordinate, SPATIAL_CHUNK_EDGE_MM};
+use crate::model::SurfaceVertexModification;
+use crate::spatial_chunks::{
+    GlobalSpatialPosition, SpatialChunkCoordinate, MILLIMETRES_PER_WORLD_UNIT,
+    SPATIAL_CHUNK_EDGE_MM,
+};
 
 /// Number of one-metre horizontal intervals in a 16-metre surface chunk.
 pub const SURFACE_CHUNK_INTERVALS: u16 = 16;
@@ -85,6 +89,18 @@ impl SurfaceHeightfieldChunk {
         surface: &LocalSurfaceMap,
         coordinate: SurfaceChunkCoordinate,
     ) -> Option<Self> {
+        Self::from_local_surface_map_with_modifications(surface, coordinate, &[])
+    }
+
+    /// Reconstruct deterministic geometry and overlay sparse world-owned vertex changes.
+    ///
+    /// `modifications` must be sorted by global `(x_mm, z_mm)` as maintained by
+    /// `World::set_surface_vertex_elevation_delta` and save-load normalization.
+    pub fn from_local_surface_map_with_modifications(
+        surface: &LocalSurfaceMap,
+        coordinate: SurfaceChunkCoordinate,
+        modifications: &[SurfaceVertexModification],
+    ) -> Option<Self> {
         let (origin_x_mm, origin_z_mm) = coordinate.origin_xz_mm()?;
         let mut vertices = Vec::with_capacity(SURFACE_CHUNK_VERTEX_COUNT);
 
@@ -99,17 +115,23 @@ impl SurfaceHeightfieldChunk {
                     i64::from(row) * (SPATIAL_CHUNK_EDGE_MM / i64::from(SURFACE_CHUNK_INTERVALS)),
                 )
                 .ok()?;
-                let global = GlobalSpatialPosition::from_millimetres(
-                    origin_x_mm.checked_add(i64::from(local_x_mm))?,
-                    0,
-                    origin_z_mm.checked_add(i64::from(local_z_mm))?,
-                );
+                let global_x_mm = origin_x_mm.checked_add(i64::from(local_x_mm))?;
+                let global_z_mm = origin_z_mm.checked_add(i64::from(local_z_mm))?;
+                let global = GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm);
                 let (map_x_mm, map_z_mm) = surface.map_offset_mm_at_global_position(global)?;
                 let sample = surface.sample_at_map_offset_mm(map_x_mm, map_z_mm)?;
+                let base_elevation_mm = sample.height_above_sea_level_mm();
+                let elevation_delta_mm =
+                    surface_vertex_elevation_delta(global_x_mm, global_z_mm, modifications);
+                let elevation_mm = match (base_elevation_mm, elevation_delta_mm) {
+                    (Some(base), Some(delta)) => Some(base.checked_add(delta)?),
+                    (base, None) => base,
+                    (None, Some(_)) => None,
+                };
                 vertices.push(SurfaceHeightfieldVertex {
                     x_mm: local_x_mm,
                     z_mm: local_z_mm,
-                    elevation_mm: sample.height_above_sea_level_mm(),
+                    elevation_mm,
                     biome: sample.biome(),
                     water: sample.water(),
                     river_width: sample.river_width(),
@@ -155,6 +177,25 @@ impl SurfaceHeightfieldChunk {
                     .saturating_mul(std::mem::size_of::<[u16; 3]>()),
             )
     }
+}
+
+/// Find a sparse vertex delta by its absolute one-metre lattice coordinate.
+fn surface_vertex_elevation_delta(
+    x_mm: i64,
+    z_mm: i64,
+    modifications: &[SurfaceVertexModification],
+) -> Option<i64> {
+    if x_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) != 0
+        || z_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) != 0
+    {
+        return None;
+    }
+    modifications
+        .binary_search_by_key(&(x_mm, z_mm), |modification| {
+            (modification.x_mm, modification.z_mm)
+        })
+        .ok()
+        .map(|index| modifications[index].elevation_delta_mm)
 }
 
 /// Explicit horizontal streaming bounds for the transitional outdoor renderer.
@@ -257,6 +298,8 @@ pub struct ResidentSurfaceChunk {
     /// None when the transitional local surface does not cover the full chunk.
     /// The active legacy tile projection can still render its covered cells.
     pub geometry: Option<SurfaceHeightfieldChunk>,
+    /// Stable signature of world-owned edits affecting this chunk, including shared edges.
+    pub modification_signature: u64,
 }
 
 /// Result of reconciling the resident cache against a new player-centred plan.
@@ -266,7 +309,49 @@ pub struct SurfaceChunkResidencyDelta {
     pub evicted: usize,
     pub promoted: usize,
     pub demoted: usize,
+    /// Resident heightfields rebuilt after the world's sparse deformation set changed.
+    pub geometry_rebuilt: usize,
+    /// Active chunks whose geometry changed and therefore require scene refresh.
+    pub active_geometry_rebuilt: usize,
+    pub modifications_changed: bool,
     pub plan_changed: bool,
+}
+
+/// Hash only edits intersecting this chunk's inclusive vertex bounds. Inclusive
+/// edges intentionally invalidate both neighboring chunks that share a vertex.
+fn surface_vertex_modification_signature(
+    coordinate: SurfaceChunkCoordinate,
+    modifications: &[SurfaceVertexModification],
+) -> u64 {
+    let Some((origin_x_mm, origin_z_mm)) = coordinate.origin_xz_mm() else {
+        return 0;
+    };
+    let Some(max_x_mm) = origin_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM) else {
+        return 0;
+    };
+    let Some(max_z_mm) = origin_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM) else {
+        return 0;
+    };
+
+    let start = modifications.partition_point(|modification| modification.x_mm < origin_x_mm);
+    let mut signature = 0xcbf2_9ce4_8422_2325_u64;
+    for modification in &modifications[start..] {
+        if modification.x_mm > max_x_mm {
+            break;
+        }
+        if modification.z_mm < origin_z_mm || modification.z_mm > max_z_mm {
+            continue;
+        }
+        for value in [
+            modification.x_mm as u64,
+            modification.z_mm as u64,
+            modification.elevation_delta_mm as u64,
+        ] {
+            signature ^= value;
+            signature = signature.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    signature
 }
 
 /// Transient cache of active and prefetched outdoor chunk geometry.
@@ -281,6 +366,7 @@ pub struct SurfaceChunkResidency {
     active: BTreeSet<SurfaceChunkCoordinate>,
     prefetch: BTreeSet<SurfaceChunkCoordinate>,
     omitted_prefetch_chunks: usize,
+    modification_revision: Option<u64>,
 }
 
 impl SurfaceChunkResidency {
@@ -288,6 +374,8 @@ impl SurfaceChunkResidency {
         &mut self,
         surface: &LocalSurfaceMap,
         plan: &SurfaceChunkStreamingPlan,
+        modifications: &[SurfaceVertexModification],
+        modification_revision: u64,
     ) -> SurfaceChunkResidencyDelta {
         let mut desired = BTreeMap::new();
         for coordinate in &plan.active {
@@ -301,16 +389,16 @@ impl SurfaceChunkResidency {
         let next_prefetch = plan.prefetch.iter().copied().collect::<BTreeSet<_>>();
         let old_origin = self.origin;
         let mut delta = SurfaceChunkResidencyDelta {
+            modifications_changed: self.modification_revision != Some(modification_revision),
             plan_changed: old_origin != Some(plan.origin)
                 || self.active != next_active
                 || self.prefetch != next_prefetch
                 || self.omitted_prefetch_chunks != plan.omitted_prefetch_chunks,
             ..Default::default()
         };
-        if !delta.plan_changed {
+        if !delta.plan_changed && !delta.modifications_changed {
             return delta;
         }
-
         self.chunks.retain(|coordinate, _| {
             let keep = desired.contains_key(coordinate);
             if !keep {
@@ -328,13 +416,36 @@ impl SurfaceChunkResidency {
                     }
                     resident.tier = tier;
                 }
+                let modification_signature =
+                    surface_vertex_modification_signature(coordinate, modifications);
+                if resident.modification_signature != modification_signature {
+                    resident.geometry =
+                        SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
+                            surface,
+                            coordinate,
+                            modifications,
+                        );
+                    resident.modification_signature = modification_signature;
+                    delta.geometry_rebuilt += 1;
+                    if resident.tier == ChunkLoadTier::Active {
+                        delta.active_geometry_rebuilt += 1;
+                    }
+                    delta.modifications_changed = true;
+                }
             } else {
                 self.chunks.insert(
                     coordinate,
                     ResidentSurfaceChunk {
                         tier,
-                        geometry: SurfaceHeightfieldChunk::from_local_surface_map(
-                            surface, coordinate,
+                        geometry:
+                            SurfaceHeightfieldChunk::from_local_surface_map_with_modifications(
+                                surface,
+                                coordinate,
+                                modifications,
+                            ),
+                        modification_signature: surface_vertex_modification_signature(
+                            coordinate,
+                            modifications,
                         ),
                     },
                 );
@@ -346,6 +457,7 @@ impl SurfaceChunkResidency {
         self.active = next_active;
         self.prefetch = next_prefetch;
         self.omitted_prefetch_chunks = plan.omitted_prefetch_chunks;
+        self.modification_revision = Some(modification_revision);
         delta
     }
 
@@ -355,6 +467,7 @@ impl SurfaceChunkResidency {
         self.active.clear();
         self.prefetch.clear();
         self.omitted_prefetch_chunks = 0;
+        self.modification_revision = None;
     }
 
     pub fn is_active(&self, coordinate: SurfaceChunkCoordinate) -> bool {

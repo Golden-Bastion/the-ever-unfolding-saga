@@ -71,6 +71,12 @@ fn compressed_save_round_trips() {
     state
         .world
         .set_waterbody_property("lake.12.34.abcd", "name", "Mirror Lake");
+    state
+        .world
+        .set_surface_vertex_elevation_delta(-16_000, 32_000, -2_500);
+    state
+        .world
+        .set_surface_vertex_elevation_delta(48_000, -64_000, 5_000);
     let mutated_description = state.world.locations[0].description.clone();
     let history_len = state.world.history.len();
 
@@ -123,6 +129,10 @@ fn compressed_save_round_trips() {
             .unwrap()
             .properties["name"],
         "Mirror Lake"
+    );
+    assert_eq!(
+        loaded.world.surface_vertex_modifications(),
+        state.world.surface_vertex_modifications()
     );
     fs::remove_dir_all(&dir).expect("temporary directory should be removed");
 }

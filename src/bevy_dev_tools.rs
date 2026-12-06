@@ -2840,7 +2840,7 @@ fn execute_benchmark_workload(
                 );
                 let plan = SurfaceChunkStreamingPlan::around(position, config)
                     .map_err(|error| format!("Invalid benchmark streaming plan: {error:?}"))?;
-                residency.reconcile(&surface, &plan);
+                residency.reconcile(&surface, &plan, &[], 0);
             }
             std::hint::black_box(residency);
 
@@ -2858,7 +2858,7 @@ fn execute_benchmark_workload(
                 )
                 .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
                 let mut maximum_residency = SurfaceChunkResidency::default();
-                maximum_residency.reconcile(&surface, &maximum_plan);
+                maximum_residency.reconcile(&surface, &maximum_plan, &[], 0);
                 std::hint::black_box(maximum_residency);
             }
         }

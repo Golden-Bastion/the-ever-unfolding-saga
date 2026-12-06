@@ -819,3 +819,80 @@ fn waterbody_modifications_are_generic_deterministic_and_idempotent() {
         .expect("worlds saved before waterbody changes should still load");
     assert!(restored.waterbody_modifications.is_empty());
 }
+
+#[test]
+fn surface_vertex_modifications_are_sparse_sorted_and_idempotent() {
+    let mut world = World::new("Surface Changes", WorldMode::New);
+
+    assert!(world.set_surface_vertex_elevation_delta(2_000, -1_000, 750));
+    assert!(world.set_surface_vertex_elevation_delta(-1_000, 3_000, -1_250));
+    assert!(world.set_surface_vertex_elevation_delta(2_000, -1_000, 1_000));
+    assert_eq!(world.surface_vertex_modification_revision(), 3);
+    assert!(!world.set_surface_vertex_elevation_delta(2_000, -1_000, 1_000));
+    assert!(!world.set_surface_vertex_elevation_delta(2_500, -1_000, 500));
+    assert!(!world.set_surface_vertex_elevation_delta(2_000, -1_500, 500));
+
+    assert_eq!(
+        world.surface_vertex_elevation_delta(2_000, -1_000),
+        Some(1_000)
+    );
+    assert_eq!(world.surface_vertex_elevation_delta(2_500, -1_000), None);
+    assert_eq!(
+        world
+            .surface_vertex_modifications()
+            .iter()
+            .map(|record| (record.x_mm, record.z_mm))
+            .collect::<Vec<_>>(),
+        vec![(-1_000, 3_000), (2_000, -1_000)]
+    );
+
+    assert!(world.set_surface_vertex_elevation_delta(2_000, -1_000, 0));
+    assert_eq!(world.surface_vertex_elevation_delta(2_000, -1_000), None);
+    assert!(!world.set_surface_vertex_elevation_delta(2_000, -1_000, 0));
+}
+
+#[test]
+fn surface_vertex_modifications_round_trip_and_default_for_older_worlds() {
+    let mut world = World::new("Legacy Surface", WorldMode::New);
+    world.set_surface_vertex_elevation_delta(-16_000, 32_000, -2_500);
+    world.set_surface_vertex_elevation_delta(48_000, -64_000, 5_000);
+
+    let serialized = serde_json::to_value(&world).expect("world should serialize");
+    let restored: World = serde_json::from_value(serialized.clone())
+        .expect("surface modifications should deserialize");
+    assert_eq!(
+        restored.surface_vertex_modifications(),
+        world.surface_vertex_modifications()
+    );
+
+    let mut legacy = serialized;
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("surface_vertex_modifications");
+    let restored_legacy: World = serde_json::from_value(legacy)
+        .expect("older worlds should default to no surface vertex modifications");
+    assert!(restored_legacy.surface_vertex_modifications().is_empty());
+}
+
+#[test]
+fn surface_vertex_modification_normalization_removes_invalid_and_deduplicates() {
+    let mut world = World::new("Normalize Surface Changes", WorldMode::New);
+    let mut encoded = serde_json::to_value(&world).expect("world should serialize");
+    encoded["surface_vertex_modifications"] = serde_json::json!([
+        {"x_mm": 2_000, "z_mm": 3_000, "elevation_delta_mm": 250},
+        {"x_mm": 2_000, "z_mm": 3_000, "elevation_delta_mm": 750},
+        {"x_mm": 2_500, "z_mm": 3_000, "elevation_delta_mm": 500},
+        {"x_mm": 4_000, "z_mm": 5_000, "elevation_delta_mm": 0}
+    ]);
+    world =
+        serde_json::from_value(encoded).expect("world with serialized modifications should load");
+    world.normalize_surface_vertex_modifications();
+
+    assert_eq!(world.surface_vertex_modifications().len(), 1);
+    assert_eq!(
+        world.surface_vertex_elevation_delta(2_000, 3_000),
+        Some(750),
+        "the last duplicate record should win deterministically"
+    );
+}

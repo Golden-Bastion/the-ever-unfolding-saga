@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{ExplorationSession, LocalMap};
-use crate::spatial_chunks::GlobalSpatialPosition;
+use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
 const MAX_HISTORY_ENTRIES: usize = 500;
@@ -69,6 +69,26 @@ pub struct WaterbodyModification {
     pub waterbody_id: String,
     #[serde(default)]
     pub properties: BTreeMap<String, String>,
+}
+
+/// Sparse, world-owned deformation of one global one-metre surface vertex.
+///
+/// The coordinate is independent of any location, local map, or runtime chunk.
+/// Elevation is an offset from deterministic generated terrain, in millimetres;
+/// positive values raise the vertex and negative values excavate it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SurfaceVertexModification {
+    pub x_mm: i64,
+    pub z_mm: i64,
+    pub elevation_delta_mm: i64,
+}
+
+impl SurfaceVertexModification {
+    pub fn is_valid(&self) -> bool {
+        self.x_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) == 0
+            && self.z_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) == 0
+            && self.elevation_delta_mm != 0
+    }
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -324,6 +344,12 @@ pub struct World {
     /// Explicit changes to deterministically generated lakes and other waterbodies.
     #[serde(default)]
     pub waterbody_modifications: Vec<WaterbodyModification>,
+    /// Sparse deformations of globally addressed one-metre surface vertices.
+    #[serde(default)]
+    surface_vertex_modifications: Vec<SurfaceVertexModification>,
+    /// Runtime-only token used to skip unchanged chunk invalidation scans.
+    #[serde(skip)]
+    surface_vertex_modification_revision: u64,
     /// Persistent infrastructure state; absent from older saves by default.
     #[serde(default)]
     pub route_infrastructure: Vec<RouteInfrastructureRecord>,
@@ -805,6 +831,8 @@ impl World {
             surveyed_region_ids: Vec::new(),
             cartography_version: 1,
             waterbody_modifications: Vec::new(),
+            surface_vertex_modifications: Vec::new(),
+            surface_vertex_modification_revision: 0,
             route_infrastructure: Vec::new(),
             history: Vec::new(),
             time_points: 3,
@@ -865,6 +893,96 @@ impl World {
         self.waterbody_modifications
             .iter()
             .find(|record| record.waterbody_id == waterbody_id)
+    }
+
+    /// Set the deformation at an absolute one-metre surface vertex.
+    ///
+    /// Coordinates must lie on the global one-metre vertex lattice. Setting a
+    /// zero delta removes the record; unchanged values are idempotent. Records
+    /// remain sorted by global X/Z so reconstruction can use binary search.
+    pub fn set_surface_vertex_elevation_delta(
+        &mut self,
+        x_mm: i64,
+        z_mm: i64,
+        elevation_delta_mm: i64,
+    ) -> bool {
+        if x_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) != 0
+            || z_mm.rem_euclid(MILLIMETRES_PER_WORLD_UNIT) != 0
+        {
+            return false;
+        }
+
+        let key = (x_mm, z_mm);
+        match self
+            .surface_vertex_modifications
+            .binary_search_by_key(&key, |modification| (modification.x_mm, modification.z_mm))
+        {
+            Ok(index) if elevation_delta_mm == 0 => {
+                self.surface_vertex_modifications.remove(index);
+            }
+            Ok(index) => {
+                let modification = &mut self.surface_vertex_modifications[index];
+                if modification.elevation_delta_mm == elevation_delta_mm {
+                    return false;
+                }
+                modification.elevation_delta_mm = elevation_delta_mm;
+            }
+            Err(_) if elevation_delta_mm == 0 => return false,
+            Err(index) => self.surface_vertex_modifications.insert(
+                index,
+                SurfaceVertexModification {
+                    x_mm,
+                    z_mm,
+                    elevation_delta_mm,
+                },
+            ),
+        }
+
+        self.surface_vertex_modification_revision =
+            self.surface_vertex_modification_revision.wrapping_add(1);
+        true
+    }
+
+    pub fn surface_vertex_modifications(&self) -> &[SurfaceVertexModification] {
+        &self.surface_vertex_modifications
+    }
+
+    /// Runtime-only cache invalidation token; loaded worlds start with fresh caches.
+    pub const fn surface_vertex_modification_revision(&self) -> u64 {
+        self.surface_vertex_modification_revision
+    }
+
+    pub fn surface_vertex_elevation_delta(&self, x_mm: i64, z_mm: i64) -> Option<i64> {
+        self.surface_vertex_modifications
+            .binary_search_by_key(&(x_mm, z_mm), |modification| {
+                (modification.x_mm, modification.z_mm)
+            })
+            .ok()
+            .map(|index| self.surface_vertex_modifications[index].elevation_delta_mm)
+    }
+
+    /// Sanitize legacy or hand-edited records once on load, keeping the last
+    /// record for duplicate coordinates and removing off-lattice/zero entries.
+    pub(crate) fn normalize_surface_vertex_modifications(&mut self) {
+        let mut normalized = BTreeMap::new();
+        for modification in self.surface_vertex_modifications.drain(..) {
+            if modification.is_valid() {
+                normalized.insert(
+                    (modification.x_mm, modification.z_mm),
+                    modification.elevation_delta_mm,
+                );
+            }
+        }
+        self.surface_vertex_modifications = normalized
+            .into_iter()
+            .map(
+                |((x_mm, z_mm), elevation_delta_mm)| SurfaceVertexModification {
+                    x_mm,
+                    z_mm,
+                    elevation_delta_mm,
+                },
+            )
+            .collect();
     }
 
     pub fn allocate_id(&mut self) -> EntityId {
