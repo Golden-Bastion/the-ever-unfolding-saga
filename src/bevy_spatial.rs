@@ -6766,10 +6766,7 @@ fn map_to_world_with_surface_sample(
     sample: Option<LocalSurfaceSample>,
 ) -> Vec2 {
     let mut projected = map_to_world(position, Some(map));
-    if let Some(elevation_mm) = sample
-        .filter(|sample| sample.water() == SurfaceWaterFeature::Land)
-        .and_then(LocalSurfaceSample::height_above_sea_level_mm)
-    {
+    if let Some(elevation_mm) = sample.and_then(LocalSurfaceSample::height_above_sea_level_mm) {
         projected.y += surface_height_screen_offset(elevation_mm);
     }
     projected
@@ -6799,6 +6796,7 @@ fn surface_heightfield_mesh(
 ) -> Option<Mesh> {
     let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
     let mut positions = Vec::with_capacity(chunk.vertices.len());
+    let mut uvs = Vec::with_capacity(chunk.vertices.len());
 
     for vertex in &chunk.vertices {
         let global_x_mm = origin_x_mm.checked_add(i64::from(vertex.x_mm))?;
@@ -6816,6 +6814,10 @@ fn surface_heightfield_mesh(
             .map(surface_height_screen_offset)
             .unwrap_or_default();
         positions.push([projected.x, projected.y + height_offset, 0.0]);
+        uvs.push([
+            f32::from(vertex.x_mm) / SPATIAL_CHUNK_EDGE_MM as f32,
+            f32::from(vertex.z_mm) / SPATIAL_CHUNK_EDGE_MM as f32,
+        ]);
     }
 
     let indices = chunk
@@ -6829,6 +6831,7 @@ fn surface_heightfield_mesh(
 
     let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_indices(Indices::U16(indices));
     Some(mesh)
 }
