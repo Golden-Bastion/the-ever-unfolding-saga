@@ -5,6 +5,8 @@
 //! while deterministic channel geometry is evaluated at tile centres so narrow
 //! rivers are not lost between coarse samples.
 
+use std::collections::{HashMap, HashSet, VecDeque};
+
 use super::{
     climate::{self, Biome},
     coast,
