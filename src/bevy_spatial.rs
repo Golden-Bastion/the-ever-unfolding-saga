@@ -6846,7 +6846,7 @@ fn update_surface_terrain_mesh_cache(
 ) {
     let key = SurfaceTerrainMeshCacheKey::new(surface, map);
     if cache.key != Some(key) {
-        clear_surface_terrain_mesh_cache(cache, meshes);
+        clear_surface_terrain_mesh_cache(cache);
         cache.key = Some(key);
     }
 
