@@ -650,10 +650,14 @@ impl LocalSurfaceMap {
         self.global_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
     }
 
-    /// Resolve a global surface position to its continuous offset from this map's
-    /// minimum X/Z corner. The global Y value is preserved by the caller and does
-    /// not select a horizontal map coordinate.
-    pub fn map_offset_mm_at_global_position(
+    /// Resolve a global X/Z position into the map-centred projection without
+    /// restricting it to this map's physical rectangle.
+    ///
+    /// This is intended for projecting globally reconstructed chunk geometry into
+    /// the same coordinate frame as the transitional map. Gameplay placement and
+    /// bounded local-map queries should use
+    /// [`map_offset_mm_at_global_position`] instead.
+    pub fn unbounded_map_offset_mm_at_global_position(
         &self,
         position: GlobalSpatialPosition,
     ) -> Option<(i64, i64)> {
@@ -667,6 +671,20 @@ impl LocalSurfaceMap {
             .z_mm
             .checked_sub(anchor.z_mm)?
             .checked_add(height_mm / 2)?;
+        Some((offset_x_mm, offset_z_mm))
+    }
+
+    /// Resolve a global surface position to its continuous offset from this map's
+    /// minimum X/Z corner. The global Y value is preserved by the caller and does
+    /// not select a horizontal map coordinate. Positions outside the inclusive
+    /// map rectangle are rejected.
+    pub fn map_offset_mm_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+    ) -> Option<(i64, i64)> {
+        let (width_mm, height_mm) = self.physical_extent_mm();
+        let (offset_x_mm, offset_z_mm) =
+            self.unbounded_map_offset_mm_at_global_position(position)?;
         if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
             return None;
         }
