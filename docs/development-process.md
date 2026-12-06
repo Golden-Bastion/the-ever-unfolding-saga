@@ -39,6 +39,7 @@ Development is organized around coherent milestones rather than individual micro
 5. Review the full branch as a whole: check cross-system integration, consistency, regression risks, test coverage, platform implications, and documentation. Add or update tests for the changed behavior and run the checks available in the development environment.
 6. Update `ROADMAP.md` as work is completed, deferred, re-scoped, or blocked. Update the changelog and relevant design/system documentation according to their responsibilities.
 7. Open a substantial but reviewable PR that describes the milestone goal, the integrated changes, important decisions, validation, and remaining limitations. Hand it to the project owner for review and the established CI/merge process.
+8. For the active `v0.53.x` development milestone, assign every PR to GitHub user `right-ward` and GitHub milestone ID `15`. Carry this assignment forward to future milestones only when the owner specifies the new milestone.
 
 Prefer fewer, meaningful PRs over frequent small PRs. Do not inflate scope merely to make a PR larger, and do not fragment a coherent subsystem merely to make PRs smaller. The owner should be able to review a milestone as one understandable improvement.
 
