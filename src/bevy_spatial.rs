@@ -6862,7 +6862,7 @@ fn surface_heightfield_mesh(
     for vertex in &chunk.vertices {
         let global_x_mm = origin_x_mm.checked_add(i64::from(vertex.x_mm))?;
         let global_z_mm = origin_z_mm.checked_add(i64::from(vertex.z_mm))?;
-        let (map_x_mm, map_z_mm) = surface.map_offset_mm_at_global_position(
+        let (map_x_mm, map_z_mm) = surface.unbounded_map_offset_mm_at_global_position(
             GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm),
         )?;
         let local_position = Vec2::new(
