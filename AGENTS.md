@@ -29,6 +29,7 @@ Before implementation, inspect the current repository state, roadmap, relevant d
 ## 3. Pull request and CI constraints
 
 - Use dedicated branches and pull requests for implementation changes.
+- During the active `v0.53.x` milestone, assign every PR to `right-ward` and GitHub milestone ID `15`; follow the owner’s explicit assignment for later milestones. See [development-process.md](docs/development-process.md).
 - Do not merge PRs manually or bypass the owner's review and established CI/merge process.
 - The owner has automation that monitors PR checks and merges when they pass. Once a PR is ready, hand control back rather than repeatedly polling CI.
 - Documentation-only workflow or policy changes may be committed directly to main only when the owner explicitly requests it.
