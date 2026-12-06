@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.64.**
+**Repository version at this roadmap revision: 0.53.65.**
+
+**Added in v0.53.65:** extended the projected outdoor terrain mesh coordinate transform beyond the transitional local-map rectangle. Globally reconstructed active chunks can now produce meshes outside legacy map bounds while retaining exact shared-edge projection. This is a rendering bridge only; movement, collision, interactions, and local actor placement remain bounded.
 
 **Added in v0.53.64:** introduced a world-coordinate outdoor surface sampler for deterministic terrain, climate, shoreline, inland-water, and river classification. Production chunk residency now reconstructs 17 × 17 heightfields from global geography with bounded macro-sample and river-cell caches, including chunks crossing or lying beyond the transitional local-map rectangle. Existing sparse global vertex deformations apply unchanged. Local-map movement, collision, actors, and tile interactions remain bounded; this is a chunk-source prerequisite, not yet seamless multi-area traversal.
 
