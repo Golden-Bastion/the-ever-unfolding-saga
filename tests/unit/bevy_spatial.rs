@@ -3081,6 +3081,10 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
     };
     assert_eq!(first_positions.len(), 17 * 17);
     assert_eq!(second_positions.len(), 17 * 17);
+    assert!(matches!(
+        first_mesh.attribute(Mesh::ATTRIBUTE_UV_0),
+        Some(bevy::mesh::VertexAttributeValues::Float32x2(values)) if values.len() == 17 * 17
+    ));
     assert!(first_mesh.indices().is_some());
     assert!(second_mesh.indices().is_some());
     for row in 0..17 {
