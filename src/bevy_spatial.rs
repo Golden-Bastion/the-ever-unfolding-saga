@@ -11,6 +11,7 @@ use bevy::asset::RenderAssetUsages;
 use bevy::camera::Viewport;
 use bevy::ecs::system::SystemParam;
 use bevy::picking::hover::Hovered;
+use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::{Justify, LineBreak, TextLayout};
@@ -54,7 +55,7 @@ use crate::spatial::{
 use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
-    SurfaceChunkStreamingPlan,
+    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk, SurfaceHeightfieldVertex,
 };
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
@@ -110,6 +111,8 @@ const MAX_MOVEMENT_STEP_DISTANCE: f32 = PLAYER_COLLISION_HALF_EXTENT * 0.5;
 const DEPTH_STEP: f32 = 0.08;
 const GROUND_TERRAIN_DEPTH: f32 = -1.0;
 const MAX_SURFACE_DETAILS_PER_MAP: usize = 256;
+/// Physical elevation mapped into the current isometric screen-space vertical axis.
+const SURFACE_HEIGHT_SCREEN_SCALE: f32 = 0.08;
 // Provisional camera-coverage bounds for the current 4 m isometric local-map renderer.
 // These are not production memory/performance budgets; device profiling must tune them.
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
@@ -295,6 +298,7 @@ struct SpatialRenderAssets {
     hostile_actor_image: Option<Handle<Image>>,
     corpse_actor_image: Option<Handle<Image>>,
     prop_images: [Option<Handle<Image>>; 2],
+    terrain_material: Handle<ColorMaterial>,
     player_animation_image: Option<Handle<Image>>,
     player_animation_layout: Option<Handle<TextureAtlasLayout>>,
     player_animation_config: PlayerAnimationConfig,
@@ -304,6 +308,45 @@ struct SpatialRenderAssets {
 struct CachedSpatialCharacterAtlas {
     image: Handle<Image>,
     rgba_bytes: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SurfaceTerrainMeshCacheKey {
+    world_seed: u64,
+    ruleset_version: u32,
+    anchor_x: i64,
+    anchor_y: i64,
+    anchor_stratum: i32,
+    surface_width: u16,
+    surface_height: u16,
+    map_width: u16,
+    map_height: u16,
+}
+
+impl SurfaceTerrainMeshCacheKey {
+    fn new(surface: &LocalSurfaceMap, map: &LocalMap) -> Self {
+        let anchor = surface.anchor();
+        let (surface_width, surface_height) = surface.dimensions();
+        Self {
+            world_seed: surface.world_seed(),
+            ruleset_version: surface.ruleset_version(),
+            anchor_x: anchor.x,
+            anchor_y: anchor.y,
+            anchor_stratum: anchor.stratum,
+            surface_width,
+            surface_height,
+            map_width: map.width,
+            map_height: map.height,
+        }
+    }
+}
+
+/// Keeps render meshes only for chunks that remain in the bounded residency window.
+/// Prefetch-only chunks intentionally do not receive a mesh or GPU upload.
+#[derive(Resource, Default)]
+struct SurfaceTerrainMeshCache {
+    key: Option<SurfaceTerrainMeshCacheKey>,
+    meshes: HashMap<SurfaceChunkCoordinate, Handle<Mesh>>,
 }
 
 #[derive(Default)]
@@ -932,6 +975,7 @@ pub(crate) fn install(app: &mut App) {
         .init_resource::<SpatialExplorationState>()
         .init_resource::<SpatialJoystickState>()
         .init_resource::<SpatialCharacterCompositionCache>()
+        .init_resource::<SurfaceTerrainMeshCache>()
         .init_resource::<CelestialArtAssets>()
         .add_systems(
             Startup,
@@ -1299,6 +1343,7 @@ fn setup_spatial_render_assets(
     mut state: ResMut<SpatialExplorationState>,
     mut images: ResMut<Assets<Image>>,
     mut atlas_layouts: ResMut<Assets<TextureAtlasLayout>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
 ) {
     let player_animation_config = load_player_animation_config();
     state.player_animation = PlayerAnimation::new(player_animation_config);
@@ -1423,6 +1468,10 @@ fn setup_spatial_render_assets(
         load_spatial_image(&mut images, "spatial/prop_pillar.png"),
         load_spatial_image(&mut images, "spatial/prop_table.png"),
     ];
+    // One shared translucent material avoids per-chunk material allocations.
+    let terrain_material = materials.add(ColorMaterial::from_color(Color::srgba(
+        0.52, 0.60, 0.47, 0.16,
+    )));
 
     commands.insert_resource(SpatialRenderAssets {
         tile_images,
@@ -1438,6 +1487,7 @@ fn setup_spatial_render_assets(
         hostile_actor_image,
         corpse_actor_image,
         prop_images,
+        terrain_material,
         player_animation_image,
         player_animation_layout,
         player_animation_config,
@@ -1545,6 +1595,7 @@ fn spawn_spatial_actor(
     visual_kind: SpatialActorVisualKind,
     animated_image: Option<Handle<Image>>,
     assets: &SpatialRenderAssets,
+    surface: Option<&LocalSurfaceMap>,
 ) {
     let image = match visual_kind {
         SpatialActorVisualKind::Npc => assets.npc_actor_image.clone(),
@@ -1554,7 +1605,7 @@ fn spawn_spatial_actor(
         }
     };
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world(grid_position, Some(map));
+    let projected = map_to_world_on_surface(grid_position, map, surface);
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
         let mut sprite = Sprite::from_atlas_image(
             image,
@@ -3370,7 +3421,7 @@ fn update_spatial_world(
         return;
     };
     let position = session_position(&state);
-    let target = map_to_world(position, Some(map));
+    let target = map_to_world_on_surface(position, map, state.surface.as_ref());
     for (tile, mut sprite) in &mut tiles {
         let terrain = map.terrain_at(tile.0).unwrap_or(Terrain::Wall);
         let discovered = map.is_tile_discovered(tile.0);
@@ -3469,7 +3520,9 @@ fn render_spatial_screen(
     assets: Res<SpatialRenderAssets>,
     celestial_art: Res<CelestialArtAssets>,
     mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
     mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
+    mut terrain_mesh_cache: ResMut<SurfaceTerrainMeshCache>,
     mut state: ResMut<SpatialExplorationState>,
     roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
@@ -3532,12 +3585,34 @@ fn render_spatial_screen(
             .and_then(|session| state.maps.get(&session.location_id))
     };
     let Some(map) = map else {
+        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache, &mut meshes);
         return;
     };
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
     let surface_streaming_enabled = state.surface.is_some();
+    if let Some(surface) = state.surface.as_ref() {
+        update_surface_terrain_mesh_cache(
+            surface,
+            map,
+            &state.surface_chunk_residency,
+            &mut terrain_mesh_cache,
+            &mut meshes,
+        );
+        for coordinate in state.surface_chunk_residency.active_coordinates() {
+            if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
+                commands.spawn((
+                    SpatialWorldEntity,
+                    Mesh2d(mesh),
+                    MeshMaterial2d(assets.terrain_material.clone()),
+                    Transform::from_xyz(0.0, 0.0, GROUND_TERRAIN_DEPTH + 0.01),
+                ));
+            }
+        }
+    } else {
+        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache, &mut meshes);
+    }
     let underground_material = state.geology.map(|(material, _)| material);
     let mut surface_details_spawned = 0;
     let mut geological_details_spawned = 0;
@@ -3550,7 +3625,9 @@ fn render_spatial_screen(
             let terrain = map.terrain_at(position).unwrap_or(Terrain::Wall);
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
-            let world_position = map_to_world(tile_center, Some(map));
+            let surface_sample = surface_sample_at(state.surface.as_ref(), position);
+            let world_position =
+                map_to_world_with_surface_sample(tile_center, map, surface_sample);
 
             if terrain == Terrain::Wall {
                 for (face_index, right_face) in [(0, false), (1, true)] {
@@ -3596,7 +3673,6 @@ fn render_spatial_screen(
                 let mut tile_sprite = Sprite::from_image(image);
                 tile_sprite.custom_size =
                     Some(Vec2::new(TILE_HALF_WIDTH * 2.0, TILE_HALF_HEIGHT * 2.0));
-                let surface_sample = surface_sample_at(state.surface.as_ref(), position);
                 let biome = surface_sample
                     .filter(|sample| sample.water() == SurfaceWaterFeature::Land)
                     .map(|sample| sample.biome())
@@ -3669,7 +3745,7 @@ fn render_spatial_screen(
         let Some(image) = assets.prop_images[image_index].clone() else {
             continue;
         };
-        let projected = map_to_world(ground_position, Some(map));
+        let projected = map_to_world_on_surface(ground_position, map, state.surface.as_ref());
         let mut sprite = Sprite::from_image(image);
         sprite.custom_size = Some(sprite_size);
         sprite.color = spatial_prop_tint(prop.kind, map.is_tile_discovered(prop.position));
@@ -3703,7 +3779,7 @@ fn render_spatial_screen(
             f32::from(exit.position.x) + 0.5,
             f32::from(exit.position.y) + 0.5,
         );
-        let exit_position = map_to_world(exit_grid, Some(map));
+        let exit_position = map_to_world_on_surface(exit_grid, map, state.surface.as_ref());
         let visual_kind = exit.visual_kind();
         let cave_sprite = match (
             assets.cave_entrance_image.clone(),
@@ -3770,7 +3846,7 @@ fn render_spatial_screen(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
         );
-        let poi_position = map_to_world(poi_grid, Some(map));
+        let poi_position = map_to_world_on_surface(poi_grid, map, state.surface.as_ref());
         if let Some(image) = assets.poi_image.clone() {
             let mut sprite = Sprite::from_image(image);
             sprite.custom_size = Some(Vec2::new(24.0, 24.0));
@@ -3894,6 +3970,7 @@ fn render_spatial_screen(
             visual_kind,
             animated_image,
             &assets,
+            state.surface.as_ref(),
         );
     }
 
@@ -3928,11 +4005,13 @@ fn render_spatial_screen(
             visual_kind,
             animated_image,
             &assets,
+            state.surface.as_ref(),
         );
     }
 
     let player_ground_position = session_position(&state);
-    let player_position = map_to_world(player_ground_position, Some(map));
+    let player_position =
+        map_to_world_on_surface(player_ground_position, map, state.surface.as_ref());
     let composed_player_image = game.and_then(|game| {
         let content = game.campaign_content.as_ref()?;
         let condition_names = game
@@ -5096,9 +5175,10 @@ fn virtual_joystick_direction(screen_offset: Vec2) -> Vec2 {
 fn spatial_player_screen_position(
     position: Vec2,
     map: &LocalMap,
+    surface: Option<&LocalSurfaceMap>,
     cameras: &Query<(&Camera, &GlobalTransform), With<SpatialWorldCamera>>,
 ) -> Option<(Vec2, Vec2, Vec2, f32)> {
-    let projected = map_to_world(position, Some(map));
+    let projected = map_to_world_on_surface(position, map, surface);
     let player_world = Vec3::new(projected.x, projected.y + PLAYER_SPRITE_HEIGHT * 0.5, 0.0);
     cameras.iter().find_map(|(camera, camera_transform)| {
         let screen_position = camera
@@ -5167,7 +5247,7 @@ fn sync_spatial_interaction_wheel(
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, &cameras)
+        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
     else {
         return;
     };
@@ -5199,7 +5279,7 @@ fn update_spatial_wheel_anchor(
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, &cameras)
+        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
     else {
         return;
     };
@@ -6671,6 +6751,131 @@ fn map_to_world(position: Vec2, map: Option<&LocalMap>) -> Vec2 {
         (position.x - position.y - (width - height) * 0.5) * TILE_HALF_WIDTH,
         ((width + height) * 0.5 - position.x - position.y) * TILE_HALF_HEIGHT,
     )
+}
+
+fn surface_height_screen_offset(elevation_mm: i64) -> f32 {
+    (elevation_mm as f64 / 1_000.0 * f64::from(SURFACE_HEIGHT_SCREEN_SCALE)) as f32
+}
+
+fn map_to_world_with_surface_sample(
+    position: Vec2,
+    map: &LocalMap,
+    sample: Option<LocalSurfaceSample>,
+) -> Vec2 {
+    let mut projected = map_to_world(position, Some(map));
+    if let Some(elevation_mm) = sample.and_then(LocalSurfaceSample::height_above_sea_level_mm) {
+        projected.y += surface_height_screen_offset(elevation_mm);
+    }
+    projected
+}
+
+fn map_to_world_on_surface(
+    position: Vec2,
+    map: &LocalMap,
+    surface: Option<&LocalSurfaceMap>,
+) -> Vec2 {
+    let mut projected = map_to_world(position, Some(map));
+    if let Some(elevation_mm) = surface
+        .and_then(|surface| global_surface_position_at_local_position(surface, position))
+        .map(|global| global.y_mm)
+    {
+        projected.y += surface_height_screen_offset(elevation_mm);
+    }
+    projected
+}
+
+/// Build one projected surface mesh from the same authoritative samples used by
+/// the renderer-neutral heightfield. Shared global vertices remain coincident.
+fn surface_heightfield_mesh(
+    surface: &LocalSurfaceMap,
+    map: &LocalMap,
+    chunk: &SurfaceHeightfieldChunk,
+) -> Option<Mesh> {
+    let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
+    let mut positions = Vec::with_capacity(chunk.vertices.len());
+
+    for vertex in &chunk.vertices {
+        let global_x_mm = origin_x_mm.checked_add(i64::from(vertex.x_mm))?;
+        let global_z_mm = origin_z_mm.checked_add(i64::from(vertex.z_mm))?;
+        let (map_x_mm, map_z_mm) = surface.map_offset_mm_at_global_position(
+            GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm),
+        )?;
+        let local_position = Vec2::new(
+            map_x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+            map_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+        );
+        let projected = map_to_world(local_position, Some(map));
+        let height_offset = vertex
+            .elevation_mm
+            .map(surface_height_screen_offset)
+            .unwrap_or_default();
+        positions.push([projected.x, projected.y + height_offset, 0.0]);
+    }
+
+    let indices = chunk
+        .triangles
+        .iter()
+        .flat_map(|triangle| triangle.iter().copied())
+        .collect::<Vec<_>>();
+    if indices.is_empty() {
+        return None;
+    }
+
+    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_indices(Indices::U16(indices));
+    Some(mesh)
+}
+
+/// Reuses mesh handles while chunks move between active and prefetch residency.
+fn update_surface_terrain_mesh_cache(
+    surface: &LocalSurfaceMap,
+    map: &LocalMap,
+    residency: &SurfaceChunkResidency,
+    cache: &mut SurfaceTerrainMeshCache,
+    meshes: &mut Assets<Mesh>,
+) {
+    let key = SurfaceTerrainMeshCacheKey::new(surface, map);
+    if cache.key != Some(key) {
+        clear_surface_terrain_mesh_cache(cache, meshes);
+        cache.key = Some(key);
+    }
+
+    let resident = residency.resident_coordinates().collect::<HashSet<_>>();
+    cache.meshes.retain(|coordinate, handle| {
+        if resident.contains(coordinate) {
+            true
+        } else {
+            let _ = meshes.remove(handle.id());
+            false
+        }
+    });
+
+    for coordinate in residency.active_coordinates() {
+        if cache.meshes.contains_key(&coordinate) {
+            continue;
+        }
+        let Some(chunk) = residency
+            .chunk(coordinate)
+            .and_then(|resident| resident.geometry.as_ref())
+        else {
+            continue;
+        };
+        if let Some(mesh) = surface_heightfield_mesh(surface, map, chunk) {
+            cache.meshes.insert(coordinate, meshes.add(mesh));
+        }
+    }
+}
+
+fn clear_surface_terrain_mesh_cache(
+    cache: &mut SurfaceTerrainMeshCache,
+    meshes: &mut Assets<Mesh>,
+) {
+    for handle in cache.meshes.values() {
+        let _ = meshes.remove(handle.id());
+    }
+    cache.meshes.clear();
+    cache.key = None;
 }
 
 fn depth_for(position: Vec2) -> f32 {
