@@ -530,9 +530,8 @@ fn interpolation_is_symmetric_around_the_location_anchor() {
 fn global_surface_sampler_matches_even_sized_local_projections_and_extends_beyond_them() {
     let seed = 41;
     let anchor = MacroCoordinate::new(1_237, -842);
-    let surface =
-        LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
-            .expect("the bounded local projection should be available");
+    let surface = LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
+        .expect("the bounded local projection should be available");
     let mut sampler = GlobalSurfaceSampler::new(seed, GEOGRAPHY_RULESET_VERSION);
 
     for (tile_x, tile_y) in [(0, 0), (1, 1), (17, 31), (32, 24), (55, 12), (63, 47)] {
@@ -558,7 +557,9 @@ fn global_surface_sampler_matches_even_sized_local_projections_and_extends_beyon
         "the test position must lie beyond the bounded local map"
     );
     assert!(
-        sampler.sample_at_global_position(outside.x_mm, outside.z_mm).is_some(),
+        sampler
+            .sample_at_global_position(outside.x_mm, outside.z_mm)
+            .is_some(),
         "global geography should remain sampleable outside the old map rectangle"
     );
 }
@@ -584,4 +585,3 @@ fn global_surface_sampling_is_order_independent_at_negative_coordinates() {
     }
     assert_eq!(actual, expected);
 }
-

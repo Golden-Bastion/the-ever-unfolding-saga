@@ -107,10 +107,8 @@ impl SurfaceHeightfieldChunk {
             coordinate,
             modifications,
             |global_x_mm, global_z_mm| {
-                let global =
-                    GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm);
-                let (map_x_mm, map_z_mm) =
-                    surface.map_offset_mm_at_global_position(global)?;
+                let global = GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm);
+                let (map_x_mm, map_z_mm) = surface.map_offset_mm_at_global_position(global)?;
                 surface.sample_at_map_offset_mm(map_x_mm, map_z_mm)
             },
         )
@@ -505,8 +503,7 @@ impl SurfaceChunkResidency {
                 let modification_signature =
                     surface_vertex_modification_signature(coordinate, modifications);
                 if resident.modification_signature != modification_signature {
-                    resident.geometry =
-                        reconstruct(coordinate, modifications);
+                    resident.geometry = reconstruct(coordinate, modifications);
                     resident.modification_signature = modification_signature;
                     delta.geometry_rebuilt += 1;
                     if resident.tier == ChunkLoadTier::Active {
@@ -519,8 +516,7 @@ impl SurfaceChunkResidency {
                     coordinate,
                     ResidentSurfaceChunk {
                         tier,
-                        geometry:
-                            reconstruct(coordinate, modifications),
+                        geometry: reconstruct(coordinate, modifications),
                         modification_signature: surface_vertex_modification_signature(
                             coordinate,
                             modifications,

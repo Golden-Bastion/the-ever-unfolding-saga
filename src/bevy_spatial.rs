@@ -1224,10 +1224,7 @@ pub(crate) fn enter(
         location_biome(game, location.id)
     };
     state.surface = surface;
-    state.surface_sampler = state
-        .surface
-        .as_ref()
-        .map(|_| world_surface_sampler(game));
+    state.surface_sampler = state.surface.as_ref().map(|_| world_surface_sampler(game));
     state.geology = location_geology(game, location.id);
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.

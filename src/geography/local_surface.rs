@@ -7,8 +7,9 @@
 
 use super::{
     climate::{self, Biome},
+    coast,
     river_geometry::{RiverGeometryCache, RiverPosition, RIVER_POSITION_SCALE},
-    coast, rivers::RiverWidthClass,
+    rivers::RiverWidthClass,
     terrain, waterbodies, watershed, MacroCoordinate, MACRO_SAMPLE_SPACING_MM,
 };
 use crate::spatial_chunks::GlobalSpatialPosition;
@@ -276,11 +277,7 @@ impl GlobalSurfaceSampler {
         Some(sample)
     }
 
-    fn river_width_at_global_position(
-        &mut self,
-        x_mm: i64,
-        z_mm: i64,
-    ) -> Option<RiverWidthClass> {
+    fn river_width_at_global_position(&mut self, x_mm: i64, z_mm: i64) -> Option<RiverWidthClass> {
         let tile_x = x_mm.div_euclid(LOCAL_SURFACE_TILE_SIZE_MM);
         let tile_z = z_mm.div_euclid(LOCAL_SURFACE_TILE_SIZE_MM);
         let tile_key = (tile_x, tile_z);
@@ -312,9 +309,7 @@ impl GlobalSurfaceSampler {
                 .div_euclid(watershed::WATERSHED_CELL_SAMPLES);
             let query_cell = watershed::cell_center(query_x, query_z)?;
             if !self.river_geometry_query_cells.contains(&query_cell) {
-                if self.river_geometry_query_cells.len()
-                    >= MAX_GLOBAL_RIVER_GEOMETRY_QUERY_CELLS
-                {
+                if self.river_geometry_query_cells.len() >= MAX_GLOBAL_RIVER_GEOMETRY_QUERY_CELLS {
                     self.river_geometry.clear();
                     self.river_geometry_query_cells.clear();
                 }
@@ -342,8 +337,7 @@ impl GlobalSurfaceSampler {
 }
 
 fn global_macro_position_q16(position_mm: i64) -> Option<i64> {
-    let offset_mm = i128::from(position_mm)
-        .checked_sub(i128::from(MACRO_SAMPLE_SPACING_MM / 2))?;
+    let offset_mm = i128::from(position_mm).checked_sub(i128::from(MACRO_SAMPLE_SPACING_MM / 2))?;
     i64::try_from(
         offset_mm.checked_mul(i128::from(RIVER_POSITION_SCALE))?
             / i128::from(MACRO_SAMPLE_SPACING_MM),

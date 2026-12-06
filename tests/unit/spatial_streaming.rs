@@ -589,11 +589,7 @@ fn global_surface_residency_reconciles_chunks_outside_the_local_projection() {
     let mut sampler = GlobalSurfaceSampler::new(1_234, 2);
     let mut residency = SurfaceChunkResidency::default();
 
-    assert!(SurfaceHeightfieldChunk::from_local_surface_map(
-        &surface,
-        plan.active[0]
-    )
-    .is_none());
+    assert!(SurfaceHeightfieldChunk::from_local_surface_map(&surface, plan.active[0]).is_none());
     let delta = residency.reconcile_global(&mut sampler, &plan, &[], 0);
     assert_eq!(delta.loaded, 1);
     assert_eq!(residency.geometry_count(), 1);
@@ -601,4 +597,3 @@ fn global_surface_residency_reconciles_chunks_outside_the_local_projection() {
         .chunk(plan.active[0])
         .is_some_and(|chunk| chunk.geometry.is_some()));
 }
-
