@@ -3030,13 +3030,15 @@ fn outdoor_scene_falls_back_to_legacy_tiles_outside_surface_projection_bounds() 
     ));
 }
 
-
 #[test]
 fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
     let surface = positive_elevation_test_surface();
     let map = generate_local_map(7_321, "location.surface_mesh.test", Default::default());
     let centre = SurfaceChunkCoordinate::from_global_position(
-        surface.anchor().surface_reference_position().expect("anchor maps globally"),
+        surface
+            .anchor()
+            .surface_reference_position()
+            .expect("anchor maps globally"),
     );
     let make_chunk = |coordinate: SurfaceChunkCoordinate| {
         let vertices = (0..17_u16)
@@ -3062,10 +3064,17 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
                 triangles.push([top_right, bottom_left, bottom_right]);
             }
         }
-        SurfaceHeightfieldChunk { coordinate, vertices, triangles }
+        SurfaceHeightfieldChunk {
+            coordinate,
+            vertices,
+            triangles,
+        }
     };
     let first = make_chunk(centre);
-    let second = make_chunk(SurfaceChunkCoordinate { x: centre.x + 1, z: centre.z });
+    let second = make_chunk(SurfaceChunkCoordinate {
+        x: centre.x + 1,
+        z: centre.z,
+    });
 
     let first_mesh = surface_heightfield_mesh(&surface, &map, &first)
         .expect("first land chunk should produce a mesh");
@@ -3099,7 +3108,11 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
 #[test]
 fn outdoor_actor_projection_uses_the_same_surface_elevation_as_terrain() {
     let surface = positive_elevation_test_surface();
-    let map = generate_local_map(7_321, "location.surface_projection.test", Default::default());
+    let map = generate_local_map(
+        7_321,
+        "location.surface_projection.test",
+        Default::default(),
+    );
     let local_position = Vec2::new(32.0, 24.0);
     let flat = map_to_world(local_position, Some(&map));
     let elevated = map_to_world_on_surface(local_position, &map, Some(&surface));

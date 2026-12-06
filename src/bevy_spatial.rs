@@ -10,8 +10,8 @@ use std::fs;
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::Viewport;
 use bevy::ecs::system::SystemParam;
-use bevy::picking::hover::Hovered;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
+use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::{Justify, LineBreak, TextLayout};
@@ -3629,8 +3629,7 @@ fn render_spatial_screen(
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
             let surface_sample = surface_sample_at(state.surface.as_ref(), position);
-            let world_position =
-                map_to_world_with_surface_sample(tile_center, map, surface_sample);
+            let world_position = map_to_world_with_surface_sample(tile_center, map, surface_sample);
 
             if terrain == Terrain::Wall {
                 for (face_index, right_face) in [(0, false), (1, true)] {
@@ -6829,7 +6828,10 @@ fn surface_heightfield_mesh(
         return None;
     }
 
-    let mut mesh = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_indices(Indices::U16(indices));
@@ -6853,7 +6855,9 @@ fn update_surface_terrain_mesh_cache(
     let resident = residency.resident_coordinates().collect::<HashSet<_>>();
     // Dropping the cached strong handle lets Bevy release the render-world asset
     // after any previous scene entities using it have been despawned.
-    cache.meshes.retain(|coordinate, _handle| resident.contains(coordinate));
+    cache
+        .meshes
+        .retain(|coordinate, _handle| resident.contains(coordinate));
 
     for coordinate in residency.active_coordinates() {
         if cache.meshes.contains_key(&coordinate) {

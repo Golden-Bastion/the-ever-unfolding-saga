@@ -281,7 +281,6 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     assert_eq!(residency.missing_geometry_count(), 1);
 }
 
-
 #[test]
 fn residency_exposes_stable_active_and_resident_coordinate_sets() {
     let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 64, 48)
@@ -301,6 +300,8 @@ fn residency_exposes_stable_active_and_resident_coordinate_sets() {
     let resident = residency.resident_coordinates().collect::<Vec<_>>();
     assert_eq!(active, plan.active);
     assert_eq!(resident.len(), 9);
-    assert!(active.iter().all(|coordinate| resident.contains(coordinate)));
+    assert!(active
+        .iter()
+        .all(|coordinate| resident.contains(coordinate)));
     assert!(resident.windows(2).all(|pair| pair[0] < pair[1]));
 }
