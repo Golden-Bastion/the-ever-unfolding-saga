@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.61.**
+**Repository version at this roadmap revision: 0.53.62.**
+
+**Added in v0.53.62:** added projected isometric terrain meshes to the active outdoor surface renderer, reusing the existing 17 × 17 one-metre heightfields and land-only triangles. Calibrated elevation now contributes a consistent screen-space lift to the mesh and corresponding floor/actor presentation. Meshes are created only for active chunks, retained while resident, and released when evicted or when the surface identity changes; prefetch remains CPU-side. One shared 2D material is used, and no 3D/PBR renderer feature was enabled. This is terrain presentation inside the existing bounded local map, not continuous multi-area traversal or authoritative 3D collision/navigation. GPU memory/upload costs and representative desktop/Android budgets remain unmeasured.
 
 **Added in v0.53.61:** added bounded active/prefetch residency for transitional outdoor surface chunks, including overlap reuse, promotion/demotion, eviction, active-chunk scene culling, and global-position-aware NPC/corpse activation. Benchmark Lab now measures residency-window movement and the active outdoor scene path. The viewport-derived window has a minimum 7 × 7 active / 9 × 9 resident footprint and a hard 17 × 17 cap; these are camera-coverage bounds, not a production budget. This is still streaming inside one bounded local map; continuous multi-area traversal, cross-location actor simulation, GPU mesh residency, persistent chunk modifications, measured desktop/Android budgets, and expanded outdoor dimensions remain unfinished.
 
