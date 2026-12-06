@@ -2852,12 +2852,12 @@ fn execute_benchmark_workload(
                     height,
                     maximum_radius,
                 )
-                .ok_or_else(|| "Unable to calculate maximum-window benchmark position.".to_string())?;
-                let maximum_plan = SurfaceChunkStreamingPlan::around(
-                    maximum_position,
-                    maximum_config,
-                )
-                .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
+                .ok_or_else(|| {
+                    "Unable to calculate maximum-window benchmark position.".to_string()
+                })?;
+                let maximum_plan =
+                    SurfaceChunkStreamingPlan::around(maximum_position, maximum_config)
+                        .map_err(|error| format!("Invalid maximum-radius plan: {error:?}"))?;
                 let mut maximum_residency = SurfaceChunkResidency::default();
                 maximum_residency.reconcile_global(&mut sampler, &maximum_plan, &[], 0);
                 std::hint::black_box(maximum_residency);

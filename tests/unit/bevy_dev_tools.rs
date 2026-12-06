@@ -858,17 +858,15 @@ fn chunk_residency_benchmark_shifts_cross_the_legacy_map_edge_at_every_scale() {
         let east_edge_mm = anchor.x_mm + i64::from(width) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
 
         assert_eq!(positions.len(), 8);
-        assert_eq!(
-            positions[0].x_mm,
-            east_edge_mm - 2 * SPATIAL_CHUNK_EDGE_MM
-        );
+        assert_eq!(positions[0].x_mm, east_edge_mm - 2 * SPATIAL_CHUNK_EDGE_MM);
         assert_eq!(positions[2].x_mm, east_edge_mm);
-        assert_eq!(
-            positions[7].x_mm,
-            east_edge_mm + 5 * SPATIAL_CHUNK_EDGE_MM
-        );
-        assert!(positions[..2].iter().all(|position| position.x_mm < east_edge_mm));
-        assert!(positions[2..].iter().all(|position| position.x_mm >= east_edge_mm));
+        assert_eq!(positions[7].x_mm, east_edge_mm + 5 * SPATIAL_CHUNK_EDGE_MM);
+        assert!(positions[..2]
+            .iter()
+            .all(|position| position.x_mm < east_edge_mm));
+        assert!(positions[2..]
+            .iter()
+            .all(|position| position.x_mm >= east_edge_mm));
         assert!(positions
             .iter()
             .all(|position| position.z_mm == anchor.z_mm));
@@ -882,10 +880,8 @@ fn maximum_chunk_residency_benchmark_window_sits_fully_outside_legacy_map_bounds
         .expect("surface origin should have a global reference position");
     let (width, height) = (96, 64);
     let radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
-    let center = benchmark_surface_residency_max_window_center(
-        anchor, width, height, radius,
-    )
-    .expect("stress window center should fit in global coordinates");
+    let center = benchmark_surface_residency_max_window_center(anchor, width, height, radius)
+        .expect("stress window center should fit in global coordinates");
     let maximum_edge = usize::from(radius) * 2 + 1;
     let plan = SurfaceChunkStreamingPlan::around(
         center,
