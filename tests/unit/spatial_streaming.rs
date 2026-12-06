@@ -358,16 +358,13 @@ fn sparse_vertex_modifications_apply_identically_on_shared_chunk_boundaries() {
                 let right_vertex = &right.vertices[row * 17];
                 if left_vertex.water == SurfaceWaterFeature::Land
                     && right_vertex.water == SurfaceWaterFeature::Land
-                    && left_vertex.elevation_mm.is_some()
-                    && right_vertex.elevation_mm.is_some()
                 {
-                    seam = Some((
-                        left_coordinate,
-                        right_coordinate,
-                        row,
-                        left_vertex.elevation_mm.unwrap(),
-                    ));
-                    break 'search;
+                    if let (Some(base_elevation), Some(_)) =
+                        (left_vertex.elevation_mm, right_vertex.elevation_mm)
+                    {
+                        seam = Some((left_coordinate, right_coordinate, row, base_elevation));
+                        break 'search;
+                    }
                 }
             }
         }
