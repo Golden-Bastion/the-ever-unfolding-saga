@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.66: Global surface residency benchmark coverage
+
+- Updated the outdoor chunk-residency workload to use the production `GlobalSurfaceSampler` and `SurfaceChunkResidency::reconcile_global` path.
+- The eight-window movement run now crosses and continues beyond the legacy local-map edge for each benchmark dimension; the largest stress stage reconstructs a full 17×17 active window entirely outside the 96×64 rectangle.
+- Added coverage for the benchmark window positions at all dimensions and the out-of-bounds stress window.
+- This improves CPU/process-RSS measurement of global residency; GPU mesh upload/execution/memory and actual device performance still require separate measurements. No gameplay or save-data behavior changes. Bumped Rust and Android metadata to 0.53.66.
+
 ### v0.53.65: Global outdoor surface mesh projection
 
 - Added an unbounded map-relative projection transform for global X/Z positions while preserving the existing bounded transform for gameplay and local-map queries.

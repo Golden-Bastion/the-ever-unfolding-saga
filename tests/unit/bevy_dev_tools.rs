@@ -847,6 +847,63 @@ fn world_lab_can_author_two_rooms_and_a_locked_interior_door() {
 }
 
 #[test]
+fn chunk_residency_benchmark_shifts_cross_the_legacy_map_edge_at_every_scale() {
+    let anchor = MacroCoordinate::ORIGIN
+        .surface_reference_position()
+        .expect("surface origin should have a global reference position");
+
+    for width in [64, 80, 96] {
+        let positions = benchmark_surface_residency_shift_positions(anchor, width)
+            .expect("all benchmark shifts should fit in global coordinates");
+        let east_edge_mm = anchor.x_mm + i64::from(width) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
+
+        assert_eq!(positions.len(), 8);
+        assert_eq!(positions[0].x_mm, east_edge_mm - 2 * SPATIAL_CHUNK_EDGE_MM);
+        assert_eq!(positions[2].x_mm, east_edge_mm);
+        assert_eq!(positions[7].x_mm, east_edge_mm + 5 * SPATIAL_CHUNK_EDGE_MM);
+        assert!(positions[..2]
+            .iter()
+            .all(|position| position.x_mm < east_edge_mm));
+        assert!(positions[2..]
+            .iter()
+            .all(|position| position.x_mm >= east_edge_mm));
+        assert!(positions
+            .iter()
+            .all(|position| position.z_mm == anchor.z_mm));
+    }
+}
+
+#[test]
+fn maximum_chunk_residency_benchmark_window_sits_fully_outside_legacy_map_bounds() {
+    let anchor = MacroCoordinate::ORIGIN
+        .surface_reference_position()
+        .expect("surface origin should have a global reference position");
+    let (width, height) = (96, 64);
+    let radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
+    let center = benchmark_surface_residency_max_window_center(anchor, width, height, radius)
+        .expect("stress window center should fit in global coordinates");
+    let maximum_edge = usize::from(radius) * 2 + 1;
+    let plan = SurfaceChunkStreamingPlan::around(
+        center,
+        SurfaceChunkStreamingConfig {
+            active_radius: radius,
+            prefetch_radius: radius,
+            max_resident_chunks: maximum_edge * maximum_edge,
+        },
+    )
+    .expect("maximum active window should produce a valid bounded plan");
+    let east_edge_mm = anchor.x_mm + i64::from(width) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
+    let south_edge_mm = anchor.z_mm + i64::from(height) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
+
+    assert_eq!(plan.active.len(), maximum_edge * maximum_edge);
+    assert!(plan.active.iter().all(|coordinate| {
+        coordinate
+            .origin_xz_mm()
+            .is_some_and(|(x_mm, z_mm)| x_mm > east_edge_mm && z_mm > south_edge_mm)
+    }));
+}
+
+#[test]
 fn benchmark_runner_discards_warmups_and_summarizes_each_scaling_stage() {
     let mut run = BenchmarkRun::new(
         BenchmarkWorkload::CharacterComposition,
