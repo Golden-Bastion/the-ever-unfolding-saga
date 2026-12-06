@@ -5,11 +5,14 @@
 //! while deterministic channel geometry is evaluated at tile centres so narrow
 //! rivers are not lost between coarse samples.
 
+use std::collections::{HashMap, HashSet, VecDeque};
+
 use super::{
     climate::{self, Biome},
+    coast,
     river_geometry::{RiverGeometryCache, RiverPosition, RIVER_POSITION_SCALE},
     rivers::RiverWidthClass,
-    terrain, waterbodies, MacroCoordinate, MACRO_SAMPLE_SPACING_MM,
+    terrain, waterbodies, watershed, MacroCoordinate, MACRO_SAMPLE_SPACING_MM,
 };
 use crate::spatial_chunks::GlobalSpatialPosition;
 
@@ -118,6 +121,239 @@ impl LocalSurfaceSample {
     pub const fn is_river(self) -> bool {
         self.river_width.is_some()
     }
+}
+
+/// Maximum number of global macro samples retained by one active sampler.
+/// The sampler is a transient runtime cache, never part of persistent world state.
+const MAX_GLOBAL_MACRO_SAMPLE_CACHE: usize = 289;
+/// River classification is shared by all one-metre vertices inside a four-metre cell.
+const MAX_GLOBAL_RIVER_TILE_CACHE: usize = 2_048;
+/// Keep the underlying river-geometry cache below its independent query/source limits.
+const MAX_GLOBAL_RIVER_GEOMETRY_QUERY_CELLS: usize = 32;
+
+/// Deterministically samples the continuous outdoor surface at arbitrary global X/Z positions.
+///
+/// This replaces the bounded local-map projection as the source for chunk geometry.
+/// Macro samples and four-metre river classifications are retained in small FIFO caches;
+/// leaving an area therefore cannot cause unbounded memory growth.
+pub struct GlobalSurfaceSampler {
+    world_seed: u64,
+    ruleset_version: u32,
+    macro_samples: HashMap<MacroCoordinate, LocalSurfaceSample>,
+    macro_sample_order: VecDeque<MacroCoordinate>,
+    river_tiles: HashMap<(i64, i64), Option<RiverWidthClass>>,
+    river_tile_order: VecDeque<(i64, i64)>,
+    river_geometry_query_cells: HashSet<MacroCoordinate>,
+    river_geometry: RiverGeometryCache,
+}
+
+impl GlobalSurfaceSampler {
+    pub fn new(world_seed: u64, ruleset_version: u32) -> Self {
+        Self {
+            world_seed,
+            ruleset_version,
+            macro_samples: HashMap::new(),
+            macro_sample_order: VecDeque::new(),
+            river_tiles: HashMap::new(),
+            river_tile_order: VecDeque::new(),
+            river_geometry_query_cells: HashSet::new(),
+            river_geometry: RiverGeometryCache::default(),
+        }
+    }
+
+    /// Sample continuous terrain and climate fields at a global horizontal position.
+    ///
+    /// The position is not clamped to a location footprint. Biome, water, shoreline,
+    /// mountain-barrier, and river classifications use the nearest macro sample or
+    /// containing global four-metre cell, while continuous fields are bilinearly
+    /// interpolated from the shared macro lattice.
+    pub fn sample_at_global_position(
+        &mut self,
+        x_mm: i64,
+        z_mm: i64,
+    ) -> Option<LocalSurfaceSample> {
+        let mut sample = self.macro_surface_at_global_position(x_mm, z_mm)?;
+        if let Some(width) = self.river_width_at_global_position(x_mm, z_mm) {
+            sample.water = SurfaceWaterFeature::Lake;
+            sample.river_width = Some(width);
+        }
+        Some(sample)
+    }
+
+    fn macro_surface_at_global_position(
+        &mut self,
+        x_mm: i64,
+        z_mm: i64,
+    ) -> Option<LocalSurfaceSample> {
+        let x_q16 = global_macro_position_q16(x_mm)?;
+        let z_q16 = global_macro_position_q16(z_mm)?;
+        let (x0, x1, fraction_x) = global_sample_axis_q16(x_q16)?;
+        let (z0, z1, fraction_z) = global_sample_axis_q16(z_q16)?;
+
+        let top_left = self.macro_sample(MacroCoordinate::new(x0, z0))?;
+        let top_right = self.macro_sample(MacroCoordinate::new(x1, z0))?;
+        let bottom_left = self.macro_sample(MacroCoordinate::new(x0, z1))?;
+        let bottom_right = self.macro_sample(MacroCoordinate::new(x1, z1))?;
+        let nearest_x = if fraction_x >= (1_i64 << 15) { x1 } else { x0 };
+        let nearest_z = if fraction_z >= (1_i64 << 15) { z1 } else { z0 };
+        let mut sample = self.macro_sample(MacroCoordinate::new(nearest_x, nearest_z))?;
+
+        sample.elevation_q16 = bilinear_interpolate_q16(
+            i64::from(top_left.elevation_q16),
+            i64::from(top_right.elevation_q16),
+            i64::from(bottom_left.elevation_q16),
+            i64::from(bottom_right.elevation_q16),
+            fraction_x,
+            fraction_z,
+        ) as i32;
+        sample.mountain_ridge_strength_q16 = bilinear_interpolate_q16(
+            i64::from(top_left.mountain_ridge_strength_q16),
+            i64::from(top_right.mountain_ridge_strength_q16),
+            i64::from(bottom_left.mountain_ridge_strength_q16),
+            i64::from(bottom_right.mountain_ridge_strength_q16),
+            fraction_x,
+            fraction_z,
+        )
+        .clamp(0, i64::from(u32::MAX)) as u32;
+        sample.moisture_q16 = bilinear_interpolate_q16(
+            i64::from(top_left.moisture_q16),
+            i64::from(top_right.moisture_q16),
+            i64::from(bottom_left.moisture_q16),
+            i64::from(bottom_right.moisture_q16),
+            fraction_x,
+            fraction_z,
+        )
+        .clamp(0, i64::from(u32::MAX)) as u32;
+        sample.shoreline_strength_q16 = bilinear_interpolate_q16(
+            i64::from(top_left.shoreline_strength_q16),
+            i64::from(top_right.shoreline_strength_q16),
+            i64::from(bottom_left.shoreline_strength_q16),
+            i64::from(bottom_right.shoreline_strength_q16),
+            fraction_x,
+            fraction_z,
+        )
+        .clamp(0, i64::from(u16::MAX)) as u16;
+
+        Some(sample)
+    }
+
+    fn macro_sample(&mut self, coordinate: MacroCoordinate) -> Option<LocalSurfaceSample> {
+        if let Some(sample) = self.macro_samples.get(&coordinate) {
+            return Some(*sample);
+        }
+
+        let terrain_sample =
+            terrain::sample_surface(self.world_seed, self.ruleset_version, coordinate)?;
+        let climate_sample =
+            climate::sample_surface(self.world_seed, self.ruleset_version, coordinate)?;
+        let shoreline = coast::sample_surface(self.world_seed, self.ruleset_version, coordinate)?;
+        let water = if !terrain_sample.is_land() {
+            SurfaceWaterFeature::Ocean
+        } else if waterbodies::sample_surface(self.world_seed, self.ruleset_version, coordinate)
+            .is_some()
+        {
+            SurfaceWaterFeature::Lake
+        } else {
+            SurfaceWaterFeature::Land
+        };
+        let shoreline_mask = shoreline.opposite_terrain_mask();
+        let sample = LocalSurfaceSample {
+            biome: climate_sample.biome(),
+            water,
+            elevation_q16: terrain_sample.elevation_q16(),
+            mountain_ridge_strength_q16: terrain_sample.mountain_ridge_strength_q16(),
+            moisture_q16: climate_sample.moisture_q16(),
+            shoreline_mask,
+            shoreline_strength_q16: if shoreline_mask == 0 { 0 } else { u16::MAX },
+            mountain_barrier: terrain_sample.is_mountain_barrier(),
+            river_width: None,
+        };
+
+        if self.macro_samples.len() >= MAX_GLOBAL_MACRO_SAMPLE_CACHE {
+            if let Some(expired) = self.macro_sample_order.pop_front() {
+                self.macro_samples.remove(&expired);
+            }
+        }
+        self.macro_samples.insert(coordinate, sample);
+        self.macro_sample_order.push_back(coordinate);
+        Some(sample)
+    }
+
+    fn river_width_at_global_position(&mut self, x_mm: i64, z_mm: i64) -> Option<RiverWidthClass> {
+        let tile_x = x_mm.div_euclid(LOCAL_SURFACE_TILE_SIZE_MM);
+        let tile_z = z_mm.div_euclid(LOCAL_SURFACE_TILE_SIZE_MM);
+        let tile_key = (tile_x, tile_z);
+        if let Some(width) = self.river_tiles.get(&tile_key) {
+            return *width;
+        }
+
+        let center_x_mm = tile_x
+            .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+            .checked_add(LOCAL_SURFACE_TILE_SIZE_MM / 2)?;
+        let center_z_mm = tile_z
+            .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)?
+            .checked_add(LOCAL_SURFACE_TILE_SIZE_MM / 2)?;
+        let width = if self
+            .macro_surface_at_global_position(center_x_mm, center_z_mm)
+            .is_some_and(|sample| sample.water == SurfaceWaterFeature::Land)
+        {
+            let position = RiverPosition {
+                x_q16: global_macro_position_q16(center_x_mm)?,
+                y_q16: global_macro_position_q16(center_z_mm)?,
+            };
+            let query_x = position
+                .x_q16
+                .div_euclid(RIVER_POSITION_SCALE)
+                .div_euclid(watershed::WATERSHED_CELL_SAMPLES);
+            let query_z = position
+                .y_q16
+                .div_euclid(RIVER_POSITION_SCALE)
+                .div_euclid(watershed::WATERSHED_CELL_SAMPLES);
+            let query_cell = watershed::cell_center(query_x, query_z)?;
+            if !self.river_geometry_query_cells.contains(&query_cell) {
+                if self.river_geometry_query_cells.len() >= MAX_GLOBAL_RIVER_GEOMETRY_QUERY_CELLS {
+                    self.river_geometry.clear();
+                    self.river_geometry_query_cells.clear();
+                }
+                self.river_geometry_query_cells.insert(query_cell);
+            }
+            self.river_geometry
+                .segments_near(self.world_seed, self.ruleset_version, position)
+                .iter()
+                .filter(|segment| segment.contains_position(position))
+                .map(|segment| segment.width_class())
+                .max_by_key(|width| width_rank(*width))
+        } else {
+            None
+        };
+
+        if self.river_tiles.len() >= MAX_GLOBAL_RIVER_TILE_CACHE {
+            if let Some(expired) = self.river_tile_order.pop_front() {
+                self.river_tiles.remove(&expired);
+            }
+        }
+        self.river_tiles.insert(tile_key, width);
+        self.river_tile_order.push_back(tile_key);
+        width
+    }
+}
+
+fn global_macro_position_q16(position_mm: i64) -> Option<i64> {
+    let offset_mm = i128::from(position_mm).checked_sub(i128::from(MACRO_SAMPLE_SPACING_MM / 2))?;
+    i64::try_from(
+        offset_mm.checked_mul(i128::from(RIVER_POSITION_SCALE))?
+            / i128::from(MACRO_SAMPLE_SPACING_MM),
+    )
+    .ok()
+}
+
+fn global_sample_axis_q16(position_q16: i64) -> Option<(i64, i64, i64)> {
+    let lower = position_q16.div_euclid(RIVER_POSITION_SCALE);
+    Some((
+        lower,
+        lower.checked_add(1)?,
+        position_q16.rem_euclid(RIVER_POSITION_SCALE),
+    ))
 }
 
 /// A broad macro sample grid plus a tile-resolution river footprint.

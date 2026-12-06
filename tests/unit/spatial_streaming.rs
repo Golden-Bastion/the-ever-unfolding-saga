@@ -1,4 +1,5 @@
 use super::*;
+use crate::geography::local_surface::GlobalSurfaceSampler;
 use crate::geography::MacroCoordinate;
 
 #[test]
@@ -510,4 +511,86 @@ fn terrain_edit_signatures_invalidate_only_intersecting_chunks_and_shared_edges(
         empty_east,
         "a shared-edge edit must invalidate both chunks that sample the vertex"
     );
+}
+
+#[test]
+fn global_surface_reconstruction_completes_chunks_outside_local_map_bounds() {
+    let seed = 7_321;
+    let anchor = (-32_768..32_768)
+        .step_by(1_024)
+        .flat_map(|y| {
+            (-32_768..32_768)
+                .step_by(1_024)
+                .map(move |x| MacroCoordinate::new(x, y))
+        })
+        .find(|coordinate| {
+            let ruleset = crate::geography::GEOGRAPHY_RULESET_VERSION;
+            crate::geography::terrain::sample_surface(seed, ruleset, *coordinate)
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+                && crate::geography::terrain::sample_surface(
+                    seed,
+                    ruleset,
+                    MacroCoordinate::new(coordinate.x + 1, coordinate.y),
+                )
+                .is_some_and(|sample| sample.is_land() && sample.elevation_q16() > 8_192)
+        })
+        .expect("the fixture should contain a stable land anchor");
+    let surface = LocalSurfaceMap::sample_location(seed, 2, anchor, 8, 8)
+        .expect("small bounded surface projection should be available");
+    let anchor_position = anchor.surface_reference_position().unwrap();
+    let coordinate = SurfaceChunkCoordinate {
+        x: anchor_position.x_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM) + 1,
+        z: anchor_position.z_mm.div_euclid(SPATIAL_CHUNK_EDGE_MM),
+    };
+
+    assert!(
+        SurfaceHeightfieldChunk::from_local_surface_map(&surface, coordinate).is_none(),
+        "the chunk must extend beyond the local map's east boundary"
+    );
+
+    let (origin_x_mm, origin_z_mm) = coordinate.origin_xz_mm().unwrap();
+    let mut sampler = GlobalSurfaceSampler::new(seed, 2);
+    let base = sampler
+        .sample_at_global_position(origin_x_mm, origin_z_mm)
+        .and_then(|sample| sample.height_above_sea_level_mm())
+        .expect("the selected adjacent chunk vertex should remain calibrated land");
+    let modifications = [SurfaceVertexModification {
+        x_mm: origin_x_mm,
+        z_mm: origin_z_mm,
+        elevation_delta_mm: 420,
+    }];
+    let chunk = SurfaceHeightfieldChunk::from_global_surface_sampler_with_modifications(
+        &mut sampler,
+        coordinate,
+        &modifications,
+    )
+    .expect("global reconstruction should not depend on local map coverage");
+    assert_eq!(chunk.vertices.len(), SURFACE_CHUNK_VERTEX_COUNT);
+    assert_eq!(chunk.vertices[0].elevation_mm, Some(base + 420));
+}
+
+#[test]
+fn global_surface_residency_reconciles_chunks_outside_the_local_projection() {
+    let surface = LocalSurfaceMap::sample_location(1_234, 2, MacroCoordinate::ORIGIN, 8, 8)
+        .expect("bounded surface projection should be available");
+    let player_position = GlobalSpatialPosition::from_millimetres(40_000, 0, 8_000);
+    let plan = SurfaceChunkStreamingPlan::around(
+        player_position,
+        SurfaceChunkStreamingConfig {
+            active_radius: 0,
+            prefetch_radius: 0,
+            max_resident_chunks: 1,
+        },
+    )
+    .expect("single-chunk plan should be valid");
+    let mut sampler = GlobalSurfaceSampler::new(1_234, 2);
+    let mut residency = SurfaceChunkResidency::default();
+
+    assert!(SurfaceHeightfieldChunk::from_local_surface_map(&surface, plan.active[0]).is_none());
+    let delta = residency.reconcile_global(&mut sampler, &plan, &[], 0);
+    assert_eq!(delta.loaded, 1);
+    assert_eq!(residency.geometry_count(), 1);
+    assert!(residency
+        .chunk(plan.active[0])
+        .is_some_and(|chunk| chunk.geometry.is_some()));
 }

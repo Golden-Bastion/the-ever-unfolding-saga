@@ -333,6 +333,16 @@ fn generated_river_channels_occupy_only_their_local_tile_footprint() {
     assert!(matches!(center.water(), SurfaceWaterFeature::Lake));
     assert!(center.river_width().is_some());
 
+    let mut global_sampler = GlobalSurfaceSampler::new(seed, GEOGRAPHY_RULESET_VERSION);
+    let (global_x_mm, global_z_mm) = surface
+        .global_horizontal_position_at_tile_center(32, 24)
+        .unwrap();
+    assert_eq!(
+        global_sampler.sample_at_global_position(global_x_mm, global_z_mm),
+        Some(center),
+        "global sampling should preserve river classification and width"
+    );
+
     let river_tiles = (0..48)
         .flat_map(|y| (0..64).map(move |x| (x, y)))
         .filter(|(x, y)| {
@@ -514,4 +524,64 @@ fn interpolation_is_symmetric_around_the_location_anchor() {
     assert!((average_elevation - i64::from(anchor_sample.elevation_q16())).abs() <= 2);
     assert!((average_ridge - i64::from(anchor_sample.mountain_ridge_strength_q16())).abs() <= 2);
     assert!((average_moisture - i64::from(anchor_sample.moisture_q16())).abs() <= 2);
+}
+
+#[test]
+fn global_surface_sampler_matches_even_sized_local_projections_and_extends_beyond_them() {
+    let seed = 41;
+    let anchor = MacroCoordinate::new(1_237, -842);
+    let surface = LocalSurfaceMap::sample_location(seed, GEOGRAPHY_RULESET_VERSION, anchor, 64, 48)
+        .expect("the bounded local projection should be available");
+    let mut sampler = GlobalSurfaceSampler::new(seed, GEOGRAPHY_RULESET_VERSION);
+
+    for (tile_x, tile_y) in [(0, 0), (1, 1), (17, 31), (32, 24), (55, 12), (63, 47)] {
+        let (x_mm, z_mm) = surface
+            .global_horizontal_position_at_tile_center(tile_x, tile_y)
+            .expect("selected tile should have a global position");
+        assert_eq!(
+            sampler.sample_at_global_position(x_mm, z_mm),
+            surface.sample_at_tile(tile_x, tile_y),
+            "global sampling should preserve the established even-sized local projection"
+        );
+    }
+
+    let anchor_position = anchor.surface_reference_position().unwrap();
+    let outside_x = anchor_position.x_mm + 64 * LOCAL_SURFACE_TILE_SIZE_MM / 2 + 32_000;
+    let outside = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+        outside_x,
+        0,
+        anchor_position.z_mm,
+    );
+    assert!(
+        surface.map_offset_mm_at_global_position(outside).is_none(),
+        "the test position must lie beyond the bounded local map"
+    );
+    assert!(
+        sampler
+            .sample_at_global_position(outside.x_mm, outside.z_mm)
+            .is_some(),
+        "global geography should remain sampleable outside the old map rectangle"
+    );
+}
+
+#[test]
+fn global_surface_sampling_is_order_independent_at_negative_coordinates() {
+    let coordinates = [
+        (-2_400_001, -1_600_003),
+        (-2_368_000, -1_568_000),
+        (-2_352_000, -1_552_000),
+        (-2_336_000, -1_536_000),
+    ];
+    let mut forward = GlobalSurfaceSampler::new(7_321, GEOGRAPHY_RULESET_VERSION);
+    let mut reverse = GlobalSurfaceSampler::new(7_321, GEOGRAPHY_RULESET_VERSION);
+    let expected = coordinates
+        .iter()
+        .map(|(x, z)| forward.sample_at_global_position(*x, *z))
+        .collect::<Vec<_>>();
+    let mut actual = vec![None; coordinates.len()];
+    for index in (0..coordinates.len()).rev() {
+        let (x, z) = coordinates[index];
+        actual[index] = reverse.sample_at_global_position(x, z);
+    }
+    assert_eq!(actual, expected);
 }

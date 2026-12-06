@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.64: Global outdoor surface reconstruction
+
+- Added a world-coordinate surface sampler that reconstructs terrain, climate, shoreline, inland-water, and river classifications directly from deterministic macro-geography, without requiring a containing local map.
+- Added bounded FIFO caches for macro samples and global four-metre river cells (maximum 289 and 2,048 entries respectively). The underlying river-segment cache rotates after 32 unique watershed query cells, avoiding permanent cache saturation during long journeys. Chunk reconstruction reuses cached geography across overlapping active/prefetch work rather than allocating a new projection per chunk.
+- Switched production outdoor chunk residency to the global sampler. Chunks that cross or lie beyond a location's former map rectangle can now produce complete 17 × 17 heightfields, with the existing sparse world-owned elevation edits applied at the same global vertex coordinates.
+- Retained the bounded local-map reconstruction API for transitional callers and compatibility tests. Existing movement, collision, tile interactions, actors, and location presentation remain local-map bounded; this increment does not yet enable seamless multi-area traversal.
+- Added parity, negative-coordinate determinism, out-of-bounds reconstruction, global residency, and persistent-edit coverage. No save schema, geography ruleset, or dependency changes. Bumped Rust and Android metadata to 0.53.64.
+
 ### v0.53.63: Persistent outdoor surface deformation
 
 - Added sparse, world-owned elevation deltas keyed by absolute global one-metre X/Z vertex coordinates. The records are independent of local maps and runtime chunk residency, sorted for deterministic lookup, and remove cleanly when a delta is reset to zero.

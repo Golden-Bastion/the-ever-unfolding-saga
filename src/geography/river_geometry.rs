@@ -203,6 +203,12 @@ pub struct RiverGeometryCache {
 }
 
 impl RiverGeometryCache {
+    /// Release cached watershed queries before a caller starts sampling a new area.
+    pub(crate) fn clear(&mut self) {
+        self.nearby_by_cell.clear();
+        self.segment_by_source.clear();
+    }
+
     pub fn segments_near(
         &mut self,
         world_seed: u64,
@@ -543,6 +549,22 @@ mod tests {
             half_width_q16: RIVER_POSITION_SCALE,
             centerline: vec![point(0, 0), point(10, 0)],
         }
+    }
+
+    #[test]
+    fn clear_releases_bounded_watershed_query_and_source_caches() {
+        let mut cache = RiverGeometryCache::default();
+        let coordinate = watershed::cell_center(0, 0).expect("origin watershed cell");
+        let position = RiverPosition::from_macro_coordinate(coordinate)
+            .expect("watershed cell should have a representable river position");
+
+        let _ = cache.segments_near(991, 2, position);
+        assert!(!cache.nearby_by_cell.is_empty());
+        assert!(!cache.segment_by_source.is_empty());
+
+        cache.clear();
+        assert!(cache.nearby_by_cell.is_empty());
+        assert!(cache.segment_by_source.is_empty());
     }
 
     #[test]

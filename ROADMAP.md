@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.63.**
+**Repository version at this roadmap revision: 0.53.64.**
+
+**Added in v0.53.64:** introduced a world-coordinate outdoor surface sampler for deterministic terrain, climate, shoreline, inland-water, and river classification. Production chunk residency now reconstructs 17 × 17 heightfields from global geography with bounded macro-sample and river-cell caches, including chunks crossing or lying beyond the transitional local-map rectangle. Existing sparse global vertex deformations apply unchanged. Local-map movement, collision, actors, and tile interactions remain bounded; this is a chunk-source prerequisite, not yet seamless multi-area traversal.
 
 **Added in v0.53.63:** added sparse world-owned elevation deltas for globally addressed one-metre surface vertices. Edits are serialized with the world, default safely in older saves, and reconstruct over deterministic generated terrain after chunk eviction/reload. Shared boundary vertices produce the same height in both adjacent chunks. Resident heightfields and active render meshes invalidate only when an edit intersects their chunk; unrelated resident chunks retain their geometry and GPU mesh handles. This first increment supports vertical land deformation only: material changes, vegetation/structure damage, excavation gameplay rules, collision/navigation updates, and richer authored modification types remain future work.
 
