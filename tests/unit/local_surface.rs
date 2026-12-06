@@ -556,6 +556,27 @@ fn global_surface_sampler_matches_even_sized_local_projections_and_extends_beyon
         surface.map_offset_mm_at_global_position(outside).is_none(),
         "the test position must lie beyond the bounded local map"
     );
+    assert_eq!(
+        surface.unbounded_map_offset_mm_at_global_position(outside),
+        Some((
+            i64::from(64) * LOCAL_SURFACE_TILE_SIZE_MM + 32_000,
+            i64::from(48) * LOCAL_SURFACE_TILE_SIZE_MM / 2,
+        )),
+        "the unbounded projection should preserve the anchor-relative map frame"
+    );
+    let outside_west = crate::spatial_chunks::GlobalSpatialPosition::from_millimetres(
+        anchor_position.x_mm - 32_000,
+        0,
+        anchor_position.z_mm,
+    );
+    assert!(surface
+        .map_offset_mm_at_global_position(outside_west)
+        .is_none());
+    assert_eq!(
+        surface.unbounded_map_offset_mm_at_global_position(outside_west),
+        Some((-32_000, i64::from(48) * LOCAL_SURFACE_TILE_SIZE_MM / 2)),
+        "the unbounded projection should preserve negative offsets west of the map"
+    );
     assert!(
         sampler
             .sample_at_global_position(outside.x_mm, outside.z_mm)
