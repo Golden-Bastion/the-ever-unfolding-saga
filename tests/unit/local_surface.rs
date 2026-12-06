@@ -447,6 +447,8 @@ fn continuous_surface_fields_are_bilinearly_interpolated_but_categories_remain_n
     };
     let surface = LocalSurfaceMap {
         anchor: MacroCoordinate::ORIGIN,
+        world_seed: 0,
+        ruleset_version: GEOGRAPHY_RULESET_VERSION,
         radius_x_q16: 15 * 4_096,
         radius_y_q16: 15 * 4_096,
         sample_origin_x: -1,

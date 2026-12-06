@@ -124,6 +124,8 @@ impl LocalSurfaceSample {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalSurfaceMap {
     anchor: MacroCoordinate,
+    world_seed: u64,
+    ruleset_version: u32,
     radius_x_q16: i64,
     radius_y_q16: i64,
     sample_origin_x: i64,
@@ -209,6 +211,8 @@ impl LocalSurfaceMap {
         let tile_count = usize::from(tile_width) * usize::from(tile_height);
         let mut result = Self {
             anchor,
+            world_seed,
+            ruleset_version,
             radius_x_q16,
             radius_y_q16,
             sample_origin_x,
@@ -247,6 +251,18 @@ impl LocalSurfaceMap {
         }
 
         Some(result)
+    }
+
+    pub const fn anchor(&self) -> MacroCoordinate {
+        self.anchor
+    }
+
+    pub const fn world_seed(&self) -> u64 {
+        self.world_seed
+    }
+
+    pub const fn ruleset_version(&self) -> u32 {
+        self.ruleset_version
     }
 
     pub const fn dimensions(&self) -> (u16, u16) {

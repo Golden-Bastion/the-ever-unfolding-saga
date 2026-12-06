@@ -280,3 +280,28 @@ fn residency_cache_keeps_partial_map_edge_chunks_without_fabricating_geometry() 
     assert!(edge.geometry.is_none());
     assert_eq!(residency.missing_geometry_count(), 1);
 }
+
+#[test]
+fn residency_exposes_stable_active_and_resident_coordinate_sets() {
+    let surface = LocalSurfaceMap::sample_location(1234, 2, MacroCoordinate::ORIGIN, 64, 48)
+        .expect("bounded surface projection should be available");
+    let plan = SurfaceChunkStreamingPlan::around(
+        GlobalSpatialPosition::ORIGIN,
+        SurfaceChunkStreamingConfig {
+            active_radius: 0,
+            prefetch_radius: 1,
+            max_resident_chunks: 9,
+        },
+    )
+    .unwrap();
+    let mut residency = SurfaceChunkResidency::default();
+    residency.reconcile(&surface, &plan);
+    let active = residency.active_coordinates().collect::<Vec<_>>();
+    let resident = residency.resident_coordinates().collect::<Vec<_>>();
+    assert_eq!(active, plan.active);
+    assert_eq!(resident.len(), 9);
+    assert!(active
+        .iter()
+        .all(|coordinate| resident.contains(coordinate)));
+    assert!(resident.windows(2).all(|pair| pair[0] < pair[1]));
+}
