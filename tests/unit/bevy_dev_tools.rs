@@ -882,8 +882,10 @@ fn maximum_chunk_residency_benchmark_window_sits_fully_outside_legacy_map_bounds
         .expect("surface origin should have a global reference position");
     let (width, height) = (96, 64);
     let radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
-    let center = benchmark_surface_residency_max_window_center(anchor, width, height, radius)
-        .expect("stress window center should fit in global coordinates");
+    let center = benchmark_surface_residency_max_window_center(
+        anchor, width, height, radius,
+    )
+    .expect("stress window center should fit in global coordinates");
     let maximum_edge = usize::from(radius) * 2 + 1;
     let plan = SurfaceChunkStreamingPlan::around(
         center,
