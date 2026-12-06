@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.65: Global outdoor surface mesh projection
+
+- Added an unbounded map-relative projection transform for global X/Z positions while preserving the existing bounded transform for gameplay and local-map queries.
+- Updated projected outdoor chunk meshes to use the unbounded transform, allowing globally reconstructed active chunks beyond the old local-map rectangle to render in the same continuous isometric coordinate frame.
+- Preserved exact projected shared-edge positions for adjacent chunks both inside and outside the transitional map bounds.
+- Added regression coverage for positive and negative out-of-bounds projection, outside-map mesh creation, and shared-edge continuity.
+- Movement, collision, interactions, and local actor placement remain bounded; no save schema, geography ruleset, or generator changes. Bumped Rust and Android metadata to 0.53.65.
+
 ### v0.53.64: Global outdoor surface reconstruction
 
 - Added a world-coordinate surface sampler that reconstructs terrain, climate, shoreline, inland-water, and river classifications directly from deterministic macro-geography, without requiring a containing local map.
