@@ -40,7 +40,7 @@ impl BenchmarkWorkload {
             Self::LocalMapGeneration => "Procedural local-map generation",
             Self::WorldGraphGeneration => "World-graph generation",
             Self::SurfaceChunkReconstruction => "Outdoor surface chunk reconstruction",
-            Self::SurfaceChunkResidency => "Outdoor chunk residency and actor activation",
+            Self::SurfaceChunkResidency => "Outdoor global chunk residency",
             Self::SpatialSceneRendering => "Spatial-scene rendering",
             Self::AssetPreparation => "Asset loading and preparation",
         }
