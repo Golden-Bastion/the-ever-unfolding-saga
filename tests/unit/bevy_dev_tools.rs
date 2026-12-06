@@ -884,12 +884,25 @@ fn maximum_chunk_residency_benchmark_window_sits_fully_outside_legacy_map_bounds
     let radius = SurfaceChunkStreamingConfig::MAX_RADIUS;
     let center = benchmark_surface_residency_max_window_center(anchor, width, height, radius)
         .expect("stress window center should fit in global coordinates");
-    let radius_mm = i64::from(radius) * SPATIAL_CHUNK_EDGE_MM;
+    let maximum_edge = usize::from(radius) * 2 + 1;
+    let plan = SurfaceChunkStreamingPlan::around(
+        center,
+        SurfaceChunkStreamingConfig {
+            active_radius: radius,
+            prefetch_radius: radius,
+            max_resident_chunks: maximum_edge * maximum_edge,
+        },
+    )
+    .expect("maximum active window should produce a valid bounded plan");
     let east_edge_mm = anchor.x_mm + i64::from(width) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
     let south_edge_mm = anchor.z_mm + i64::from(height) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
 
-    assert!(center.x_mm - radius_mm > east_edge_mm);
-    assert!(center.z_mm - radius_mm > south_edge_mm);
+    assert_eq!(plan.active.len(), maximum_edge * maximum_edge);
+    assert!(plan.active.iter().all(|coordinate| {
+        coordinate
+            .origin_xz_mm()
+            .is_some_and(|(x_mm, z_mm)| x_mm > east_edge_mm && z_mm > south_edge_mm)
+    }));
 }
 
 #[test]
