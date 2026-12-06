@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.62: Projected outdoor terrain meshes
+
+- Rendered existing one-metre outdoor heightfields as projected isometric `Mesh2d` terrain meshes, one per active chunk with complete land geometry. Shared global edge samples project to identical screen positions across adjacent chunks.
+- Applied calibrated surface elevation consistently to terrain meshes and corresponding floor tiles, walls, props, passages, points of interest, actors, the player, and interaction-wheel anchoring.
+- Added a bounded render-mesh cache keyed by world/geography/surface identity and chunk coordinate. Mesh handles are reused through active/prefetch promotion and released on eviction or surface changes.
+- Prefetch-only chunks retain CPU heightfields without creating meshes or requesting GPU uploads. All meshes share one translucent `ColorMaterial`; the existing 2D renderer remains enabled without adding a 3D/PBR pipeline.
+- Kept unknown ocean bathymetry out of land geometry and preserved the existing water-tile presentation. Mesh presentation does not become authority for collision, navigation, persistence, or world topology.
+- Added regression coverage for exact projected edge continuity, elevation-aware player positioning, and stable active/resident chunk iteration.
+- Updated spatial chunk, Benchmark Lab, and roadmap references. Bumped Rust and Android metadata to 0.53.62.
+
 ### v0.53.61: Runtime outdoor surface chunk residency
 
 - Added a bounded horizontal active/prefetch residency plan for transitional outdoor surface chunks, using a viewport-derived active window (minimum 7 × 7, maximum 17 × 17) with one additional prefetch ring when the cap allows.
