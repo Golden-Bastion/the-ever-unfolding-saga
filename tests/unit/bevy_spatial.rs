@@ -3134,18 +3134,12 @@ fn outdoor_heightfield_mesh_preserves_shared_projected_chunk_edges() {
             outside_z_mm,
         ))
         .is_none());
-    let outside_first = surface_heightfield_mesh(
-        &surface,
-        &map,
-        &make_chunk(first_outside_coordinate),
-    )
-    .expect("global chunk geometry beyond the local map should still render");
-    let outside_second = surface_heightfield_mesh(
-        &surface,
-        &map,
-        &make_chunk(second_outside_coordinate),
-    )
-    .expect("the adjacent outside chunk should still render");
+    let outside_first =
+        surface_heightfield_mesh(&surface, &map, &make_chunk(first_outside_coordinate))
+            .expect("global chunk geometry beyond the local map should still render");
+    let outside_second =
+        surface_heightfield_mesh(&surface, &map, &make_chunk(second_outside_coordinate))
+            .expect("the adjacent outside chunk should still render");
     let outside_first_positions = match outside_first.attribute(Mesh::ATTRIBUTE_POSITION) {
         Some(bevy::mesh::VertexAttributeValues::Float32x3(values)) => values,
         other => panic!("expected float3 positions, got {other:?}"),
