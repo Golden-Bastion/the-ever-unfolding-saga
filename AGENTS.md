@@ -36,9 +36,11 @@ Before implementation, inspect the current repository state, roadmap, relevant d
 
 ## 4. AI environment and validation
 
-Follow [architecture.md](docs/architecture.md) and [development-process.md](docs/development-process.md) for engineering and testing standards. Add focused tests for changed behavior and review test coverage, persistence compatibility, platform implications, and architectural boundaries.
+Follow [architecture.md](docs/architecture.md) and [development-process.md](docs/development-process.md) for engineering standards and validation boundaries.
 
-The AI development environment may not have the Rust toolchain or required dependencies. Do not attempt local builds or test execution where the repository's established workflow assigns that responsibility to CI. Review test code and CI configuration, then report validation accurately. Do not claim automated checks establish physical-device behavior or subjective gameplay quality.
+Do not add automated tests or execute test suites locally or in GitHub Actions. Existing test code and test scripts may remain in the repository, but do not expand or run them. Do not use `cargo clippy --all-targets`, because it compiles test and benchmark targets; keep Clippy scoped to the normal library and binary targets.
+
+Use formatting, Clippy, and required build/package integrity checks as appropriate. Do not attempt local builds or test execution. The project owner is responsible for manual runtime verification and playtesting on physical devices. Report validation accurately, and do not claim automated checks establish physical-device behavior or subjective gameplay quality.
 
 ## 5. Gameplay, content, and assets
 
