@@ -38,7 +38,7 @@ Before implementation, inspect the current repository state, roadmap, relevant d
 
 Follow [architecture.md](docs/architecture.md) and [development-process.md](docs/development-process.md) for engineering standards and validation boundaries.
 
-Do not add automated tests or execute test suites locally or in GitHub Actions. Existing test code and test scripts may remain in the repository, but do not expand or run them. Do not use `cargo clippy --all-targets`, because it compiles test and benchmark targets; keep Clippy scoped to the normal library and binary targets.
+Do not add or run automated Rust/application test suites locally or in GitHub Actions. Existing Rust test code may remain, but do not expand or execute it. The lightweight shell-script checks that validate release metadata and release-workflow coordination are explicitly allowed in PR checks; keep those focused checks. Do not use `cargo clippy --all-targets`, because it compiles Rust test and benchmark targets; keep Clippy scoped to the normal library and binary targets.
 
 Use formatting, Clippy, and required build/package integrity checks as appropriate. Do not attempt local builds or test execution. The project owner is responsible for manual runtime verification and playtesting on physical devices. Report validation accurately, and do not claim automated checks establish physical-device behavior or subjective gameplay quality.
 
