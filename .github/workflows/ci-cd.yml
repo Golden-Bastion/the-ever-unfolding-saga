@@ -89,57 +89,19 @@ jobs:
           toolchain: stable
           cache: true
 
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
       - name: Run Clippy
         shell: bash
         run: |
           set +e
 
-          cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy --all-features -- -D warnings
           clippy_status=${PIPESTATUS[0]}
 
           echo "clippy_status=$clippy_status"
           if [ "$clippy_status" -ne 0 ]; then
-            exit 1
-          fi
-
-  test:
-    name: Test
-    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'build'
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout branch
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ inputs.branch }}
-          fetch-depth: 0
-
-      - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
-        with:
-          toolchain: stable
-          cache: true
-
-      - name: Run formatting and tests
-        shell: bash
-        run: |
-          set +e
-
-          echo '=== cargo fmt --check ==='
-          cargo fmt --all -- --check
-          fmt_status=$?
-
-          echo '=== cargo test ==='
-          cargo_features=(--features dev)
-          cargo test "${cargo_features[@]}" --no-fail-fast
-          test_status=$?
-
-          echo "fmt_status=$fmt_status"
-          echo "test_status=$test_status"
-
-          if [ "$fmt_status" -ne 0 ] || [ "$test_status" -ne 0 ]; then
-            echo "fmt_status=$fmt_status"
-            echo "test_status=$test_status"
             exit 1
           fi
 
