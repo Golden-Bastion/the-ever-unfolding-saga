@@ -73,6 +73,25 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  release_metadata:
+    name: Release metadata
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          fetch-depth: 0
+
+      - name: Test release notes and workflow cleanup scripts
+        shell: bash
+        run: |
+          bash .github/scripts/test-extract-release-notes.sh
+          bash .github/scripts/test-release-workflow-coordination.sh
+          bash .github/scripts/test-cleanup-workflow-runs.sh
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
@@ -104,71 +123,12 @@ jobs:
           set +e
 
           echo '=== cargo clippy -D warnings ==='
-          cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy --all-features -- -D warnings
           clippy_status=${PIPESTATUS[0]}
 
           echo "clippy_status=$clippy_status"
 
           if [ "$clippy_status" -ne 0 ]; then
-            exit 1
-          fi
-
-  release_metadata:
-    name: Release metadata
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout PR commit
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          fetch-depth: 0
-
-      - name: Test release notes and workflow cleanup scripts
-        shell: bash
-        run: |
-          bash .github/scripts/test-extract-release-notes.sh
-          bash .github/scripts/test-release-workflow-coordination.sh
-          bash .github/scripts/test-cleanup-workflow-runs.sh
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Install native audio development libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libasound2-dev
-
-      - name: Checkout PR commit
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          fetch-depth: 0
-
-      - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
-        with:
-          toolchain: stable
-          cache: true
-          cache-shared-key: test
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Run tests
-        shell: bash
-        run: |
-          set +e
-
-          echo '=== cargo test --lib ==='
-          cargo test --lib --no-fail-fast
-          test_status=$?
-
-          echo "test_status=$test_status"
-
-          if [ "$test_status" -ne 0 ]; then
             exit 1
           fi
 

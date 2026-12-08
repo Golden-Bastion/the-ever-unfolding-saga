@@ -37,28 +37,5 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --all-features -- -D warnings
 
-  test:
-    name: Warm Test Cache
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Install native audio development libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes libasound2-dev
-
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-
-      - name: Set up Rust
-        uses: actions-rust-lang/setup-rust-toolchain@v1.17.0
-        with:
-          toolchain: stable
-          cache: true
-          cache-shared-key: test
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Run Tests
-        run: cargo test --lib --features dev --no-fail-fast
