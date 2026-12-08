@@ -33,7 +33,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
-          cache-shared-key: clippy
+          cache-shared-key: clippy-v2
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Run Clippy

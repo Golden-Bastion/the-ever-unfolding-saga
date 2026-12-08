@@ -187,6 +187,7 @@ jobs:
         with:
           toolchain: stable
           cache: true
+          cache-shared-key: android-v2-${{ matrix.target }}
 
       - name: Generate third-party licenses
         uses: ./.github/actions/third-party-licenses

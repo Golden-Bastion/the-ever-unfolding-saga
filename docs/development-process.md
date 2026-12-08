@@ -28,6 +28,10 @@ Avoid copying complete rules or status summaries between these sources. Link to 
 - Keep platform behavior equivalent across desktop and Android, using platform-appropriate controls rather than separate gameplay rules.
 - Prefer changes at responsibility boundaries. Do not split files solely to reduce line counts or add abstractions without a concrete ownership or reuse benefit.
 
+## CI dependency caching
+
+Rust CI caches are shared only between jobs that use the same toolchain, target, and compatible Cargo feature graph. The Clippy warm-up workflow and PR check must use the same versioned cache key and equivalent feature coverage; the warm-up runs on `main` so pull requests can restore its dependency artifacts without writing to the trusted cache. Android matrix jobs use a distinct cache key for each target triple. TEUS Lab additionally separates Android caches by physics backend and shadow-map configuration. Bump the cache-key namespace when the cached configuration or layout changes. The Rust cache retains dependency artifacts, not the changing workspace crate, so Clippy still recompiles and analyzes the PR's own source; do not create per-commit caches expecting to eliminate that work.
+
 ## Development and review workflow
 
 Development is organized around coherent milestones rather than individual micro-tasks. A milestone groups related implementation, integration, assets, and documentation into one meaningful delivery. Its scope should follow real dependencies and shared system boundaries, not an arbitrary PR size.
