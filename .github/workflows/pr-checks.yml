@@ -73,6 +73,25 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  release_metadata:
+    name: Release metadata
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          fetch-depth: 0
+
+      - name: Test release notes and workflow cleanup scripts
+        shell: bash
+        run: |
+          bash .github/scripts/test-extract-release-notes.sh
+          bash .github/scripts/test-release-workflow-coordination.sh
+          bash .github/scripts/test-cleanup-workflow-runs.sh
+
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
