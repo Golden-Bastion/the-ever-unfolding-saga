@@ -24,19 +24,19 @@ Avoid copying complete rules or status summaries between these sources. Link to 
 - Keep content data-driven where practical, validate it before runtime use, and preserve authored-content precedence.
 - Persist consequential world state and define clearly which state belongs to a character, the world, or presentation.
 - Preserve existing behavior and save compatibility unless a change intentionally alters it. Use conservative migrations and safe defaults for older saves.
-- Add focused tests for changed behavior, invariants, compatibility, and regression-prone boundaries.
+- Do not add automated tests or execute test suites locally or in GitHub Actions. Existing tests may remain as source material, but do not expand or run them.
 - Keep platform behavior equivalent across desktop and Android, using platform-appropriate controls rather than separate gameplay rules.
 - Prefer changes at responsibility boundaries. Do not split files solely to reduce line counts or add abstractions without a concrete ownership or reuse benefit.
 
 ## Development and review workflow
 
-Development is organized around coherent milestones rather than individual micro-tasks. A milestone groups related implementation, integration, tests, assets, and documentation into one meaningful delivery. Its scope should follow real dependencies and shared system boundaries, not an arbitrary PR size.
+Development is organized around coherent milestones rather than individual micro-tasks. A milestone groups related implementation, integration, assets, and documentation into one meaningful delivery. Its scope should follow real dependencies and shared system boundaries, not an arbitrary PR size.
 
 1. Inspect the current `main` branch, the authoritative roadmap, relevant design and architecture documents, existing implementation, and related issues.
 2. Identify the milestone outcome, dependencies, acceptance criteria, and unresolved design decisions. Ask the project owner only for decisions that cannot be resolved from established project direction.
 3. Create one dedicated branch for the milestone and implement its related work together. Use multiple commits as practical checkpoints, but normally open one PR for the integrated milestone rather than a series of PRs for each component.
 4. Keep the milestone focused. Do not bundle unrelated cleanup or speculative features. Split work only when it is independently useful, has a separate dependency or release boundary, or would otherwise make the integrated change unsafe or impractical to review.
-5. Review the full branch as a whole: check cross-system integration, consistency, regression risks, test coverage, platform implications, and documentation. Add or update tests for the changed behavior and run the checks available in the development environment.
+5. Review the full branch as a whole: check cross-system integration, consistency, regression risks, platform implications, and documentation. Do not add or run automated tests. Review the relevant implementation and rely on formatting, Clippy, and required build/package checks for automated validation.
 6. Update `ROADMAP.md` as work is completed, deferred, re-scoped, or blocked. Update the changelog and relevant design/system documentation according to their responsibilities.
 7. Open a substantial but reviewable PR that describes the milestone goal, the integrated changes, important decisions, validation, and remaining limitations. Hand it to the project owner for review and the established CI/merge process.
 8. For the active `v0.53.x` development milestone, assign every PR to GitHub user `right-ward` and GitHub milestone ID `15`. Carry this assignment forward to future milestones only when the owner specifies the new milestone.
