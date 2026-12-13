@@ -1685,6 +1685,7 @@ fn resolve_ui_gothic_assets(
         let mut node = ImageNode::new(image.clone());
         node.flip_x = corner.flip_x;
         node.flip_y = corner.flip_y;
+        node.image_mode = NodeImageMode::Stretch;
         commands.entity(entity).insert(node);
     }
 
@@ -2258,8 +2259,18 @@ fn sync_ui_button_visuals(
     >,
 ) {
     let smoothing = 1.0 - (-20.0 * time.delta_secs()).exp();
-    for (entity, hovered, pressed, selected, warm, danger, mut border, mut background, mut image, mut state) in
-        &mut buttons
+    for (
+        entity,
+        hovered,
+        pressed,
+        selected,
+        warm,
+        danger,
+        mut border,
+        mut background,
+        mut image,
+        mut state,
+    ) in &mut buttons
     {
         let (target_border, target_background) =
             button_visual_colors(pressed, hovered.get(), selected.is_some(), warm, danger);
@@ -2286,7 +2297,10 @@ fn sync_ui_button_visuals(
             } else {
                 0.0
             };
-            image.rect = Some(Rect::new(left, 0.0, left + 225.5, 115.0));
+            let rect = Rect::new(left, 0.0, left + 225.5, 115.0);
+            if image.rect != Some(rect) {
+                image.rect = Some(rect);
+            }
         }
     }
 }
