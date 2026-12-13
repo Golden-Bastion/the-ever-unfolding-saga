@@ -163,16 +163,23 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
                         subject_title: record.claim.subject_title.clone(),
                         statement: record.claim.statement.clone(),
                         basis_label,
-                        attribution: record.claim.attribution.as_ref().map(|current| {
-                            record
+                        attribution: record.claim.attribution.as_ref().and_then(|current| {
+                            let original = record
                                 .claim
                                 .origin_attribution
                                 .as_ref()
-                                .filter(|origin| *origin != current)
-                                .map(|origin| {
-                                    format!("{current}; originally attributed to {origin}")
-                                })
-                                .unwrap_or_else(|| current.clone())
+                                .filter(|origin| *origin != current);
+                            if current == &record.source_npc_name {
+                                original.map(|origin| format!("Originally attributed to {origin}"))
+                            } else {
+                                Some(
+                                    original
+                                        .map(|origin| {
+                                            format!("{current}; originally attributed to {origin}")
+                                        })
+                                        .unwrap_or_else(|| current.clone()),
+                                )
+                            }
                         }),
                         source_npc_name: record.source_npc_name.clone(),
                         collected_day: (record.collected_at_minute / 1_440 + 1) as u32,
