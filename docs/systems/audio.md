@@ -10,7 +10,7 @@ The ownership boundary is now:
 - **Bevy** supplies application audio output through Verdandi's Bevy 0.20 plugin. TEUS does not create separate Bevy audio players, maintain a parallel cue queue, or implement its own sound mixer.
 - **TEUS** resolves game context, decides when gameplay events should produce audio, owns persistent player preferences, and supplies any future decoded PCM clips to Verdandi.
 
-The integrated dependency is Verdandi **0.9.0**, pinned to commit `d93a3cd` and licensed under Apache-2.0. The plugin exposes one `AudioController` for music, effects, and ambience. Verdandi's procedural generators are engine-independent and do not require recorded sound assets.
+The integrated dependency is Verdandi **0.10.0** from crates.io and is licensed under Apache-2.0. The plugin exposes one `AudioController` for music, effects, and ambience. Verdandi's procedural generators are engine-independent and do not require recorded sound assets.
 
 ## Music context resolution
 
@@ -30,7 +30,7 @@ Combat start plays Verdandi's `CombatStart` stinger. Combat results map independ
 
 ## Effects and environmental ambience
 
-Verdandi 0.9.0 supplies Retro and Realistic procedural sound families, including footsteps, impacts, breakage, weapon/equipment handling, object/tool/mechanical actions, wind, and rain. Its `AudioClip`, `AudioController`, and `SoundCategory` APIs provide resident one-shots, keyed loops, fades, and bounded voice management. Environmental acoustics can add distance, occlusion, and room reflections.
+Verdandi 0.10.0 supplies Retro and Realistic procedural sound families, including footsteps, impacts, breakage, weapon/equipment handling, object/tool/mechanical actions, wind, and rain. Its `AudioClip`, `AudioController`, and `SoundCategory` APIs provide resident one-shots, keyed loops, fades, and bounded voice management. Environmental acoustics can add distance, occlusion, and room reflections.
 
 TEUS no longer owns Bevy audio players, direct `AudioSink` routing, or an independent playback engine. It retains only a small context adapter for deciding when its keyed outdoor-wind loop should be active; Verdandi owns loop replacement, playback, fades, voice management, and mixing. Gameplay producers enqueue bounded semantic requests in `AudioEventQueue`; the audio adapter selects Realistic generators and submits prepared PCM through Verdandi. This queue carries gameplay meaning only—it does not implement playback, voice management, or mixing.
 
@@ -41,7 +41,7 @@ Connected cues currently include:
 - Weapon draw on combat entry, weapon-contact cues for attacks, block/shield contact, and a body-contact cue when the player takes damage. Victory/retreat sheathing uses the realistic weapon-handling generator.
 - A keyed, crossfaded Realistic wind loop while an outdoor spatial location is active. The generated loop is cached per world and fades out when leaving active outdoor exploration.
 
-The current world model does not yet expose dynamic weather. Climate precipitation potential is not actual weather, so TEUS does not infer rain from it or play rain as though a storm were occurring. Rain playback must wait for an authoritative dynamic-weather state; additional water-flow, fire, cave, wildlife, and settlement generators are tracked in [issue #45](https://github.com/Golden-Bastion/verdandi/issues/45). A dedicated non-contact weapon-swing/air-slice generator is tracked in [issue #46](https://github.com/Golden-Bastion/verdandi/issues/46). Verdandi's distinct defeat and retreat stingers are integrated from the pinned upstream revision associated with [Verdandi PR #48](https://github.com/Golden-Bastion/verdandi/pull/48). The host still owns the decision to map authoritative gameplay outcomes to those reusable cues.
+The current world model does not yet expose dynamic weather. Climate precipitation potential is not actual weather, so TEUS does not infer rain from it or play rain as though a storm were occurring. Rain playback must wait for an authoritative dynamic-weather state; additional water-flow, fire, cave, wildlife, and settlement generators are tracked in [issue #45](https://github.com/Golden-Bastion/verdandi/issues/45). A dedicated non-contact weapon-swing/air-slice generator is tracked in [issue #46](https://github.com/Golden-Bastion/verdandi/issues/46). Verdandi 0.10.0 supplies distinct defeat and retreat stingers through its published crates.io API. The host still owns the decision to map authoritative gameplay outcomes to those reusable cues.
 
 Short one-shot PCM is prepared outside the audio callback. TEUS retains each generated clip for its playback lifetime, as required by Verdandi's ownership contract. Do not reintroduce direct Bevy audio playback into gameplay systems.
 
