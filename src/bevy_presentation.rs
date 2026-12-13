@@ -1701,14 +1701,18 @@ fn resolve_ui_gothic_assets(
     if cache.corner_arch_left.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_left.png") {
             Ok(image) => cache.corner_arch_left = Some(image),
-            Err(error) if logged_missing.insert("ui/corner_arch_left.png".to_string()) => warn!("Could not load Gothic left-corner ornament: {error}"),
+            Err(error) if logged_missing.insert("ui/corner_arch_left.png".to_string()) => {
+                warn!("Could not load Gothic left-corner ornament: {error}");
+            }
             Err(_) => {}
         }
     }
     if cache.corner_arch_right.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_right.png") {
             Ok(image) => cache.corner_arch_right = Some(image),
-            Err(error) if logged_missing.insert("ui/corner_arch_right.png".to_string()) => warn!("Could not load Gothic right-corner ornament: {error}"),
+            Err(error) if logged_missing.insert("ui/corner_arch_right.png".to_string()) => {
+                warn!("Could not load Gothic right-corner ornament: {error}");
+            }
             Err(_) => {}
         }
     }
@@ -1740,7 +1744,11 @@ fn resolve_ui_gothic_assets(
     }
 
     for (entity, corner) in &corners {
-        let image = if corner.right { cache.corner_arch_right.as_ref() } else { cache.corner_arch_left.as_ref() };
+        let image = if corner.right {
+            cache.corner_arch_right.as_ref()
+        } else {
+            cache.corner_arch_left.as_ref()
+        };
         let Some(image) = image else { continue };
         let mut node = ImageNode::new(image.clone());
         node.flip_y = corner.flip_y;
