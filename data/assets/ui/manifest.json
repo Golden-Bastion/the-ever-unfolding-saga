@@ -1,0 +1,123 @@
+{
+  "source": "Gothic Fantasy UI Asset Spritesheet.png",
+  "processing": "checkerboard removed by edge-connected neutral-bright flood segmentation; no image generation or repainting",
+  "assets": {
+    "ornate_panel_reference": {
+      "crop": [
+        8,
+        0,
+        895,
+        560
+      ],
+      "file": "ornate_panel_reference.png"
+    },
+    "corner_arch_left": {
+      "crop": [
+        914,
+        0,
+        1114,
+        225
+      ],
+      "file": "corner_arch_left.png"
+    },
+    "corner_arch_right": {
+      "crop": [
+        1125,
+        0,
+        1325,
+        225
+      ],
+      "file": "corner_arch_right.png"
+    },
+    "corner_arch_compact": {
+      "crop": [
+        1355,
+        0,
+        1535,
+        225
+      ],
+      "file": "corner_arch_compact.png"
+    },
+    "divider_horizontal_ornate": {
+      "crop": [
+        918,
+        235,
+        1338,
+        322
+      ],
+      "file": "divider_horizontal_ornate.png"
+    },
+    "divider_horizontal_plain": {
+      "crop": [
+        918,
+        330,
+        1338,
+        415
+      ],
+      "file": "divider_horizontal_plain.png"
+    },
+    "divider_gothic_crest": {
+      "crop": [
+        918,
+        425,
+        1360,
+        584
+      ],
+      "file": "divider_gothic_crest.png"
+    },
+    "divider_arrow": {
+      "crop": [
+        918,
+        615,
+        1385,
+        700
+      ],
+      "file": "divider_arrow.png"
+    },
+    "button_states": {
+      "crop": [
+        8,
+        575,
+        910,
+        690
+      ],
+      "file": "button_states.png"
+    },
+    "health_gauge_filled": {
+      "crop": [
+        8,
+        700,
+        890,
+        835
+      ],
+      "file": "health_gauge_filled.png"
+    },
+    "health_gauge_empty": {
+      "crop": [
+        8,
+        840,
+        890,
+        975
+      ],
+      "file": "health_gauge_empty.png"
+    },
+    "vertical_dividers": {
+      "crop": [
+        1365,
+        235,
+        1535,
+        580
+      ],
+      "file": "vertical_dividers.png"
+    },
+    "small_panels": {
+      "crop": [
+        915,
+        715,
+        1535,
+        900
+      ],
+      "file": "small_panels.png"
+    }
+  }
+}
