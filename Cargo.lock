@@ -5008,8 +5008,9 @@ dependencies = [
 
 [[package]]
 name = "verdandi"
-version = "0.9.0"
-source = "git+https://github.com/Golden-Bastion/verdandi?rev=153fce0cb497a2a48b50d491b96d08b6dda37361#153fce0cb497a2a48b50d491b96d08b6dda37361"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9dddb85b275d3c45e615611c850dc446d04e68b0201bc1fdce20329ca803cd4a"
 dependencies = [
  "bevy",
 ]
