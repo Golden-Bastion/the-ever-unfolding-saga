@@ -6,7 +6,7 @@ This file records completed work in the current unreleased development line. Old
 
 ### v0.53.69: Verdandi defeat and retreat stinger integration
 
-- Pinned Verdandi to the upstream revision that adds the public `MusicStinger::Defeat` and `MusicStinger::Retreat` variants.
+- Updated Verdandi to the published crates.io `0.10` release, which provides the public `MusicStinger::Defeat` and `MusicStinger::Retreat` variants.
 - Mapped combat outcomes independently: Victory remains Victory, Defeat plays Defeat, and Fled plays Retreat. Existing CombatStart behavior and music-context transitions are preserved.
 - Updated the audio system reference and design integration status. Bumped Rust and Android metadata to 0.53.69.
 
