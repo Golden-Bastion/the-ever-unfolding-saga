@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.69: Verdandi defeat and retreat stinger integration
+
+- Pinned Verdandi to the upstream revision that adds the public `MusicStinger::Defeat` and `MusicStinger::Retreat` variants.
+- Mapped combat outcomes independently: Victory remains Victory, Defeat plays Defeat, and Fled plays Retreat. Existing CombatStart behavior and music-context transitions are preserved.
+- Updated the audio system reference and design integration status. Bumped Rust and Android metadata to 0.53.69.
+
 ### v0.53.68: World Map modal layout
 
 - Expanded the World Map modal to use nearly all available screen space, removing the fixed width cap and increasing its usable height.
