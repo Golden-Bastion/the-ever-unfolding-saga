@@ -121,9 +121,12 @@ fn sync_music_context(
 ) {
     match combat.result_outcome() {
         Some(outcome) if runtime.last_combat_result != Some(outcome) => {
-            if outcome == CombatResult::Victory {
-                controller.play_stinger(MusicStinger::Victory);
-            }
+            let stinger = match outcome {
+                CombatResult::Victory => MusicStinger::Victory,
+                CombatResult::Defeat => MusicStinger::Defeat,
+                CombatResult::Fled => MusicStinger::Retreat,
+            };
+            controller.play_stinger(stinger);
             runtime.last_combat_result = Some(outcome);
         }
         None => runtime.last_combat_result = None,
