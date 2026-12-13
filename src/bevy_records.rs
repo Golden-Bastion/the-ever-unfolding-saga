@@ -1371,6 +1371,11 @@ fn render_casebook_tab(
                 .as_deref()
                 .map(|source| format!(" | Attributed to {source}"))
                 .unwrap_or_default();
+            let revision_label = if claim.revision == 0 {
+                "Original account".to_string()
+            } else {
+                format!("Correction {}", claim.revision)
+            };
             bevy_presentation::spawn_muted_label(
                 commands,
                 parent,
@@ -1379,7 +1384,7 @@ fn render_casebook_tab(
                     claim.basis_label,
                     claim.source_npc_name,
                     claim.collected_day,
-                    if claim.revision == 0 { "Original account".to_string() } else { format!("Correction {}", claim.revision) },
+                    revision_label,
                     attribution
                 ),
             );
