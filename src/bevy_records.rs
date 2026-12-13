@@ -1375,8 +1375,12 @@ fn render_casebook_tab(
                 commands,
                 parent,
                 format!(
-                    "{} | {} | Day {}{}",
-                    claim.basis_label, claim.source_npc_name, claim.collected_day, attribution
+                    "{} | {} | Day {} | {}{}",
+                    claim.basis_label,
+                    claim.source_npc_name,
+                    claim.collected_day,
+                    if claim.revision == 0 { "Original account".to_string() } else { format!("Correction {}", claim.revision) },
+                    attribution
                 ),
             );
         }
