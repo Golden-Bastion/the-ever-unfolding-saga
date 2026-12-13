@@ -757,7 +757,7 @@ fn fixed_panel_node() -> Node {
         min_height: px(0),
         flex_grow: 1.0,
         flex_shrink: 1.0,
-        padding: UiRect::all(panel_padding()),
+        padding: UiRect::all(responsive_vmin(4.8)),
         flex_direction: FlexDirection::Column,
         row_gap: panel_gap(),
         border: UiRect::all(px(1)),
@@ -779,10 +779,70 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
         ))
         .id();
     let corners = [
-        commands.spawn((UiGothicCorner { right: false, flip_y: false }, Node { width: px(28), height: px(32), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { right: true, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), top: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { right: false, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), bottom: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { right: true, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), bottom: px(0), ..default() })).id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: false,
+                    flip_y: false,
+                },
+                Node {
+                    width: px(28),
+                    height: px(32),
+                    position_type: PositionType::Absolute,
+                    left: px(0),
+                    top: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: true,
+                    flip_y: false,
+                },
+                Node {
+                    width: px(28),
+                    height: px(32),
+                    position_type: PositionType::Absolute,
+                    right: px(0),
+                    top: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: false,
+                    flip_y: true,
+                },
+                Node {
+                    width: px(28),
+                    height: px(32),
+                    position_type: PositionType::Absolute,
+                    left: px(0),
+                    bottom: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: true,
+                    flip_y: true,
+                },
+                Node {
+                    width: px(28),
+                    height: px(32),
+                    position_type: PositionType::Absolute,
+                    right: px(0),
+                    bottom: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
     ];
     commands.entity(panel).add_children(&corners);
     commands.entity(parent).add_child(panel);
