@@ -774,15 +774,15 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
             TabGroup::modal(),
             fixed_panel_node(),
             UiSurface,
-            BorderColor::all(THEME_BORDER),
+            BorderColor::all(THEME_BRONZE),
             BackgroundColor(THEME_STONE),
         ))
         .id();
     let corners = [
-        commands.spawn((UiGothicCorner { flip_x: false, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { flip_x: true, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), top: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { flip_x: false, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), bottom: px(0), ..default() })).id(),
-        commands.spawn((UiGothicCorner { flip_x: true, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), bottom: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { right: false, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { right: true, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), top: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { right: false, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), bottom: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { right: true, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), bottom: px(0), ..default() })).id(),
     ];
     commands.entity(panel).add_children(&corners);
     commands.entity(parent).add_child(panel);
@@ -1568,7 +1568,7 @@ struct UiGothicAssets {
 
 #[derive(Component, Clone, Copy)]
 struct UiGothicCorner {
-    flip_x: bool,
+    right: bool,
     flip_y: bool,
 }
 
@@ -1680,10 +1680,9 @@ fn resolve_ui_gothic_assets(
     }
 
     for (entity, corner) in &corners {
-        let image = if corner.flip_x { cache.corner_arch_right.as_ref() } else { cache.corner_arch_left.as_ref() };
+        let image = if corner.right { cache.corner_arch_right.as_ref() } else { cache.corner_arch_left.as_ref() };
         let Some(image) = image else { continue };
         let mut node = ImageNode::new(image.clone());
-        node.flip_x = corner.flip_x;
         node.flip_y = corner.flip_y;
         node.image_mode = NodeImageMode::Stretch;
         commands.entity(entity).insert(node);
@@ -2288,9 +2287,7 @@ fn sync_ui_button_visuals(
         border.set_all(border_color);
         *background = BackgroundColor(background_color);
         if let Some(image) = image.as_deref_mut() {
-            let left = if danger {
-                676.5
-            } else if pressed || selected.is_some() {
+            let left = if pressed || selected.is_some() {
                 451.0
             } else if hovered.get() || warm {
                 225.5
