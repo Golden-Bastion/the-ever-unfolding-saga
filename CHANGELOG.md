@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.70: Gothic stone UI foundation
+
+- Integrated the supplied Gothic UI artwork into shared styled buttons, including idle, hover, and selected/pressed sprite states; destructive actions retain their danger treatment through a restrained red tint. Button skins use nine-slice rendering to preserve their carved corners at different widths.
+- Added mirrored Gothic corner ornaments to fixed panels and shifted their base surface to a dark stone tone.
+- Replaced the shared health-gauge frame with the supplied nine-sliced stone frame. The blood fill remains a separate proportional layer, and current/maximum text and gameplay state remain unchanged.
+- Added shared stone, bronze, and highlight theme tokens. Documented the agreed Gothic stonework direction and asset integration boundaries.
+- Bumped Rust and Android metadata to 0.53.70. Physical-device visual review remains outstanding.
+
 ### v0.53.69: Verdandi defeat and retreat stinger integration
 
 - Updated Verdandi to the published crates.io `0.10` release, which provides the public `MusicStinger::Defeat` and `MusicStinger::Retreat` variants.

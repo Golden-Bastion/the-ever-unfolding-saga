@@ -14,6 +14,7 @@ use bevy::input_focus::{
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::{EditableText, Justify, LineBreak, TextCursorStyle, TextLayout};
+use bevy::ui::widget::NodeImageMode;
 use bevy::ui::{Pressed, UiTransform};
 use bevy::ui_widgets::{Activate, Button};
 use bevy::window::PrimaryWindow;
@@ -29,6 +30,8 @@ use crate::input::InputEvent;
 pub const THEME_BACKGROUND: Color = Color::srgb(7.0 / 255.0, 7.0 / 255.0, 7.0 / 255.0);
 pub const THEME_PANEL: Color = Color::srgb(16.0 / 255.0, 16.0 / 255.0, 16.0 / 255.0);
 pub const THEME_PANEL_ALT: Color = Color::srgb(25.0 / 255.0, 25.0 / 255.0, 25.0 / 255.0);
+pub const THEME_STONE: Color = Color::srgb(0.075, 0.073, 0.068);
+pub const THEME_BRONZE: Color = Color::srgb(0.48, 0.39, 0.27);
 pub const THEME_TEXT: Color = Color::srgb(0.9, 0.88, 0.82);
 pub const THEME_MUTED: Color = Color::srgb(0.62, 0.6, 0.58);
 pub const THEME_ACCENT: Color = Color::srgb(0.72, 0.62, 0.46);
@@ -579,6 +582,7 @@ pub fn install(app: &mut App) {
         .init_resource::<TouchScrollState>()
         .init_resource::<ScrollPositionMemory>()
         .init_resource::<UiIconAssets>()
+        .init_resource::<UiGothicAssets>()
         .add_systems(PreUpdate, capture_scroll_positions)
         .add_systems(
             PreUpdate,
@@ -599,6 +603,7 @@ pub fn install(app: &mut App) {
         )
         .add_systems(Update, touch_scroll)
         .add_systems(PostUpdate, resolve_ui_icons)
+        .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
         .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
@@ -751,7 +756,7 @@ fn fixed_panel_node() -> Node {
         min_height: px(0),
         flex_grow: 1.0,
         flex_shrink: 1.0,
-        padding: UiRect::all(panel_padding()),
+        padding: UiRect::all(responsive_vmin(7.0)),
         flex_direction: FlexDirection::Column,
         row_gap: panel_gap(),
         border: UiRect::all(px(1)),
@@ -768,10 +773,77 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
             TabGroup::modal(),
             fixed_panel_node(),
             UiSurface,
-            BorderColor::all(THEME_BORDER),
-            BackgroundColor(THEME_PANEL),
+            BorderColor::all(THEME_BRONZE),
+            BackgroundColor(THEME_STONE),
         ))
         .id();
+    let corners = [
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: false,
+                    flip_y: false,
+                },
+                Node {
+                    width: px(42),
+                    height: px(48),
+                    position_type: PositionType::Absolute,
+                    left: px(0),
+                    top: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: true,
+                    flip_y: false,
+                },
+                Node {
+                    width: px(42),
+                    height: px(48),
+                    position_type: PositionType::Absolute,
+                    right: px(0),
+                    top: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: false,
+                    flip_y: true,
+                },
+                Node {
+                    width: px(42),
+                    height: px(48),
+                    position_type: PositionType::Absolute,
+                    left: px(0),
+                    bottom: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+        commands
+            .spawn((
+                UiGothicCorner {
+                    right: true,
+                    flip_y: true,
+                },
+                Node {
+                    width: px(42),
+                    height: px(48),
+                    position_type: PositionType::Absolute,
+                    right: px(0),
+                    bottom: px(0),
+                    ..default()
+                },
+            ))
+            .id(),
+    ];
+    commands.entity(panel).add_children(&corners);
     commands.entity(parent).add_child(panel);
     panel
 }
@@ -1545,6 +1617,23 @@ struct UiIconName(String);
 #[derive(Resource, Default)]
 struct UiIconAssets(HashMap<String, Handle<Image>>);
 
+#[derive(Resource, Default)]
+struct UiGothicAssets {
+    button_states: Option<Handle<Image>>,
+    health_gauge_frame: Option<Handle<Image>>,
+    corner_arch_left: Option<Handle<Image>>,
+    corner_arch_right: Option<Handle<Image>>,
+}
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicCorner {
+    right: bool,
+    flip_y: bool,
+}
+
+#[derive(Component)]
+struct UiHealthGaugeFrame;
+
 fn icon_asset_reference(icon: &str) -> String {
     if icon.starts_with("mod:") || icon.contains('/') {
         icon.to_string()
@@ -1586,6 +1675,99 @@ fn resolve_ui_icons(
                 }
                 commands.entity(entity).remove::<UiIconName>();
             }
+        }
+    }
+}
+
+fn resolve_ui_gothic_assets(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut cache: ResMut<UiGothicAssets>,
+    mut logged_missing: Local<HashSet<String>>,
+    buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
+    gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
+    corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
+) {
+    if cache.button_states.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
+            Ok(image) => cache.button_states = Some(image),
+            Err(error) if logged_missing.insert("ui/button_states.png".to_string()) => {
+                warn!("Could not load Gothic button skin: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.corner_arch_left.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_left.png") {
+            Ok(image) => cache.corner_arch_left = Some(image),
+            Err(error) if logged_missing.insert("ui/corner_arch_left.png".to_string()) => {
+                warn!("Could not load Gothic left-corner ornament: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.corner_arch_right.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_right.png") {
+            Ok(image) => cache.corner_arch_right = Some(image),
+            Err(error) if logged_missing.insert("ui/corner_arch_right.png".to_string()) => {
+                warn!("Could not load Gothic right-corner ornament: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.health_gauge_frame.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_empty.png") {
+            Ok(image) => cache.health_gauge_frame = Some(image),
+            Err(error) if logged_missing.insert("ui/health_gauge_empty.png".to_string()) => {
+                warn!("Could not load Gothic health-gauge frame: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+
+    if let Some(image) = cache.button_states.as_ref() {
+        let slicer = TextureSlicer {
+            border: BorderRect::axes(24.0, 22.0),
+            max_corner_scale: 0.65,
+            ..default()
+        };
+        for entity in &buttons {
+            commands.entity(entity).insert(ImageNode {
+                image: image.clone(),
+                rect: Some(Rect::new(0.0, 0.0, 225.5, 115.0)),
+                image_mode: NodeImageMode::Sliced(slicer.clone()),
+                visual_box: VisualBox::BorderBox,
+                ..default()
+            });
+        }
+    }
+
+    for (entity, corner) in &corners {
+        let image = if corner.right {
+            cache.corner_arch_right.as_ref()
+        } else {
+            cache.corner_arch_left.as_ref()
+        };
+        let Some(image) = image else { continue };
+        let mut node = ImageNode::new(image.clone());
+        node.flip_y = corner.flip_y;
+        node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
+    }
+
+    if let Some(image) = cache.health_gauge_frame.as_ref() {
+        let slicer = TextureSlicer {
+            border: BorderRect::axes(82.0, 42.0),
+            max_corner_scale: 0.75,
+            ..default()
+        };
+        for entity in &gauge_frames {
+            commands.entity(entity).insert(ImageNode {
+                image: image.clone(),
+                image_mode: NodeImageMode::Sliced(slicer.clone()),
+                visual_box: VisualBox::BorderBox,
+                ..default()
+            });
         }
     }
 }
@@ -1929,13 +2111,24 @@ fn spawn_health_gauge_inner(
             BackgroundColor(THEME_SURFACE_STRONG),
             children![
                 (
-                    UiHealthGaugeShadow,
+                    UiHealthGaugeFrame,
                     Node {
-                        width: percent(gauge_ratio * 100.0),
+                        width: percent(100),
                         height: percent(100),
                         position_type: PositionType::Absolute,
-                        left: px(2),
-                        top: px(1),
+                        left: px(0),
+                        top: px(0),
+                        ..default()
+                    },
+                ),
+                (
+                    UiHealthGaugeShadow,
+                    Node {
+                        width: percent(gauge_ratio * 78.0),
+                        height: percent(32),
+                        position_type: PositionType::Absolute,
+                        left: percent(11.0),
+                        top: percent(35.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD_DARK),
@@ -1943,11 +2136,11 @@ fn spawn_health_gauge_inner(
                 (
                     UiHealthGaugeFill,
                     Node {
-                        width: percent(gauge_ratio * 100.0),
-                        height: percent(100),
+                        width: percent(gauge_ratio * 78.0),
+                        height: percent(32),
                         position_type: PositionType::Absolute,
-                        left: px(0),
-                        top: px(0),
+                        left: percent(10.5),
+                        top: percent(30.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
@@ -2027,10 +2220,10 @@ fn sync_ui_health_gauges(
         for child in children.iter() {
             let ratio = gauge_ratio(gauge.current, gauge.maximum);
             if let Ok(mut fill) = fills.get_mut(child) {
-                fill.width = percent(ratio * 100.0);
+                fill.width = percent(ratio * 78.0);
             }
             if let Ok(mut shadow) = shadows.get_mut(child) {
-                shadow.width = percent(ratio * 100.0);
+                shadow.width = percent(ratio * 78.0);
             }
             if let Ok(mut value) = values.get_mut(child) {
                 *value = Text::new(format!("{} / {}", gauge.current, gauge.maximum));
@@ -2125,14 +2318,25 @@ fn sync_ui_button_visuals(
             Has<UiDangerButton>,
             &mut BorderColor,
             &mut BackgroundColor,
+            Option<&mut ImageNode>,
             Option<&mut UiButtonVisualState>,
         ),
         With<UiStyledButton>,
     >,
 ) {
     let smoothing = 1.0 - (-20.0 * time.delta_secs()).exp();
-    for (entity, hovered, pressed, selected, warm, danger, mut border, mut background, mut state) in
-        &mut buttons
+    for (
+        entity,
+        hovered,
+        pressed,
+        selected,
+        warm,
+        danger,
+        mut border,
+        mut background,
+        mut image,
+        mut state,
+    ) in &mut buttons
     {
         let (target_border, target_background) =
             button_visual_colors(pressed, hovered.get(), selected.is_some(), warm, danger);
@@ -2149,6 +2353,27 @@ fn sync_ui_button_visuals(
         };
         border.set_all(border_color);
         *background = BackgroundColor(background_color);
+        if let Some(image) = image.as_deref_mut() {
+            let left = if pressed || selected.is_some() {
+                451.0
+            } else if hovered.get() || warm {
+                225.5
+            } else {
+                0.0
+            };
+            let rect = Rect::new(left, 0.0, left + 225.5, 115.0);
+            if image.rect != Some(rect) {
+                image.rect = Some(rect);
+            }
+            let tint = if danger {
+                Color::srgb(1.0, 0.62, 0.58)
+            } else {
+                Color::WHITE
+            };
+            if image.color != tint {
+                image.color = tint;
+            }
+        }
     }
 }
 

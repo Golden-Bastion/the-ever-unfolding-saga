@@ -32,7 +32,9 @@ The spatial scene continues to update player position, directional animation, ca
 
 ## Visual language
 
-The shared palette remains onyx-black with restrained warm accents. Panels use a consistent bordered surface, action buttons use compact corners and a common touch-target size, and typography continues to scale through the existing responsive font tokens. Feedback should clarify hierarchy and interaction without adding decorative effects that compete with the world.
+The shared palette remains onyx-black with restrained warm accents. The material direction is Gothic stonework with weathered surfaces, aged bronze and subdued gold; ornate craftsmanship belongs on major frames and selected panel corners, not every control. The shared presentation layer now loads the bundled Gothic UI assets through the normal mod-aware asset resolver. Shared styled buttons use a nine-sliced stone button skin with idle, hover, and selected/pressed sprite states; destructive actions retain their danger treatment through a restrained red tint. Fixed panels receive mirrored Gothic corner ornaments over a dark stone surface. Health gauges use the nine-sliced empty-gauge frame with a separately sized blood fill and the existing value text; their gameplay values and update path remain unchanged. All visual nodes retain the existing responsive layout and Android touch-target contracts.
+
+The asset set lives under `data/assets/ui/`. `manifest.json` records the extracted source regions. The large ornate panel reference and decorative divider variants are retained for subsequent integration; they are not currently stretched across arbitrary panel dimensions because doing so would distort their central crests and carved details.
 
 The broader approved visual direction is defined in [Pixel-Art Visual Direction](../design/pixel-art-direction.md), while screen composition and information hierarchy are defined in [Presentation Direction](../design/presentation-direction.md). The dark interface frame must remain legible over both bright natural environments and dark interiors; do not solve contrast problems by making every world scene uniformly dark.
 

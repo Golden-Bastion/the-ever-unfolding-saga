@@ -6,6 +6,8 @@
 
 The interface is a dark, restrained frame around an expressive, beautiful world. Use near-black and charcoal surfaces, fine borders, restrained warm brass/gold accents, compact iconography, and clear semantic colours for status. The existing onyx `#070707` remains the primary interface background token; it does not define the colour treatment of the game world.
 
+The shared interface material direction is **Gothic stonework**: dark carved stone, weathered edges, aged bronze and subdued gold. Its character should be dignified and quietly monumental, suggesting the sacred through Gothic architecture and geometry without becoming religiously literal or detached from the grounded world. Use ornate medieval craftsmanship for major frames and panel corners, while keeping ordinary controls compact and legible. Ornament should establish hierarchy rather than fill every available space. Avoid bright, clean, cartoon-like UI treatments.
+
 The world should remain the visual focus during spatial gameplay. Do not treat it as a background behind a permanent dashboard. Use silhouettes, layered depth, lighting, material distinction, and animation to keep people, threats, routes, and interactable objects readable. The interface should be legible and deliberate without competing with environmental composition.
 
 The approved visual references apply to interface work as well as world art, but their influence is selective:
