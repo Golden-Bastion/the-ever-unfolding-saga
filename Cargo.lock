@@ -2368,7 +2368,7 @@ dependencies = [
 
 [[package]]
 name = "ever_unfolding_saga"
-version = "0.53.68"
+version = "0.53.69"
 dependencies = [
  "atomic-write-file",
  "bevy",
@@ -5008,9 +5008,9 @@ dependencies = [
 
 [[package]]
 name = "verdandi"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d1b9c68983ecaef4c0fd7c9b025533568e4412f6d57f60dd0a6d7d7025f5e30"
+checksum = "9dddb85b275d3c45e615611c850dc446d04e68b0201bc1fdce20329ca803cd4a"
 dependencies = [
  "bevy",
 ]
