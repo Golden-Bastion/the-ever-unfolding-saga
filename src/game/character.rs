@@ -141,19 +141,22 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
             claims
                 .into_iter()
                 .map(|record| {
-                    let basis_label = match &record.claim.basis {
-                        KnowledgeClaimBasis::DirectObservation => "Direct observation".to_string(),
-                        KnowledgeClaimBasis::Hearsay => "Hearsay".to_string(),
-                        KnowledgeClaimBasis::Inference => "Personal inference".to_string(),
+                    let basis_label = match record.claim.basis {
+                        KnowledgeClaimBasis::DirectObservation => "Direct observation",
+                        KnowledgeClaimBasis::Hearsay => "Hearsay",
+                        KnowledgeClaimBasis::Inference => "Personal inference",
                     };
-                    let basis_label = record.claim.origin_basis.map_or(basis_label.clone(), |origin| {
-                        let original = match origin {
-                            KnowledgeClaimBasis::DirectObservation => "direct observation",
-                            KnowledgeClaimBasis::Hearsay => "hearsay",
-                            KnowledgeClaimBasis::Inference => "personal inference",
-                        };
-                        format!("Hearsay (originally {original})")
-                    });
+                    let basis_label = record.claim.origin_basis.map_or_else(
+                        || basis_label.to_string(),
+                        |origin| {
+                            let original = match origin {
+                                KnowledgeClaimBasis::DirectObservation => "direct observation",
+                                KnowledgeClaimBasis::Hearsay => "hearsay",
+                                KnowledgeClaimBasis::Inference => "personal inference",
+                            };
+                            format!("Hearsay (originally {original})")
+                        },
+                    );
                     crate::presentation::KnowledgeClaimView {
                         id: record.claim.id.clone(),
                         subject_id: record.claim.subject_id.clone(),
@@ -161,8 +164,14 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
                         statement: record.claim.statement.clone(),
                         basis_label,
                         attribution: record.claim.attribution.as_ref().map(|current| {
-                            record.claim.origin_attribution.as_ref().filter(|origin| *origin != current)
-                                .map(|origin| format!("{current}; originally attributed to {origin}"))
+                            record
+                                .claim
+                                .origin_attribution
+                                .as_ref()
+                                .filter(|origin| *origin != current)
+                                .map(|origin| {
+                                    format!("{current}; originally attributed to {origin}")
+                                })
                                 .unwrap_or_else(|| current.clone())
                         }),
                         source_npc_name: record.source_npc_name.clone(),
