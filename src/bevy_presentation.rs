@@ -2366,7 +2366,11 @@ fn sync_ui_button_visuals(
             if image.rect != Some(rect) {
                 image.rect = Some(rect);
             }
-            let tint = if danger { Color::srgb(1.0, 0.62, 0.58) } else { Color::WHITE };
+            let tint = if danger {
+                Color::srgb(1.0, 0.62, 0.58)
+            } else {
+                Color::WHITE
+            };
             if image.color != tint {
                 image.color = tint;
             }
