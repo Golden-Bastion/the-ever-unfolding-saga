@@ -31,7 +31,6 @@ pub const THEME_BACKGROUND: Color = Color::srgb(7.0 / 255.0, 7.0 / 255.0, 7.0 / 
 pub const THEME_PANEL: Color = Color::srgb(16.0 / 255.0, 16.0 / 255.0, 16.0 / 255.0);
 pub const THEME_PANEL_ALT: Color = Color::srgb(25.0 / 255.0, 25.0 / 255.0, 25.0 / 255.0);
 pub const THEME_STONE: Color = Color::srgb(0.075, 0.073, 0.068);
-pub const THEME_STONE_HIGHLIGHT: Color = Color::srgb(0.12, 0.115, 0.105);
 pub const THEME_BRONZE: Color = Color::srgb(0.48, 0.39, 0.27);
 pub const THEME_TEXT: Color = Color::srgb(0.9, 0.88, 0.82);
 pub const THEME_MUTED: Color = Color::srgb(0.62, 0.6, 0.58);
