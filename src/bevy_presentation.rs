@@ -775,9 +775,16 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
             fixed_panel_node(),
             UiSurface,
             BorderColor::all(THEME_BORDER),
-            BackgroundColor(THEME_PANEL),
+            BackgroundColor(THEME_STONE),
         ))
         .id();
+    let corners = [
+        commands.spawn((UiGothicCorner { flip_x: false, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { flip_x: true, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), top: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { flip_x: false, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), bottom: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { flip_x: true, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), bottom: px(0), ..default() })).id(),
+    ];
+    commands.entity(panel).add_children(&corners);
     commands.entity(parent).add_child(panel);
     panel
 }
@@ -1555,6 +1562,14 @@ struct UiIconAssets(HashMap<String, Handle<Image>>);
 struct UiGothicAssets {
     button_states: Option<Handle<Image>>,
     health_gauge_frame: Option<Handle<Image>>,
+    corner_arch_left: Option<Handle<Image>>,
+    corner_arch_right: Option<Handle<Image>>,
+}
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicCorner {
+    flip_x: bool,
+    flip_y: bool,
 }
 
 #[derive(Component)]
@@ -1612,6 +1627,7 @@ fn resolve_ui_gothic_assets(
     mut logged_missing: Local<HashSet<String>>,
     buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
     gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
+    corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
 ) {
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
@@ -1619,6 +1635,20 @@ fn resolve_ui_gothic_assets(
             Err(error) if logged_missing.insert("ui/button_states.png".to_string()) => {
                 warn!("Could not load Gothic button skin: {error}");
             }
+            Err(_) => {}
+        }
+    }
+    if cache.corner_arch_left.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_left.png") {
+            Ok(image) => cache.corner_arch_left = Some(image),
+            Err(error) if logged_missing.insert("ui/corner_arch_left.png".to_string()) => warn!("Could not load Gothic left-corner ornament: {error}"),
+            Err(_) => {}
+        }
+    }
+    if cache.corner_arch_right.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/corner_arch_right.png") {
+            Ok(image) => cache.corner_arch_right = Some(image),
+            Err(error) if logged_missing.insert("ui/corner_arch_right.png".to_string()) => warn!("Could not load Gothic right-corner ornament: {error}"),
             Err(_) => {}
         }
     }
@@ -1647,6 +1677,15 @@ fn resolve_ui_gothic_assets(
                 ..default()
             });
         }
+    }
+
+    for (entity, corner) in &corners {
+        let image = if corner.flip_x { cache.corner_arch_right.as_ref() } else { cache.corner_arch_left.as_ref() };
+        let Some(image) = image else { continue };
+        let mut node = ImageNode::new(image.clone());
+        node.flip_x = corner.flip_x;
+        node.flip_y = corner.flip_y;
+        commands.entity(entity).insert(node);
     }
 
     if let Some(image) = cache.health_gauge_frame.as_ref() {
