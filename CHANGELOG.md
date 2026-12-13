@@ -6,7 +6,7 @@ This file records completed work in the current unreleased development line. Old
 
 ### v0.53.70: Gothic stone UI foundation
 
-- Integrated the supplied Gothic UI artwork into shared styled buttons, including distinct idle, hover, selected/pressed, and destructive visual states. Button skins use nine-slice rendering to preserve their carved corners at different widths.
+- Integrated the supplied Gothic UI artwork into shared styled buttons, including idle, hover, and selected/pressed sprite states; destructive actions retain their danger treatment through a restrained red tint. Button skins use nine-slice rendering to preserve their carved corners at different widths.
 - Added mirrored Gothic corner ornaments to fixed panels and shifted their base surface to a dark stone tone.
 - Replaced the shared health-gauge frame with the supplied nine-sliced stone frame. The blood fill remains a separate proportional layer, and current/maximum text and gameplay state remain unchanged.
 - Added shared stone, bronze, and highlight theme tokens. Documented the agreed Gothic stonework direction and asset integration boundaries.
