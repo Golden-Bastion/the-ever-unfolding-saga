@@ -234,7 +234,7 @@ fn claim_to_forward(
         a.id.cmp(&b.id)
             .then_with(|| a.revision.cmp(&b.revision))
     });
-    let mut claim = candidates.first()?.to_owned().clone();
+    let mut claim = (*candidates.first()?).clone();
     if claim.origin_basis.is_none() {
         claim.origin_basis = Some(claim.basis);
         claim.origin_attribution = claim.attribution.clone();
