@@ -157,10 +157,8 @@ pub(crate) fn advance_npc_knowledge_exchange(
     participants.sort_by_key(|(npc_id, _)| *npc_id);
     participants.dedup_by_key(|(npc_id, _)| *npc_id);
 
-    for left_index in 0..participants.len() {
-        for right_index in (left_index + 1)..participants.len() {
-            let (left_id, left_position) = participants[left_index];
-            let (right_id, right_position) = participants[right_index];
+    for (left_index, &(left_id, left_position)) in participants.iter().enumerate() {
+        for &(right_id, right_position) in participants.iter().skip(left_index + 1) {
             if left_position.manhattan_distance(right_position) > 4 {
                 continue;
             }
@@ -175,14 +173,14 @@ pub(crate) fn advance_npc_knowledge_exchange(
             if !crate::interaction_actions::has_clear_line_of_sight(map, left_eye, right_eye) {
                 continue;
             }
-            let Some(left_index) = npc_index_by_id(state, left_id) else {
+            let Some(left_npc_index) = npc_index_by_id(state, left_id) else {
                 continue;
             };
-            let Some(right_index) = npc_index_by_id(state, right_id) else {
+            let Some(right_npc_index) = npc_index_by_id(state, right_id) else {
                 continue;
             };
-            let left = &state.npcs[left_index];
-            let right = &state.npcs[right_index];
+            let left = &state.npcs[left_npc_index];
+            let right = &state.npcs[right_npc_index];
             if minute.saturating_sub(left.last_knowledge_exchange_minute) < 60
                 || minute.saturating_sub(right.last_knowledge_exchange_minute) < 60
             {
@@ -200,13 +198,13 @@ pub(crate) fn advance_npc_knowledge_exchange(
             }
 
             if let Some(claim) = to_left {
-                receive_npc_claim(&mut state.npcs[left_index], claim);
+                receive_npc_claim(&mut state.npcs[left_npc_index], claim);
             }
             if let Some(claim) = to_right {
-                receive_npc_claim(&mut state.npcs[right_index], claim);
+                receive_npc_claim(&mut state.npcs[right_npc_index], claim);
             }
-            state.npcs[left_index].last_knowledge_exchange_minute = minute;
-            state.npcs[right_index].last_knowledge_exchange_minute = minute;
+            state.npcs[left_npc_index].last_knowledge_exchange_minute = minute;
+            state.npcs[right_npc_index].last_knowledge_exchange_minute = minute;
             return true;
         }
     }
@@ -234,7 +232,7 @@ fn claim_to_forward(
         a.id.cmp(&b.id)
             .then_with(|| a.revision.cmp(&b.revision))
     });
-    let mut claim = (*candidates.first()?).clone();
+    let mut claim = (**candidates.first()?).clone();
     if claim.origin_basis.is_none() {
         claim.origin_basis = Some(claim.basis);
         claim.origin_attribution = claim.attribution.clone();
