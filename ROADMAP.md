@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.69.**
+**Repository version at this roadmap revision: 0.53.70.**
+
+**Added in v0.53.70:** established the first shared Gothic stone UI layer using the supplied artwork. Shared styled buttons now use nine-sliced state artwork; fixed panels receive Gothic corner ornaments over a dark stone surface; health gauges use a nine-sliced frame with an independently sized blood fill. Added stone/bronze theme tokens and documented the approved interface material direction. The large ornate panel reference and divider assets remain available for later integration; they are not yet used as arbitrary stretched backgrounds. Desktop/Android visual validation remains outstanding.
 
 **Added in v0.53.69:** integrated Verdandi 0.10.0 from crates.io with dedicated defeat and retreat music stingers. Combat results now map Victory to Victory, Defeat to Defeat, and Fled to Retreat; CombatStart and the existing music-context transitions are preserved. Updated the audio system documentation and bumped Rust and Android metadata to 0.53.69.
 
