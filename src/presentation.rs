@@ -74,6 +74,7 @@ pub(crate) struct KnowledgeClaimView {
     pub attribution: Option<String>,
     pub source_npc_name: String,
     pub collected_day: u32,
+    pub revision: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
