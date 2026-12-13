@@ -228,10 +228,7 @@ fn claim_to_forward(
                     .is_none_or(|revision| revision < claim.revision)
         })
         .collect::<Vec<_>>();
-    candidates.sort_by(|a, b| {
-        a.id.cmp(&b.id)
-            .then_with(|| a.revision.cmp(&b.revision))
-    });
+    candidates.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.revision.cmp(&b.revision)));
     let mut claim = (**candidates.first()?).clone();
     if claim.origin_basis.is_none() {
         claim.origin_basis = Some(claim.basis);
@@ -385,12 +382,15 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
             choice
         });
 
-    let knowledge_claim_choice = npc.knowledge_claims.iter().any(|claim| {
-        state
-            .character
-            .known_knowledge_claim_revision(&claim.id)
-            .is_none_or(|revision| revision < claim.revision)
-    })
+    let knowledge_claim_choice = npc
+        .knowledge_claims
+        .iter()
+        .any(|claim| {
+            state
+                .character
+                .known_knowledge_claim_revision(&claim.id)
+                .is_none_or(|revision| revision < claim.revision)
+        })
         .then(|| {
             let choice = options.len();
             options.push("Ask about their accounts".to_string());
