@@ -111,6 +111,10 @@ fn mods_extend_and_override_npc_claims_by_stable_id() {
                 statement: "An amended account.".into(),
                 basis: crate::model::KnowledgeClaimBasis::Inference,
                 attribution: None,
+                origin_basis: None,
+                origin_attribution: None,
+                revision: 0,
+                deliberately_deceptive: false,
             },
             crate::model::KnowledgeClaim {
                 id: "claim.bram.additional".into(),
@@ -119,6 +123,10 @@ fn mods_extend_and_override_npc_claims_by_stable_id() {
                 statement: "A new account.".into(),
                 basis: crate::model::KnowledgeClaimBasis::DirectObservation,
                 attribution: None,
+                origin_basis: None,
+                origin_attribution: None,
+                revision: 0,
+                deliberately_deceptive: false,
             },
         ],
     });
