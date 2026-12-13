@@ -131,7 +131,7 @@ pub(crate) fn advance_npc_knowledge_exchange(
     map: &crate::spatial::LocalMap,
     minute: u64,
 ) -> bool {
-    if minute == 0 || minute % 60 != 0 {
+    if minute == 0 || !minute.is_multiple_of(60) {
         return false;
     }
     let Some(location_id) = map
