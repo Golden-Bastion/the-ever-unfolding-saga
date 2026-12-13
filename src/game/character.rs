@@ -136,24 +136,54 @@ pub(crate) fn build_character_sheet_view(state: &GameState) -> CharacterSheetVie
                     .subject_id
                     .cmp(&b.claim.subject_id)
                     .then_with(|| a.claim.id.cmp(&b.claim.id))
+                    .then_with(|| a.claim.revision.cmp(&b.claim.revision))
             });
             claims
                 .into_iter()
                 .map(|record| {
-                    let basis_label = match &record.claim.basis {
+                    let basis_label = match record.claim.basis {
                         KnowledgeClaimBasis::DirectObservation => "Direct observation",
                         KnowledgeClaimBasis::Hearsay => "Hearsay",
                         KnowledgeClaimBasis::Inference => "Personal inference",
                     };
+                    let basis_label = record.claim.origin_basis.map_or_else(
+                        || basis_label.to_string(),
+                        |origin| {
+                            let original = match origin {
+                                KnowledgeClaimBasis::DirectObservation => "direct observation",
+                                KnowledgeClaimBasis::Hearsay => "hearsay",
+                                KnowledgeClaimBasis::Inference => "personal inference",
+                            };
+                            format!("Hearsay (originally {original})")
+                        },
+                    );
                     crate::presentation::KnowledgeClaimView {
                         id: record.claim.id.clone(),
                         subject_id: record.claim.subject_id.clone(),
                         subject_title: record.claim.subject_title.clone(),
                         statement: record.claim.statement.clone(),
-                        basis_label: basis_label.to_string(),
-                        attribution: record.claim.attribution.clone(),
+                        basis_label,
+                        attribution: record.claim.attribution.as_ref().and_then(|current| {
+                            let original = record
+                                .claim
+                                .origin_attribution
+                                .as_ref()
+                                .filter(|origin| *origin != current);
+                            if current == &record.source_npc_name {
+                                original.map(|origin| format!("Originally attributed to {origin}"))
+                            } else {
+                                Some(
+                                    original
+                                        .map(|origin| {
+                                            format!("{current}; originally attributed to {origin}")
+                                        })
+                                        .unwrap_or_else(|| current.clone()),
+                                )
+                            }
+                        }),
                         source_npc_name: record.source_npc_name.clone(),
                         collected_day: (record.collected_at_minute / 1_440 + 1) as u32,
+                        revision: record.claim.revision,
                     }
                 })
                 .collect()

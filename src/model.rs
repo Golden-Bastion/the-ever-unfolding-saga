@@ -470,6 +470,19 @@ pub struct KnowledgeClaim {
     pub basis: KnowledgeClaimBasis,
     #[serde(default)]
     pub attribution: Option<String>,
+    /// Original basis before this account was passed between NPCs.
+    #[serde(default)]
+    pub origin_basis: Option<KnowledgeClaimBasis>,
+    /// Original attribution retained as a provenance breadcrumb across retellings.
+    #[serde(default)]
+    pub origin_attribution: Option<String>,
+    /// Increasing revision for explicit corrections to an earlier account.
+    #[serde(default)]
+    pub revision: u32,
+    /// Authored assertion that the source knowingly intends to mislead.
+    /// This is simulation metadata and is never exposed as a player-facing truth label.
+    #[serde(default)]
+    pub deliberately_deceptive: bool,
 }
 
 /// A character's own record of a claim received from a particular NPC.
@@ -683,9 +696,12 @@ pub struct Npc {
     /// Structured first-hand observations retained by this NPC.
     #[serde(default)]
     pub witness_reports: Vec<WitnessReport>,
-    /// Authored claims retained by this NPC and shared only through conversation.
+    /// Authored and acquired claims retained by this NPC.
     #[serde(default)]
     pub knowledge_claims: Vec<KnowledgeClaim>,
+    /// Last active local-world minute in which this NPC exchanged information.
+    #[serde(default)]
+    pub last_knowledge_exchange_minute: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -1597,14 +1613,25 @@ impl Character {
     }
 
     pub fn knows_knowledge_claim(&self, claim_id: &str) -> bool {
-        self.known_knowledge_claims
-            .iter()
-            .any(|record| record.claim.id == claim_id)
+        self.known_knowledge_claim_revision(claim_id).is_some()
     }
 
-    /// Record one account received through an explicit communication channel.
+    pub fn known_knowledge_claim_revision(&self, claim_id: &str) -> Option<u32> {
+        self.known_knowledge_claims
+            .iter()
+            .filter(|record| record.claim.id == claim_id)
+            .map(|record| record.claim.revision)
+            .max()
+    }
+
+    /// Record a newly received account or a later correction without erasing
+    /// the character's earlier Casebook record.
     pub fn record_knowledge_claim(&mut self, record: CollectedKnowledgeClaim) -> bool {
-        if record.claim.id.trim().is_empty() || self.knows_knowledge_claim(&record.claim.id) {
+        if record.claim.id.trim().is_empty()
+            || self
+                .known_knowledge_claim_revision(&record.claim.id)
+                .is_some_and(|revision| revision >= record.claim.revision)
+        {
             return false;
         }
         self.known_knowledge_claims.push(record);
@@ -1742,6 +1769,7 @@ impl Npc {
             memory: Vec::new(),
             witness_reports: Vec::new(),
             knowledge_claims: Vec::new(),
+            last_knowledge_exchange_minute: 0,
         }
     }
 

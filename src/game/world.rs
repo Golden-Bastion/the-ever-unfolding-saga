@@ -62,7 +62,9 @@ pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedR
                     .iter_mut()
                     .find(|known| known.id == claim.id)
                 {
-                    *known = claim.clone();
+                    if claim.revision >= known.revision {
+                        *known = claim.clone();
+                    }
                 } else {
                     existing.knowledge_claims.push(claim.clone());
                 }

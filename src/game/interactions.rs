@@ -27,7 +27,7 @@ pub(crate) fn npc_index_by_id(state: &GameState, npc_id: EntityId) -> Option<usi
     state.npcs.iter().position(|npc| npc.id == npc_id)
 }
 
-fn absolute_world_minute(world: &crate::model::World) -> u64 {
+pub(crate) fn absolute_world_minute(world: &crate::model::World) -> u64 {
     u64::from(world.day.saturating_sub(1))
         .saturating_mul(1_440)
         .saturating_add(u64::from(world.time_points).saturating_mul(120))
@@ -120,6 +120,137 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
         recorded += 1;
     }
     recorded
+}
+
+/// Resolve one bounded local NPC conversation at an active in-game hour boundary.
+/// A conversation requires two placed actors within speaking range and a clear
+/// line of sight. Faction membership and mere location co-presence never share
+/// knowledge by themselves.
+pub(crate) fn advance_npc_knowledge_exchange(
+    state: &mut GameState,
+    map: &crate::spatial::LocalMap,
+    minute: u64,
+) -> bool {
+    if minute == 0 || !minute.is_multiple_of(60) {
+        return false;
+    }
+    let Some(location_id) = map
+        .location_id
+        .strip_prefix("location.")
+        .and_then(|value| value.parse::<EntityId>().ok())
+    else {
+        return false;
+    };
+
+    let mut participants = map
+        .interactables
+        .iter()
+        .filter(|placement| placement.kind == SpatialEntityKind::Npc)
+        .filter_map(|placement| {
+            state
+                .npcs
+                .iter()
+                .find(|npc| npc.id == placement.entity_id && npc.location_id == location_id)
+                .map(|npc| (npc.id, placement.position))
+        })
+        .collect::<Vec<_>>();
+    participants.sort_by_key(|(npc_id, _)| *npc_id);
+    participants.dedup_by_key(|(npc_id, _)| *npc_id);
+
+    for (left_index, &(left_id, left_position)) in participants.iter().enumerate() {
+        for &(right_id, right_position) in participants.iter().skip(left_index + 1) {
+            if left_position.manhattan_distance(right_position) > 4 {
+                continue;
+            }
+            let left_eye = (
+                f32::from(left_position.x) + 0.5,
+                f32::from(left_position.y) + 0.5,
+            );
+            let right_eye = (
+                f32::from(right_position.x) + 0.5,
+                f32::from(right_position.y) + 0.5,
+            );
+            if !crate::interaction_actions::has_clear_line_of_sight(map, left_eye, right_eye) {
+                continue;
+            }
+            let Some(left_npc_index) = npc_index_by_id(state, left_id) else {
+                continue;
+            };
+            let Some(right_npc_index) = npc_index_by_id(state, right_id) else {
+                continue;
+            };
+            let left = &state.npcs[left_npc_index];
+            let right = &state.npcs[right_npc_index];
+            if minute.saturating_sub(left.last_knowledge_exchange_minute) < 60
+                || minute.saturating_sub(right.last_knowledge_exchange_minute) < 60
+            {
+                continue;
+            }
+
+            let left_name = left.name.clone();
+            let right_name = right.name.clone();
+            let left_claims = left.knowledge_claims.clone();
+            let right_claims = right.knowledge_claims.clone();
+            let to_left = claim_to_forward(&right_claims, &left_claims, &right_name);
+            let to_right = claim_to_forward(&left_claims, &right_claims, &left_name);
+            if to_left.is_none() && to_right.is_none() {
+                continue;
+            }
+
+            if let Some(claim) = to_left {
+                receive_npc_claim(&mut state.npcs[left_npc_index], claim);
+            }
+            if let Some(claim) = to_right {
+                receive_npc_claim(&mut state.npcs[right_npc_index], claim);
+            }
+            state.npcs[left_npc_index].last_knowledge_exchange_minute = minute;
+            state.npcs[right_npc_index].last_knowledge_exchange_minute = minute;
+            return true;
+        }
+    }
+    false
+}
+
+fn claim_to_forward(
+    source_claims: &[crate::model::KnowledgeClaim],
+    receiver_claims: &[crate::model::KnowledgeClaim],
+    source_name: &str,
+) -> Option<crate::model::KnowledgeClaim> {
+    let mut candidates = source_claims
+        .iter()
+        .filter(|claim| {
+            !claim.id.trim().is_empty()
+                && receiver_claims
+                    .iter()
+                    .filter(|known| known.id == claim.id)
+                    .map(|known| known.revision)
+                    .max()
+                    .is_none_or(|revision| revision < claim.revision)
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_by(|a, b| a.id.cmp(&b.id).then_with(|| a.revision.cmp(&b.revision)));
+    let mut claim = (**candidates.first()?).clone();
+    if claim.origin_basis.is_none() {
+        claim.origin_basis = Some(claim.basis);
+        claim.origin_attribution = claim.attribution.clone();
+    }
+    claim.basis = KnowledgeClaimBasis::Hearsay;
+    claim.attribution = Some(source_name.to_string());
+    Some(claim)
+}
+
+fn receive_npc_claim(npc: &mut crate::model::Npc, claim: crate::model::KnowledgeClaim) {
+    if let Some(existing) = npc
+        .knowledge_claims
+        .iter_mut()
+        .find(|known| known.id == claim.id)
+    {
+        if claim.revision > existing.revision {
+            *existing = claim;
+        }
+    } else {
+        npc.knowledge_claims.push(claim);
+    }
 }
 
 fn quest_key(quest: &Quest) -> String {
@@ -254,7 +385,12 @@ fn build_conversation_view(state: &GameState, npc_index: usize) -> ConversationV
     let knowledge_claim_choice = npc
         .knowledge_claims
         .iter()
-        .any(|claim| !state.character.knows_knowledge_claim(&claim.id))
+        .any(|claim| {
+            state
+                .character
+                .known_knowledge_claim_revision(&claim.id)
+                .is_none_or(|revision| revision < claim.revision)
+        })
         .then(|| {
             let choice = options.len();
             options.push("Ask about their accounts".to_string());
@@ -444,9 +580,14 @@ pub(crate) fn perform_conversation_choice(
                 .as_deref()
                 .map(|source| format!(" The account was attributed to {source}."))
                 .unwrap_or_default();
+            let correction = if claim.revision > 0 {
+                " They correct an earlier version of this account."
+            } else {
+                ""
+            };
             messages.push(format!(
-                "{} says: '{}'. They describe this as {}.{}",
-                npc_name, claim.statement, basis, attribution
+                "{} says: '{}'. They describe this as {}.{}{}",
+                npc_name, claim.statement, basis, attribution, correction
             ));
         }
         if messages.is_empty() {
