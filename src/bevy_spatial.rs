@@ -5884,8 +5884,10 @@ fn advance_spatial_clock(
             y: spatial.position.y.floor().max(0.0) as u16,
         };
         if let Some(map) = spatial.maps.get_mut(&location_id) {
-            for minute in previous_world_minute.saturating_add(1)..=current_world_minute {
-                crate::game::interactions::advance_npc_knowledge_exchange(game, map, minute);
+            if current_world_minute > previous_world_minute {
+                for minute in (previous_world_minute + 1)..=current_world_minute {
+                    crate::game::interactions::advance_npc_knowledge_exchange(game, map, minute);
+                }
             }
             if crate::game::encounters::advance_local_encounters(game, map, player_position) {
                 let updated_map = map.clone();
