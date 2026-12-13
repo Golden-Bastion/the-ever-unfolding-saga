@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.67: Local NPC knowledge progression
+
+- Added bounded NPC-to-NPC claim exchange during active local exploration. Scheduled hourly conversations require two placed NPCs within four Manhattan tiles and unobstructed line of sight; each actor can participate in at most one exchange per hour.
+- Each exchange transfers at most one newest unreceived claim in each direction. Stable claim IDs and revision-aware updates prevent duplicate propagation and allow higher revisions to correct stale NPC accounts.
+- Preserved immediate speaker attribution and original epistemic basis/attribution across retellings. Transmitted claims are treated as hearsay; authored deliberate-deception metadata propagates without exposing a truth label to the player.
+- Updated the Casebook to retain earlier versions and append explicitly collected corrections. NPC knowledge remains world-persistent while collected Casebook entries remain character-owned and are not inherited.
+- Added serde-defaulted NPC exchange timestamps and claim provenance/revision/deception fields without changing the save-envelope version. Updated NPC behaviour, spatial exploration, content, persistence, and roadmap documentation. Bumped Rust and Android metadata to 0.53.67.
+
 ### v0.53.66: Global surface residency benchmark coverage
 
 - Updated the outdoor chunk-residency workload to use the production `GlobalSurfaceSampler` and `SurfaceChunkResidency::reconcile_global` path.
