@@ -779,7 +779,7 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
         ))
         .id();
     let corners = [
-        commands.spawn((UiGothicCorner { right: false, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
+        commands.spawn((UiGothicCorner { right: false, flip_y: false }, Node { width: px(28), height: px(32), position_type: PositionType::Absolute, left: px(0), top: px(0), ..default() })).id(),
         commands.spawn((UiGothicCorner { right: true, flip_y: false }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), top: px(0), ..default() })).id(),
         commands.spawn((UiGothicCorner { right: false, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, left: px(0), bottom: px(0), ..default() })).id(),
         commands.spawn((UiGothicCorner { right: true, flip_y: true }, Node { width: px(42), height: px(48), position_type: PositionType::Absolute, right: px(0), bottom: px(0), ..default() })).id(),
