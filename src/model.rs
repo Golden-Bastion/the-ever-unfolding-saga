@@ -1612,6 +1612,10 @@ impl Character {
         true
     }
 
+    pub fn knows_knowledge_claim(&self, claim_id: &str) -> bool {
+        self.known_knowledge_claim_revision(claim_id).is_some()
+    }
+
     pub fn known_knowledge_claim_revision(&self, claim_id: &str) -> Option<u32> {
         self.known_knowledge_claims
             .iter()
