@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.68: World Map modal layout
+
+- Expanded the World Map modal to use nearly all available screen space, removing the fixed width cap and increasing its usable height.
+- Moved the Close action into the top-right header, removed the action row beneath the map, and kept the map viewport as the final expanding element. Essential controls remain visible without relying on scrolling.
+- Restored the shared softer overlay tint instead of applying the unusually dark map-specific backdrop.
+- The owner built and playtested the modular animated character pipeline and confirmed it is satisfactory; closed the remaining profiling task tracked by #491.
+- Updated the roadmap and bumped Rust and Android metadata to 0.53.68.
+
 ### v0.53.67: Local NPC knowledge progression
 
 - Added bounded NPC-to-NPC claim exchange during active local exploration. Scheduled hourly conversations require two placed NPCs within four Manhattan tiles and unobstructed line of sight; each actor can participate in at most one exchange per hour.

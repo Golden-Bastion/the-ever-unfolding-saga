@@ -683,24 +683,19 @@ pub(crate) fn render_spatial_world_map_overlay(
     message: Option<&str>,
 ) {
     let overlay = bevy_presentation::spawn_overlay(commands, parent);
-    commands
-        .entity(overlay)
-        .insert(BackgroundColor(bevy_presentation::THEME_OVERLAY));
 
     let surface = commands
         .spawn((
             bevy_presentation::UiSurface,
             Node {
-                width: percent(92),
+                width: percent(98),
                 min_width: px(280),
-                max_width: px(1120),
-                height: percent(92),
-                max_height: percent(94),
+                height: percent(98),
                 min_height: px(0),
                 padding: UiRect::all(bevy_presentation::responsive_surface_padding()),
                 flex_direction: FlexDirection::Column,
                 row_gap: bevy_presentation::responsive_compact_gap(),
-                overflow: Overflow::scroll(),
+                overflow: Overflow::clip(),
                 border: UiRect::all(px(1)),
                 ..default()
             },
@@ -720,14 +715,59 @@ fn render_world_map_content(
     selected: usize,
     message: Option<&str>,
 ) {
-    bevy_presentation::spawn_label(commands, panel, "WORLD MAP");
+    let header = commands
+        .spawn(Node {
+            width: percent(100),
+            min_width: px(0),
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::NoWrap,
+            column_gap: bevy_presentation::responsive_compact_gap(),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .id();
+    commands.entity(panel).add_child(header);
+
+    let title = commands
+        .spawn((
+            Text::new("WORLD MAP"),
+            Node {
+                min_width: px(0),
+                flex_grow: 1.0,
+                flex_shrink: 1.0,
+                ..default()
+            },
+            bevy_presentation::TextContent,
+            TextFont::from_font_size(24.0),
+            TextColor(bevy_presentation::THEME_TEXT),
+        ))
+        .id();
+    commands.entity(header).add_child(title);
+
+    let close_index = view.fast_travel_destinations.len();
+    let close_button =
+        bevy_presentation::spawn_compact_action_button(commands, header, close_index, "Close");
+    commands.entity(close_button).insert(GameplayMenuChoice {
+        screen: GameplayMenuScreen::WorldMap,
+        index: close_index,
+    });
+    if selected == close_index {
+        commands
+            .entity(close_button)
+            .insert(bevy_presentation::UiSelected);
+    }
+
     if let Some(current) = &view.current_location {
         bevy_presentation::spawn_muted_label(
             commands,
             panel,
-            format!("CURRENT REGION  |  {}", current.region_name),
+            format!(
+                "CURRENT LOCATION  |  {}  ·  {}",
+                current.name, current.region_name
+            ),
         );
-        bevy_presentation::spawn_label(commands, panel, current.name.clone());
         if !view.current_region_overview.is_empty() {
             bevy_presentation::spawn_muted_label(
                 commands,
@@ -766,20 +806,9 @@ fn render_world_map_content(
         bevy_presentation::spawn_muted_label(commands, panel, message);
     }
 
+    // Keep the map viewport as the final, expanding child. All actions that
+    // would otherwise sit below it live in the header so they remain visible.
     render_world_map_graph(commands, panel, view, selected);
-
-    let back_index = view.fast_travel_destinations.len();
-    let button =
-        bevy_presentation::spawn_action_button(commands, panel, back_index, "back", "Back");
-    commands.entity(button).insert(GameplayMenuChoice {
-        screen: GameplayMenuScreen::WorldMap,
-        index: back_index,
-    });
-    if selected == back_index {
-        commands
-            .entity(button)
-            .insert(bevy_presentation::UiSelected);
-    }
 }
 
 fn render_world_map_graph(
