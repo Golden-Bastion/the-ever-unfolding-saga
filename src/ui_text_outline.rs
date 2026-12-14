@@ -48,10 +48,7 @@ pub(crate) fn install(app: &mut App) {
 
 fn attach_ui_text_outlines(
     mut commands: Commands,
-    text_roots: Query<
-        Entity,
-        (With<Text>, With<TextFont>, Without<UiTextOutline>),
-    >,
+    text_roots: Query<Entity, (With<Text>, With<TextFont>, Without<UiTextOutline>)>,
 ) {
     for entity in &text_roots {
         commands.entity(entity).insert(UiTextOutline::default());
@@ -190,8 +187,7 @@ fn extract_ui_text_outlines(
                     }
                     glyphs.push(ExtractedGlyph {
                         color,
-                        translation: glyph.position
-                            + Vec2::new(offset_x as f32, offset_y as f32),
+                        translation: glyph.position + Vec2::new(offset_x as f32, offset_y as f32),
                         rect: glyph.atlas_info.rect,
                     });
                 }
