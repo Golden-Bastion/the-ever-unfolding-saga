@@ -604,7 +604,10 @@ pub fn install(app: &mut App) {
         .add_systems(Update, touch_scroll)
         .add_systems(PostUpdate, resolve_ui_icons)
         .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
-        .add_systems(PostUpdate, resolve_ui_gothic_font.after(resolve_ui_gothic_assets))
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_font.after(resolve_ui_gothic_assets),
+        )
         .add_systems(
             PostUpdate,
             apply_gothic_ui_font.after(resolve_ui_gothic_font),
