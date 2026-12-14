@@ -795,7 +795,7 @@ pub fn spawn_gothic_divider(
         GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
         GothicDividerStyle::Arrow => (percent(65), 400.0, 467.0 / 85.0),
         GothicDividerStyle::VerticalLeft | GothicDividerStyle::VerticalRight => {
-            (px(28), 28.0, 28.0 / 220.0)
+            (percent(7), 24.0, 24.0 / 220.0)
         },
     };
     let divider = commands
