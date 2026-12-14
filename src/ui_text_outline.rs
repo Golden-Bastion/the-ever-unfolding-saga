@@ -5,6 +5,7 @@
 //! the original text, keeping layout, wrapping, and text content unchanged.
 
 use bevy::asset::AssetId;
+use bevy::math::Affine2;
 use bevy::camera::visibility::InheritedVisibility;
 use bevy::prelude::*;
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
@@ -125,9 +126,7 @@ fn extract_ui_text_outlines(
         .iter()
         .flat_map(|main_entity| text_query.get(main_entity.entity()).ok())
     {
-        let Some(stack_index) = stack_index.get() else {
-            continue;
-        };
+        let stack_index = stack_index.0;
         if !inherited_visibility.get() || node.is_empty() || outline.width <= 0.0 {
             continue;
         }
