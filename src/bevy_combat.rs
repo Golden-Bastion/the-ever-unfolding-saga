@@ -402,6 +402,11 @@ fn spawn_combat_screen(
     commands.entity(root).insert(CombatScreenRoot);
 
     let actors = bevy_presentation::spawn_panel(commands, root);
+    bevy_presentation::apply_gothic_compact_panel(
+        commands,
+        actors,
+        bevy_presentation::GothicCompactPanelStyle::Standard,
+    );
     spawn_combat_text(
         commands,
         actors,
@@ -453,6 +458,11 @@ fn spawn_combat_screen(
     commands.entity(player_gauge).insert(CombatPlayerGauge);
 
     let events = bevy_presentation::spawn_panel(commands, root);
+    bevy_presentation::apply_gothic_compact_panel(
+        commands,
+        events,
+        bevy_presentation::GothicCompactPanelStyle::Subdued,
+    );
     commands.entity(events).insert(CombatEventsPanel);
     bevy_presentation::spawn_label(commands, events, "Combat log");
     let event_lines = commands
@@ -470,6 +480,11 @@ fn spawn_combat_screen(
     render_combat_events(commands, event_lines, &view.events);
 
     let actions = bevy_presentation::spawn_panel(commands, root);
+    bevy_presentation::apply_gothic_compact_panel(
+        commands,
+        actions,
+        bevy_presentation::GothicCompactPanelStyle::Accented,
+    );
     for (index, action) in view.actions.iter().enumerate() {
         let icon = match index {
             0 => "attack",
