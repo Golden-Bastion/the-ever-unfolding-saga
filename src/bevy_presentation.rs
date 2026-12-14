@@ -799,7 +799,7 @@ pub fn spawn_gothic_divider(
     let (width, max_width, aspect_ratio) = match style {
         GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
         GothicDividerStyle::Plain => (percent(40), 180.0, 420.0 / 85.0),
-        GothicDividerStyle::Crown => (percent(10), 56.0, 212.0 / 159.0),
+        GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
         GothicDividerStyle::Arrow => (percent(65), 400.0, 467.0 / 85.0),
         GothicDividerStyle::VerticalLeft | GothicDividerStyle::VerticalRight => {
             (percent(7), 24.0, 24.0 / 220.0)
@@ -820,6 +820,30 @@ pub fn spawn_gothic_divider(
         .id();
     commands.entity(parent).add_child(divider);
     divider
+}
+
+/// Adds the full Gothic crest as an overlay crown at the top edge of a panel frame.
+///
+/// The ornament is absolutely positioned, so it does not participate in the
+/// panel's content layout or reduce the available space for tabs and lists.
+pub fn spawn_gothic_panel_crown(commands: &mut Commands, parent: Entity) -> Entity {
+    let crown = commands
+        .spawn((
+            UiGothicDivider(GothicDividerStyle::Crest),
+            Node {
+                position_type: PositionType::Absolute,
+                top: responsive_vmin(-9.5),
+                width: percent(45),
+                max_width: px(280),
+                aspect_ratio: Some(442.0 / 159.0),
+                align_self: AlignSelf::Center,
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ))
+        .id();
+    commands.entity(parent).add_child(crown);
+    crown
 }
 
 /// Creates a fixed screen panel; only its dedicated list child should scroll.
@@ -1708,7 +1732,7 @@ struct UiHealthGaugeFrame;
 pub enum GothicDividerStyle {
     Ornate,
     Plain,
-    Crown,
+    Crest,
     Arrow,
     VerticalLeft,
     VerticalRight,
@@ -1998,10 +2022,7 @@ fn resolve_ui_gothic_dividers(
         let (image, rect) = match divider.0 {
             GothicDividerStyle::Ornate => (cache.divider_ornate.as_ref(), None),
             GothicDividerStyle::Plain => (cache.divider_plain.as_ref(), None),
-            GothicDividerStyle::Crown => (
-                cache.divider_crest.as_ref(),
-                Some(Rect::new(115.0, 0.0, 327.0, 159.0)),
-            ),
+            GothicDividerStyle::Crest => (cache.divider_crest.as_ref(), None),
             GothicDividerStyle::Arrow => (cache.divider_arrow.as_ref(), None),
             GothicDividerStyle::VerticalLeft => (
                 cache.vertical_dividers.as_ref(),
