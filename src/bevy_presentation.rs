@@ -604,6 +604,10 @@ pub fn install(app: &mut App) {
         .add_systems(Update, touch_scroll)
         .add_systems(PostUpdate, resolve_ui_icons)
         .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_dividers.after(resolve_ui_gothic_assets),
+        )
         .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
@@ -1729,7 +1733,6 @@ fn resolve_ui_gothic_assets(
     buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
     gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
     corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
-    dividers: Query<(Entity, &UiGothicDivider), Without<ImageNode>>,
 ) {
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
@@ -1819,18 +1822,6 @@ fn resolve_ui_gothic_assets(
         }
     }
 
-    for (entity, divider) in &dividers {
-        let image = match divider.0 {
-            GothicDividerStyle::Ornate => cache.divider_ornate.as_ref(),
-            GothicDividerStyle::Plain => cache.divider_plain.as_ref(),
-            GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
-        };
-        let Some(image) = image else { continue };
-        let mut node = ImageNode::new(image.clone());
-        node.image_mode = NodeImageMode::Stretch;
-        commands.entity(entity).insert(node);
-    }
-
     for (entity, corner) in &corners {
         let image = if corner.right {
             cache.corner_arch_right.as_ref()
@@ -1858,6 +1849,24 @@ fn resolve_ui_gothic_assets(
                 ..default()
             });
         }
+    }
+}
+
+fn resolve_ui_gothic_dividers(
+    mut commands: Commands,
+    cache: Res<UiGothicAssets>,
+    dividers: Query<(Entity, &UiGothicDivider), Without<ImageNode>>,
+) {
+    for (entity, divider) in &dividers {
+        let image = match divider.0 {
+            GothicDividerStyle::Ornate => cache.divider_ornate.as_ref(),
+            GothicDividerStyle::Plain => cache.divider_plain.as_ref(),
+            GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
+        };
+        let Some(image) = image else { continue };
+        let mut node = ImageNode::new(image.clone());
+        node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
     }
 }
 
