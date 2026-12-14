@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+## Unreleased — v0.53.x
+
+### v0.53.74: Remove redundant compact corner artwork
+
+- Removed the unused compact corner crop because the compact panel atlas already supplies carved corner details.
+- Removed its manifest entry while preserving the original source atlas and the remaining extracted assets.
+- Updated the roadmap to make text contrast and readability the next UI task.
+- Updated Rust and Android version metadata to 0.53.74.
+
 ### v0.53.73: Arrow and vertical Gothic dividers
 
 - Extended the shared Gothic divider API with the arrow ornament and both vertical divider variants.
