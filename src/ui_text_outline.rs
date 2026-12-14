@@ -48,7 +48,7 @@ pub(crate) fn install(app: &mut App) {
 
 fn attach_ui_text_outlines(
     mut commands: Commands,
-    text_roots: Query<Entity, (With<Text>, With<TextFont>, Without<UiTextOutline>)>,
+    text_roots: Query<Entity, (With<Text>, Without<UiTextOutline>)>,
 ) {
     for entity in &text_roots {
         commands.entity(entity).insert(UiTextOutline::default());
