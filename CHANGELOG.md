@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.71: Reusable Gothic dividers
+
+- Added a shared Gothic divider primitive with ornate, plain, and crest variants loaded through the mod-aware UI asset resolver.
+- Integrated the crest separator into the Character Hub, the plain separator into Options, and the ornate separator into the Developer Console.
+- Kept the large ornate panel artwork as a visual reference rather than stretching its central crest and carved details across arbitrary panel dimensions.
+- Bumped Rust and Android metadata to 0.53.71.
+
 ### v0.53.70: Gothic stone UI foundation
 
 - Integrated the supplied Gothic UI artwork into shared styled buttons, including idle, hover, and selected/pressed sprite states; destructive actions retain their danger treatment through a restrained red tint. Button skins use nine-slice rendering to preserve their carved corners at different widths.
