@@ -147,9 +147,6 @@ struct UiHealthGaugeFill;
 struct UiHealthGaugeShadow;
 
 #[derive(Component)]
-struct UiGaugeValueText;
-
-#[derive(Component)]
 pub struct BevyScreenRoot;
 
 #[derive(Component)]
@@ -801,7 +798,7 @@ pub fn spawn_gothic_divider(
 ) -> Entity {
     let (width, max_width, aspect_ratio) = match style {
         GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
-        GothicDividerStyle::Plain => (percent(65), 360.0, 420.0 / 85.0),
+        GothicDividerStyle::Plain => (percent(40), 180.0, 420.0 / 85.0),
         GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
         GothicDividerStyle::Arrow => (percent(65), 400.0, 467.0 / 85.0),
         GothicDividerStyle::VerticalLeft | GothicDividerStyle::VerticalRight => {
@@ -823,6 +820,30 @@ pub fn spawn_gothic_divider(
         .id();
     commands.entity(parent).add_child(divider);
     divider
+}
+
+/// Adds the full Gothic crest as an overlay crown at the top edge of a panel frame.
+///
+/// The ornament is absolutely positioned, so it does not participate in the
+/// panel's content layout or reduce the available space for tabs and lists.
+pub fn spawn_gothic_panel_crown(commands: &mut Commands, parent: Entity) -> Entity {
+    let crown = commands
+        .spawn((
+            UiGothicDivider(GothicDividerStyle::Crest),
+            Node {
+                position_type: PositionType::Absolute,
+                top: responsive_vmin(-9.5),
+                width: percent(45),
+                max_width: px(280),
+                aspect_ratio: Some(442.0 / 159.0),
+                align_self: AlignSelf::Center,
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ))
+        .id();
+    commands.entity(parent).add_child(crown);
+    crown
 }
 
 /// Creates a fixed screen panel; only its dedicated list child should scroll.
@@ -2403,10 +2424,10 @@ fn spawn_health_gauge_inner(
                 (
                     UiHealthGaugeShadow,
                     Node {
-                        width: percent(gauge_ratio * 78.0),
+                        width: percent(gauge_ratio * 81.0),
                         height: percent(32),
                         position_type: PositionType::Absolute,
-                        left: percent(11.0),
+                        left: percent(9.5),
                         top: percent(35.0),
                         ..default()
                     },
@@ -2415,34 +2436,14 @@ fn spawn_health_gauge_inner(
                 (
                     UiHealthGaugeFill,
                     Node {
-                        width: percent(gauge_ratio * 78.0),
+                        width: percent(gauge_ratio * 81.0),
                         height: percent(32),
                         position_type: PositionType::Absolute,
-                        left: percent(10.5),
+                        left: percent(9.5),
                         top: percent(30.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
-                ),
-                (
-                    UiGaugeValueText,
-                    Text::new(format!("{current} / {maximum}")),
-                    Node {
-                        width: percent(100),
-                        height: percent(100),
-                        min_width: px(0),
-                        position_type: PositionType::Absolute,
-                        left: px(0),
-                        right: px(0),
-                        top: px(0),
-                        bottom: px(0),
-                        justify_content: JustifyContent::Center,
-                        align_items: AlignItems::Center,
-                        ..default()
-                    },
-                    TextContent,
-                    TextFont::from_font_size(muted_font_size()),
-                    TextColor(THEME_TEXT),
                 ),
             ],
         ))
@@ -2493,19 +2494,15 @@ fn sync_ui_health_gauges(
     gauges: Query<(&UiHealthGauge, &Children), Changed<UiHealthGauge>>,
     mut fills: Query<&mut Node, (With<UiHealthGaugeFill>, Without<UiHealthGaugeShadow>)>,
     mut shadows: Query<&mut Node, (With<UiHealthGaugeShadow>, Without<UiHealthGaugeFill>)>,
-    mut values: Query<&mut Text, With<UiGaugeValueText>>,
 ) {
     for (gauge, children) in &gauges {
         for child in children.iter() {
             let ratio = gauge_ratio(gauge.current, gauge.maximum);
             if let Ok(mut fill) = fills.get_mut(child) {
-                fill.width = percent(ratio * 78.0);
+                fill.width = percent(ratio * 81.0);
             }
             if let Ok(mut shadow) = shadows.get_mut(child) {
-                shadow.width = percent(ratio * 78.0);
-            }
-            if let Ok(mut value) = values.get_mut(child) {
-                *value = Text::new(format!("{} / {}", gauge.current, gauge.maximum));
+                shadow.width = percent(ratio * 81.0);
             }
         }
     }

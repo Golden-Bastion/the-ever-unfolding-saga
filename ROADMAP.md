@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.74.**
+**Repository version at this roadmap revision: 0.53.75.**
+
+**Added in v0.53.75:** reduced the Options divider while preserving its proportions; repositioned the complete Character Hub crest as an absolute crown overlay on the panel's top edge without changing content layout; expanded health fill to the full inner gauge channel and removed numeric overlays while preserving health state. Physical-device visual review of the integrated Gothic UI remains outstanding.
 
 **Added in v0.53.74:** completed the Gothic UI typography pass with a bundled, OFL-licensed Alegreya variable font, medium body weight, semibold screen headings, and a restrained glyph contour rendered beneath text. Removed the unused compact corner crop as redundant with the compact panel atlas. The remaining work is owner visual review on desktop and Android.
 
