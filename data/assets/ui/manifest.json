@@ -110,5 +110,19 @@
       ],
       "file": "small_panels.png"
     }
+  },
+  "fonts": {
+    "alegreya": {
+      "family": "Alegreya",
+      "file": "fonts/Alegreya[wght].ttf",
+      "weight_range": [
+        400,
+        900
+      ],
+      "designer": "Juan Pablo del Peral, HT Fonts",
+      "copyright": "Copyright 2011 The Alegreya Project Authors",
+      "license": "fonts/OFL.txt",
+      "source": "https://github.com/google/fonts/tree/main/ofl/alegreya"
+    }
   }
 }
