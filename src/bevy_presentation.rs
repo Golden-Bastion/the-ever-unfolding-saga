@@ -766,8 +766,7 @@ fn fixed_panel_node() -> Node {
     }
 }
 
-/// Creates a fixed screen panel; only its dedicated list child should scroll.
-/// Adds a centered Gothic divider without changing the layout or state of its siblings.
+/// Adds a centered Gothic divider while preserving the selected artwork's aspect ratio.
 pub fn spawn_gothic_divider(
     commands: &mut Commands,
     parent: Entity,
@@ -795,6 +794,7 @@ pub fn spawn_gothic_divider(
     divider
 }
 
+/// Creates a fixed screen panel; only its dedicated list child should scroll.
 pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
     let panel = commands
         .spawn((
