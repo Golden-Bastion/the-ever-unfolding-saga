@@ -1941,7 +1941,7 @@ fn apply_gothic_ui_font(
     mut commands: Commands,
     cache: Res<UiGothicAssets>,
     mut text_fonts: Query<
-        (Entity, &mut TextFont, Option<&UiTextHeading>),
+        (Entity, Option<&mut TextFont>, Option<&UiTextHeading>),
         (With<Text>, Without<UiGothicFontApplied>),
     >,
 ) {
@@ -1949,14 +1949,24 @@ fn apply_gothic_ui_font(
         return;
     };
 
-    for (entity, mut text_font, heading) in &mut text_fonts {
-        text_font.font = font.clone().into();
-        text_font.weight = if heading.is_some() {
+    for (entity, maybe_text_font, heading) in &mut text_fonts {
+        let weight = if heading.is_some() {
             FontWeight::SEMIBOLD
         } else {
             FontWeight::MEDIUM
         };
-        commands.entity(entity).insert(UiGothicFontApplied);
+        if let Some(mut text_font) = maybe_text_font {
+            text_font.font = font.clone().into();
+            text_font.weight = weight;
+            commands.entity(entity).insert(UiGothicFontApplied);
+        } else {
+            let mut text_font = TextFont::default();
+            text_font.font = font.clone().into();
+            text_font.weight = weight;
+            commands
+                .entity(entity)
+                .insert((text_font, UiGothicFontApplied));
+        }
     }
 }
 
