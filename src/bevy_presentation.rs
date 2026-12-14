@@ -604,9 +604,10 @@ pub fn install(app: &mut App) {
         .add_systems(Update, touch_scroll)
         .add_systems(PostUpdate, resolve_ui_icons)
         .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
+        .add_systems(PostUpdate, resolve_ui_gothic_font.after(resolve_ui_gothic_assets))
         .add_systems(
             PostUpdate,
-            apply_gothic_ui_font.after(resolve_ui_gothic_assets),
+            apply_gothic_ui_font.after(resolve_ui_gothic_font),
         )
         .add_systems(
             PostUpdate,
@@ -1776,22 +1777,12 @@ fn resolve_ui_icons(
 fn resolve_ui_gothic_assets(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
-    mut fonts: ResMut<Assets<Font>>,
     mut cache: ResMut<UiGothicAssets>,
     mut logged_missing: Local<HashSet<String>>,
     buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
     gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
     corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
 ) {
-    if cache.font.is_none() {
-        match crate::asset_loading::load_font_from_data(&mut fonts, "ui/fonts/Alegreya[wght].ttf") {
-            Ok(font) => cache.font = Some(font),
-            Err(error) if logged_missing.insert("ui/fonts/Alegreya[wght].ttf".to_string()) => {
-                warn!("Could not load bundled Alegreya UI font: {error}");
-            }
-            Err(_) => {}
-        }
-    }
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
             Ok(image) => cache.button_states = Some(image),
@@ -1937,13 +1928,39 @@ fn resolve_ui_gothic_assets(
     }
 }
 
+fn resolve_ui_gothic_font(
+    mut fonts: ResMut<Assets<Font>>,
+    mut cache: ResMut<UiGothicAssets>,
+    mut logged_missing: Local<HashSet<String>>,
+) {
+    if cache.font.is_some() {
+        return;
+    }
+
+    match crate::asset_loading::load_font_from_data(&mut fonts, "ui/fonts/Alegreya[wght].ttf") {
+        Ok(font) => cache.font = Some(font),
+        Err(error) if logged_missing.insert("ui/fonts/Alegreya[wght].ttf".to_string()) => {
+            warn!("Could not load bundled Alegreya UI font: {error}");
+        }
+        Err(_) => {}
+    }
+}
+
+type UiGothicFontQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        Option<&'static mut TextFont>,
+        Option<&'static UiTextHeading>,
+    ),
+    (With<Text>, Without<UiGothicFontApplied>),
+>;
+
 fn apply_gothic_ui_font(
     mut commands: Commands,
     cache: Res<UiGothicAssets>,
-    mut text_fonts: Query<
-        (Entity, Option<&mut TextFont>, Option<&UiTextHeading>),
-        (With<Text>, Without<UiGothicFontApplied>),
-    >,
+    mut text_fonts: UiGothicFontQuery<'_, '_>,
 ) {
     let Some(font) = cache.font.as_ref() else {
         return;
@@ -1960,9 +1977,11 @@ fn apply_gothic_ui_font(
             text_font.weight = weight;
             commands.entity(entity).insert(UiGothicFontApplied);
         } else {
-            let mut text_font = TextFont::default();
-            text_font.font = font.clone().into();
-            text_font.weight = weight;
+            let text_font = TextFont {
+                font: font.clone().into(),
+                weight,
+                ..default()
+            };
             commands
                 .entity(entity)
                 .insert((text_font, UiGothicFontApplied));
