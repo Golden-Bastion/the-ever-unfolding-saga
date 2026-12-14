@@ -584,6 +584,11 @@ fn render_if_active(
         &["Mods", "Interface", "Audio"],
         options.tab,
     );
+    bevy_presentation::spawn_gothic_divider(
+        &mut commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
 
     let content = bevy_presentation::spawn_tab_content(&mut commands, panel);
     let hosts = spawn_options_content_hosts(&mut commands, content, options.tab);
