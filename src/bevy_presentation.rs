@@ -608,6 +608,10 @@ pub fn install(app: &mut App) {
             PostUpdate,
             resolve_ui_gothic_dividers.after(resolve_ui_gothic_assets),
         )
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_compact_panels.after(resolve_ui_gothic_assets),
+        )
         .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
@@ -768,6 +772,15 @@ fn fixed_panel_node() -> Node {
         overflow: Overflow::clip(),
         ..default()
     }
+}
+
+/// Applies one of the reusable nine-sliced compact Gothic panel frames to an existing UI surface.
+pub fn apply_gothic_compact_panel(
+    commands: &mut Commands,
+    panel: Entity,
+    style: GothicCompactPanelStyle,
+) {
+    commands.entity(panel).insert(UiGothicCompactPanel(style));
 }
 
 /// Adds a centered Gothic divider while preserving the selected artwork's aspect ratio.
@@ -1658,6 +1671,7 @@ struct UiGothicAssets {
     divider_ornate: Option<Handle<Image>>,
     divider_plain: Option<Handle<Image>>,
     divider_crest: Option<Handle<Image>>,
+    compact_panels: Option<Handle<Image>>,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -1679,6 +1693,18 @@ pub enum GothicDividerStyle {
 
 #[derive(Component, Clone, Copy)]
 struct UiGothicDivider(GothicDividerStyle);
+
+/// Distinct compact-frame treatments from the four-panel Gothic atlas.
+#[derive(Clone, Copy)]
+pub enum GothicCompactPanelStyle {
+    Standard,
+    Ornate,
+    Accented,
+    Subdued,
+}
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicCompactPanel(GothicCompactPanelStyle);
 
 fn icon_asset_reference(icon: &str) -> String {
     if icon.starts_with("mod:") || icon.contains('/') {
@@ -1757,6 +1783,15 @@ fn resolve_ui_gothic_assets(
             Ok(image) => cache.corner_arch_right = Some(image),
             Err(error) if logged_missing.insert("ui/corner_arch_right.png".to_string()) => {
                 warn!("Could not load Gothic right-corner ornament: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.compact_panels.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/small_panels.png") {
+            Ok(image) => cache.compact_panels = Some(image),
+            Err(error) if logged_missing.insert("ui/small_panels.png".to_string()) => {
+                warn!("Could not load Gothic compact panels: {error}");
             }
             Err(_) => {}
         }
@@ -1866,6 +1901,37 @@ fn resolve_ui_gothic_dividers(
         let Some(image) = image else { continue };
         let mut node = ImageNode::new(image.clone());
         node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
+    }
+}
+
+fn resolve_ui_gothic_compact_panels(
+    mut commands: Commands,
+    cache: Res<UiGothicAssets>,
+    compact_panels: Query<(Entity, &UiGothicCompactPanel), Without<ImageNode>>,
+) {
+    let Some(image) = cache.compact_panels.as_ref() else {
+        return;
+    };
+
+    for (entity, panel) in &compact_panels {
+        let index = match panel.0 {
+            GothicCompactPanelStyle::Standard => 0.0,
+            GothicCompactPanelStyle::Ornate => 155.0,
+            GothicCompactPanelStyle::Accented => 310.0,
+            GothicCompactPanelStyle::Subdued => 465.0,
+        };
+        let node = ImageNode {
+            image: image.clone(),
+            rect: Some(Rect::new(index, 0.0, index + 155.0, 185.0)),
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect::axes(24.0, 24.0),
+                max_corner_scale: 0.65,
+                ..default()
+            }),
+            visual_box: VisualBox::BorderBox,
+            ..default()
+        };
         commands.entity(entity).insert(node);
     }
 }

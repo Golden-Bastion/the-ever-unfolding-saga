@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.72: Compact Gothic panel variants
+
+- Added a reusable nine-sliced compact-panel treatment with four source variants from the supplied small-panels atlas.
+- Applied distinct panel treatments to combat actor, event-log, and action surfaces, and to interaction screens without changing their scroll containers or content behavior.
+- Updated UI system documentation and Rust/Android version metadata to 0.53.72.
+
 ### v0.53.71: Reusable Gothic dividers
 
 - Added a shared Gothic divider primitive with ornate, plain, and crest variants loaded through the mod-aware UI asset resolver.

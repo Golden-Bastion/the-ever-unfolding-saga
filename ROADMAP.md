@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.71.**
+**Repository version at this roadmap revision: 0.53.72.**
+
+**Added in v0.53.72:** added reusable nine-sliced compact Gothic panel variants from the supplied small-panels atlas. Combat actor, event-log, and action surfaces, plus interaction screens, now use distinct compact frames without changing their scroll or content behavior. Remaining asset integration includes appropriate uses for the compact corner ornament, vertical dividers, and arrow divider; the text-contrast/readability pass remains deferred until the relevant artwork integration is complete.
 
 **Added in v0.53.71:** added reusable ornate, plain, and Gothic-crest divider components and integrated them into the Character Hub, Options, and Developer Console. The large ornate panel artwork remains a visual reference; it is not stretched as a generic panel background. Remaining Gothic UI work includes the compact panel variants and a later text-contrast/readability pass after the other relevant artwork is integrated.
 
