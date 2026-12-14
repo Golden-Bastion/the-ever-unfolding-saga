@@ -872,6 +872,11 @@ fn render_character_hub(
             character.level
         ),
     );
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Crest,
+    );
     bevy_presentation::spawn_tab_strip(commands, panel, &CHARACTER_TAB_LABELS, tab.index());
     let content = bevy_presentation::spawn_tab_content(commands, panel);
     let list = bevy_presentation::spawn_scrollable_list(commands, content);

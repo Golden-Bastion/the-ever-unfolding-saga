@@ -604,6 +604,10 @@ pub fn install(app: &mut App) {
         .add_systems(Update, touch_scroll)
         .add_systems(PostUpdate, resolve_ui_icons)
         .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_dividers.after(resolve_ui_gothic_assets),
+        )
         .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
@@ -764,6 +768,34 @@ fn fixed_panel_node() -> Node {
         overflow: Overflow::clip(),
         ..default()
     }
+}
+
+/// Adds a centered Gothic divider while preserving the selected artwork's aspect ratio.
+pub fn spawn_gothic_divider(
+    commands: &mut Commands,
+    parent: Entity,
+    style: GothicDividerStyle,
+) -> Entity {
+    let (width, max_width, aspect_ratio) = match style {
+        GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
+        GothicDividerStyle::Plain => (percent(65), 360.0, 420.0 / 85.0),
+        GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
+    };
+    let divider = commands
+        .spawn((
+            UiGothicDivider(style),
+            Node {
+                width,
+                max_width: px(max_width),
+                aspect_ratio: Some(aspect_ratio),
+                align_self: AlignSelf::Center,
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ))
+        .id();
+    commands.entity(parent).add_child(divider);
+    divider
 }
 
 /// Creates a fixed screen panel; only its dedicated list child should scroll.
@@ -1623,6 +1655,9 @@ struct UiGothicAssets {
     health_gauge_frame: Option<Handle<Image>>,
     corner_arch_left: Option<Handle<Image>>,
     corner_arch_right: Option<Handle<Image>>,
+    divider_ornate: Option<Handle<Image>>,
+    divider_plain: Option<Handle<Image>>,
+    divider_crest: Option<Handle<Image>>,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -1633,6 +1668,17 @@ struct UiGothicCorner {
 
 #[derive(Component)]
 struct UiHealthGaugeFrame;
+
+/// Reusable decorative separator styles from the Gothic UI asset set.
+#[derive(Clone, Copy)]
+pub enum GothicDividerStyle {
+    Ornate,
+    Plain,
+    Crest,
+}
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicDivider(GothicDividerStyle);
 
 fn icon_asset_reference(icon: &str) -> String {
     if icon.starts_with("mod:") || icon.contains('/') {
@@ -1715,6 +1761,40 @@ fn resolve_ui_gothic_assets(
             Err(_) => {}
         }
     }
+    if cache.divider_ornate.is_none() {
+        match crate::asset_loading::load_image_from_data(
+            &mut images,
+            "ui/divider_horizontal_ornate.png",
+        ) {
+            Ok(image) => cache.divider_ornate = Some(image),
+            Err(error) if logged_missing.insert("ui/divider_horizontal_ornate.png".to_string()) => {
+                warn!("Could not load Gothic ornate divider: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.divider_plain.is_none() {
+        match crate::asset_loading::load_image_from_data(
+            &mut images,
+            "ui/divider_horizontal_plain.png",
+        ) {
+            Ok(image) => cache.divider_plain = Some(image),
+            Err(error) if logged_missing.insert("ui/divider_horizontal_plain.png".to_string()) => {
+                warn!("Could not load Gothic plain divider: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.divider_crest.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_gothic_crest.png")
+        {
+            Ok(image) => cache.divider_crest = Some(image),
+            Err(error) if logged_missing.insert("ui/divider_gothic_crest.png".to_string()) => {
+                warn!("Could not load Gothic crest divider: {error}");
+            }
+            Err(_) => {}
+        }
+    }
     if cache.health_gauge_frame.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_empty.png") {
             Ok(image) => cache.health_gauge_frame = Some(image),
@@ -1769,6 +1849,24 @@ fn resolve_ui_gothic_assets(
                 ..default()
             });
         }
+    }
+}
+
+fn resolve_ui_gothic_dividers(
+    mut commands: Commands,
+    cache: Res<UiGothicAssets>,
+    dividers: Query<(Entity, &UiGothicDivider), Without<ImageNode>>,
+) {
+    for (entity, divider) in &dividers {
+        let image = match divider.0 {
+            GothicDividerStyle::Ornate => cache.divider_ornate.as_ref(),
+            GothicDividerStyle::Plain => cache.divider_plain.as_ref(),
+            GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
+        };
+        let Some(image) = image else { continue };
+        let mut node = ImageNode::new(image.clone());
+        node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
     }
 }
 

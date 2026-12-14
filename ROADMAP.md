@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.70.**
+**Repository version at this roadmap revision: 0.53.71.**
+
+**Added in v0.53.71:** added reusable ornate, plain, and Gothic-crest divider components and integrated them into the Character Hub, Options, and Developer Console. The large ornate panel artwork remains a visual reference; it is not stretched as a generic panel background. Remaining Gothic UI work includes the compact panel variants and a later text-contrast/readability pass after the other relevant artwork is integrated.
 
 **Added in v0.53.70:** established the first shared Gothic stone UI layer using the supplied artwork. Shared styled buttons now use nine-sliced state artwork; fixed panels receive Gothic corner ornaments over a dark stone surface; health gauges use a nine-sliced frame with an independently sized blood fill. Added stone/bronze theme tokens and documented the approved interface material direction. The large ornate panel reference and divider assets remain available for later integration; they are not yet used as arbitrary stretched backgrounds. Desktop/Android visual validation remains outstanding.
 

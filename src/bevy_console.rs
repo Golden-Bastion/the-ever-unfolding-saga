@@ -398,6 +398,11 @@ fn spawn_console_screen(
         panel,
         "Enter commands directly. Esc closes the console.",
     );
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Ornate,
+    );
 
     let scroll = bevy_presentation::spawn_scrollable_list(commands, panel);
     commands.entity(scroll).insert(ConsoleScrollableOutput);
