@@ -863,20 +863,35 @@ fn render_character_hub(
     let root = bevy_presentation::spawn_screen(commands, "CHARACTER");
     commands.entity(root).insert(CharacterHubScreen);
     let panel = bevy_presentation::spawn_fixed_panel(commands, root);
-    bevy_presentation::spawn_muted_label(
+    let identity = commands
+        .spawn(Node {
+            width: percent(100),
+            min_width: px(0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: px(0),
+            flex_shrink: 0.0,
+            ..default()
+        })
+        .id();
+    commands.entity(panel).add_child(identity);
+    bevy_presentation::spawn_gothic_divider(
         commands,
-        panel,
+        identity,
+        bevy_presentation::GothicDividerStyle::Crown,
+    );
+    let identity_label = bevy_presentation::spawn_muted_label(
+        commands,
+        identity,
         format!(
             "{} | Level {}",
             character.character.display_name(),
             character.level
         ),
     );
-    bevy_presentation::spawn_gothic_divider(
-        commands,
-        panel,
-        bevy_presentation::GothicDividerStyle::Crest,
-    );
+    commands
+        .entity(identity_label)
+        .insert(TextLayout::new(Justify::Center, LineBreak::WordOrCharacter));
     bevy_presentation::spawn_tab_strip(commands, panel, &CHARACTER_TAB_LABELS, tab.index());
     let content = bevy_presentation::spawn_tab_content(commands, panel);
     let list = bevy_presentation::spawn_scrollable_list(commands, content);
