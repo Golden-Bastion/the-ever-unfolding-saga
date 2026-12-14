@@ -4,11 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.74: Remove redundant compact corner artwork
+### v0.53.74: Gothic UI typography and artwork cleanup
 
-- Removed the unused compact corner crop because the compact panel atlas already supplies carved corner details.
-- Removed its manifest entry while preserving the original source atlas and the remaining extracted assets.
-- Updated the roadmap to make text contrast and readability the next UI task.
+- Bundled the Alegreya variable typeface (weights 400–900) with its full SIL Open Font License 1.1 text; the font is loaded through the mod-aware asset resolver.
+- Applied medium-weight Alegreya to UI text and semibold to screen headings.
+- Added a restrained near-black glyph contour beneath UI text, capped at two device pixels and without changing text layout or touch-target geometry.
+- Removed the unused compact corner crop and its manifest entry because the compact panel atlas already supplies carved corner details.
+- Recorded font provenance and licensing in the UI asset manifest and updated the UI presentation documentation.
 - Updated Rust and Android version metadata to 0.53.74.
 
 ### v0.53.73: Arrow and vertical Gothic dividers
