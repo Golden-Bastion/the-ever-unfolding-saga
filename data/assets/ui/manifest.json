@@ -122,7 +122,8 @@
       "designer": "Juan Pablo del Peral, HT Fonts",
       "copyright": "Copyright 2011 The Alegreya Project Authors",
       "license": "fonts/OFL.txt",
-      "source": "https://github.com/google/fonts/tree/main/ofl/alegreya"
+      "source": "https://github.com/google/fonts/tree/main/ofl/alegreya",
+      "fontlog": "fonts/FONTLOG.txt"
     }
   }
 }
