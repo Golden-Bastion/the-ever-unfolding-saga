@@ -773,20 +773,18 @@ pub fn spawn_gothic_divider(
     parent: Entity,
     style: GothicDividerStyle,
 ) -> Entity {
-    let height = match style {
-        GothicDividerStyle::Ornate => 30.0,
-        GothicDividerStyle::Plain => 22.0,
-        GothicDividerStyle::Crest => 38.0,
+    let (width, max_width, aspect_ratio) = match style {
+        GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
+        GothicDividerStyle::Plain => (percent(65), 360.0, 420.0 / 85.0),
+        GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
     };
     let divider = commands
         .spawn((
             UiGothicDivider(style),
             Node {
-                width: percent(100),
-                max_width: px(520),
-                height: px(height),
-                min_height: px(height),
-                max_height: px(height),
+                width,
+                max_width: px(max_width),
+                aspect_ratio: Some(aspect_ratio),
                 align_self: AlignSelf::Center,
                 flex_shrink: 0.0,
                 ..default()
@@ -1828,9 +1826,9 @@ fn resolve_ui_gothic_assets(
             GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
         };
         let Some(image) = image else { continue };
-        commands
-            .entity(entity)
-            .insert(ImageNode::new(image.clone()));
+        let mut node = ImageNode::new(image.clone());
+        node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
     }
 
     for (entity, corner) in &corners {
