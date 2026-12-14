@@ -1352,6 +1352,11 @@ fn render_dialogue_scene_content(
             images,
             portrait_images,
         );
+        bevy_presentation::spawn_gothic_divider(
+            commands,
+            stage,
+            bevy_presentation::GothicDividerStyle::VerticalRight,
+        );
         render_character_portrait(
             commands,
             stage,
