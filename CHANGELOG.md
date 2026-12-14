@@ -4,8 +4,6 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-## Unreleased — v0.53.x
-
 ### v0.53.74: Remove redundant compact corner artwork
 
 - Removed the unused compact corner crop because the compact panel atlas already supplies carved corner details.
