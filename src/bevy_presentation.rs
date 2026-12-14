@@ -606,6 +606,14 @@ pub fn install(app: &mut App) {
         .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
         .add_systems(
             PostUpdate,
+            resolve_ui_gothic_font.after(resolve_ui_gothic_assets),
+        )
+        .add_systems(
+            PostUpdate,
+            apply_gothic_ui_font.after(resolve_ui_gothic_font),
+        )
+        .add_systems(
+            PostUpdate,
             resolve_ui_gothic_dividers.after(resolve_ui_gothic_assets),
         )
         .add_systems(
@@ -647,6 +655,7 @@ pub fn spawn_screen(commands: &mut Commands, title: impl Into<String>) -> Entity
             children![(
                 Text::new(title.into()),
                 TextContent,
+                UiTextHeading,
                 TextFont::from_font_size(title_font_size()),
                 TextColor(THEME_TEXT),
             )],
@@ -706,6 +715,7 @@ pub fn spawn_screen_with_right_detail(
                         },
                         TextLayout::new(Justify::Left, LineBreak::WordOrCharacter),
                         TextContent,
+                        UiTextHeading,
                         TextFont::from_font_size(title_font_size()),
                         TextColor(THEME_TEXT),
                     ),
@@ -1678,7 +1688,14 @@ struct UiGothicAssets {
     divider_arrow: Option<Handle<Image>>,
     vertical_dividers: Option<Handle<Image>>,
     compact_panels: Option<Handle<Image>>,
+    font: Option<Handle<Font>>,
 }
+
+#[derive(Component)]
+struct UiGothicFontApplied;
+
+#[derive(Component)]
+struct UiTextHeading;
 
 #[derive(Component, Clone, Copy)]
 struct UiGothicCorner {
@@ -1910,6 +1927,67 @@ fn resolve_ui_gothic_assets(
                 visual_box: VisualBox::BorderBox,
                 ..default()
             });
+        }
+    }
+}
+
+fn resolve_ui_gothic_font(
+    mut fonts: ResMut<Assets<Font>>,
+    mut cache: ResMut<UiGothicAssets>,
+    mut logged_missing: Local<HashSet<String>>,
+) {
+    if cache.font.is_some() {
+        return;
+    }
+
+    match crate::asset_loading::load_font_from_data(&mut fonts, "ui/fonts/Alegreya[wght].ttf") {
+        Ok(font) => cache.font = Some(font),
+        Err(error) if logged_missing.insert("ui/fonts/Alegreya[wght].ttf".to_string()) => {
+            warn!("Could not load bundled Alegreya UI font: {error}");
+        }
+        Err(_) => {}
+    }
+}
+
+type UiGothicFontQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        Option<&'static mut TextFont>,
+        Option<&'static UiTextHeading>,
+    ),
+    (With<Text>, Without<UiGothicFontApplied>),
+>;
+
+fn apply_gothic_ui_font(
+    mut commands: Commands,
+    cache: Res<UiGothicAssets>,
+    mut text_fonts: UiGothicFontQuery<'_, '_>,
+) {
+    let Some(font) = cache.font.as_ref() else {
+        return;
+    };
+
+    for (entity, maybe_text_font, heading) in &mut text_fonts {
+        let weight = if heading.is_some() {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::MEDIUM
+        };
+        if let Some(mut text_font) = maybe_text_font {
+            text_font.font = font.clone().into();
+            text_font.weight = weight;
+            commands.entity(entity).insert(UiGothicFontApplied);
+        } else {
+            let text_font = TextFont {
+                font: font.clone().into(),
+                weight,
+                ..default()
+            };
+            commands
+                .entity(entity)
+                .insert((text_font, UiGothicFontApplied));
         }
     }
 }

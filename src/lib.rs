@@ -48,6 +48,7 @@ pub mod spatial_chunks;
 mod spatial_fixtures;
 pub mod spatial_streaming;
 mod ui_settings;
+mod ui_text_outline;
 
 pub fn run() {
     let crashview_config =

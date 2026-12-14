@@ -15,7 +15,7 @@ use crate::{
     audio_settings, bevy_audio_events, bevy_audio_manager, bevy_combat, bevy_console,
     bevy_dev_tools, bevy_feedback, bevy_gameplay, bevy_interactions, bevy_lifecycle,
     bevy_navigation_bridge, bevy_options, bevy_presentation, bevy_records, bevy_runtime,
-    bevy_spatial, bevy_touch, bevy_world_map_viewport, ui_settings,
+    bevy_spatial, bevy_touch, bevy_world_map_viewport, ui_settings, ui_text_outline,
 };
 
 const WINDOW_TITLE: &str = "The Ever-Unfolding Saga";
@@ -49,6 +49,7 @@ pub fn run() {
     app.add_plugins(crashview::viewer::CrashviewHealthyPlugin::default());
     app.add_plugins(TabNavigationPlugin);
     bevy_presentation::install(&mut app);
+    ui_text_outline::install(&mut app);
     audio_settings::install(&mut app);
     bevy_audio_manager::install(&mut app);
     bevy_audio_events::install(&mut app);
