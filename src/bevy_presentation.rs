@@ -793,6 +793,10 @@ pub fn spawn_gothic_divider(
         GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
         GothicDividerStyle::Plain => (percent(65), 360.0, 420.0 / 85.0),
         GothicDividerStyle::Crest => (percent(45), 280.0, 442.0 / 159.0),
+        GothicDividerStyle::Arrow => (percent(65), 400.0, 467.0 / 85.0),
+        GothicDividerStyle::VerticalLeft | GothicDividerStyle::VerticalRight => {
+            (px(28), 28.0, 28.0 / 220.0)
+        },
     };
     let divider = commands
         .spawn((
@@ -1671,6 +1675,8 @@ struct UiGothicAssets {
     divider_ornate: Option<Handle<Image>>,
     divider_plain: Option<Handle<Image>>,
     divider_crest: Option<Handle<Image>>,
+    divider_arrow: Option<Handle<Image>>,
+    vertical_dividers: Option<Handle<Image>>,
     compact_panels: Option<Handle<Image>>,
 }
 
@@ -1689,6 +1695,9 @@ pub enum GothicDividerStyle {
     Ornate,
     Plain,
     Crest,
+    Arrow,
+    VerticalLeft,
+    VerticalRight,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -1820,6 +1829,24 @@ fn resolve_ui_gothic_assets(
             Err(_) => {}
         }
     }
+    if cache.divider_arrow.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_arrow.png") {
+            Ok(image) => cache.divider_arrow = Some(image),
+            Err(error) if logged_missing.insert("ui/divider_arrow.png".to_string()) => {
+                warn!("Could not load Gothic arrow divider: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.vertical_dividers.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/vertical_dividers.png") {
+            Ok(image) => cache.vertical_dividers = Some(image),
+            Err(error) if logged_missing.insert("ui/vertical_dividers.png".to_string()) => {
+                warn!("Could not load Gothic vertical dividers: {error}");
+            }
+            Err(_) => {}
+        }
+    }
     if cache.divider_crest.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_gothic_crest.png")
         {
@@ -1893,13 +1920,23 @@ fn resolve_ui_gothic_dividers(
     dividers: Query<(Entity, &UiGothicDivider), Without<ImageNode>>,
 ) {
     for (entity, divider) in &dividers {
-        let image = match divider.0 {
-            GothicDividerStyle::Ornate => cache.divider_ornate.as_ref(),
-            GothicDividerStyle::Plain => cache.divider_plain.as_ref(),
-            GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
+        let (image, rect) = match divider.0 {
+            GothicDividerStyle::Ornate => (cache.divider_ornate.as_ref(), None),
+            GothicDividerStyle::Plain => (cache.divider_plain.as_ref(), None),
+            GothicDividerStyle::Crest => (cache.divider_crest.as_ref(), None),
+            GothicDividerStyle::Arrow => (cache.divider_arrow.as_ref(), None),
+            GothicDividerStyle::VerticalLeft => (
+                cache.vertical_dividers.as_ref(),
+                Some(Rect::new(0.0, 0.0, 85.0, 345.0)),
+            ),
+            GothicDividerStyle::VerticalRight => (
+                cache.vertical_dividers.as_ref(),
+                Some(Rect::new(85.0, 0.0, 170.0, 345.0)),
+            ),
         };
         let Some(image) = image else { continue };
         let mut node = ImageNode::new(image.clone());
+        node.rect = rect;
         node.image_mode = NodeImageMode::Stretch;
         commands.entity(entity).insert(node);
     }
