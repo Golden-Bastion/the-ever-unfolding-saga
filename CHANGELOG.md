@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.75: Refine Gothic dividers and health gauges
+
+- Reduced the Options plain divider while preserving its source aspect ratio.
+- Reworked the Character Hub crest into a small, centrally cropped crown above the character identity line so it no longer consumes the space between the heading and tabs.
+- Extended health-gauge blood fill across the full inner channel at maximum health; the empty region now remains on the right as health decreases.
+- Removed the numeric current/maximum overlay from health gauges without changing underlying health values or gameplay calculations.
+- Updated UI presentation documentation and Rust/Android version metadata to 0.53.75.
+
 ### v0.53.74: Gothic UI typography and artwork cleanup
 
 - Bundled the Alegreya variable typeface (weights 400–900) with its full SIL Open Font License 1.1 text; the font is loaded through the mod-aware asset resolver.
