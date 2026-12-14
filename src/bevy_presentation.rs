@@ -1905,7 +1905,6 @@ fn resolve_ui_gothic_dividers(
     }
 }
 
-
 fn resolve_ui_gothic_compact_panels(
     mut commands: Commands,
     cache: Res<UiGothicAssets>,
