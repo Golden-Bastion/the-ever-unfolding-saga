@@ -88,6 +88,16 @@ fn insert_outline_batch(
         );
 }
 
+struct UiTextOutlineBatch {
+    source_entity: Entity,
+    camera_entity: Entity,
+    transform: Affine2,
+    z_order: f32,
+    clip: Option<CalculatedClip>,
+    texture: AssetId<Image>,
+    glyphs: Vec<ExtractedGlyph>,
+}
+
 fn extract_ui_text_outlines(
     mut commands: Commands,
     mut extracted_uinodes: ResMut<ExtractedUiNodes>,
@@ -109,6 +119,7 @@ fn extract_ui_text_outlines(
 ) {
     let extracted_uinodes = &mut *extracted_uinodes;
     let mut camera_mapper = camera_map.get_mapper();
+    let mut outline_batches = Vec::new();
 
     for (
         entity,
@@ -161,17 +172,15 @@ fn extract_ui_text_outlines(
             let texture = glyph.atlas_info.texture;
             if let Some(previous_texture) = current_texture {
                 if previous_texture != texture {
-                    insert_outline_batch(
-                        &mut commands,
-                        extracted_uinodes,
-                        entity,
+                    outline_batches.push(UiTextOutlineBatch {
+                        source_entity: entity,
                         camera_entity,
                         transform,
                         z_order,
-                        clip.clone(),
-                        previous_texture,
-                        std::mem::take(&mut glyphs),
-                    );
+                        clip: clip.clone(),
+                        texture: previous_texture,
+                        glyphs: std::mem::take(&mut glyphs),
+                    });
                 }
             }
             current_texture = Some(texture);
@@ -194,17 +203,31 @@ fn extract_ui_text_outlines(
         }
 
         if let Some(texture) = current_texture {
-            insert_outline_batch(
-                &mut commands,
-                extracted_uinodes,
-                entity,
+            outline_batches.push(UiTextOutlineBatch {
+                source_entity: entity,
                 camera_entity,
                 transform,
                 z_order,
                 clip,
                 texture,
                 glyphs,
-            );
+            });
         }
+    }
+
+    // Do not mutate the extracted node map while iterating its changed-entity
+    // set above. Apply the collected batches only after that immutable borrow ends.
+    for batch in outline_batches {
+        insert_outline_batch(
+            &mut commands,
+            extracted_uinodes,
+            batch.source_entity,
+            batch.camera_entity,
+            batch.transform,
+            batch.z_order,
+            batch.clip,
+            batch.texture,
+            batch.glyphs,
+        );
     }
 }
