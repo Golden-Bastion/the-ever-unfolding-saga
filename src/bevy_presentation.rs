@@ -608,6 +608,10 @@ pub fn install(app: &mut App) {
             PostUpdate,
             resolve_ui_gothic_dividers.after(resolve_ui_gothic_assets),
         )
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_compact_panels.after(resolve_ui_gothic_assets),
+        )
         .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
@@ -1755,7 +1759,6 @@ fn resolve_ui_gothic_assets(
     buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
     gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
     corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
-    compact_panels: Query<(Entity, &UiGothicCompactPanel), Without<ImageNode>>,
 ) {
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
@@ -1854,29 +1857,6 @@ fn resolve_ui_gothic_assets(
         }
     }
 
-    if let Some(image) = cache.compact_panels.as_ref() {
-        for (entity, panel) in &compact_panels {
-            let index = match panel.0 {
-                GothicCompactPanelStyle::Standard => 0.0,
-                GothicCompactPanelStyle::Ornate => 155.0,
-                GothicCompactPanelStyle::Accented => 310.0,
-                GothicCompactPanelStyle::Subdued => 465.0,
-            };
-            let node = ImageNode {
-                image: image.clone(),
-                rect: Some(Rect::new(index, 0.0, index + 155.0, 185.0)),
-                image_mode: NodeImageMode::Sliced(TextureSlicer {
-                    border: BorderRect::axes(24.0, 24.0),
-                    max_corner_scale: 0.65,
-                    ..default()
-                }),
-                visual_box: VisualBox::BorderBox,
-                ..default()
-            };
-            commands.entity(entity).insert(node);
-        }
-    }
-
     for (entity, corner) in &corners {
         let image = if corner.right {
             cache.corner_arch_right.as_ref()
@@ -1921,6 +1901,38 @@ fn resolve_ui_gothic_dividers(
         let Some(image) = image else { continue };
         let mut node = ImageNode::new(image.clone());
         node.image_mode = NodeImageMode::Stretch;
+        commands.entity(entity).insert(node);
+    }
+}
+
+
+fn resolve_ui_gothic_compact_panels(
+    mut commands: Commands,
+    cache: Res<UiGothicAssets>,
+    compact_panels: Query<(Entity, &UiGothicCompactPanel), Without<ImageNode>>,
+) {
+    let Some(image) = cache.compact_panels.as_ref() else {
+        return;
+    };
+
+    for (entity, panel) in &compact_panels {
+        let index = match panel.0 {
+            GothicCompactPanelStyle::Standard => 0.0,
+            GothicCompactPanelStyle::Ornate => 155.0,
+            GothicCompactPanelStyle::Accented => 310.0,
+            GothicCompactPanelStyle::Subdued => 465.0,
+        };
+        let node = ImageNode {
+            image: image.clone(),
+            rect: Some(Rect::new(index, 0.0, index + 155.0, 185.0)),
+            image_mode: NodeImageMode::Sliced(TextureSlicer {
+                border: BorderRect::axes(24.0, 24.0),
+                max_corner_scale: 0.65,
+                ..default()
+            }),
+            visual_box: VisualBox::BorderBox,
+            ..default()
+        };
         commands.entity(entity).insert(node);
     }
 }
