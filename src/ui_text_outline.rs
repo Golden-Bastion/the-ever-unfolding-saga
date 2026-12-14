@@ -5,8 +5,8 @@
 //! the original text, keeping layout, wrapping, and text content unchanged.
 
 use bevy::asset::AssetId;
-use bevy::math::Affine2;
 use bevy::camera::visibility::InheritedVisibility;
+use bevy::math::Affine2;
 use bevy::prelude::*;
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::text::{EditableText, TextLayoutInfo};
