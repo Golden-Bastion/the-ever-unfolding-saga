@@ -109,7 +109,7 @@ fn extract_ui_text_outlines(
     >,
     camera_map: Extract<UiCameraMap>,
 ) {
-    let extracted_uinodes = extracted_uinodes.as_mut();
+    let extracted_uinodes = &mut *extracted_uinodes;
     let mut camera_mapper = camera_map.get_mapper();
 
     for (
@@ -163,18 +163,20 @@ fn extract_ui_text_outlines(
         let mut glyphs = Vec::new();
         for glyph in &text_layout.glyphs {
             let texture = glyph.atlas_info.texture;
-            if current_texture.is_some_and(|current| current != texture) {
-                insert_outline_batch(
-                    &mut commands,
-                    extracted_uinodes,
-                    entity,
-                    camera_entity,
-                    transform,
-                    z_order,
-                    clip.clone(),
-                    current_texture.expect("outline texture was set"),
-                    std::mem::take(&mut glyphs),
-                );
+            if let Some(previous_texture) = current_texture {
+                if previous_texture != texture {
+                    insert_outline_batch(
+                        &mut commands,
+                        extracted_uinodes,
+                        entity,
+                        camera_entity,
+                        transform,
+                        z_order,
+                        clip.clone(),
+                        previous_texture,
+                        std::mem::take(&mut glyphs),
+                    );
+                }
             }
             current_texture = Some(texture);
 
