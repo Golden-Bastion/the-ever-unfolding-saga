@@ -7,7 +7,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.75: Refine Gothic dividers and health gauges
 
 - Reduced the Options plain divider while preserving its source aspect ratio.
-- Reworked the Character Hub crest into a small, centrally cropped crown above the character identity line so it no longer consumes the space between the heading and tabs.
+- Kept the complete, uncropped Character Hub crest artwork and moved it to an absolutely positioned overlay on the panel's top edge, so it no longer consumes content height or pushes the identity line, tabs, and list downward.
 - Extended health-gauge blood fill across the full inner channel at maximum health; the empty region now remains on the right as health decreases.
 - Removed the numeric current/maximum overlay from health gauges without changing underlying health values or gameplay calculations.
 - Updated UI presentation documentation and Rust/Android version metadata to 0.53.75.
