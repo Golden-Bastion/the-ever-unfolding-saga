@@ -1761,7 +1761,10 @@ fn resolve_ui_gothic_assets(
         }
     }
     if cache.divider_ornate.is_none() {
-        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_horizontal_ornate.png") {
+        match crate::asset_loading::load_image_from_data(
+            &mut images,
+            "ui/divider_horizontal_ornate.png",
+        ) {
             Ok(image) => cache.divider_ornate = Some(image),
             Err(error) if logged_missing.insert("ui/divider_horizontal_ornate.png".to_string()) => {
                 warn!("Could not load Gothic ornate divider: {error}");
@@ -1770,7 +1773,10 @@ fn resolve_ui_gothic_assets(
         }
     }
     if cache.divider_plain.is_none() {
-        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_horizontal_plain.png") {
+        match crate::asset_loading::load_image_from_data(
+            &mut images,
+            "ui/divider_horizontal_plain.png",
+        ) {
             Ok(image) => cache.divider_plain = Some(image),
             Err(error) if logged_missing.insert("ui/divider_horizontal_plain.png".to_string()) => {
                 warn!("Could not load Gothic plain divider: {error}");
@@ -1779,7 +1785,8 @@ fn resolve_ui_gothic_assets(
         }
     }
     if cache.divider_crest.is_none() {
-        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_gothic_crest.png") {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/divider_gothic_crest.png")
+        {
             Ok(image) => cache.divider_crest = Some(image),
             Err(error) if logged_missing.insert("ui/divider_gothic_crest.png".to_string()) => {
                 warn!("Could not load Gothic crest divider: {error}");
@@ -1821,7 +1828,9 @@ fn resolve_ui_gothic_assets(
             GothicDividerStyle::Crest => cache.divider_crest.as_ref(),
         };
         let Some(image) = image else { continue };
-        commands.entity(entity).insert(ImageNode::new(image.clone()));
+        commands
+            .entity(entity)
+            .insert(ImageNode::new(image.clone()));
     }
 
     for (entity, corner) in &corners {
