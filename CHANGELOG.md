@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.73: Arrow and vertical Gothic dividers
+
+- Extended the shared Gothic divider API with the arrow ornament and both vertical divider variants.
+- Added the arrow separator between the conversation heading and scene, and vertical separators between appearance artwork/controls and conversation participants.
+- Loaded the vertical variants from independent source rectangles and kept their layout sizing responsive.
+- Updated UI system documentation and Rust/Android version metadata to 0.53.73.
+
 ### v0.53.72: Compact Gothic panel variants
 
 - Added a reusable nine-sliced compact-panel treatment with four source variants from the supplied small-panels atlas.
