@@ -59,31 +59,27 @@ fn attach_ui_text_outlines(
 fn insert_outline_batch(
     commands: &mut Commands,
     extracted_uinodes: &mut ExtractedUiNodes,
-    source_entity: Entity,
-    camera_entity: Entity,
-    transform: Affine2,
-    z_order: f32,
-    clip: Option<CalculatedClip>,
-    texture: AssetId<Image>,
-    glyphs: Vec<ExtractedGlyph>,
+    batch: UiTextOutlineBatch,
 ) {
-    if glyphs.is_empty() {
+    if batch.glyphs.is_empty() {
         return;
     }
 
     extracted_uinodes
         .uinodes
-        .entry(source_entity.into())
-        .or_insert_with(|| (camera_entity, Default::default()))
+        .entry(batch.source_entity.into())
+        .or_insert_with(|| (batch.camera_entity, Default::default()))
         .1
         .insert(
             commands.spawn_empty().id(),
             ExtractedUiNode {
-                transform,
-                z_order,
-                image: texture,
-                clip,
-                item: ExtractedUiItem::Glyphs { glyphs },
+                transform: batch.transform,
+                z_order: batch.z_order,
+                image: batch.texture,
+                clip: batch.clip,
+                item: ExtractedUiItem::Glyphs {
+                    glyphs: batch.glyphs,
+                },
             },
         );
 }
@@ -98,23 +94,27 @@ struct UiTextOutlineBatch {
     glyphs: Vec<ExtractedGlyph>,
 }
 
+type UiTextOutlineQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static ComputedNode,
+        &'static ComputedStackIndex,
+        &'static UiGlobalTransform,
+        &'static ComputedUiTargetCamera,
+        &'static InheritedVisibility,
+        Option<&'static CalculatedClip>,
+        &'static TextLayoutInfo,
+        &'static UiTextOutline,
+        Option<&'static EditableText>,
+    ),
+>;
+
 fn extract_ui_text_outlines(
     mut commands: Commands,
     mut extracted_uinodes: ResMut<ExtractedUiNodes>,
-    text_query: Extract<
-        Query<(
-            Entity,
-            &ComputedNode,
-            &ComputedStackIndex,
-            &UiGlobalTransform,
-            &ComputedUiTargetCamera,
-            &InheritedVisibility,
-            Option<&CalculatedClip>,
-            &TextLayoutInfo,
-            &UiTextOutline,
-            Option<&EditableText>,
-        )>,
-    >,
+    text_query: Extract<UiTextOutlineQuery<'_, '_>>,
     camera_map: Extract<UiCameraMap>,
 ) {
     let extracted_uinodes = &mut *extracted_uinodes;
@@ -218,16 +218,6 @@ fn extract_ui_text_outlines(
     // Do not mutate the extracted node map while iterating its changed-entity
     // set above. Apply the collected batches only after that immutable borrow ends.
     for batch in outline_batches {
-        insert_outline_batch(
-            &mut commands,
-            extracted_uinodes,
-            batch.source_entity,
-            batch.camera_entity,
-            batch.transform,
-            batch.z_order,
-            batch.clip,
-            batch.texture,
-            batch.glyphs,
-        );
+        insert_outline_batch(&mut commands, extracted_uinodes, batch);
     }
 }
