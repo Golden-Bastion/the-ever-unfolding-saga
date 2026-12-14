@@ -1163,7 +1163,7 @@ pub(crate) fn render_character_appearance_viewer(
 
     let artwork = commands
         .spawn(Node {
-            width: percent(42),
+            width: percent(40),
             height: percent(100),
             min_width: px(0),
             min_height: px(0),
@@ -1195,9 +1195,15 @@ pub(crate) fn render_character_appearance_viewer(
     commands.entity(artwork).add_child(canvas);
     populate_portrait_canvas(commands, canvas, artwork, portrait, fallback, images, cache);
 
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        stage,
+        bevy_presentation::GothicDividerStyle::VerticalLeft,
+    );
+
     let controls = commands
         .spawn(Node {
-            width: percent(58),
+            width: percent(53),
             height: percent(100),
             min_width: px(0),
             min_height: px(0),
@@ -1313,6 +1319,11 @@ fn render_dialogue_scene_content(
     commands.entity(parent).add_child(header);
     bevy_presentation::spawn_label(commands, header, "CONVERSATION");
     bevy_presentation::spawn_muted_label(commands, header, "THE EVER-UNFOLDING SAGA");
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        parent,
+        bevy_presentation::GothicDividerStyle::Arrow,
+    );
 
     let stage = commands
         .spawn(Node {
