@@ -798,7 +798,7 @@ pub fn spawn_gothic_divider(
 ) -> Entity {
     let (width, max_width, aspect_ratio) = match style {
         GothicDividerStyle::Ornate => (percent(65), 360.0, 420.0 / 87.0),
-        GothicDividerStyle::Plain => (percent(40), 200.0, 420.0 / 85.0),
+        GothicDividerStyle::Plain => (percent(40), 180.0, 420.0 / 85.0),
         GothicDividerStyle::Crown => (percent(10), 56.0, 212.0 / 159.0),
         GothicDividerStyle::Arrow => (percent(65), 400.0, 467.0 / 85.0),
         GothicDividerStyle::VerticalLeft | GothicDividerStyle::VerticalRight => {
