@@ -29,15 +29,6 @@
       ],
       "file": "corner_arch_right.png"
     },
-    "corner_arch_compact": {
-      "crop": [
-        1355,
-        0,
-        1535,
-        225
-      ],
-      "file": "corner_arch_compact.png"
-    },
     "divider_horizontal_ornate": {
       "crop": [
         918,
