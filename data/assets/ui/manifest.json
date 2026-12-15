@@ -97,7 +97,7 @@
     "health_gauge_gothic": {
       "file": "health_gauge_gothic.png",
       "source": "Generated for TEUS using OpenAI ImageGen",
-      "processing": "edited from the generated frame: baked-in red removed, channel backing made transparent, subtle low-opacity dark grime retained, metallic rails and pointed inner contour preserved"
+      "processing": "removed all baked-in red channel pixels by clearing their alpha in the RGBA frame; metallic end caps and rails remain, with the empty inner channel transparent"
     }
   },
   "fonts": {
