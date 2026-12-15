@@ -115,7 +115,7 @@
     "health_gauge_gothic": {
       "file": "health_gauge_gothic.png",
       "source": "Generated for TEUS using OpenAI ImageGen",
-      "processing": "isolated transparent horizontal frame; cropped to remove generation artifacts, downsampled, and palette-optimized for runtime UI use"
+      "processing": "cropped from a generated UI concept; surrounding panel removed, inner channel cleared to transparency for runtime blood fill, and palette-optimized for runtime UI use"
     }
   },
   "fonts": {
