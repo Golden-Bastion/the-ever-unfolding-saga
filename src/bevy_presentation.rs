@@ -2389,10 +2389,10 @@ pub fn spawn_health_gauge_with_height(
     spawn_health_gauge_inner(commands, parent, current, maximum, Some(height))
 }
 
-// These proportions match the channel inside the 948 × 40 Gothic frame asset.
-const UI_HEALTH_GAUGE_FILL_LEFT_PERCENT: f32 = 3.5;
-const UI_HEALTH_GAUGE_FILL_WIDTH_PERCENT: f32 = 93.0;
-const UI_HEALTH_GAUGE_FILL_TOP_PERCENT: f32 = 27.5;
+// The fill extends beneath the side rails of the 948 × 40 Gothic frame asset.
+const UI_HEALTH_GAUGE_FILL_LEFT_PERCENT: f32 = 1.0;
+const UI_HEALTH_GAUGE_FILL_WIDTH_PERCENT: f32 = 98.0;
+const UI_HEALTH_GAUGE_FILL_TOP_PERCENT: f32 = 17.5;
 const UI_HEALTH_GAUGE_FILL_HEIGHT_PERCENT: f32 = 45.0;
 
 fn spawn_health_gauge_inner(
