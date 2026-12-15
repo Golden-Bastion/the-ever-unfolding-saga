@@ -473,11 +473,6 @@ fn render_pause(commands: &mut Commands, parent: Entity, actions: &[PauseAction]
         ))
         .id();
     commands.entity(overlay).add_child(surface);
-    bevy_presentation::apply_gothic_compact_panel(
-        commands,
-        surface,
-        bevy_presentation::GothicCompactPanelStyle::Ornate,
-    );
 
     bevy_presentation::spawn_label(commands, surface, "PAUSED");
     bevy_presentation::spawn_muted_label(
@@ -714,11 +709,6 @@ pub(crate) fn render_spatial_world_map_overlay(
         ))
         .id();
     commands.entity(overlay).add_child(surface);
-    bevy_presentation::apply_gothic_compact_panel(
-        commands,
-        surface,
-        bevy_presentation::GothicCompactPanelStyle::Subdued,
-    );
 
     render_world_map_content(commands, surface, view, selected, message);
 }
