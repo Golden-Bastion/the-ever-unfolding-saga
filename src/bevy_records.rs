@@ -779,6 +779,11 @@ fn record_detail_title(screen: RecordScreen) -> &'static str {
 
 fn spawn_record_detail_shell(commands: &mut Commands, screen: RecordScreen) -> (Entity, Entity) {
     let root = bevy_presentation::spawn_screen(commands, record_detail_title(screen));
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        root,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     let content = bevy_presentation::spawn_panel(commands, root);
     let style = match screen {
         RecordScreen::Character | RecordScreen::InventoryDetail => {
@@ -795,11 +800,6 @@ fn spawn_record_detail_shell(commands: &mut Commands, screen: RecordScreen) -> (
         }
     };
     bevy_presentation::apply_gothic_compact_panel(commands, content, style);
-    bevy_presentation::spawn_gothic_divider(
-        commands,
-        content,
-        bevy_presentation::GothicDividerStyle::Plain,
-    );
     commands.entity(content).insert(RecordDetailContentHost);
     commands
         .entity(root)
