@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.77.**
+**Repository version at this roadmap revision: 0.53.78.**
+
+**Added in v0.53.78:** removed the offset dark health-gauge shadow rectangle. The blood fill now spans the full gauge node beneath the frame and contracts from right to left, leaving the actual dark channel visible as health is lost. The frame masks the rails and pointed end caps. Updated the UI presentation reference and Rust/Android version metadata to 0.53.78.
 
 **Added in v0.53.77:** removed compact Gothic atlas frames from large scroll and full-screen surfaces across lifecycle, record, combat, interaction, pause, and world-map interfaces; those areas now use restrained dark-stone surfaces and dividers, while compact frames remain for bounded cards. Added a dedicated wide Gothic health-gauge frame and adjusted the blood fill to its broader inner channel. Updated UI presentation documentation and Rust/Android metadata to 0.53.77.
 
