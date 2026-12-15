@@ -795,9 +795,7 @@ fn spawn_record_detail_shell(commands: &mut Commands, screen: RecordScreen) -> (
         RecordScreen::Meditation | RecordScreen::MeditationResult => {
             bevy_presentation::GothicCompactPanelStyle::Accented
         }
-        RecordScreen::ChronicleDetail => {
-            bevy_presentation::GothicCompactPanelStyle::Subdued
-        }
+        RecordScreen::ChronicleDetail => bevy_presentation::GothicCompactPanelStyle::Subdued,
     };
     bevy_presentation::apply_gothic_compact_panel(commands, content, style);
     commands.entity(content).insert(RecordDetailContentHost);

@@ -311,9 +311,7 @@ fn render_if_active(
     };
 
     let card_style = match feedback.entries.front() {
-        Some(FeedbackEntry::LevelUp { .. }) => {
-            bevy_presentation::GothicCompactPanelStyle::Accented
-        }
+        Some(FeedbackEntry::LevelUp { .. }) => bevy_presentation::GothicCompactPanelStyle::Accented,
         Some(FeedbackEntry::QuestReward { .. }) => {
             bevy_presentation::GothicCompactPanelStyle::Ornate
         }
