@@ -146,9 +146,6 @@ pub struct UiHealthGauge {
 struct UiHealthGaugeFill;
 
 #[derive(Component)]
-struct UiHealthGaugeShadow;
-
-#[derive(Component)]
 pub struct BevyScreenRoot;
 
 #[derive(Component)]
@@ -2429,25 +2426,13 @@ fn spawn_health_gauge_inner(
             BackgroundColor(THEME_SURFACE_STRONG),
             children![
                 (
-                    UiHealthGaugeShadow,
-                    Node {
-                        width: percent(gauge_ratio * 89.0),
-                        height: percent(22),
-                        position_type: PositionType::Absolute,
-                        left: percent(5.5),
-                        top: percent(40.0),
-                        ..default()
-                    },
-                    BackgroundColor(THEME_BLOOD_DARK),
-                ),
-                (
                     UiHealthGaugeFill,
                     Node {
-                        width: percent(gauge_ratio * 89.0),
-                        height: percent(22),
+                        width: percent(gauge_ratio * 100.0),
+                        height: percent(100),
                         position_type: PositionType::Absolute,
-                        left: percent(5.5),
-                        top: percent(36.0),
+                        left: percent(0),
+                        top: percent(0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
@@ -2510,17 +2495,13 @@ pub fn spawn_context_message(
 
 fn sync_ui_health_gauges(
     gauges: Query<(&UiHealthGauge, &Children), Changed<UiHealthGauge>>,
-    mut fills: Query<&mut Node, (With<UiHealthGaugeFill>, Without<UiHealthGaugeShadow>)>,
-    mut shadows: Query<&mut Node, (With<UiHealthGaugeShadow>, Without<UiHealthGaugeFill>)>,
+    mut fills: Query<&mut Node, With<UiHealthGaugeFill>>,
 ) {
     for (gauge, children) in &gauges {
+        let ratio = gauge_ratio(gauge.current, gauge.maximum);
         for child in children.iter() {
-            let ratio = gauge_ratio(gauge.current, gauge.maximum);
             if let Ok(mut fill) = fills.get_mut(child) {
-                fill.width = percent(ratio * 89.0);
-            }
-            if let Ok(mut shadow) = shadows.get_mut(child) {
-                shadow.width = percent(ratio * 89.0);
+                fill.width = percent(ratio * 100.0);
             }
         }
     }
