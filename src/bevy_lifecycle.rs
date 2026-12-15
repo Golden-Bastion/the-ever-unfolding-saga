@@ -1520,7 +1520,7 @@ fn render_start(commands: &mut Commands, panel: Entity, lifecycle: &LifecycleSta
             index,
             *icon,
             *label,
-            240.0,
+            bevy_presentation::UI_START_MENU_ACTION_MIN_WIDTH_PX,
         );
         if lifecycle.selected == index {
             commands
