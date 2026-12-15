@@ -59,6 +59,7 @@ pub const UI_ACTION_PADDING_HORIZONTAL_VMIN: f32 = 1.944;
 pub const UI_ACTION_PADDING_VERTICAL_VMIN: f32 = 0.833;
 pub const UI_ACTION_MAX_WIDTH_PX: f32 = 520.0;
 const UI_ACTION_BUTTON_MIN_WIDTH_PX: f32 = 196.0;
+pub(crate) const UI_START_MENU_ACTION_MIN_WIDTH_PX: f32 = 240.0;
 
 #[derive(Component)]
 pub struct UiSurface;
