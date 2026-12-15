@@ -1744,13 +1744,11 @@ pub enum GothicDividerStyle {
 #[derive(Component, Clone, Copy)]
 struct UiGothicDivider(GothicDividerStyle);
 
-/// Distinct compact-frame treatments from the four-panel Gothic atlas.
+/// Compact-frame treatments retained for bounded Gothic content cards.
 #[derive(Clone, Copy)]
 pub enum GothicCompactPanelStyle {
-    Standard,
     Ornate,
     Accented,
-    Subdued,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -2056,10 +2054,8 @@ fn resolve_ui_gothic_compact_panels(
 
     for (entity, panel) in &compact_panels {
         let index = match panel.0 {
-            GothicCompactPanelStyle::Standard => 0.0,
             GothicCompactPanelStyle::Ornate => 155.0,
             GothicCompactPanelStyle::Accented => 310.0,
-            GothicCompactPanelStyle::Subdued => 465.0,
         };
         let node = ImageNode {
             image: image.clone(),
