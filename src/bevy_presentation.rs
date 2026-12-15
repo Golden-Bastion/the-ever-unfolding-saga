@@ -1899,9 +1899,9 @@ fn resolve_ui_gothic_assets(
         }
     }
     if cache.health_gauge_frame.is_none() {
-        match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_empty.png") {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_gothic.png") {
             Ok(image) => cache.health_gauge_frame = Some(image),
-            Err(error) if logged_missing.insert("ui/health_gauge_empty.png".to_string()) => {
+            Err(error) if logged_missing.insert("ui/health_gauge_gothic.png".to_string()) => {
                 warn!("Could not load Gothic health-gauge frame: {error}");
             }
             Err(_) => {}
@@ -1940,7 +1940,7 @@ fn resolve_ui_gothic_assets(
 
     if let Some(image) = cache.health_gauge_frame.as_ref() {
         let slicer = TextureSlicer {
-            border: BorderRect::axes(82.0, 42.0),
+            border: BorderRect::axes(52.0, 30.0),
             max_corner_scale: 0.75,
             ..default()
         };
@@ -2445,11 +2445,11 @@ fn spawn_health_gauge_inner(
                 (
                     UiHealthGaugeShadow,
                     Node {
-                        width: percent(gauge_ratio * 81.0),
-                        height: percent(32),
+                        width: percent(gauge_ratio * 89.0),
+                        height: percent(22),
                         position_type: PositionType::Absolute,
-                        left: percent(9.5),
-                        top: percent(35.0),
+                        left: percent(5.5),
+                        top: percent(40.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD_DARK),
@@ -2457,11 +2457,11 @@ fn spawn_health_gauge_inner(
                 (
                     UiHealthGaugeFill,
                     Node {
-                        width: percent(gauge_ratio * 81.0),
-                        height: percent(32),
+                        width: percent(gauge_ratio * 89.0),
+                        height: percent(22),
                         position_type: PositionType::Absolute,
-                        left: percent(9.5),
-                        top: percent(30.0),
+                        left: percent(5.5),
+                        top: percent(35.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
@@ -2520,10 +2520,10 @@ fn sync_ui_health_gauges(
         for child in children.iter() {
             let ratio = gauge_ratio(gauge.current, gauge.maximum);
             if let Ok(mut fill) = fills.get_mut(child) {
-                fill.width = percent(ratio * 81.0);
+                fill.width = percent(ratio * 89.0);
             }
             if let Ok(mut shadow) = shadows.get_mut(child) {
-                shadow.width = percent(ratio * 81.0);
+                shadow.width = percent(ratio * 89.0);
             }
         }
     }
