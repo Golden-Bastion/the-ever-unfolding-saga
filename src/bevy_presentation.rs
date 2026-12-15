@@ -2432,6 +2432,30 @@ fn spawn_health_gauge_inner(
             BackgroundColor(THEME_SURFACE_STRONG),
             children![
                 (
+                    UiHealthGaugeShadow,
+                    Node {
+                        width: percent(gauge_ratio * 89.0),
+                        height: percent(22),
+                        position_type: PositionType::Absolute,
+                        left: percent(5.5),
+                        top: percent(40.0),
+                        ..default()
+                    },
+                    BackgroundColor(THEME_BLOOD_DARK),
+                ),
+                (
+                    UiHealthGaugeFill,
+                    Node {
+                        width: percent(gauge_ratio * 89.0),
+                        height: percent(22),
+                        position_type: PositionType::Absolute,
+                        left: percent(5.5),
+                        top: percent(36.0),
+                        ..default()
+                    },
+                    BackgroundColor(THEME_BLOOD),
+                ),
+                (
                     UiHealthGaugeFrame,
                     Node {
                         width: percent(100),
@@ -2441,30 +2465,6 @@ fn spawn_health_gauge_inner(
                         top: px(0),
                         ..default()
                     },
-                ),
-                (
-                    UiHealthGaugeShadow,
-                    Node {
-                        width: percent(gauge_ratio * 89.0),
-                        height: percent(18),
-                        position_type: PositionType::Absolute,
-                        left: percent(5.5),
-                        top: percent(44.0),
-                        ..default()
-                    },
-                    BackgroundColor(THEME_BLOOD_DARK),
-                ),
-                (
-                    UiHealthGaugeFill,
-                    Node {
-                        width: percent(gauge_ratio * 89.0),
-                        height: percent(18),
-                        position_type: PositionType::Absolute,
-                        left: percent(5.5),
-                        top: percent(40.0),
-                        ..default()
-                    },
-                    BackgroundColor(THEME_BLOOD),
                 ),
             ],
         ))
