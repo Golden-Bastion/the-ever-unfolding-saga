@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.76.**
+**Repository version at this roadmap revision: 0.53.77.**
+
+**Added in v0.53.77:** removed compact Gothic atlas frames from large scroll and full-screen surfaces across lifecycle, record, combat, interaction, pause, and world-map interfaces; those areas now use restrained dark-stone surfaces and dividers, while compact frames remain for bounded cards. Added a dedicated wide Gothic health-gauge frame and adjusted the blood fill to its broader inner channel. Updated UI presentation documentation and Rust/Android metadata to 0.53.77.
 
 **Added in v0.53.76:** applied coordinated compact Gothic frames to Start/Load/Quit/Death/Complete lifecycle screens and Character Record details; framed Pause and World Map surfaces; placed level-up and quest-reward content in individual Gothic cards inside the retained feedback overlay. Centered icon-and-label content in standard action buttons with a 196-pixel minimum, widening Start menu buttons to 240 pixels. Existing scroll hosts, touch targets, and gameplay/navigation behavior are preserved.
 
