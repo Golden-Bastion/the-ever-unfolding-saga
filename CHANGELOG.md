@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.77: Correct Gothic surface composition and health gauge
+
+- Removed compact-panel atlas frames from full-screen and large scroll surfaces across lifecycle, record, combat, interaction, pause, and world-map interfaces. These surfaces now use their existing dark-stone material, restrained borders, and intentional dividers; compact frames remain for bounded content cards.
+- Added a dedicated wide Gothic health-gauge frame with a broader inner channel and matching nine-slice end treatment. Updated the proportional blood fill geometry to match the new channel while preserving right-to-left drain and the underlying health values.
+- Recorded generated asset provenance and updated the UI presentation contract.
+- Updated Rust and Android version metadata to 0.53.77.
+
 ### v0.53.76: Cohesive Gothic screen framing and centered actions
 
 - Applied coordinated compact Gothic panel treatments to the Start, Load, Quit Confirmation, Death, and Life Complete screens while preserving the existing scrollable panel and content-host behavior. Character Creation retains its larger fixed stone frame.

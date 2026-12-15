@@ -1,6 +1,6 @@
 {
   "source": "Gothic Fantasy UI Asset Spritesheet.png",
-  "processing": "checkerboard removed by edge-connected neutral-bright flood segmentation; no image generation or repainting",
+  "processing": "original spritesheet crops are extracted with edge-connected background removal; separately generated assets are recorded under generated_assets",
   "assets": {
     "ornate_panel_reference": {
       "crop": [
@@ -109,6 +109,13 @@
         900
       ],
       "file": "small_panels.png"
+    }
+  },
+  "generated_assets": {
+    "health_gauge_gothic": {
+      "file": "health_gauge_gothic.png",
+      "source": "Generated for TEUS using OpenAI ImageGen",
+      "processing": "cropped from a generated UI concept; surrounding panel removed, inner channel cleared to transparency for runtime blood fill, and palette-optimized for runtime UI use"
     }
   },
   "fonts": {
