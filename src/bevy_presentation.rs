@@ -2389,6 +2389,12 @@ pub fn spawn_health_gauge_with_height(
     spawn_health_gauge_inner(commands, parent, current, maximum, Some(height))
 }
 
+// These proportions match the channel inside the 948 × 40 Gothic frame asset.
+const UI_HEALTH_GAUGE_FILL_LEFT_PERCENT: f32 = 3.5;
+const UI_HEALTH_GAUGE_FILL_WIDTH_PERCENT: f32 = 93.0;
+const UI_HEALTH_GAUGE_FILL_TOP_PERCENT: f32 = 27.5;
+const UI_HEALTH_GAUGE_FILL_HEIGHT_PERCENT: f32 = 45.0;
+
 fn spawn_health_gauge_inner(
     commands: &mut Commands,
     parent: Entity,
@@ -2405,7 +2411,6 @@ fn spawn_health_gauge_inner(
             min_height: px(height),
             max_height: px(height),
             position_type: PositionType::Relative,
-            border: UiRect::all(px(1)),
             ..default()
         }
     } else {
@@ -2414,7 +2419,6 @@ fn spawn_health_gauge_inner(
             min_width: px(0),
             min_height: px(28),
             position_type: PositionType::Relative,
-            border: UiRect::all(px(1)),
             ..default()
         }
     };
@@ -2422,19 +2426,17 @@ fn spawn_health_gauge_inner(
         .spawn((
             UiHealthGauge { current, maximum },
             node,
-            BorderColor::all(THEME_BORDER),
-            BackgroundColor(THEME_SURFACE_STRONG),
-            // The single rectangular fill sits beneath the transparent frame. The
-            // frame gives full health its pointed silhouette; partial health ends straight.
+            // The gauge container stays transparent; the Gothic frame asset owns
+            // the visible border and leaves the empty health channel see-through.
             children![
                 (
                     UiHealthGaugeFill,
                     Node {
-                        width: percent(gauge_ratio * 100.0),
-                        height: percent(100),
+                        width: percent(gauge_ratio * UI_HEALTH_GAUGE_FILL_WIDTH_PERCENT),
+                        height: percent(UI_HEALTH_GAUGE_FILL_HEIGHT_PERCENT),
                         position_type: PositionType::Absolute,
-                        left: percent(0),
-                        top: percent(0),
+                        left: percent(UI_HEALTH_GAUGE_FILL_LEFT_PERCENT),
+                        top: percent(UI_HEALTH_GAUGE_FILL_TOP_PERCENT),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
@@ -2503,7 +2505,7 @@ fn sync_ui_health_gauges(
         let ratio = gauge_ratio(gauge.current, gauge.maximum);
         for child in children.iter() {
             if let Ok(mut fill) = fills.get_mut(child) {
-                fill.width = percent(ratio * 100.0);
+                fill.width = percent(ratio * UI_HEALTH_GAUGE_FILL_WIDTH_PERCENT);
             }
         }
     }
