@@ -1899,7 +1899,8 @@ fn resolve_ui_gothic_assets(
         }
     }
     if cache.health_gauge_frame.is_none() {
-        match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_gothic.png") {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_gothic.png")
+        {
             Ok(image) => cache.health_gauge_frame = Some(image),
             Err(error) if logged_missing.insert("ui/health_gauge_gothic.png".to_string()) => {
                 warn!("Could not load Gothic health-gauge frame: {error}");
