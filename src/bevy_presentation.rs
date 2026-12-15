@@ -2424,6 +2424,8 @@ fn spawn_health_gauge_inner(
             node,
             BorderColor::all(THEME_BORDER),
             BackgroundColor(THEME_SURFACE_STRONG),
+            // The single rectangular fill sits beneath the transparent frame. The
+            // frame gives full health its pointed silhouette; partial health ends straight.
             children![
                 (
                     UiHealthGaugeFill,
