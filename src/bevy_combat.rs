@@ -402,11 +402,6 @@ fn spawn_combat_screen(
     commands.entity(root).insert(CombatScreenRoot);
 
     let actors = bevy_presentation::spawn_panel(commands, root);
-    bevy_presentation::apply_gothic_compact_panel(
-        commands,
-        actors,
-        bevy_presentation::GothicCompactPanelStyle::Standard,
-    );
     spawn_combat_text(
         commands,
         actors,
