@@ -1447,17 +1447,7 @@ fn render(
         ));
         panel
     } else {
-        let panel = bevy_presentation::spawn_panel(commands, root);
-        let style = match lifecycle.phase {
-            LifecyclePhase::Start => bevy_presentation::GothicCompactPanelStyle::Ornate,
-            LifecyclePhase::Load => bevy_presentation::GothicCompactPanelStyle::Standard,
-            LifecyclePhase::QuitConfirm => bevy_presentation::GothicCompactPanelStyle::Subdued,
-            LifecyclePhase::Death => bevy_presentation::GothicCompactPanelStyle::Accented,
-            LifecyclePhase::Complete => bevy_presentation::GothicCompactPanelStyle::Ornate,
-            LifecyclePhase::CreateCharacter => unreachable!("creation uses its fixed stone frame"),
-        };
-        bevy_presentation::apply_gothic_compact_panel(commands, panel, style);
-        panel
+        bevy_presentation::spawn_panel(commands, root)
     };
 
     match lifecycle.phase {
