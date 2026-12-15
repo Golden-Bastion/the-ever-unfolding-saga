@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.79: Use a single transparent Gothic health-gauge frame
+
+- Removed the baked-in blood and opaque channel backing from the Gothic gauge artwork, preserving the metallic frame, pointed inner contour, and subtle translucent dark grime.
+- Kept one rectangular runtime blood fill beneath the frame. At full health it fills the pointed channel; as health decreases its right edge retreats straight across the bar.
+- Removed the unused legacy filled and empty gauge images and their manifest entries.
+- Updated the UI presentation reference and Rust/Android version metadata to 0.53.79.
+
 ### v0.53.78: Make health loss part of the gauge fill
 
 - Removed the offset dark shadow rectangle that appeared as black blocks at the health gauge ends and expanded over the blood fill as health decreased.
