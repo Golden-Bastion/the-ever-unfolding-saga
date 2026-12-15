@@ -14,19 +14,15 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.80.**
+**Repository version at this roadmap revision: 0.53.81.**
 
-**Added in v0.53.80:** removed the baked-in blood from the Gothic gauge frame PNG, made the channel pixels transparent, removed the gauge container's opaque backing and border, and inset the single health-driven rectangular fill to the inner channel (3.5% left, 93% width, 27.5% top, 45% height). The blood fill now stays within the inner rails as it contracts. Updated the UI presentation reference, asset manifest, changelog, and Rust/Android version metadata.
-
-**Added in v0.53.79:** began consolidating the health-gauge manifest and documentation around a single Gothic frame, removing the legacy filled/empty entries from the manifest. That change did not actually clear the frame's baked-in red pixels or alter the runtime backing/fill geometry; the visual correction was completed in v0.53.80.
-
-**Added in v0.53.78:** removed the offset dark health-gauge shadow rectangle. The blood fill now spans the full gauge node beneath the frame and contracts from right to left, leaving the actual dark channel visible as health is lost. The frame masks the rails and pointed end caps. Updated the UI presentation reference and Rust/Android version metadata to 0.53.78.
+**Added in v0.53.81:** fine-tuned the Gothic health-gauge fill, moving it slightly upward and extending it beneath both side rails to remove visible end gaps. The active UI references now describe the final geometry.
 
 **Added in v0.53.77:** removed compact Gothic atlas frames from large scroll and full-screen surfaces across lifecycle, record, combat, interaction, pause, and world-map interfaces; those areas now use restrained dark-stone surfaces and dividers, while compact frames remain for bounded cards. Added a dedicated wide Gothic health-gauge frame and adjusted the blood fill to its broader inner channel. Updated UI presentation documentation and Rust/Android metadata to 0.53.77.
 
 **Added in v0.53.76:** applied coordinated compact Gothic frames to Start/Load/Quit/Death/Complete lifecycle screens and Character Record details; framed Pause and World Map surfaces; placed level-up and quest-reward content in individual Gothic cards inside the retained feedback overlay. Centered icon-and-label content in standard action buttons with a 196-pixel minimum, widening Start menu buttons to 240 pixels. Existing scroll hosts, touch targets, and gameplay/navigation behavior are preserved.
 
-**Added in v0.53.75:** reduced the Options divider while preserving its proportions; repositioned the complete Character Hub crest as an absolute crown overlay on the panel's top edge without changing content layout; expanded health fill to the full inner gauge channel and removed numeric overlays while preserving health state. Physical-device visual review of the integrated Gothic UI remains outstanding.
+**Added in v0.53.75:** reduced the Options divider while preserving its proportions and repositioned the complete Character Hub crest as an absolute crown overlay on the panel's top edge without changing content layout. Physical-device visual review of the integrated Gothic UI remains outstanding.
 
 **Added in v0.53.74:** completed the Gothic UI typography pass with a bundled, OFL-licensed Alegreya variable font, medium body weight, semibold screen headings, and a restrained glyph contour rendered beneath text. Removed the unused compact corner crop as redundant with the compact panel atlas. The remaining work is owner visual review on desktop and Android.
 

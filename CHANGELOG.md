@@ -4,24 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.81: Fine-tune Gothic health-gauge alignment
+
+- Shifted the single blood fill slightly upward and widened it beneath both side rails, keeping its height and straight health-loss edge unchanged.
+- Updated the active UI references and Rust/Android version metadata.
+
 ### v0.53.80: Correct the Gothic health-gauge frame and fill bounds
 
 - Cleared the baked-in blood from the Gothic gauge frame PNG, leaving its inner channel transparent and preserving the metallic frame.
 - Removed the gauge container's opaque dark backing and border so empty health no longer appears as a black rectangle.
-- Inset the single health-driven rectangular fill to the frame's inner channel (3.5% horizontal inset, 93% width, 27.5% vertical inset, 45% height), preventing it from protruding beyond the rails.
 - Updated the asset manifest, UI presentation reference, roadmap, and Rust/Android version metadata to 0.53.80.
-
-### v0.53.79: Begin consolidating the Gothic health gauge
-
-- Removed the legacy filled/empty gauge entries from the UI asset manifest and documented the intended single-frame rendering approach.
-- This change did not clear the baked-in red pixels from the frame PNG or alter the runtime fill/backing geometry; the actual visual correction is completed in v0.53.80.
-- Updated the UI presentation reference and Rust/Android version metadata to 0.53.79.
-
-### v0.53.78: Make health loss part of the gauge fill
-
-- Removed the offset dark shadow rectangle that appeared as black blocks at the health gauge ends and expanded over the blood fill as health decreased.
-- The blood fill now spans the full gauge node beneath the transparent frame and contracts from right to left. The frame itself defines the empty channel and masks its rails and pointed end caps.
-- Updated the UI presentation contract and Rust/Android version metadata to 0.53.78.
 
 ### v0.53.77: Correct Gothic surface composition and health gauge
 
