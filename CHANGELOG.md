@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.78: Make health loss part of the gauge fill
+
+- Removed the offset dark shadow rectangle that appeared as black blocks at the health gauge ends and expanded over the blood fill as health decreased.
+- The blood fill now spans the full gauge node beneath the transparent frame and contracts from right to left. The frame itself defines the empty channel and masks its rails and pointed end caps.
+- Updated the UI presentation contract and Rust/Android version metadata to 0.53.78.
+
 ### v0.53.77: Correct Gothic surface composition and health gauge
 
 - Removed compact-panel atlas frames from full-screen and large scroll surfaces across lifecycle, record, combat, interaction, pause, and world-map interfaces. These surfaces now use their existing dark-stone material, restrained borders, and intentional dividers; compact frames remain for bounded content cards.
