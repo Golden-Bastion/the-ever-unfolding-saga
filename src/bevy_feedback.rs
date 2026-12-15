@@ -310,9 +310,23 @@ fn render_if_active(
         spawn_feedback_overlay(&mut commands, parent)
     };
 
+    let card_style = match feedback.entries.front() {
+        Some(FeedbackEntry::LevelUp { .. }) => {
+            bevy_presentation::GothicCompactPanelStyle::Accented
+        }
+        Some(FeedbackEntry::QuestReward { .. }) => {
+            bevy_presentation::GothicCompactPanelStyle::Ornate
+        }
+        None => {
+            feedback.dirty = false;
+            return;
+        }
+    };
+    let card = spawn_feedback_card(&mut commands, overlay, card_style);
+
     match feedback.entries.front() {
         Some(FeedbackEntry::LevelUp { level }) => {
-            render_level_up(&mut commands, overlay, *level, feedback.selected)
+            render_level_up(&mut commands, card, *level, feedback.selected)
         }
         Some(FeedbackEntry::QuestReward {
             added_items,
@@ -320,7 +334,7 @@ fn render_if_active(
             reputation_changes,
         }) => render_quest_reward(
             &mut commands,
-            overlay,
+            card,
             added_items,
             consumed_items,
             reputation_changes,
@@ -328,6 +342,36 @@ fn render_if_active(
         None => {}
     }
     feedback.dirty = false;
+}
+
+fn spawn_feedback_card(
+    commands: &mut Commands,
+    parent: Entity,
+    style: bevy_presentation::GothicCompactPanelStyle,
+) -> Entity {
+    let card = commands
+        .spawn((
+            bevy_presentation::UiSurface,
+            Node {
+                width: percent(100),
+                min_width: px(0),
+                max_width: px(620),
+                min_height: px(0),
+                padding: UiRect::all(bevy_presentation::responsive_surface_padding()),
+                flex_direction: FlexDirection::Column,
+                row_gap: bevy_presentation::responsive_compact_gap(),
+                align_self: AlignSelf::Center,
+                flex_shrink: 0.0,
+                border: UiRect::all(px(1)),
+                ..default()
+            },
+            BorderColor::all(bevy_presentation::THEME_BRONZE),
+            BackgroundColor(bevy_presentation::THEME_STONE),
+        ))
+        .id();
+    commands.entity(parent).add_child(card);
+    bevy_presentation::apply_gothic_compact_panel(commands, card, style);
+    card
 }
 
 fn spawn_feedback_overlay(commands: &mut Commands, parent: Entity) -> Entity {
@@ -358,6 +402,11 @@ fn spawn_feedback_overlay(commands: &mut Commands, parent: Entity) -> Entity {
 
 fn render_level_up(commands: &mut Commands, parent: Entity, level: u32, selected: usize) {
     bevy_presentation::spawn_label(commands, parent, "LEVEL UP");
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        parent,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     bevy_presentation::spawn_muted_label(
         commands,
         parent,
@@ -394,6 +443,11 @@ fn render_quest_reward(
     reputation_changes: &[(String, i32)],
 ) {
     bevy_presentation::spawn_label(commands, parent, "QUEST REWARDS");
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        parent,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     if !added_items.is_empty() {
         bevy_presentation::spawn_muted_label(commands, parent, "You gain:");
         for (name, description) in added_items {
