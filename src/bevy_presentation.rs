@@ -58,6 +58,8 @@ pub const UI_SURFACE_PADDING_VMIN: f32 = 1.667;
 pub const UI_ACTION_PADDING_HORIZONTAL_VMIN: f32 = 1.944;
 pub const UI_ACTION_PADDING_VERTICAL_VMIN: f32 = 0.833;
 pub const UI_ACTION_MAX_WIDTH_PX: f32 = 520.0;
+const UI_ACTION_BUTTON_MIN_WIDTH_PX: f32 = 196.0;
+pub(crate) const UI_START_MENU_ACTION_MIN_WIDTH_PX: f32 = 240.0;
 
 #[derive(Component)]
 pub struct UiSurface;
@@ -1471,7 +1473,7 @@ pub(crate) fn spawn_full_width_action_button_group(
 fn action_button_node() -> Node {
     Node {
         width: Val::Auto,
-        min_width: px(0),
+        min_width: px(UI_ACTION_BUTTON_MIN_WIDTH_PX),
         min_height: touch_target_size(),
         flex_grow: 0.0,
         flex_shrink: 0.0,
@@ -1481,7 +1483,8 @@ fn action_button_node() -> Node {
         ),
         border: UiRect::all(px(1)),
         border_radius: BorderRadius::all(px(3)),
-        justify_content: JustifyContent::Start,
+        flex_direction: FlexDirection::Row,
+        justify_content: JustifyContent::Center,
         align_items: AlignItems::Center,
         // The intrinsic stack stretches every button to the same widest-content width.
         align_self: AlignSelf::Stretch,
@@ -2080,6 +2083,24 @@ pub fn spawn_action_button(
     label: impl Into<String>,
 ) -> Entity {
     spawn_action_button_with_text(commands, parent, index, icon, label).0
+}
+
+/// Creates a centred icon-and-label action button with an explicit minimum width.
+/// Wider menu layouts can use this without changing the intrinsic sizing of other groups.
+pub(crate) fn spawn_action_button_with_min_width(
+    commands: &mut Commands,
+    parent: Entity,
+    index: usize,
+    icon: impl Into<String>,
+    label: impl Into<String>,
+    min_width: f32,
+) -> Entity {
+    let button = spawn_action_button(commands, parent, index, icon, label);
+    commands.entity(button).insert(Node {
+        min_width: px(min_width.max(UI_ACTION_BUTTON_MIN_WIDTH_PX)),
+        ..action_button_node()
+    });
+    button
 }
 
 /// Creates an action button and returns its text entity for retained-row updates.

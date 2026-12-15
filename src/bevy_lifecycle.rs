@@ -1447,7 +1447,17 @@ fn render(
         ));
         panel
     } else {
-        bevy_presentation::spawn_panel(commands, root)
+        let panel = bevy_presentation::spawn_panel(commands, root);
+        let style = match lifecycle.phase {
+            LifecyclePhase::Start => bevy_presentation::GothicCompactPanelStyle::Ornate,
+            LifecyclePhase::Load => bevy_presentation::GothicCompactPanelStyle::Standard,
+            LifecyclePhase::QuitConfirm => bevy_presentation::GothicCompactPanelStyle::Subdued,
+            LifecyclePhase::Death => bevy_presentation::GothicCompactPanelStyle::Accented,
+            LifecyclePhase::Complete => bevy_presentation::GothicCompactPanelStyle::Ornate,
+            LifecyclePhase::CreateCharacter => unreachable!("creation uses its fixed stone frame"),
+        };
+        bevy_presentation::apply_gothic_compact_panel(commands, panel, style);
+        panel
     };
 
     match lifecycle.phase {
@@ -1496,10 +1506,22 @@ fn render_start(commands: &mut Commands, panel: Entity, lifecycle: &LifecycleSta
     if let Some(message) = &lifecycle.message {
         bevy_presentation::spawn_muted_label(commands, panel, message);
     }
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Ornate,
+    );
 
     let actions = start_action_visuals(start_has_load(lifecycle));
     for (index, (icon, label)) in actions.iter().enumerate() {
-        let button = bevy_presentation::spawn_action_button(commands, panel, index, *icon, *label);
+        let button = bevy_presentation::spawn_action_button_with_min_width(
+            commands,
+            panel,
+            index,
+            *icon,
+            *label,
+            bevy_presentation::UI_START_MENU_ACTION_MIN_WIDTH_PX,
+        );
         if lifecycle.selected == index {
             commands
                 .entity(button)
@@ -1783,6 +1805,11 @@ fn render_load_content(
 fn render_load(commands: &mut Commands, root: Entity, panel: Entity, lifecycle: &LifecycleState) {
     let list = bevy_presentation::spawn_scrollable_list(commands, panel);
     bevy_presentation::spawn_label(commands, list, "SAVES");
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        list,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     bevy_presentation::spawn_muted_label(
         commands,
         list,
@@ -2256,6 +2283,11 @@ fn render_quit(commands: &mut Commands, panel: Entity, lifecycle: &LifecycleStat
         ))
         .id();
     commands.entity(panel).add_child(art);
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     for (index, (icon, label)) in quit_confirmation_visuals(variant).into_iter().enumerate() {
         let button = bevy_presentation::spawn_action_button(commands, panel, index, icon, label);
         if lifecycle.selected == index {
@@ -2306,6 +2338,11 @@ fn render_complete(commands: &mut Commands, panel: Entity, lifecycle: &Lifecycle
     if let Some(message) = &lifecycle.message {
         bevy_presentation::spawn_muted_label(commands, panel, message);
     }
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
     let (icon, label) = complete_action_visuals(has_pending_load);
     let button = bevy_presentation::spawn_action_button(commands, panel, 0, icon, label);
     if lifecycle.selected == 0 {
@@ -2336,6 +2373,11 @@ fn render_death(commands: &mut Commands, panel: Entity, lifecycle: &LifecycleSta
         bevy_presentation::spawn_label(commands, panel, line);
     }
     bevy_presentation::spawn_muted_label(commands, panel, view.memory_note);
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Ornate,
+    );
     for (index, (icon, label)) in death_action_visuals().into_iter().enumerate() {
         let button = bevy_presentation::spawn_action_button(commands, panel, index, icon, label);
         if lifecycle.selected == index {

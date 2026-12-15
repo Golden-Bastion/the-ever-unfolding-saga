@@ -473,12 +473,22 @@ fn render_pause(commands: &mut Commands, parent: Entity, actions: &[PauseAction]
         ))
         .id();
     commands.entity(overlay).add_child(surface);
+    bevy_presentation::apply_gothic_compact_panel(
+        commands,
+        surface,
+        bevy_presentation::GothicCompactPanelStyle::Ornate,
+    );
 
     bevy_presentation::spawn_label(commands, surface, "PAUSED");
     bevy_presentation::spawn_muted_label(
         commands,
         surface,
         "The chronicle waits. Resume your journey or choose another action.",
+    );
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        surface,
+        bevy_presentation::GothicDividerStyle::Plain,
     );
 
     let action_stack = bevy_presentation::spawn_full_width_action_button_group(commands, surface);
@@ -704,6 +714,11 @@ pub(crate) fn render_spatial_world_map_overlay(
         ))
         .id();
     commands.entity(overlay).add_child(surface);
+    bevy_presentation::apply_gothic_compact_panel(
+        commands,
+        surface,
+        bevy_presentation::GothicCompactPanelStyle::Subdued,
+    );
 
     render_world_map_content(commands, surface, view, selected, message);
 }
@@ -758,6 +773,11 @@ fn render_world_map_content(
             .entity(close_button)
             .insert(bevy_presentation::UiSelected);
     }
+    bevy_presentation::spawn_gothic_divider(
+        commands,
+        panel,
+        bevy_presentation::GothicDividerStyle::Plain,
+    );
 
     if let Some(current) = &view.current_location {
         bevy_presentation::spawn_muted_label(

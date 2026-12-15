@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.75.**
+**Repository version at this roadmap revision: 0.53.76.**
+
+**Added in v0.53.76:** applied coordinated compact Gothic frames to Start/Load/Quit/Death/Complete lifecycle screens and Character Record details; framed Pause and World Map surfaces; placed level-up and quest-reward content in individual Gothic cards inside the retained feedback overlay. Centered icon-and-label content in standard action buttons with a 196-pixel minimum, widening Start menu buttons to 240 pixels. Existing scroll hosts, touch targets, and gameplay/navigation behavior are preserved.
 
 **Added in v0.53.75:** reduced the Options divider while preserving its proportions; repositioned the complete Character Hub crest as an absolute crown overlay on the panel's top edge without changing content layout; expanded health fill to the full inner gauge channel and removed numeric overlays while preserving health state. Physical-device visual review of the integrated Gothic UI remains outstanding.
 
