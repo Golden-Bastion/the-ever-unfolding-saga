@@ -1941,7 +1941,7 @@ fn resolve_ui_gothic_assets(
 
     if let Some(image) = cache.health_gauge_frame.as_ref() {
         let slicer = TextureSlicer {
-            border: BorderRect::axes(52.0, 30.0),
+            border: BorderRect::axes(52.0, 6.0),
             max_corner_scale: 0.75,
             ..default()
         };
