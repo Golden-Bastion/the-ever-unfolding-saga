@@ -748,11 +748,6 @@ fn spawn_interaction_screen(commands: &mut Commands, screen: InteractionScreen) 
             let root = bevy_presentation::spawn_screen(commands, title);
             commands.entity(root).insert(InteractionRoot { screen });
             let panel = bevy_presentation::spawn_panel(commands, root);
-            bevy_presentation::apply_gothic_compact_panel(
-                commands,
-                panel,
-                bevy_presentation::GothicCompactPanelStyle::Ornate,
-            );
             commands.entity(panel).insert(InteractionScrollPanel);
             let host = commands
                 .spawn((
