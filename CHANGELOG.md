@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.76: Cohesive Gothic screen framing and centered actions
+
+- Applied coordinated compact Gothic panel treatments to the Start, Load, Quit Confirmation, Death, and Life Complete screens while preserving the existing scrollable panel and content-host behavior. Character Creation retains its larger fixed stone frame.
+- Added compact Gothic frames and restrained dividers to Inventory Detail, Quest Detail, Meditation, Meditation Result, Chronicle Detail, and Journal Entry screens.
+- Framed the Pause surface and World Map with reusable compact Gothic panels; added subtle separators without changing their content or navigation behavior.
+- Moved level-up and quest-reward content into individual centered Gothic cards inside the existing scrollable feedback overlay.
+- Centered icon-and-label content in standard action buttons, set a 196-pixel minimum width, and widened Start menu actions to 240 pixels. Longer labels continue to grow naturally within the shared group width limit.
+- Updated the UI presentation system reference, roadmap, and Rust/Android version metadata to 0.53.76.
+
 ### v0.53.75: Refine Gothic dividers and health gauges
 
 - Reduced the Options plain divider while preserving its source aspect ratio.
