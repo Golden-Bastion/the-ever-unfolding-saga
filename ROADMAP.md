@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.79.**
+**Repository version at this roadmap revision: 0.53.80.**
+
+**Added in v0.53.80:** removed the baked-in blood from the Gothic gauge frame PNG, made the channel pixels transparent, removed the gauge container's opaque backing and border, and inset the single health-driven rectangular fill to the inner channel (3.5% left, 93% width, 27.5% top, 45% height). The blood fill now stays within the inner rails as it contracts. Updated the UI presentation reference, asset manifest, changelog, and Rust/Android version metadata.
 
 **Added in v0.53.79:** replaced the mixed-in blood artwork with a single transparent Gothic health-gauge frame. The metallic rails and pointed channel contour remain, with only subtle translucent dark grime inside. One rectangular runtime fill now reaches the pointed ends at full health and retreats with a straight edge as health is lost. Removed the unused legacy filled/empty gauge assets. Updated the UI presentation reference and Rust/Android version metadata to 0.53.79.
 
