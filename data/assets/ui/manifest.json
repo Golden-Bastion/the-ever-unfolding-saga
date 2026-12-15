@@ -1,6 +1,6 @@
 {
   "source": "Gothic Fantasy UI Asset Spritesheet.png",
-  "processing": "checkerboard removed by edge-connected neutral-bright flood segmentation; no image generation or repainting",
+  "processing": "original spritesheet crops are extracted with edge-connected background removal; separately generated assets are recorded under generated_assets",
   "assets": {
     "ornate_panel_reference": {
       "crop": [
