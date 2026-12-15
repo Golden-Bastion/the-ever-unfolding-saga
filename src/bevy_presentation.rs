@@ -2446,10 +2446,10 @@ fn spawn_health_gauge_inner(
                     UiHealthGaugeShadow,
                     Node {
                         width: percent(gauge_ratio * 89.0),
-                        height: percent(22),
+                        height: percent(18),
                         position_type: PositionType::Absolute,
                         left: percent(5.5),
-                        top: percent(40.0),
+                        top: percent(44.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD_DARK),
@@ -2458,10 +2458,10 @@ fn spawn_health_gauge_inner(
                     UiHealthGaugeFill,
                     Node {
                         width: percent(gauge_ratio * 89.0),
-                        height: percent(22),
+                        height: percent(18),
                         position_type: PositionType::Absolute,
                         left: percent(5.5),
-                        top: percent(35.0),
+                        top: percent(40.0),
                         ..default()
                     },
                     BackgroundColor(THEME_BLOOD),
