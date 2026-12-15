@@ -111,6 +111,13 @@
       "file": "small_panels.png"
     }
   },
+  "generated_assets": {
+    "health_gauge_gothic": {
+      "file": "health_gauge_gothic.png",
+      "source": "Generated for TEUS using OpenAI ImageGen",
+      "processing": "isolated transparent horizontal frame; cropped to remove generation artifacts, downsampled, and palette-optimized for runtime UI use"
+    }
+  },
   "fonts": {
     "alegreya": {
       "family": "Alegreya",
