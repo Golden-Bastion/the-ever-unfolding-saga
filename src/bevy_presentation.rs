@@ -3221,7 +3221,7 @@ fn gothic_scrollbar_pointer_input(
             tracks
                 .iter()
                 .find(|(_, _, computed, transform, visibility)| {
-                    **visibility != Visibility::Hidden
+                    *visibility != Visibility::Hidden
                         && computed.contains_point(**transform, physical_position)
                 })
         else {
@@ -3269,7 +3269,7 @@ fn gothic_scrollbar_pointer_input(
                 tracks
                     .iter()
                     .find(|(_, _, computed, transform, visibility)| {
-                        **visibility != Visibility::Hidden
+                        *visibility != Visibility::Hidden
                             && computed.contains_point(**transform, physical_position)
                     })
             {
@@ -3316,7 +3316,7 @@ fn gothic_scrollbar_pointer_input(
                 thumbs.get(active.thumb),
                 scroll_positions.get_mut(active.panel),
             ) {
-                if **visibility != Visibility::Hidden && track.panel == active.panel {
+                if *visibility != Visibility::Hidden && track.panel == active.panel {
                     apply_gothic_scrollbar_drag(
                         active,
                         touch.position().y,
@@ -3346,7 +3346,7 @@ fn gothic_scrollbar_pointer_input(
                     thumbs.get(active.thumb),
                     scroll_positions.get_mut(active.panel),
                 ) {
-                    if **visibility != Visibility::Hidden && track.panel == active.panel {
+                    if *visibility != Visibility::Hidden && track.panel == active.panel {
                         apply_gothic_scrollbar_drag(
                             active,
                             cursor_position.y,
@@ -3435,7 +3435,7 @@ fn touch_scroll(
     for touch in touches.iter_just_pressed() {
         let physical_position = physical_touch_position(touch.position(), window.scale_factor());
         if scrollbars.iter().any(|(computed, transform, visibility)| {
-            **visibility != Visibility::Hidden
+            *visibility != Visibility::Hidden
                 && computed.contains_point(*transform, physical_position)
         }) {
             continue;
