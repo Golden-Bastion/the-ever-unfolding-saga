@@ -2296,6 +2296,7 @@ fn global_surface_position_at_local_position(
         local_surface_offset_mm(position.y)?,
     )
 }
+
 fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceChunkStreamingConfig {
     let active_radius = camera_view
         .filter(|(viewport, scale)| {
@@ -2391,6 +2392,7 @@ fn refresh_surface_chunk_residency(
     }
     delta.plan_changed || delta.active_geometry_rebuilt > 0
 }
+
 fn surface_tile_is_active(
     state: &SpatialExplorationState,
     position: GridPosition,
@@ -2454,6 +2456,7 @@ fn local_exploration_position_at_global_surface_position(
     let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
     (sample.water() == SurfaceWaterFeature::Land).then_some(local)
 }
+
 fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut LifecycleState) {
     if state.sandbox_mode {
         return;
@@ -2618,6 +2621,7 @@ fn map_mark_discovered(state: &mut SpatialExplorationState, position: Vec2) -> V
     }
     revealed
 }
+
 fn interact_with_poi(
     state: &mut SpatialExplorationState,
     lifecycle: &mut LifecycleState,
@@ -7192,6 +7196,7 @@ fn camera_follow_position(
         clamp_camera_target(interpolated, map, viewport)
     }
 }
+
 fn camera_target_in_current_room(
     target: Vec2,
     player_grid_position: Vec2,
@@ -7375,9 +7380,8 @@ fn advance_outdoor_position(
         return position;
     }
 
-    let delta = direction
-        * speed_pixels_per_second
-        * delta_secs.min(MAX_MOVEMENT_FRAME_DELTA_SECONDS);
+    let elapsed = delta_secs.min(MAX_MOVEMENT_FRAME_DELTA_SECONDS);
+    let delta = direction * speed_pixels_per_second * elapsed;
     let max_axis_distance = delta.abs().max_element();
     if max_axis_distance <= f32::EPSILON {
         return position;
@@ -7507,6 +7511,7 @@ fn footstep_surface_for_outdoor_position(
     };
     footstep_surface_for_terrain(terrain, Some(sample.biome()), false)
 }
+
 fn can_cross_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let from_cell = GridPosition {
         x: from.x.floor().max(0.0) as u16,
