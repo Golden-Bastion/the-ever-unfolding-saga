@@ -513,16 +513,9 @@ impl LocalSurfaceMap {
         )
     }
 
-    /// Convert a continuous offset from the map's minimum X/Z corner into an
-    /// authoritative global surface position. Offsets may be sub-tile and are
-    /// never snapped to the local grid.
-    ///
-    /// The map is centred on the macro anchor. Surface Y is interpolated from
-    /// the same metric projection; ocean bathymetry and non-surface strata
-    /// remain unsupported.
-    /// Resolve a continuous map offset to global horizontal X/Z without requiring
-    /// calibrated surface elevation. This remains available over ocean and other
-    /// water classifications whose bathymetry is not yet defined.
+    /// Resolve global horizontal X/Z for a continuous offset inside this map's
+    /// inclusive rectangle. This does not infer an elevation over uncalibrated water;
+    /// use the calibrated surface-position helper when a physical Y coordinate is needed.
     pub fn global_horizontal_position_at_map_offset_mm(
         &self,
         offset_x_mm: i64,
