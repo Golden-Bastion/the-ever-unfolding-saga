@@ -3803,7 +3803,7 @@ fn render_spatial_screen(
         // Scene construction reads the map throughout the rebuild while also
         // consulting other exploration-state fields. Keep that long-lived
         // read independent from the mutable resource borrow.
-        let map = map.clone();
+        let map = (*map).clone();
         let player_ground_position = *position;
         let player_position = map_to_world_on_global_surface(
             player_ground_position,
