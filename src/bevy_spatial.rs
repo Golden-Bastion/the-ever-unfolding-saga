@@ -2555,11 +2555,7 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         (state.surface.as_ref(), state.surface_sampler.as_mut())
     {
         if is_outdoor_position_walkable(map, surface, sampler, state.position) {
-            global_surface_position_at_local_position_unbounded(
-                surface,
-                sampler,
-                state.position,
-            )
+            global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
         } else {
             None
         }
