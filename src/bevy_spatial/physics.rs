@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
 use bevy::prelude::*;
+use bevy_rapier3d::dynamics::TransformInterpolation;
 use bevy_rapier3d::control::{
     CharacterAutostep, CharacterLength, KinematicCharacterController,
     KinematicCharacterControllerOutput,
@@ -81,6 +82,7 @@ pub(super) fn install(app: &mut App) {
         );
 }
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn prepare_physics_world(
     mut commands: Commands,
     lifecycle: Res<LifecycleState>,
@@ -284,6 +286,7 @@ pub(super) fn prepare_physics_world(
                 SpatialPhysicsCharacter,
                 Name::new("TEUS spatial character controller"),
                 RigidBody::KinematicPositionBased,
+                TransformInterpolation::default(),
                 Collider::capsule_y(
                     PHYSICS_CAPSULE_HALF_SEGMENT_M,
                     PHYSICS_CAPSULE_RADIUS_M,
@@ -382,6 +385,7 @@ pub(super) fn apply_character_input(
     ));
 }
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn commit_character_position(
     mut state: ResMut<SpatialExplorationState>,
     mut lifecycle: ResMut<LifecycleState>,
@@ -390,8 +394,15 @@ pub(super) fn commit_character_position(
     character: Query<&Transform, With<SpatialPhysicsCharacter>>,
     mut audio_events: ResMut<crate::bevy_audio_events::AudioEventQueue>,
     navigation: Res<NavigationState>,
+    runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    interaction_state: Res<crate::bevy_interactions::BevyInteractionState>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) || !physics.ready {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration)
+        || runtime_state.is_paused()
+        || state.route_transit.is_some()
+        || crate::bevy_interactions::spatial_overlay_open(&interaction_state)
+        || !physics.ready
+    {
         return;
     }
     let Ok(transform) = character.single() else {
