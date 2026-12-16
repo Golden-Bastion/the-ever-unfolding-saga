@@ -88,6 +88,7 @@ const CAVE_ENTRANCE_TILE_COLUMNS: u32 = 3;
 const CAVE_ENTRANCE_TILE_ROWS: u32 = 2;
 const PLAYER_SPRITE_WIDTH: f32 = 16.0;
 const PLAYER_SPRITE_HEIGHT: f32 = 24.0;
+#[cfg(test)]
 const PLAYER_COLLISION_HALF_EXTENT: f32 = 0.15;
 const PLAYER_SPEED: f32 = 180.0; // Screen-space pixels per second.
 const FOOTSTEP_STRIDE_DISTANCE_PX: f32 = 70.0;
@@ -113,7 +114,9 @@ const ROUTE_JOURNEY_DURATION_SECONDS: f32 = 3.2;
 const ROUTE_APPROACH_SECONDS: f32 = 0.8;
 const ROUTE_EXIT_START_SECONDS: f32 = 3.0;
 const CAMERA_DEAD_ZONE_FRACTION: f32 = 0.15;
+#[cfg(test)]
 const MAX_MOVEMENT_FRAME_DELTA_SECONDS: f32 = 0.20;
+#[cfg(test)]
 const MAX_MOVEMENT_STEP_DISTANCE: f32 = PLAYER_COLLISION_HALF_EXTENT * 0.5;
 const DEPTH_STEP: f32 = 0.08;
 const GROUND_TERRAIN_DEPTH: f32 = -1.0;
@@ -423,7 +426,6 @@ pub(crate) struct SpatialExplorationState {
     session: Option<ExplorationSession>,
     position: Vec2,
     physics_global_position: Option<GlobalSpatialPosition>,
-    physics_grounded: bool,
     message: Option<String>,
     location_notice: Option<String>,
     location_notice_remaining_seconds: f32,
@@ -1049,7 +1051,6 @@ pub(crate) fn enter(
 ) {
     state.surface_chunk_residency.clear();
     state.physics_global_position = None;
-    state.physics_grounded = false;
     state.surface_sampler = None;
     state.sandbox_mode = false;
     state.route_transit = None;
@@ -1948,7 +1949,6 @@ fn spatial_player_sprite_size(
 
 #[allow(clippy::too_many_arguments)]
 fn spatial_input(
-    time: Res<Time>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mut lifecycle: ResMut<LifecycleState>,
     mut navigation: ResMut<NavigationState>,
@@ -7328,6 +7328,7 @@ fn has_line_of_sight(map: &LocalMap, start: Vec2, target: Vec2) -> bool {
     )
 }
 
+#[cfg(test)]
 fn advance_outdoor_position(
     map: &LocalMap,
     surface: &LocalSurfaceMap,
@@ -7379,6 +7380,7 @@ fn advance_outdoor_position(
     result
 }
 
+#[cfg(test)]
 fn advance_position(
     map: &LocalMap,
     position: Vec2,
@@ -7433,6 +7435,7 @@ fn advance_position(
     result
 }
 
+#[cfg(test)]
 fn can_cross_outdoor_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let cell = |position: Vec2| -> Option<GridPosition> {
         if !position.is_finite()
@@ -7532,6 +7535,7 @@ fn footstep_surface_for_outdoor_position(
     footstep_surface_for_terrain(terrain, Some(sample.biome()), false)
 }
 
+#[cfg(test)]
 fn can_cross_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let from_cell = GridPosition {
         x: from.x.floor().max(0.0) as u16,
