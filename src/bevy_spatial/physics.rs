@@ -13,9 +13,8 @@ use bevy_rapier3d::control::{
 };
 pub(super) use bevy_rapier3d::plugin::PhysicsSet;
 use bevy_rapier3d::plugin::TimestepMode;
-use bevy_rapier3d::prelude::{
-    Collider, NoUserData, RapierPhysicsPlugin, RigidBody, TriMeshFlags,
-};
+use bevy_rapier3d::geometry::TriMeshFlags;
+use bevy_rapier3d::prelude::{Collider, NoUserData, RapierPhysicsPlugin, RigidBody};
 
 use crate::spatial::{DoorState, GridPosition, Terrain};
 use crate::spatial_chunks::{
@@ -229,10 +228,6 @@ pub(super) fn prepare_physics_world(
             )
         })
         .unwrap_or((&[][..], 0));
-
-    if outdoor {
-        refresh_surface_chunk_residency(&mut state, None, modifications, modification_revision);
-    }
 
     let signature = collision_signature(
         &map,
@@ -684,20 +679,13 @@ fn build_outdoor_collider(
                 x: center.x.checked_add(dx)?,
                 z: center.z.checked_add(dz)?,
             };
-            let geometry = state
-                .surface_chunk_residency
-                .chunk(coordinate)
-                .and_then(|resident| resident.geometry.as_ref())
-                .cloned()
-                .or_else(|| {
-                    state.surface_sampler.as_mut().and_then(|sampler| {
-                        SurfaceHeightfieldChunk::from_global_surface_sampler_with_modifications(
-                            sampler,
-                            coordinate,
-                            modifications,
-                        )
-                    })
-                })?;
+            let geometry = state.surface_sampler.as_mut().and_then(|sampler| {
+                SurfaceHeightfieldChunk::from_global_surface_sampler_with_modifications(
+                    sampler,
+                    coordinate,
+                    modifications,
+                )
+            })?;
             let offset_x = usize::try_from(dx + PHYSICS_WINDOW_RADIUS).ok()?
                 * usize::from(SURFACE_CHUNK_INTERVALS);
             let offset_z = usize::try_from(dz + PHYSICS_WINDOW_RADIUS).ok()?
