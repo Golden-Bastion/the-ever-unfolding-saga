@@ -3800,15 +3800,20 @@ fn render_spatial_screen(
             clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
             return;
         };
+        // Scene construction reads the map throughout the rebuild while also
+        // consulting other exploration-state fields. Keep that long-lived
+        // read independent from the mutable resource borrow.
+        let map = map.clone();
         let player_ground_position = *position;
         let player_position = map_to_world_on_global_surface(
             player_ground_position,
-            map,
+            &map,
             surface.as_ref(),
             surface_sampler.as_mut(),
         );
         (map, player_ground_position, player_position)
     };
+    let map = &map;
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
