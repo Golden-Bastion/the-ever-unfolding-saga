@@ -11,7 +11,7 @@ use bevy_rapier3d::control::{
     CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
 };
 use bevy_rapier3d::dynamics::TransformInterpolation;
-use bevy_rapier3d::geometry::TriMeshFlags;
+use bevy_rapier3d::geometry::{CompoundFlags, TriMeshFlags};
 pub(super) use bevy_rapier3d::plugin::PhysicsSet;
 use bevy_rapier3d::plugin::TimestepMode;
 use bevy_rapier3d::prelude::{
@@ -629,6 +629,7 @@ struct PhysicsMeshBuilder {
     vertices: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
     indices: BTreeMap<(i64, i64, i64), u32>,
+    obstacles: Vec<([i64; 3], [i64; 3])>,
 }
 
 impl PhysicsMeshBuilder {
@@ -660,35 +661,63 @@ impl PhysicsMeshBuilder {
     }
 
     fn box_centered(&mut self, center: [i64; 3], half: [i64; 3]) -> Option<()> {
-        let x0 = center[0].checked_sub(half[0])?;
-        let x1 = center[0].checked_add(half[0])?;
-        // Embed static obstacle bottoms slightly into the floor so the capsule
-        // never catches on a numerically coplanar edge.
-        let y0 = center[1].checked_sub(half[1])?.checked_sub(20)?;
-        let y1 = center[1].checked_add(half[1])?;
-        let z0 = center[2].checked_sub(half[2])?;
-        let z1 = center[2].checked_add(half[2])?;
-        let p000 = [x0, y0, z0];
-        let p100 = [x1, y0, z0];
-        let p010 = [x0, y1, z0];
-        let p110 = [x1, y1, z0];
-        let p001 = [x0, y0, z1];
-        let p101 = [x1, y0, z1];
-        let p011 = [x0, y1, z1];
-        let p111 = [x1, y1, z1];
-        self.quad(p010, p011, p111, p110)?;
-        self.quad(p000, p100, p101, p001)?;
-        self.quad(p000, p010, p110, p100)?;
-        self.quad(p001, p101, p111, p011)?;
-        self.quad(p000, p001, p011, p010)?;
-        self.quad(p100, p110, p111, p101)
+        center[0].checked_sub(half[0])?;
+        center[0].checked_add(half[0])?;
+        center[1].checked_sub(half[1])?.checked_sub(20)?;
+        center[1].checked_add(half[1])?;
+        center[2].checked_sub(half[2])?;
+        center[2].checked_add(half[2])?;
+
+        // Embed the lower face into the terrain slightly to prevent a numerical
+        // gap while keeping this obstacle as a primitive, not mesh triangles.
+        let mut collider_center = center;
+        collider_center[1] = collider_center[1].checked_sub(10)?;
+        let mut collider_half = half;
+        collider_half[1] = collider_half[1].checked_add(10)?;
+        self.obstacles.push((collider_center, collider_half));
+        Some(())
     }
 
     fn finish(self) -> Option<Collider> {
-        if self.triangles.is_empty() {
+        let mut parts = Vec::with_capacity(self.obstacles.len() + 1);
+        if !self.triangles.is_empty() {
+            let terrain = Collider::trimesh_with_flags(
+                self.vertices,
+                self.triangles,
+                TriMeshFlags::FIX_INTERNAL_EDGES,
+            )
+            .ok()?;
+            parts.push((Vec3::ZERO, Quat::IDENTITY, terrain));
+        }
+
+        for (center_mm, half_mm) in self.obstacles {
+            let center = LocalSpatialPosition::from_millimetres(
+                center_mm[0],
+                center_mm[1],
+                center_mm[2],
+            )
+            .to_world_units_f32()?;
+            let half = LocalSpatialPosition::from_millimetres(
+                half_mm[0],
+                half_mm[1],
+                half_mm[2],
+            )
+            .to_world_units_f32()?;
+            parts.push((
+                Vec3::from_array(center),
+                Quat::IDENTITY,
+                Collider::cuboid(half[0], half[1], half[2]),
+            ));
+        }
+
+        if parts.is_empty() {
             return None;
         }
-        Collider::trimesh_with_flags(self.vertices, self.triangles, TriMeshFlags::FIX_INTERNAL_EDGES).ok()
+        Some(Collider::compound_with_flags(
+            parts,
+            CompoundFlags::FIX_INTERNAL_EDGES,
+            None,
+        ))
     }
 }
 
