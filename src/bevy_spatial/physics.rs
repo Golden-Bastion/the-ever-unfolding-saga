@@ -42,10 +42,10 @@ const PHYSICS_DOOR_THICKNESS_MM: i64 = 120;
 const PHYSICS_INDOOR_TILE_MM: i64 = 1_000;
 
 #[derive(Component)]
-struct SpatialPhysicsCharacter;
+pub(super) struct SpatialPhysicsCharacter;
 
 #[derive(Component)]
-struct SpatialPhysicsCollider;
+pub(super) struct SpatialPhysicsCollider;
 
 #[derive(Resource, Default)]
 pub(super) struct SpatialPhysicsInput {
@@ -54,7 +54,7 @@ pub(super) struct SpatialPhysicsInput {
 }
 
 #[derive(Resource, Default)]
-struct SpatialPhysicsRuntime {
+pub(super) struct SpatialPhysicsRuntime {
     player: Option<Entity>,
     colliders: Vec<Entity>,
     origin: Option<SpatialOrigin>,
@@ -1012,13 +1012,11 @@ fn add_outdoor_map_obstacles(
             ) {
                 add_outdoor_tile_box(
                     builder,
-                    map,
                     surface,
                     state,
                     origin,
                     position,
-                    2_000,
-                    2_000,
+                    [2_000, 2_000],
                     fallback_ground_y_mm,
                 );
             }
@@ -1039,13 +1037,11 @@ fn add_outdoor_map_obstacles(
         if encounter.status == SpatialEncounterStatus::Active {
             add_outdoor_tile_box(
                 builder,
-                map,
                 surface,
                 state,
                 origin,
                 encounter.position,
-                2_000,
-                2_000,
+                [2_000, 2_000],
                 fallback_ground_y_mm,
             );
         }
@@ -1146,13 +1142,11 @@ fn add_outdoor_crossing_platforms(
 
 fn add_outdoor_tile_box(
     builder: &mut PhysicsMeshBuilder,
-    _map: &LocalMap,
     surface: &LocalSurfaceMap,
     state: &mut SpatialExplorationState,
     origin: SpatialOrigin,
     tile: GridPosition,
-    half_x_mm: i64,
-    half_z_mm: i64,
+    half_extents_xz_mm: [i64; 2],
     fallback_ground_y_mm: i64,
 ) {
     let Some((global_x, global_z)) = outdoor_tile_center(surface, tile) else {
@@ -1171,7 +1165,7 @@ fn add_outdoor_tile_box(
     };
     let _ = builder.box_centered(
         [local.x_mm, local.y_mm, local.z_mm],
-        [half_x_mm, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, half_z_mm],
+        [half_extents_xz_mm[0], PHYSICS_OBSTACLE_HALF_HEIGHT_MM, half_extents_xz_mm[1]],
     );
 }
 
