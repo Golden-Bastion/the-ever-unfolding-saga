@@ -103,7 +103,9 @@ pub(super) fn prepare_physics_world(
     }
     if physics.colliders.iter().any(|entity| collider_entities.get(*entity).is_err()) {
         for entity in physics.colliders.drain(..) {
-            commands.entity(entity).despawn();
+            if collider_entities.get(entity).is_ok() {
+                commands.entity(entity).despawn();
+            }
         }
         physics.collider_signature = None;
     }
