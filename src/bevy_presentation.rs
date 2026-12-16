@@ -4,10 +4,10 @@
 //! model. Gameplay systems remain responsible for translating authoritative game
 //! state into presentation view models and interpreting semantic input events.
 
+use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::{Key, KeyboardInput, NativeKeyCode};
 use bevy::input::mouse::MouseWheel;
 use bevy::input::ButtonState;
-use bevy::ecs::system::SystemParam;
 use bevy::input_focus::{
     tab_navigation::{TabGroup, TabIndex},
     FocusCause, InputFocus,
@@ -3222,12 +3222,7 @@ struct GothicScrollbarPointerQueries<'w, 's> {
         ),
     >,
     panels: Query<'w, 's, &'static ComputedNode, With<TouchScrollablePanel>>,
-    scroll_positions: Query<
-        'w,
-        's,
-        &'static mut ScrollPosition,
-        With<TouchScrollablePanel>,
-    >,
+    scroll_positions: Query<'w, 's, &'static mut ScrollPosition, With<TouchScrollablePanel>>,
 }
 
 fn gothic_scrollbar_pointer_input(
@@ -3241,20 +3236,22 @@ fn gothic_scrollbar_pointer_input(
 
     for touch in touches.iter_just_pressed() {
         let physical_position = physical_touch_position(touch.position(), scale_factor);
-        let Some((track_entity, track, track_node, track_transform, _)) =
-            queries.tracks
-                .iter()
-                .find(|(_, _, computed, transform, visibility)| {
-                    *visibility != Visibility::Hidden
-                        && computed.contains_point(**transform, physical_position)
-                })
+        let Some((track_entity, track, track_node, track_transform, _)) = queries
+            .tracks
+            .iter()
+            .find(|(_, _, computed, transform, visibility)| {
+                *visibility != Visibility::Hidden
+                    && computed.contains_point(**transform, physical_position)
+            })
         else {
             continue;
         };
         let Ok(panel_node) = queries.panels.get(track.panel) else {
             continue;
         };
-        let Ok((thumb_entity, thumb, thumb_node, thumb_transform)) = queries.thumbs.get(track.thumb) else {
+        let Ok((thumb_entity, thumb, thumb_node, thumb_transform)) =
+            queries.thumbs.get(track.thumb)
+        else {
             continue;
         };
         let Ok(scroll) = queries.scroll_positions.get(track.panel) else {
@@ -3289,17 +3286,18 @@ fn gothic_scrollbar_pointer_input(
     if mouse.just_pressed(MouseButton::Left) {
         if let Some(cursor_position) = window.cursor_position() {
             let physical_position = physical_touch_position(cursor_position, scale_factor);
-            if let Some((track_entity, track, track_node, track_transform, _)) =
-                queries.tracks
-                    .iter()
-                    .find(|(_, _, computed, transform, visibility)| {
-                        *visibility != Visibility::Hidden
-                            && computed.contains_point(**transform, physical_position)
-                    })
+            if let Some((track_entity, track, track_node, track_transform, _)) = queries
+                .tracks
+                .iter()
+                .find(|(_, _, computed, transform, visibility)| {
+                    *visibility != Visibility::Hidden
+                        && computed.contains_point(**transform, physical_position)
+                })
             {
-                if let (Ok(panel_node), Ok((thumb_entity, thumb, thumb_node, thumb_transform))) =
-                    (queries.panels.get(track.panel), queries.thumbs.get(track.thumb))
-                {
+                if let (Ok(panel_node), Ok((thumb_entity, thumb, thumb_node, thumb_transform))) = (
+                    queries.panels.get(track.panel),
+                    queries.thumbs.get(track.thumb),
+                ) {
                     if thumb_node.contains_point(*thumb_transform, physical_position) {
                         if let Ok(scroll) = queries.scroll_positions.get(track.panel) {
                             state.mouse = Some(ActiveGothicScrollbarDrag {
@@ -3434,22 +3432,17 @@ struct TouchScrollQueries<'w, 's> {
         (Entity, &'static ComputedNode, &'static UiGlobalTransform),
         With<TouchScrollablePanel>,
     >,
-    scroll_positions: Query<
-        'w,
-        's,
-        &'static mut ScrollPosition,
-        With<TouchScrollablePanel>,
-    >,
-    buttons: Query<
-        'w,
-        's,
-        (Entity, &'static ComputedNode, &'static UiGlobalTransform),
-        With<Button>,
-    >,
+    scroll_positions: Query<'w, 's, &'static mut ScrollPosition, With<TouchScrollablePanel>>,
+    buttons:
+        Query<'w, 's, (Entity, &'static ComputedNode, &'static UiGlobalTransform), With<Button>>,
     scrollbars: Query<
         'w,
         's,
-        (&'static ComputedNode, &'static UiGlobalTransform, &'static Visibility),
+        (
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+            &'static Visibility,
+        ),
         With<UiGothicScrollbarTrack>,
     >,
 }
@@ -3480,13 +3473,18 @@ fn touch_scroll(
 
     for touch in touches.iter_just_pressed() {
         let physical_position = physical_touch_position(touch.position(), window.scale_factor());
-        if queries.scrollbars.iter().any(|(computed, transform, visibility)| {
-            *visibility != Visibility::Hidden
-                && computed.contains_point(*transform, physical_position)
-        }) {
+        if queries
+            .scrollbars
+            .iter()
+            .any(|(computed, transform, visibility)| {
+                *visibility != Visibility::Hidden
+                    && computed.contains_point(*transform, physical_position)
+            })
+        {
             continue;
         }
-        let panel = queries.panels
+        let panel = queries
+            .panels
             .iter()
             .find(|(_, computed, transform)| {
                 computed.contains_point(**transform, physical_position)
@@ -3495,7 +3493,8 @@ fn touch_scroll(
         let Some(panel) = panel else {
             continue;
         };
-        let button = queries.buttons
+        let button = queries
+            .buttons
             .iter()
             .find(|(_, computed, transform)| {
                 computed.contains_point(**transform, physical_position)
