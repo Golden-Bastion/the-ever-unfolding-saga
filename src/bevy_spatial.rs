@@ -1297,7 +1297,7 @@ pub(crate) fn enter(
         .and_then(|global_position| {
             let surface = state.surface.as_ref()?;
             let sampler = state.surface_sampler.as_mut()?;
-            local_exploration_position_at_global_surface_position(surface, sampler, global_position)
+            local_exploration_position_at_global_surface_position(map, surface, sampler, global_position)
         });
     let saved_position = matching_session
         .and(game.character.exploration_position)
@@ -1332,7 +1332,7 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
-    state.physics_global_position = if state.surface.is_some() {
+    state.physics_global_position = if state.surface.is_some() && saved_global_position.is_some() {
         matching_session.and(game.character.global_spatial_position)
     } else {
         None
@@ -2390,6 +2390,7 @@ fn surface_actor_is_active(
 }
 
 fn local_exploration_position_at_global_surface_position(
+    map: &LocalMap,
     surface: &LocalSurfaceMap,
     sampler: &mut GlobalSurfaceSampler,
     position: GlobalSpatialPosition,
@@ -2400,7 +2401,24 @@ fn local_exploration_position_at_global_surface_position(
         z as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
     );
     let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
-    (sample.water() == SurfaceWaterFeature::Land).then_some(local)
+    if sample.water() == SurfaceWaterFeature::Land {
+        return Some(local);
+    }
+
+    // A persisted position on an authored ford or bridge is valid even though
+    // the underlying global sampler still classifies its river cell as water.
+    if local.x < 0.0 || local.y < 0.0
+        || local.x >= f32::from(map.width)
+        || local.y >= f32::from(map.height)
+    {
+        return None;
+    }
+    let tile = GridPosition {
+        x: local.x.floor() as u16,
+        y: local.y.floor() as u16,
+    };
+    matches!(map.terrain_at(tile), Some(Terrain::Ford | Terrain::Bridge))
+        .then_some(local)
 }
 
 fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut LifecycleState) {
