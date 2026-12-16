@@ -964,7 +964,7 @@ pub fn spawn_fixed_panel(commands: &mut Commands, parent: Entity) -> Entity {
             ))
             .id(),
     ];
-    commands.entity(panel).add_children(&targets.corners);
+    commands.entity(panel).add_children(&corners);
     commands.entity(parent).add_child(panel);
     panel
 }
@@ -2658,7 +2658,7 @@ fn sync_action_button_selection(
     if !navigation.is_changed() {
         return;
     }
-    for (entity, choice, selected) in &targets.buttons {
+    for (entity, choice, selected) in &buttons {
         let should_be_selected = choice.index == navigation.selected;
         if should_be_selected == selected {
             continue;
