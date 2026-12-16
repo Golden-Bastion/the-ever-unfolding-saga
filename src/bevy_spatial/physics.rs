@@ -63,7 +63,6 @@ struct SpatialPhysicsRuntime {
     collider_signature: Option<u64>,
     anchor_x_mm: Option<i64>,
     anchor_z_mm: Option<i64>,
-    global_player: Option<GlobalSpatialPosition>,
     vertical_velocity: f32,
     ready: bool,
 }
@@ -331,7 +330,6 @@ pub(super) fn prepare_physics_world(
     physics.chunk = center_chunk;
     physics.anchor_x_mm = anchor_x_mm;
     physics.anchor_z_mm = anchor_z_mm;
-    physics.global_player = global_player;
     physics.ready = physics.player.is_some() && physics.collider.is_some();
 }
 
@@ -398,17 +396,14 @@ pub(super) fn commit_character_position(
     mut lifecycle: ResMut<LifecycleState>,
     physics: Res<SpatialPhysicsRuntime>,
     input: Res<SpatialPhysicsInput>,
-    character: Query<
-        (&Transform, Option<&KinematicCharacterControllerOutput>),
-        With<SpatialPhysicsCharacter>,
-    >,
+    character: Query<&Transform, With<SpatialPhysicsCharacter>>,
     mut audio_events: ResMut<crate::bevy_audio_events::AudioEventQueue>,
     navigation: Res<NavigationState>,
 ) {
     if navigation.current_screen != Some(ScreenId::SpatialExploration) || !physics.ready {
         return;
     }
-    let Ok((transform, output)) = character.single() else {
+    let Ok(transform) = character.single() else {
         return;
     };
     let Some(origin) = physics.origin else {
@@ -429,14 +424,12 @@ pub(super) fn commit_character_position(
             return;
         };
         state.physics_global_position = Some(global);
-        state.physics_grounded = output.is_some_and(|output| output.grounded);
         Vec2::new(
             map_x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
             map_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         )
     } else {
         state.physics_global_position = None;
-        state.physics_grounded = output.is_some_and(|output| output.grounded);
         Vec2::new(transform.translation.x - 0.5, transform.translation.z - 0.5)
     };
     if !next.is_finite() {
@@ -731,9 +724,8 @@ fn build_outdoor_collider(
                 (z + 1) * grid_vertices + x + 1,
                 z * grid_vertices + x + 1,
             ];
-            let Some([Some(v00), Some(v01), Some(v11), Some(v10)]) =
-                Some(indices.map(|index| samples[index]))
-            else {
+            let vertices = indices.map(|index| samples[index]);
+            let [Some(v00), Some(v01), Some(v11), Some(v10)] = vertices else {
                 continue;
             };
             let Some(y00) = v00.elevation_mm else { continue };
