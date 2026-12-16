@@ -56,7 +56,7 @@ pub(super) struct SpatialPhysicsInput {
 #[derive(Resource, Default)]
 struct SpatialPhysicsRuntime {
     player: Option<Entity>,
-    collider: Option<Entity>,
+    colliders: Vec<Entity>,
     origin: Option<SpatialOrigin>,
     space_key: Option<String>,
     outdoor: bool,
@@ -101,8 +101,10 @@ pub(super) fn prepare_physics_world(
     if physics.player.is_some_and(|entity| player_transforms.get_mut(entity).is_err()) {
         physics.player = None;
     }
-    if physics.collider.is_some_and(|entity| collider_entities.get(entity).is_err()) {
-        physics.collider = None;
+    if physics.colliders.iter().any(|entity| collider_entities.get(*entity).is_err()) {
+        for entity in physics.colliders.drain(..) {
+            commands.entity(entity).despawn();
+        }
         physics.collider_signature = None;
     }
 
@@ -250,7 +252,7 @@ pub(super) fn prepare_physics_world(
         || origin_changed
         || space_changed
         || chunk_changed
-        || physics.collider.is_none();
+        || physics.colliders.is_empty();
     if rebuild_collider {
         let Some(map) = state.maps.get(&location_id).cloned() else {
             physics.ready = false;
@@ -271,24 +273,30 @@ pub(super) fn prepare_physics_world(
         } else {
             build_indoor_collider(&map)
         };
-        let Some(collider) = collider else {
+        let Some(colliders) = collider else {
             physics.ready = false;
             warn!("Rapier could not construct collision geometry for the active spatial area");
             return;
         };
-        if let Some(entity) = physics.collider.take() {
+        for entity in physics.colliders.drain(..) {
             commands.entity(entity).despawn();
         }
-        let entity = commands
-            .spawn((
-                SpatialPhysicsCollider,
-                Name::new("TEUS spatial collision world"),
-                RigidBody::Fixed,
-                collider,
-                Transform::default(),
-            ))
-            .id();
-        physics.collider = Some(entity);
+        for (index, collider) in colliders.into_iter().enumerate() {
+            let entity = commands
+                .spawn((
+                    SpatialPhysicsCollider,
+                    Name::new(if index == 0 {
+                        "TEUS spatial terrain collider"
+                    } else {
+                        "TEUS spatial obstacle compound"
+                    }),
+                    RigidBody::Fixed,
+                    collider,
+                    Transform::default(),
+                ))
+                .id();
+            physics.colliders.push(entity);
+        }
         physics.collider_signature = Some(signature);
     }
 
@@ -340,7 +348,7 @@ pub(super) fn prepare_physics_world(
     physics.chunk = center_chunk;
     physics.anchor_x_mm = anchor_x_mm;
     physics.anchor_z_mm = anchor_z_mm;
-    physics.ready = physics.player.is_some() && physics.collider.is_some();
+    physics.ready = physics.player.is_some() && !physics.colliders.is_empty();
 }
 
 pub(super) fn apply_character_input(
@@ -536,7 +544,7 @@ fn clear_physics_world(commands: &mut Commands, physics: &mut SpatialPhysicsRunt
     if let Some(entity) = physics.player.take() {
         commands.entity(entity).despawn();
     }
-    if let Some(entity) = physics.collider.take() {
+    for entity in physics.colliders.drain(..) {
         commands.entity(entity).despawn();
     }
     *physics = SpatialPhysicsRuntime::default();
@@ -678,46 +686,48 @@ impl PhysicsMeshBuilder {
         Some(())
     }
 
-    fn finish(self) -> Option<Collider> {
-        let mut parts = Vec::with_capacity(self.obstacles.len() + 1);
+    fn finish(self) -> Option<Vec<Collider>> {
+        let mut colliders = Vec::with_capacity(2);
         if !self.triangles.is_empty() {
-            let terrain = Collider::trimesh_with_flags(
-                self.vertices,
-                self.triangles,
-                TriMeshFlags::FIX_INTERNAL_EDGES,
-            )
-            .ok()?;
-            parts.push((Vec3::ZERO, Quat::IDENTITY, terrain));
+            colliders.push(
+                Collider::trimesh_with_flags(
+                    self.vertices,
+                    self.triangles,
+                    TriMeshFlags::FIX_INTERNAL_EDGES,
+                )
+                .ok()?,
+            );
         }
 
-        for (center_mm, half_mm) in self.obstacles {
-            let center = LocalSpatialPosition::from_millimetres(
-                center_mm[0],
-                center_mm[1],
-                center_mm[2],
-            )
-            .to_world_units_f32()?;
-            let half = LocalSpatialPosition::from_millimetres(
-                half_mm[0],
-                half_mm[1],
-                half_mm[2],
-            )
-            .to_world_units_f32()?;
-            parts.push((
-                Vec3::from_array(center),
-                Quat::IDENTITY,
-                Collider::cuboid(half[0], half[1], half[2]),
+        if !self.obstacles.is_empty() {
+            let mut parts = Vec::with_capacity(self.obstacles.len());
+            for (center_mm, half_mm) in self.obstacles {
+                let center = LocalSpatialPosition::from_millimetres(
+                    center_mm[0],
+                    center_mm[1],
+                    center_mm[2],
+                )
+                .to_world_units_f32()?;
+                let half = LocalSpatialPosition::from_millimetres(
+                    half_mm[0],
+                    half_mm[1],
+                    half_mm[2],
+                )
+                .to_world_units_f32()?;
+                parts.push((
+                    Vec3::from_array(center),
+                    Quat::IDENTITY,
+                    Collider::cuboid(half[0], half[1], half[2]),
+                ));
+            }
+            colliders.push(Collider::compound_with_flags(
+                parts,
+                CompoundFlags::FIX_INTERNAL_EDGES,
+                None,
             ));
         }
 
-        if parts.is_empty() {
-            return None;
-        }
-        Some(Collider::compound_with_flags(
-            parts,
-            CompoundFlags::FIX_INTERNAL_EDGES,
-            None,
-        ))
+        (!colliders.is_empty()).then_some(colliders)
     }
 }
 
@@ -728,7 +738,7 @@ fn build_outdoor_collider(
     center: SurfaceChunkCoordinate,
     origin: SpatialOrigin,
     modifications: &[SurfaceVertexModification],
-) -> Option<Collider> {
+) -> Option<Vec<Collider>> {
     let (center_x, center_z) = center.origin_xz_mm()?;
     let start_x = center_x.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
     let start_z = center_z.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
@@ -1090,7 +1100,7 @@ fn within_physics_window(origin: SpatialOrigin, global_x_mm: i64, global_z_mm: i
             <= PHYSICS_WINDOW_HALF_MM as u64
 }
 
-fn build_indoor_collider(map: &LocalMap) -> Option<Collider> {
+fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
     let mut builder = PhysicsMeshBuilder::default();
     for y in 0..map.height {
         for x in 0..map.width {
