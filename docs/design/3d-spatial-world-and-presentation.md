@@ -114,6 +114,12 @@ Keep physical resolution distinct from world-level consequences:
 
 A process may use detailed simulation while relevant and aggregate or scheduled resolution when inactive, provided its promised consequences and causal history are preserved. Do not run continuous high-cost simulation merely because an engine can do so.
 
+### Production physics backend decision
+
+Production player movement and static spatial collision use Rapier 0.37 through `bevy_rapier3d`. The dependency enables only its `dim3` backend feature; physics debug rendering, mesh-import conveniences, picking integration, PBR, lighting, and shadow features are not enabled. Rapier owns transient contact resolution and kinematic movement, not global identity, persistent world state, geography, or save data. The Bevy adapter rebuilds local physics representations from authoritative millimetre positions, deterministic surface geometry, sparse world modifications, and the current authored local-map records.
+
+The current outdoor implementation uses a welded 48 × 48 m terrain mesh for the active collision window, built from the shared one-metre global heightfield samples, plus a separate compound of primitive authored blockers. The 2D pixel-art renderer remains independent and consumes the resolved gameplay position. Interior and underground geometry continue to use a local flat collision plane until their physical vertical mappings are defined. This is the production backend decision for player movement; which additional world processes deserve physical simulation remains a separate gameplay decision.
+
 ## 8. World units and coordinate spaces
 
 The canonical scale is **1 world unit (WU) = 1 metre**.
@@ -189,14 +195,14 @@ Validation should eventually cover:
 The following are not settled by this specification:
 
 - Whether individual geometry types use heightfields, meshes, voxels, or another specific backend in each case.
-- Physics engine configuration and which processes warrant physical simulation.
+- Which additional world processes warrant physical simulation and their active/aggregate update policy.
 - Navigation representation and algorithms for each geometry type.
 - Exact streaming radii, relevance weights, prefetch rules, and memory budgets.
 - Exact world dimensions for regions, settlements, interiors, and continents.
 - Rendering projection, camera controls, sprite-plane conventions, lighting, and shadow implementation details.
-- The production integration sequence from TEUS Lab experiments.
+- The integration of additional geometry types and gameplay systems beyond the current outdoor terrain and local-map collision window.
 
-These should be resolved through focused design and representative prototypes, not guessed in this document.
+These should be resolved through focused design and representative prototypes, not guessed in this document. Real-time shadows remain deferred while the TEUS Lab mobile shadow issue is unresolved.
 
 ## Related specifications
 

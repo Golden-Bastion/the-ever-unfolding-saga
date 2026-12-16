@@ -73,6 +73,8 @@ use crate::spatial_character::{
     authored_or_placeholder_layer_pixels, compose_rgba_layers, BoundedLruCache, RgbaLayer,
 };
 
+mod physics;
+
 const TILE_HALF_WIDTH: f32 = 24.0;
 const TILE_HALF_HEIGHT: f32 = 12.0;
 const WALL_HEIGHT: f32 = 24.0;
@@ -111,7 +113,9 @@ const ROUTE_JOURNEY_DURATION_SECONDS: f32 = 3.2;
 const ROUTE_APPROACH_SECONDS: f32 = 0.8;
 const ROUTE_EXIT_START_SECONDS: f32 = 3.0;
 const CAMERA_DEAD_ZONE_FRACTION: f32 = 0.15;
+#[cfg(test)]
 const MAX_MOVEMENT_FRAME_DELTA_SECONDS: f32 = 0.20;
+#[cfg(test)]
 const MAX_MOVEMENT_STEP_DISTANCE: f32 = PLAYER_COLLISION_HALF_EXTENT * 0.5;
 const DEPTH_STEP: f32 = 0.08;
 const GROUND_TERRAIN_DEPTH: f32 = -1.0;
@@ -420,6 +424,7 @@ pub(crate) struct SpatialExplorationState {
     maps: HashMap<String, LocalMap>,
     session: Option<ExplorationSession>,
     position: Vec2,
+    physics_global_position: Option<GlobalSpatialPosition>,
     message: Option<String>,
     location_notice: Option<String>,
     location_notice_remaining_seconds: f32,
@@ -990,6 +995,7 @@ fn update_route_transit(
 }
 
 pub(crate) fn install(app: &mut App) {
+    physics::install(app);
     app.add_message::<SpatialInteractionRequest>()
         .init_resource::<SpatialExplorationState>()
         .init_resource::<SpatialJoystickState>()
@@ -1003,25 +1009,35 @@ pub(crate) fn install(app: &mut App) {
         .add_systems(
             Update,
             (
-                refresh_spatial_scene_on_reentry,
-                update_spatial_location_notice,
-                update_route_transit,
-                spatial_input,
-                update_spatial_wheel_animation,
-                advance_spatial_world_clock,
-                sync_spatial_camera_viewport,
-                update_spatial_world,
-                update_spatial_context_prompt,
-                update_spatial_control_feedback,
-                refresh_spatial_investigation_control,
-                cleanup_benchmark_spatial_scene,
-                render_spatial_screen,
-                advance_spatial_actor_animations,
-                sync_spatial_time_presentation,
-                sync_spatial_interaction_wheel,
-                update_spatial_wheel_anchor,
-            )
-                .chain(),
+                (
+                    refresh_spatial_scene_on_reentry,
+                    update_spatial_location_notice,
+                    update_route_transit,
+                    physics::prepare_physics_world,
+                    spatial_input,
+                    physics::apply_character_input,
+                )
+                    .chain()
+                    .before(physics::PhysicsSet::SyncBackend),
+                physics::commit_character_position.after(physics::PhysicsSet::Writeback),
+                (
+                    update_spatial_wheel_animation,
+                    advance_spatial_world_clock,
+                    sync_spatial_camera_viewport,
+                    update_spatial_world,
+                    update_spatial_context_prompt,
+                    update_spatial_control_feedback,
+                    refresh_spatial_investigation_control,
+                    cleanup_benchmark_spatial_scene,
+                    render_spatial_screen,
+                    advance_spatial_actor_animations,
+                    sync_spatial_time_presentation,
+                    sync_spatial_interaction_wheel,
+                    update_spatial_wheel_anchor,
+                )
+                    .chain()
+                    .after(physics::commit_character_position),
+            ),
         );
     #[cfg(target_os = "android")]
     app.add_systems(Update, update_virtual_joystick.before(spatial_input));
@@ -1033,6 +1049,7 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.physics_global_position = None;
     state.surface_sampler = None;
     state.sandbox_mode = false;
     state.route_transit = None;
@@ -1279,7 +1296,21 @@ pub(crate) fn enter(
         .and_then(|global_position| {
             let surface = state.surface.as_ref()?;
             let sampler = state.surface_sampler.as_mut()?;
-            local_exploration_position_at_global_surface_position(surface, sampler, global_position)
+            local_exploration_position_at_global_surface_position(
+                map,
+                surface,
+                sampler,
+                global_position,
+            )
+        })
+        .filter(|position| {
+            if let (Some(surface), Some(sampler)) =
+                (state.surface.as_ref(), state.surface_sampler.as_mut())
+            {
+                is_outdoor_position_walkable(map, surface, sampler, *position)
+            } else {
+                false
+            }
         });
     let saved_position = matching_session
         .and(game.character.exploration_position)
@@ -1314,6 +1345,11 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
+    state.physics_global_position = if state.surface.is_some() && saved_global_position.is_some() {
+        matching_session.and(game.character.global_spatial_position)
+    } else {
+        None
+    };
     state.interaction_wheel = None;
     state.session = Some(ExplorationSession {
         location_id,
@@ -1931,7 +1967,6 @@ fn spatial_player_sprite_size(
 
 #[allow(clippy::too_many_arguments)]
 fn spatial_input(
-    time: Res<Time>,
     keyboard: Res<ButtonInput<KeyCode>>,
     mut lifecycle: ResMut<LifecycleState>,
     mut navigation: ResMut<NavigationState>,
@@ -1942,6 +1977,7 @@ fn spatial_input(
     mut state: ResMut<SpatialExplorationState>,
     mut audio_events: ResMut<crate::bevy_audio_events::AudioEventQueue>,
     joystick: Res<SpatialJoystickState>,
+    mut physics_input: ResMut<physics::SpatialPhysicsInput>,
     interaction_state: Res<crate::bevy_interactions::BevyInteractionState>,
     mut activations: MessageReader<UiButtonActivation>,
     action_buttons: Query<&SpatialAction>,
@@ -2092,134 +2128,8 @@ fn spatial_input(
         direction += joystick.direction;
 
         if direction.length_squared() > 0.0 {
-            let input_strength = direction.length().min(1.0);
-            let Some(location_id) = state
-                .session
-                .as_ref()
-                .map(|session| session.location_id.clone())
-            else {
-                return;
-            };
-            let world_direction = screen_direction_to_world(direction);
-            let (next, footstep_surface, map_width, map_height) = {
-                let SpatialExplorationState {
-                    maps,
-                    position,
-                    surface,
-                    surface_sampler,
-                    biome,
-                    geology,
-                    ..
-                } = &mut *state;
-                let Some(map) = maps.get(&location_id) else {
-                    return;
-                };
-                let previous_position = *position;
-                let next = if let (Some(surface), Some(sampler)) =
-                    (surface.as_ref(), surface_sampler.as_mut())
-                {
-                    advance_outdoor_position(
-                        map,
-                        surface,
-                        sampler,
-                        previous_position,
-                        world_direction,
-                        time.delta_secs(),
-                        PLAYER_SPEED * input_strength,
-                    )
-                } else {
-                    advance_position(
-                        map,
-                        previous_position,
-                        world_direction,
-                        time.delta_secs(),
-                        PLAYER_SPEED * input_strength,
-                    )
-                };
-                let footstep_surface = if let (Some(surface), Some(sampler)) =
-                    (surface.as_ref(), surface_sampler.as_mut())
-                {
-                    footstep_surface_for_outdoor_position(
-                        map,
-                        surface,
-                        sampler,
-                        *biome,
-                        geology.is_some(),
-                        next,
-                    )
-                } else {
-                    footstep_surface_for_position(
-                        map,
-                        surface.as_ref(),
-                        *biome,
-                        geology.is_some(),
-                        next,
-                    )
-                };
-                (next, footstep_surface, map.width, map.height)
-            };
-            let previous_position = state.position;
-            let travelled = projected_screen_delta(next - previous_position).length();
-            state.player_animation.set_motion(
-                direction.x,
-                direction.y,
-                next.distance_squared(previous_position) > 0.000_001,
-                input_strength,
-            );
-            if travelled.is_finite() && travelled > 0.000_001 {
-                state.footstep_distance_remainder += travelled;
-                let world_seed = lifecycle
-                    .session
-                    .as_ref()
-                    .and_then(|session| {
-                        session
-                            .state
-                            .world
-                            .generation
-                            .map(|generation| generation.seed)
-                    })
-                    .or_else(|| {
-                        lifecycle
-                            .session
-                            .as_ref()
-                            .and_then(|session| session.state.world.geography_seed)
-                    })
-                    .unwrap_or(1);
-                let mut emitted = 0;
-                while state.footstep_distance_remainder >= FOOTSTEP_STRIDE_DISTANCE_PX
-                    && emitted < 3
-                {
-                    state.footstep_distance_remainder -= FOOTSTEP_STRIDE_DISTANCE_PX;
-                    state.footstep_sequence = state.footstep_sequence.wrapping_add(1);
-                    let seed =
-                        world_seed ^ state.footstep_sequence.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-                    audio_events.footstep(footstep_surface, seed);
-                    emitted += 1;
-                }
-            }
-            state.position = next;
-            if let Some(session) = state.session.as_mut() {
-                session.position = GridPosition {
-                    x: next
-                        .x
-                        .floor()
-                        .clamp(0.0, f32::from(map_width.saturating_sub(1)))
-                        as u16,
-                    y: next
-                        .y
-                        .floor()
-                        .clamp(0.0, f32::from(map_height.saturating_sub(1)))
-                        as u16,
-                };
-            }
-            let revealed = map_mark_discovered(&mut state, next);
-            if !revealed.is_empty() {
-                state.message = Some(format!(
-                    "You notice something nearby: {}.",
-                    revealed.join(", ")
-                ));
-                state.dirty = true;
-            }
+            physics_input.direction = direction.normalize_or_zero();
+            physics_input.strength = direction.length().min(1.0);
         } else {
             state.player_animation.stop();
         }
@@ -2493,6 +2403,7 @@ fn surface_actor_is_active(
 }
 
 fn local_exploration_position_at_global_surface_position(
+    map: &LocalMap,
     surface: &LocalSurfaceMap,
     sampler: &mut GlobalSurfaceSampler,
     position: GlobalSpatialPosition,
@@ -2502,8 +2413,24 @@ fn local_exploration_position_at_global_surface_position(
         x as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         z as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
     );
+    if !local.is_finite() {
+        return None;
+    }
     let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
-    (sample.water() == SurfaceWaterFeature::Land).then_some(local)
+    let inside_map = local.x >= 0.0
+        && local.y >= 0.0
+        && local.x < f32::from(map.width)
+        && local.y < f32::from(map.height);
+    if !inside_map {
+        return (sample.water() == SurfaceWaterFeature::Land).then_some(local);
+    }
+    let tile = GridPosition {
+        x: local.x.floor() as u16,
+        y: local.y.floor() as u16,
+    };
+    (sample.water() == SurfaceWaterFeature::Land
+        || matches!(map.terrain_at(tile), Some(Terrain::Ford | Terrain::Bridge)))
+    .then_some(local)
 }
 
 fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut LifecycleState) {
@@ -2564,17 +2491,23 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         game_session.state.character.exploration_position = Some(position);
     }
 
-    let global_position = if let (Some(surface), Some(sampler)) =
-        (state.surface.as_ref(), state.surface_sampler.as_mut())
-    {
-        if is_outdoor_position_walkable(map, surface, sampler, state.position) {
-            global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+    let global_position = state.physics_global_position.or_else(|| {
+        if let (Some(surface), Some(sampler)) =
+            (state.surface.as_ref(), state.surface_sampler.as_mut())
+        {
+            if is_outdoor_position_walkable(map, surface, sampler, state.position) {
+                global_surface_position_at_local_position_unbounded(
+                    surface,
+                    sampler,
+                    state.position,
+                )
+            } else {
+                None
+            }
         } else {
             None
         }
-    } else {
-        None
-    };
+    });
     game_session
         .state
         .character
@@ -7434,6 +7367,7 @@ fn has_line_of_sight(map: &LocalMap, start: Vec2, target: Vec2) -> bool {
     )
 }
 
+#[cfg(test)]
 fn advance_outdoor_position(
     map: &LocalMap,
     surface: &LocalSurfaceMap,
@@ -7485,6 +7419,7 @@ fn advance_outdoor_position(
     result
 }
 
+#[cfg(test)]
 fn advance_position(
     map: &LocalMap,
     position: Vec2,
@@ -7539,6 +7474,7 @@ fn advance_position(
     result
 }
 
+#[cfg(test)]
 fn can_cross_outdoor_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let cell = |position: Vec2| -> Option<GridPosition> {
         if !position.is_finite()
@@ -7638,6 +7574,7 @@ fn footstep_surface_for_outdoor_position(
     footstep_surface_for_terrain(terrain, Some(sample.biome()), false)
 }
 
+#[cfg(test)]
 fn can_cross_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let from_cell = GridPosition {
         x: from.x.floor().max(0.0) as u16,
