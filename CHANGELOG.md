@@ -4,6 +4,19 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.84: Production Rapier spatial physics
+
+- Added `bevy_rapier3d 0.37.0` with default features disabled and only the 3D backend enabled. Rapier is confined to the Bevy spatial adapter; the renderer-neutral model and persistence layers remain independent.
+- Replaced the live grid-step movement path with Rapier's kinematic character controller, including gravity, ground snapping, slope limits, autostep, and contact sliding. Keyboard and Android virtual-joystick movement now feed the same controller.
+- Built a bounded 3 × 3 outdoor collision window (48 × 48 m) from nine globally sampled 17 × 17 heightfields. The shared 49 × 49 vertex grid is welded into one triangle mesh with internal-edge correction, and uses the same deterministic global sampler and world-owned elevation modifications as surface streaming.
+- Added calibrated land collision, water-edge barriers without fabricated ocean bathymetry, and authored ford/bridge crossing platforms. The same static collider includes local-map walls/water, pillar/table footprints, active encounters, and closed/locked doors.
+- Added local interior collision using flat 1 m floor cells plus authored walls/water, props, active encounters, and door panels. Interior/underground Y remains local and is not falsely persisted as a global elevation.
+- Added chunk-centred, sea-level physics origins. The kinematic body and stitched collider rebase on chunk changes while the authoritative global signed-millimetre position remains unchanged. Physics entities and transient velocity are reconstructed after save/load; they are not serialized.
+- Ordered Rapier writeback before camera, sprite, interaction, and save synchronization. The existing pixel-art 2D renderer remains in place.
+- Kept the existing location-centred presentation cap at approximately 7.85 km per horizontal axis. Local physics rebasing is in place, but full map/sprite presentation-origin rebasing and multi-area authored content streaming remain separate work.
+- Did not enable PBR, debug-renderer, lighting, or shadow features. Real-time shadows remain deferred pending the TEUS Lab mobile shadow investigation.
+- Updated spatial system references, architecture/design documents, roadmap, Cargo dependency lock, and Rust/Android version metadata to 0.53.84. Automated and physical-device validation remain subject to the repository's normal CI and owner playtest process.
+
 ### v0.53.83: Continuous outdoor traversal beyond local-map bounds
 
 - Extended the persisted local-surface coordinate transform beyond its original rectangle while retaining the location anchor as the projection origin.
