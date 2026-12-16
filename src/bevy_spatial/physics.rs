@@ -11,7 +11,8 @@ use bevy_rapier3d::control::{
     CharacterAutostep, CharacterLength, KinematicCharacterController,
     KinematicCharacterControllerOutput,
 };
-use bevy_rapier3d::plugin::{PhysicsSet, TimestepMode};
+pub(super) use bevy_rapier3d::plugin::PhysicsSet;
+use bevy_rapier3d::plugin::TimestepMode;
 use bevy_rapier3d::prelude::{
     Collider, NoUserData, RapierPhysicsPlugin, RigidBody, TriMeshFlags,
 };
@@ -64,7 +65,6 @@ struct SpatialPhysicsRuntime {
     anchor_z_mm: Option<i64>,
     global_player: Option<GlobalSpatialPosition>,
     vertical_velocity: f32,
-    grounded: bool,
     ready: bool,
 }
 
@@ -357,7 +357,6 @@ pub(super) fn apply_character_input(
     };
     let delta = time.delta_secs().clamp(0.0, PHYSICS_MAX_FRAME_DELTA_SECONDS);
     let grounded = output.is_some_and(|output| output.grounded);
-    physics.grounded = grounded;
     if grounded && physics.vertical_velocity < 0.0 {
         physics.vertical_velocity = 0.0;
     } else {
