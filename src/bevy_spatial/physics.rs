@@ -164,15 +164,11 @@ pub(super) fn prepare_physics_world(
         center_chunk = Some(chunk);
         anchor_x_mm = anchor.map(|position| position.0);
         anchor_z_mm = anchor.map(|position| position.1);
-        let origin_y_mm = state
-            .surface_sampler
-            .as_mut()
-            .and_then(|sampler| sampler.sample_at_global_position(origin_x_mm, origin_z_mm))
-            .and_then(|sample| sample.height_above_sea_level_mm())
-            .unwrap_or(global.y_mm);
+        // Sea level is a fixed vertical datum. Following player elevation here
+        // would rebase the entire physics world on every uphill/downhill movement.
         SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
             origin_x_mm,
-            origin_y_mm,
+            0,
             origin_z_mm,
         ))
     } else {
