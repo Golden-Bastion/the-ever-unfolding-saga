@@ -88,7 +88,6 @@ const CAVE_ENTRANCE_TILE_COLUMNS: u32 = 3;
 const CAVE_ENTRANCE_TILE_ROWS: u32 = 2;
 const PLAYER_SPRITE_WIDTH: f32 = 16.0;
 const PLAYER_SPRITE_HEIGHT: f32 = 24.0;
-#[cfg(test)]
 const PLAYER_COLLISION_HALF_EXTENT: f32 = 0.15;
 const PLAYER_SPEED: f32 = 180.0; // Screen-space pixels per second.
 const FOOTSTEP_STRIDE_DISTANCE_PX: f32 = 70.0;
