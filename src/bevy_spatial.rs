@@ -2512,24 +2512,20 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         game_session.state.character.exploration_position = Some(position);
     }
 
-    let global_position = if state.position.x >= 0.0
-        && state.position.y >= 0.0
-        && state.position.x < f32::from(map.width)
-        && state.position.y < f32::from(map.height)
+    let global_position = if let (Some(surface), Some(sampler)) =
+        (state.surface.as_ref(), state.surface_sampler.as_mut())
     {
-        state
-            .surface
-            .as_ref()
-            .filter(|_| is_position_walkable(map, state.position))
-            .and_then(|surface| global_surface_position_at_local_position(surface, state.position))
-    } else {
-        state
-            .surface
-            .as_ref()
-            .zip(state.surface_sampler.as_mut())
-            .and_then(|(surface, sampler)| {
-                global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+        is_outdoor_position_walkable(map, surface, sampler, state.position)
+            .then(|| {
+                global_surface_position_at_local_position_unbounded(
+                    surface,
+                    sampler,
+                    state.position,
+                )
             })
+            .flatten()
+    } else {
+        None
     };
     game_session
         .state
