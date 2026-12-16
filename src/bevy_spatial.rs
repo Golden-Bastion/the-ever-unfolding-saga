@@ -1251,8 +1251,14 @@ pub(crate) fn enter(
         .filter(|session| session.location_id == location_id)
         .and(game.character.exploration_position)
         .map(|position| GridPosition {
-            x: position.x.floor().clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
-            y: position.y.floor().clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
+            x: position
+                .x
+                .floor()
+                .clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
+            y: position
+                .y
+                .floor()
+                .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         });
     crate::game::encounters::ensure_spatial_encounter_on_entry(
         game,
@@ -1312,8 +1318,14 @@ pub(crate) fn enter(
     state.session = Some(ExplorationSession {
         location_id,
         position: GridPosition {
-            x: position.x.floor().clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
-            y: position.y.floor().clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
+            x: position
+                .x
+                .floor()
+                .clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
+            y: position
+                .y
+                .floor()
+                .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
     map_mark_discovered(state, position);
@@ -2097,12 +2109,20 @@ fn spatial_input(
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
                 advance_outdoor_position(
-                    map, surface, sampler, previous_position, world_direction,
-                    time.delta_secs(), PLAYER_SPEED * input_strength,
+                    map,
+                    surface,
+                    sampler,
+                    previous_position,
+                    world_direction,
+                    time.delta_secs(),
+                    PLAYER_SPEED * input_strength,
                 )
             } else {
                 advance_position(
-                    map, previous_position, world_direction, time.delta_secs(),
+                    map,
+                    previous_position,
+                    world_direction,
+                    time.delta_secs(),
                     PLAYER_SPEED * input_strength,
                 )
             };
@@ -2111,11 +2131,20 @@ fn spatial_input(
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
                 footstep_surface_for_outdoor_position(
-                    map, surface, sampler, state.biome, state.geology.is_some(), next,
+                    map,
+                    surface,
+                    sampler,
+                    state.biome,
+                    state.geology.is_some(),
+                    next,
                 )
             } else {
                 footstep_surface_for_position(
-                    map, state.surface.as_ref(), state.biome, state.geology.is_some(), next,
+                    map,
+                    state.surface.as_ref(),
+                    state.biome,
+                    state.geology.is_some(),
+                    next,
                 )
             };
             state.player_animation.set_motion(
@@ -2158,8 +2187,16 @@ fn spatial_input(
             state.position = next;
             if let Some(session) = state.session.as_mut() {
                 session.position = GridPosition {
-                    x: next.x.floor().clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
-                    y: next.y.floor().clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
+                    x: next
+                        .x
+                        .floor()
+                        .clamp(0.0, f32::from(map.width.saturating_sub(1)))
+                        as u16,
+                    y: next
+                        .y
+                        .floor()
+                        .clamp(0.0, f32::from(map.height.saturating_sub(1)))
+                        as u16,
                 };
             }
             let revealed = map_mark_discovered(&mut state, next);
@@ -2224,18 +2261,13 @@ fn spatial_input(
     }
 }
 
-
-
 fn local_surface_offset_mm(coordinate: f32) -> Option<i64> {
     if !coordinate.is_finite() {
         return None;
     }
 
     let millimetres = (f64::from(coordinate) * LOCAL_SURFACE_TILE_SIZE_MM as f64).round();
-    if !millimetres.is_finite()
-        || millimetres < i64::MIN as f64
-        || millimetres > i64::MAX as f64
-    {
+    if !millimetres.is_finite() || millimetres < i64::MIN as f64 || millimetres > i64::MAX as f64 {
         return None;
     }
 
@@ -2251,8 +2283,8 @@ fn global_surface_horizontal_position_at_local_position(
     let (width_mm, height_mm) = surface.physical_extent_mm();
     let (anchor_x_mm, anchor_z_mm) =
         surface.global_horizontal_position_at_map_offset_mm(width_mm / 2, height_mm / 2)?;
-    let (x_mm, z_mm) = surface
-        .unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
+    let (x_mm, z_mm) =
+        surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
 
     if x_mm.abs_diff(anchor_x_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
         || z_mm.abs_diff(anchor_z_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
@@ -2341,7 +2373,6 @@ fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceCh
     }
 }
 
-
 fn refresh_surface_chunk_residency(
     state: &mut SpatialExplorationState,
     camera_view: Option<(Vec2, f32)>,
@@ -2369,11 +2400,17 @@ fn refresh_surface_chunk_residency(
     };
     let delta = if let Some(sampler) = state.surface_sampler.as_mut() {
         state.surface_chunk_residency.reconcile_global(
-            sampler, &plan, modifications, modification_revision,
+            sampler,
+            &plan,
+            modifications,
+            modification_revision,
         )
     } else {
         state.surface_chunk_residency.reconcile(
-            surface, &plan, modifications, modification_revision,
+            surface,
+            &plan,
+            modifications,
+            modification_revision,
         )
     };
     if delta.plan_changed || delta.modifications_changed {
@@ -2441,7 +2478,6 @@ fn surface_actor_is_active(
         });
     coordinate.is_none_or(|coordinate| state.surface_chunk_residency.is_active(coordinate))
 }
-
 
 fn local_exploration_position_at_global_surface_position(
     surface: &LocalSurfaceMap,
@@ -2579,8 +2615,6 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
 fn session_position(state: &SpatialExplorationState) -> Vec2 {
     state.position
 }
-
-
 
 fn map_mark_discovered(state: &mut SpatialExplorationState, position: Vec2) -> Vec<String> {
     let Some(session) = state.session.as_ref() else {
@@ -3540,7 +3574,10 @@ fn update_spatial_world(
     };
     let position = session_position(&state);
     let target = map_to_world_on_global_surface(
-        position, map, state.surface.as_ref(), state.surface_sampler.as_mut(),
+        position,
+        map,
+        state.surface.as_ref(),
+        state.surface_sampler.as_mut(),
     );
     for (tile, mut sprite) in &mut tiles {
         let terrain = map.terrain_at(tile.0).unwrap_or(Terrain::Wall);
@@ -3624,10 +3661,15 @@ fn update_spatial_world(
             .logical_viewport_size()
             .unwrap_or(Vec2::ZERO);
         let current = transform.translation.truncate();
-        let camera_position =
-            camera_follow_position(
-                target, position, current, viewport, map, state.surface.is_some(), time.delta_secs(),
-            );
+        let camera_position = camera_follow_position(
+            target,
+            position,
+            current,
+            viewport,
+            map,
+            state.surface.is_some(),
+            time.delta_secs(),
+        );
         transform.translation.x = camera_position.x;
         transform.translation.y = camera_position.y;
     }
@@ -4155,7 +4197,10 @@ fn render_spatial_screen(
 
     let player_ground_position = session_position(&state);
     let player_position = map_to_world_on_global_surface(
-        player_ground_position, map, state.surface.as_ref(), state.surface_sampler.as_mut(),
+        player_ground_position,
+        map,
+        state.surface.as_ref(),
+        state.surface_sampler.as_mut(),
     );
     let composed_player_image = game.and_then(|game| {
         let content = game.campaign_content.as_ref()?;
@@ -7153,8 +7198,6 @@ fn camera_target_with_dead_zone(player: Vec2, camera: Vec2, viewport: Vec2) -> V
     camera + correction
 }
 
-
-
 fn camera_follow_position(
     player: Vec2,
     player_grid_position: Vec2,
@@ -7359,8 +7402,6 @@ fn has_line_of_sight(map: &LocalMap, start: Vec2, target: Vec2) -> bool {
     )
 }
 
-
-
 fn advance_outdoor_position(
     map: &LocalMap,
     surface: &LocalSurfaceMap,
@@ -7475,8 +7516,7 @@ fn is_outdoor_position_walkable(
             };
             return map.is_walkable(cell)
                 && !map.encounters.iter().any(|encounter| {
-                    encounter.status == SpatialEncounterStatus::Active
-                        && encounter.position == cell
+                    encounter.status == SpatialEncounterStatus::Active && encounter.position == cell
                 });
         }
 
