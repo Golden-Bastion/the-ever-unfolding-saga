@@ -123,6 +123,10 @@ const SURFACE_HEIGHT_SCREEN_SCALE: f32 = 0.08;
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
 const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
 const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
+/// Leave one chunk beyond the maximum camera-derived radius inside the f32
+/// precision boundary so every vertex in the active window remains representable.
+const MAX_OUTDOOR_PLAYER_OFFSET_MM: u64 = MAX_F32_LOCAL_OFFSET_MM
+    - (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
 pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
     + 1)
     * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
@@ -2238,8 +2242,8 @@ fn global_surface_horizontal_position_at_local_position(
     let (anchor_x, anchor_z) =
         surface.global_horizontal_position_at_map_offset_mm(width / 2, height / 2)?;
     let (x, z) = surface.unbounded_global_horizontal_position_at_map_offset_mm(x_offset, z_offset)?;
-    if x.abs_diff(anchor_x) > MAX_F32_LOCAL_OFFSET_MM
-        || z.abs_diff(anchor_z) > MAX_F32_LOCAL_OFFSET_MM {
+    if x.abs_diff(anchor_x) > MAX_OUTDOOR_PLAYER_OFFSET_MM
+        || z.abs_diff(anchor_z) > MAX_OUTDOOR_PLAYER_OFFSET_MM {
         return None;
     }
     Some((x, z))
@@ -2491,14 +2495,24 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         game_session.state.character.exploration_position = Some(position);
     }
 
-    let global_position = if let (Some(surface), Some(sampler)) =
-        (state.surface.as_ref(), state.surface_sampler.as_mut())
+    let global_position = if state.position.x >= 0.0
+        && state.position.y >= 0.0
+        && state.position.x < f32::from(map.width)
+        && state.position.y < f32::from(map.height)
     {
-        is_outdoor_position_walkable(map, surface, sampler, state.position)
-            .then(|| global_surface_position_at_local_position_unbounded(surface, sampler, state.position))
-            .flatten()
+        state
+            .surface
+            .as_ref()
+            .filter(|_| is_position_walkable(map, state.position))
+            .and_then(|surface| global_surface_position_at_local_position(surface, state.position))
     } else {
-        None
+        state
+            .surface
+            .as_ref()
+            .zip(state.surface_sampler.as_mut())
+            .and_then(|(surface, sampler)| {
+                global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+            })
     };
     game_session
         .state
