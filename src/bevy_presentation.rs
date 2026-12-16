@@ -7,6 +7,7 @@
 use bevy::input::keyboard::{Key, KeyboardInput, NativeKeyCode};
 use bevy::input::mouse::MouseWheel;
 use bevy::input::ButtonState;
+use bevy::ecs::system::SystemParam;
 use bevy::input_focus::{
     tab_navigation::{TabGroup, TabIndex},
     FocusCause, InputFocus,
