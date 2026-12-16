@@ -1297,7 +1297,12 @@ pub(crate) fn enter(
         .and_then(|global_position| {
             let surface = state.surface.as_ref()?;
             let sampler = state.surface_sampler.as_mut()?;
-            local_exploration_position_at_global_surface_position(map, surface, sampler, global_position)
+            local_exploration_position_at_global_surface_position(
+                map,
+                surface,
+                sampler,
+                global_position,
+            )
         })
         .filter(|position| {
             if let (Some(surface), Some(sampler)) =
@@ -2492,7 +2497,11 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
             (state.surface.as_ref(), state.surface_sampler.as_mut())
         {
             if is_outdoor_position_walkable(map, surface, sampler, state.position) {
-                global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+                global_surface_position_at_local_position_unbounded(
+                    surface,
+                    sampler,
+                    state.position,
+                )
             } else {
                 None
             }

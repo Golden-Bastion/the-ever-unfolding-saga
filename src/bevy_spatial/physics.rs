@@ -98,10 +98,17 @@ pub(super) fn prepare_physics_world(
 ) {
     input.direction = Vec2::ZERO;
     input.strength = 0.0;
-    if physics.player.is_some_and(|entity| player_transforms.get_mut(entity).is_err()) {
+    if physics
+        .player
+        .is_some_and(|entity| player_transforms.get_mut(entity).is_err())
+    {
         physics.player = None;
     }
-    if physics.colliders.iter().any(|entity| collider_entities.get(*entity).is_err()) {
+    if physics
+        .colliders
+        .iter()
+        .any(|entity| collider_entities.get(*entity).is_err())
+    {
         for entity in physics.colliders.drain(..) {
             if collider_entities.get(entity).is_ok() {
                 commands.entity(entity).despawn();
@@ -115,15 +122,20 @@ pub(super) fn prepare_physics_world(
         && !crate::bevy_interactions::spatial_overlay_open(&interaction_state)
         && !runtime_state.is_paused()
         && state.route_transit.is_none()
-        && state.session.as_ref().is_some_and(|session| {
-            state.maps.contains_key(&session.location_id)
-        });
+        && state
+            .session
+            .as_ref()
+            .is_some_and(|session| state.maps.contains_key(&session.location_id));
     if !scene_active {
         clear_physics_world(&mut commands, &mut physics);
         return;
     }
 
-    let Some(location_id) = state.session.as_ref().map(|session| session.location_id.clone()) else {
+    let Some(location_id) = state
+        .session
+        .as_ref()
+        .map(|session| session.location_id.clone())
+    else {
         clear_physics_world(&mut commands, &mut physics);
         return;
     };
@@ -195,12 +207,17 @@ pub(super) fn prepare_physics_world(
         "{}:{}:{}",
         location_id,
         if outdoor { "outdoor" } else { "local" },
-        if state.sandbox_mode { "sandbox" } else { "campaign" }
+        if state.sandbox_mode {
+            "sandbox"
+        } else {
+            "campaign"
+        }
     );
     let space_changed = physics.space_key.as_deref() != Some(space_key.as_str());
     let origin_changed = physics.origin != Some(origin);
     let chunk_changed = physics.chunk != center_chunk;
-    let mut player_position = global_player.and_then(|global| local_player_position(origin, global));
+    let mut player_position =
+        global_player.and_then(|global| local_player_position(origin, global));
     if !outdoor {
         player_position = Some(Vec3::new(
             (state.position.x + 0.5) * physics_tile_size(false),
@@ -269,7 +286,9 @@ pub(super) fn prepare_physics_world(
                     chunk,
                     origin,
                     modifications,
-                    global_player.map(|position| position.y_mm).unwrap_or_default(),
+                    global_player
+                        .map(|position| position.y_mm)
+                        .unwrap_or_default(),
                 ),
                 _ => None,
             }
@@ -314,10 +333,7 @@ pub(super) fn prepare_physics_world(
                 Name::new("TEUS spatial character controller"),
                 RigidBody::KinematicPositionBased,
                 TransformInterpolation::default(),
-                Collider::capsule_y(
-                    PHYSICS_CAPSULE_HALF_SEGMENT_M,
-                    PHYSICS_CAPSULE_RADIUS_M,
-                ),
+                Collider::capsule_y(PHYSICS_CAPSULE_HALF_SEGMENT_M, PHYSICS_CAPSULE_RADIUS_M),
                 KinematicCharacterController {
                     up: Vec3::Y,
                     offset: CharacterLength::Absolute(PHYSICS_SKIN_M),
@@ -455,8 +471,7 @@ pub(super) fn commit_character_position(
         let Some(surface) = state.surface.as_ref() else {
             return;
         };
-        let Some((map_x_mm, map_z_mm)) =
-            surface.unbounded_map_offset_mm_at_global_position(global)
+        let Some((map_x_mm, map_z_mm)) = surface.unbounded_map_offset_mm_at_global_position(global)
         else {
             return;
         };
@@ -472,7 +487,11 @@ pub(super) fn commit_character_position(
     if !next.is_finite() {
         return;
     }
-    let Some(location_id) = state.session.as_ref().map(|session| session.location_id.clone()) else {
+    let Some(location_id) = state
+        .session
+        .as_ref()
+        .map(|session| session.location_id.clone())
+    else {
         return;
     };
 
@@ -507,14 +526,27 @@ pub(super) fn commit_character_position(
 
     let travelled = projected_screen_delta(next - previous).length();
     let moving = next.distance_squared(previous) > 0.000_001;
-    state.player_animation.set_motion(input.direction.x, input.direction.y, moving, input.strength);
+    state
+        .player_animation
+        .set_motion(input.direction.x, input.direction.y, moving, input.strength);
     if travelled.is_finite() && travelled > 0.000_001 {
         state.footstep_distance_remainder += travelled;
         let seed_base = lifecycle
             .session
             .as_ref()
-            .and_then(|session| session.state.world.generation.map(|generation| generation.seed))
-            .or_else(|| lifecycle.session.as_ref().and_then(|session| session.state.world.geography_seed))
+            .and_then(|session| {
+                session
+                    .state
+                    .world
+                    .generation
+                    .map(|generation| generation.seed)
+            })
+            .or_else(|| {
+                lifecycle
+                    .session
+                    .as_ref()
+                    .and_then(|session| session.state.world.geography_seed)
+            })
             .unwrap_or(1);
         let mut emitted = 0;
         while state.footstep_distance_remainder >= FOOTSTEP_STRIDE_DISTANCE_PX && emitted < 3 {
@@ -529,13 +561,22 @@ pub(super) fn commit_character_position(
     state.position = next;
     if let Some(session) = state.session.as_mut() {
         session.position = GridPosition {
-            x: next.x.floor().clamp(0.0, f32::from(map_width.saturating_sub(1))) as u16,
-            y: next.y.floor().clamp(0.0, f32::from(map_height.saturating_sub(1))) as u16,
+            x: next
+                .x
+                .floor()
+                .clamp(0.0, f32::from(map_width.saturating_sub(1))) as u16,
+            y: next
+                .y
+                .floor()
+                .clamp(0.0, f32::from(map_height.saturating_sub(1))) as u16,
         };
     }
     let revealed = map_mark_discovered(&mut state, next);
     if !revealed.is_empty() {
-        state.message = Some(format!("You notice something nearby: {}.", revealed.join(", ")));
+        state.message = Some(format!(
+            "You notice something nearby: {}.",
+            revealed.join(", ")
+        ));
         state.dirty = true;
     }
     if !state.sandbox_mode {
@@ -652,7 +693,8 @@ impl PhysicsMeshBuilder {
         let [x, y, z] = local.to_world_units_f32()?;
         let index = u32::try_from(self.vertices.len()).ok()?;
         self.vertices.push(Vec3::new(x, y, z));
-        self.indices.insert((point_mm[0], point_mm[1], point_mm[2]), index);
+        self.indices
+            .insert((point_mm[0], point_mm[1], point_mm[2]), index);
         Some(index)
     }
 
@@ -711,12 +753,9 @@ impl PhysicsMeshBuilder {
                     center_mm[2],
                 )
                 .to_world_units_f32()?;
-                let half = LocalSpatialPosition::from_millimetres(
-                    half_mm[0],
-                    half_mm[1],
-                    half_mm[2],
-                )
-                .to_world_units_f32()?;
+                let half =
+                    LocalSpatialPosition::from_millimetres(half_mm[0], half_mm[1], half_mm[2])
+                        .to_world_units_f32()?;
                 parts.push((
                     Vec3::from_array(center),
                     Quat::IDENTITY,
@@ -792,10 +831,18 @@ fn build_outdoor_collider(
             let [Some(v00), Some(v01), Some(v11), Some(v10)] = vertices else {
                 continue;
             };
-            let Some(y00) = v00.elevation_mm else { continue };
-            let Some(y01) = v01.elevation_mm else { continue };
-            let Some(y11) = v11.elevation_mm else { continue };
-            let Some(y10) = v10.elevation_mm else { continue };
+            let Some(y00) = v00.elevation_mm else {
+                continue;
+            };
+            let Some(y01) = v01.elevation_mm else {
+                continue;
+            };
+            let Some(y11) = v11.elevation_mm else {
+                continue;
+            };
+            let Some(y10) = v10.elevation_mm else {
+                continue;
+            };
             if [v00, v01, v11, v10]
                 .iter()
                 .any(|vertex| vertex.water != SurfaceWaterFeature::Land)
@@ -828,19 +875,55 @@ fn build_outdoor_collider(
             if !land_cells[cell_index(x, z)] {
                 continue;
             }
-            let Some(v00) = samples[z * grid_vertices + x] else { continue };
-            let Some(v10) = samples[z * grid_vertices + x + 1] else { continue };
-            let Some(v01) = samples[(z + 1) * grid_vertices + x] else { continue };
-            let Some(v11) = samples[(z + 1) * grid_vertices + x + 1] else { continue };
+            let Some(v00) = samples[z * grid_vertices + x] else {
+                continue;
+            };
+            let Some(v10) = samples[z * grid_vertices + x + 1] else {
+                continue;
+            };
+            let Some(v01) = samples[(z + 1) * grid_vertices + x] else {
+                continue;
+            };
+            let Some(v11) = samples[(z + 1) * grid_vertices + x + 1] else {
+                continue;
+            };
             let x0 = start_x + x as i64 * 1_000;
             let x1 = x0 + 1_000;
             let z0 = start_z + z as i64 * 1_000;
             let z1 = z0 + 1_000;
             let boundaries = [
-                (x > 0 && !land_cells[cell_index(x - 1, z)], x0, z0 + 500, true, v00.elevation_mm, v01.elevation_mm),
-                (x + 1 < grid_vertices - 1 && !land_cells[cell_index(x + 1, z)], x1, z0 + 500, true, v10.elevation_mm, v11.elevation_mm),
-                (z > 0 && !land_cells[cell_index(x, z - 1)], x0 + 500, z0, false, v00.elevation_mm, v10.elevation_mm),
-                (z + 1 < grid_vertices - 1 && !land_cells[cell_index(x, z + 1)], x0 + 500, z1, false, v01.elevation_mm, v11.elevation_mm),
+                (
+                    x > 0 && !land_cells[cell_index(x - 1, z)],
+                    x0,
+                    z0 + 500,
+                    true,
+                    v00.elevation_mm,
+                    v01.elevation_mm,
+                ),
+                (
+                    x + 1 < grid_vertices - 1 && !land_cells[cell_index(x + 1, z)],
+                    x1,
+                    z0 + 500,
+                    true,
+                    v10.elevation_mm,
+                    v11.elevation_mm,
+                ),
+                (
+                    z > 0 && !land_cells[cell_index(x, z - 1)],
+                    x0 + 500,
+                    z0,
+                    false,
+                    v00.elevation_mm,
+                    v10.elevation_mm,
+                ),
+                (
+                    z + 1 < grid_vertices - 1 && !land_cells[cell_index(x, z + 1)],
+                    x0 + 500,
+                    z1,
+                    false,
+                    v01.elevation_mm,
+                    v11.elevation_mm,
+                ),
             ];
             for (blocked, global_x, global_z, vertical_x, first_y, second_y) in boundaries {
                 if !blocked || authored_water_crossing(surface, map, global_x, global_z) {
@@ -854,7 +937,9 @@ fn build_outdoor_collider(
                     ground_y + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
                     global_z,
                 );
-                let Some(local) = origin.to_local(global) else { continue };
+                let Some(local) = origin.to_local(global) else {
+                    continue;
+                };
                 let half = if vertical_x {
                     [60, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, 500]
                 } else {
@@ -896,7 +981,10 @@ fn authored_water_crossing(
     let Some(y) = u16::try_from(map_z_mm.div_euclid(LOCAL_SURFACE_TILE_SIZE_MM)).ok() else {
         return false;
     };
-    matches!(map.terrain_at(GridPosition { x, y }), Some(Terrain::Ford | Terrain::Bridge))
+    matches!(
+        map.terrain_at(GridPosition { x, y }),
+        Some(Terrain::Ford | Terrain::Bridge)
+    )
 }
 
 fn add_outdoor_map_obstacles(
@@ -910,7 +998,10 @@ fn add_outdoor_map_obstacles(
     for y in 0..map.height {
         for x in 0..map.width {
             let position = GridPosition { x, y };
-            if matches!(map.terrain_at(position), Some(Terrain::Wall | Terrain::Water)) {
+            if matches!(
+                map.terrain_at(position),
+                Some(Terrain::Wall | Terrain::Water)
+            ) {
                 add_outdoor_tile_box(
                     builder,
                     map,
@@ -955,8 +1046,12 @@ fn add_outdoor_map_obstacles(
         if door.state == DoorState::Open {
             continue;
         }
-        let Some(a) = outdoor_tile_center(surface, door.edge.a) else { continue };
-        let Some(b) = outdoor_tile_center(surface, door.edge.b) else { continue };
+        let Some(a) = outdoor_tile_center(surface, door.edge.a) else {
+            continue;
+        };
+        let Some(b) = outdoor_tile_center(surface, door.edge.b) else {
+            continue;
+        };
         let global_x = (a.0 + b.0) / 2;
         let global_z = (a.1 + b.1) / 2;
         if !within_physics_window(origin, global_x, global_z) {
@@ -972,20 +1067,21 @@ fn add_outdoor_map_obstacles(
             continue;
         };
         let half = if door.edge.a.x != door.edge.b.x {
-            [PHYSICS_DOOR_THICKNESS_MM / 2, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, 2_000]
+            [
+                PHYSICS_DOOR_THICKNESS_MM / 2,
+                PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+                2_000,
+            ]
         } else {
-            [2_000, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, PHYSICS_DOOR_THICKNESS_MM / 2]
+            [
+                2_000,
+                PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+                PHYSICS_DOOR_THICKNESS_MM / 2,
+            ]
         };
         let _ = builder.box_centered([local.x_mm, local.y_mm, local.z_mm], half);
     }
-    add_outdoor_crossing_platforms(
-        builder,
-        map,
-        surface,
-        state,
-        origin,
-        fallback_ground_y_mm,
-    );
+    add_outdoor_crossing_platforms(builder, map, surface, state, origin, fallback_ground_y_mm);
 }
 
 fn add_outdoor_crossing_platforms(
@@ -1026,9 +1122,7 @@ fn add_outdoor_crossing_platforms(
                     .and_then(|sample| sample.height_above_sea_level_mm())
                     .unwrap_or(fallback_ground_y_mm);
                 let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
-                    global_x,
-                    elevation,
-                    global_z,
+                    global_x, elevation, global_z,
                 )) else {
                     corners.clear();
                     break;
@@ -1053,12 +1147,13 @@ fn add_outdoor_tile_box(
     half_z_mm: i64,
     fallback_ground_y_mm: i64,
 ) {
-    let Some((global_x, global_z)) = outdoor_tile_center(surface, tile) else { return };
+    let Some((global_x, global_z)) = outdoor_tile_center(surface, tile) else {
+        return;
+    };
     if !within_physics_window(origin, global_x, global_z) {
         return;
     }
-    let ground = sample_ground_height(state, global_x, global_z)
-        .unwrap_or(fallback_ground_y_mm);
+    let ground = sample_ground_height(state, global_x, global_z).unwrap_or(fallback_ground_y_mm);
     let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
         global_x,
         ground + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
@@ -1081,14 +1176,15 @@ fn add_outdoor_prop_box(
     width_tiles: i64,
     fallback_ground_y_mm: i64,
 ) {
-    let Some((anchor_x, anchor_z)) = outdoor_tile_center(surface, tile) else { return };
+    let Some((anchor_x, anchor_z)) = outdoor_tile_center(surface, tile) else {
+        return;
+    };
     let global_x = anchor_x + (width_tiles - 1) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
     let global_z = anchor_z;
     if !within_physics_window(origin, global_x, global_z) {
         return;
     }
-    let ground = sample_ground_height(state, global_x, global_z)
-        .unwrap_or(fallback_ground_y_mm);
+    let ground = sample_ground_height(state, global_x, global_z).unwrap_or(fallback_ground_y_mm);
     let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
         global_x,
         ground + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
@@ -1130,8 +1226,7 @@ fn sample_ground_height(
 
 fn within_physics_window(origin: SpatialOrigin, global_x_mm: i64, global_z_mm: i64) -> bool {
     global_x_mm.abs_diff(origin.global_position().x_mm) <= PHYSICS_WINDOW_HALF_MM as u64
-        && global_z_mm.abs_diff(origin.global_position().z_mm)
-            <= PHYSICS_WINDOW_HALF_MM as u64
+        && global_z_mm.abs_diff(origin.global_position().z_mm) <= PHYSICS_WINDOW_HALF_MM as u64
 }
 
 fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
@@ -1147,12 +1242,7 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
             if terrain.is_walkable() {
                 // Winding faces upward. Indoor Y remains a local flat plane until
                 // persistent interior elevation/depth calibration is defined.
-                let _ = builder.quad(
-                    [x0, 0, z0],
-                    [x0, 0, z1],
-                    [x1, 0, z1],
-                    [x1, 0, z0],
-                );
+                let _ = builder.quad([x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]);
             } else {
                 let _ = builder.box_centered(
                     [
@@ -1173,8 +1263,7 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
     // Perimeter panels keep an actor on the reachable exit tile without allowing
     // the capsule to walk or fall outside the unstreamed interior.
     for x in 0..map.width {
-        let center_x = i64::from(x) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
+        let center_x = i64::from(x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
         for edge_z in [0, i64::from(map.height) * PHYSICS_INDOOR_TILE_MM] {
             let _ = builder.box_centered(
                 [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, edge_z],
@@ -1187,8 +1276,7 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         }
     }
     for y in 0..map.height {
-        let center_z = i64::from(y) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
+        let center_z = i64::from(y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
         for edge_x in [0, i64::from(map.width) * PHYSICS_INDOOR_TILE_MM] {
             let _ = builder.box_centered(
                 [edge_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
@@ -1204,8 +1292,8 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         let width_tiles = i64::from(prop.kind.footprint_width());
         let center_x = i64::from(prop.position.x) * PHYSICS_INDOOR_TILE_MM
             + width_tiles * PHYSICS_INDOOR_TILE_MM / 2;
-        let center_z = i64::from(prop.position.y) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
+        let center_z =
+            i64::from(prop.position.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
         let _ = builder.box_centered(
             [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
             [
@@ -1237,14 +1325,10 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         if door.state == DoorState::Open {
             continue;
         }
-        let a_x = i64::from(door.edge.a.x) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
-        let a_z = i64::from(door.edge.a.y) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
-        let b_x = i64::from(door.edge.b.x) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
-        let b_z = i64::from(door.edge.b.y) * PHYSICS_INDOOR_TILE_MM
-            + PHYSICS_INDOOR_TILE_MM / 2;
+        let a_x = i64::from(door.edge.a.x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
+        let a_z = i64::from(door.edge.a.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
+        let b_x = i64::from(door.edge.b.x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
+        let b_z = i64::from(door.edge.b.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
         let half = if door.edge.a.x != door.edge.b.x {
             [
                 PHYSICS_DOOR_THICKNESS_MM / 2,
@@ -1259,7 +1343,11 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
             ]
         };
         let _ = builder.box_centered(
-            [(a_x + b_x) / 2, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, (a_z + b_z) / 2],
+            [
+                (a_x + b_x) / 2,
+                PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+                (a_z + b_z) / 2,
+            ],
             half,
         );
     }
