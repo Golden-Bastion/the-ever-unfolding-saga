@@ -7,7 +7,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.83: Continuous outdoor traversal beyond local-map bounds
 
 - Extended the persisted local-surface coordinate transform beyond its original rectangle while retaining the location anchor as the projection origin.
-- Enabled collision-checked player movement over globally sampled outdoor land beyond the saved local map; ocean, lakes, and river channels remain impassable outside authored local crossing geometry.
+- Enabled collision-checked player movement over globally sampled outdoor land beyond the saved local map; ocean, lakes, and river channels remain impassable outside authored local crossing geometry. Outside-map collision does not yet resolve slope, structures, vegetation, or other 3D obstacles.
 - Kept the existing bounded active/prefetch terrain window centred on the player's absolute position, and allowed the outdoor camera and elevation projection to follow beyond local-map bounds.
 - Restored and saved the active character's absolute global position beyond the local map. The legacy local grid position remains clamped for map-owned systems.
 - Preserved local-map ownership of authored props, doors, rooms, encounters, exits, actors, and discoveries. These are not generated or duplicated outside their persisted map.
