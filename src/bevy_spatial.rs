@@ -3783,17 +3783,35 @@ fn render_spatial_screen(
         commands.entity(entity).despawn();
     }
 
-    let map = if benchmark_active {
-        state.benchmark_map.as_ref()
-    } else {
-        state
-            .session
-            .as_ref()
-            .and_then(|session| state.maps.get(&session.location_id))
-    };
-    let Some(map) = map else {
-        clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
-        return;
+    let (map, player_ground_position, player_position) = {
+        let SpatialExplorationState {
+            benchmark_map,
+            session,
+            maps,
+            position,
+            surface,
+            surface_sampler,
+            ..
+        } = &mut *state;
+        let map = if benchmark_active {
+            benchmark_map.as_ref()
+        } else {
+            session
+                .as_ref()
+                .and_then(|session| maps.get(&session.location_id))
+        };
+        let Some(map) = map else {
+            clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
+            return;
+        };
+        let player_ground_position = *position;
+        let player_position = map_to_world_on_global_surface(
+            player_ground_position,
+            map,
+            surface.as_ref(),
+            surface_sampler.as_mut(),
+        );
+        (map, player_ground_position, player_position)
     };
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
@@ -4215,13 +4233,6 @@ fn render_spatial_screen(
         );
     }
 
-    let player_ground_position = session_position(&state);
-    let player_position = map_to_world_on_global_surface(
-        player_ground_position,
-        map,
-        state.surface.as_ref(),
-        state.surface_sampler.as_mut(),
-    );
     let composed_player_image = game.and_then(|game| {
         let content = game.campaign_content.as_ref()?;
         let condition_names = game
