@@ -100,24 +100,10 @@
       "processing": "cleared the baked-in red channel by setting its indexed-PNG palette alpha entries to fully transparent; preserved the metallic end caps and rails, leaving the inner channel transparent"
     },
     "scrollbar_track": {
-      "file": "scrollbar_track.png",
-      "source": "Generated for TEUS using OpenAI ImageGen",
-      "source_sheet_size": [
-        825,
-        1237
-      ],
-      "key_color": "#FF00FF",
-      "processing": "cropped the continuous vertical Gothic rail from the generated sprite sheet and converted its bright-magenta background and fringe to transparency"
+      "file": "scrollbar_track.png"
     },
     "scrollbar_thumb": {
-      "file": "scrollbar_thumb.png",
-      "source": "Generated for TEUS using OpenAI ImageGen",
-      "source_sheet_size": [
-        825,
-        1237
-      ],
-      "key_color": "#FF00FF",
-      "processing": "cropped the separate Gothic ruby diamond from the generated sprite sheet and converted its bright-magenta background to transparency"
+      "file": "scrollbar_thumb.png"
     }
   },
   "fonts": {
