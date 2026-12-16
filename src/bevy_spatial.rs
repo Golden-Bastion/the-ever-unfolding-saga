@@ -3589,12 +3589,7 @@ fn update_spatial_world(
         let Some(map) = maps.get(&location_id) else {
             return;
         };
-        map_to_world_on_global_surface(
-            *position,
-            map,
-            surface.as_ref(),
-            surface_sampler.as_mut(),
-        )
+        map_to_world_on_global_surface(*position, map, surface.as_ref(), surface_sampler.as_mut())
     };
     let Some(map) = state.maps.get(&location_id) else {
         return;
