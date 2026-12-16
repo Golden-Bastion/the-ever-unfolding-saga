@@ -7453,6 +7453,60 @@ fn advance_outdoor_position(
     result
 }
 
+fn advance_position(
+    map: &LocalMap,
+    position: Vec2,
+    world_units_per_pixel: Vec2,
+    delta_secs: f32,
+    speed_pixels_per_second: f32,
+) -> Vec2 {
+    if !world_units_per_pixel.is_finite()
+        || world_units_per_pixel.length_squared() == 0.0
+        || !delta_secs.is_finite()
+        || delta_secs <= 0.0
+        || !speed_pixels_per_second.is_finite()
+        || speed_pixels_per_second <= 0.0
+    {
+        return position;
+    }
+
+    let elapsed = delta_secs.min(MAX_MOVEMENT_FRAME_DELTA_SECONDS);
+    let delta = world_units_per_pixel * speed_pixels_per_second * elapsed;
+    let max_axis_distance = delta.abs().max_element();
+    if max_axis_distance <= f32::EPSILON {
+        return position;
+    }
+
+    // Keep collision checks frequent enough that a slow frame cannot step over
+    // a narrow blocked footprint. Axis-separated resolution still permits
+    // sliding along walls and props.
+    let steps = (max_axis_distance / MAX_MOVEMENT_STEP_DISTANCE)
+        .ceil()
+        .max(1.0) as usize;
+    let step = delta / steps as f32;
+    let mut result = position;
+
+    for _ in 0..steps {
+        let candidate_x = result.x + step.x;
+        let candidate_x_position = Vec2::new(candidate_x, result.y);
+        if is_position_walkable(map, candidate_x_position)
+            && can_cross_position_edge(map, result, candidate_x_position)
+        {
+            result.x = candidate_x;
+        }
+
+        let candidate_y = result.y + step.y;
+        let candidate_y_position = Vec2::new(result.x, candidate_y);
+        if is_position_walkable(map, candidate_y_position)
+            && can_cross_position_edge(map, result, candidate_y_position)
+        {
+            result.y = candidate_y;
+        }
+    }
+
+    result
+}
+
 fn can_cross_outdoor_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     let cell = |position: Vec2| -> Option<GridPosition> {
         if !position.is_finite()
