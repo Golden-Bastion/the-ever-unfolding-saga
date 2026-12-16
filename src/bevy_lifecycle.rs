@@ -1437,17 +1437,19 @@ fn render(
     } else {
         bevy_presentation::spawn_screen(commands, "THE EVER-UNFOLDING SAGA")
     };
-    let panel = if lifecycle.phase == LifecyclePhase::CreateCharacter {
-        commands.entity(root).insert(LifecycleCreationScreen);
-        let panel = bevy_presentation::spawn_fixed_panel(commands, root);
-        commands.entity(panel).insert((
-            bevy_presentation::UiSurface,
-            BorderColor::all(bevy_presentation::THEME_BORDER),
-            BackgroundColor(bevy_presentation::THEME_SURFACE_STRONG),
-        ));
-        panel
-    } else {
-        bevy_presentation::spawn_panel(commands, root)
+    let panel = match lifecycle.phase {
+        LifecyclePhase::Start => bevy_presentation::spawn_fixed_panel(commands, root),
+        LifecyclePhase::CreateCharacter => {
+            commands.entity(root).insert(LifecycleCreationScreen);
+            let panel = bevy_presentation::spawn_fixed_panel(commands, root);
+            commands.entity(panel).insert((
+                bevy_presentation::UiSurface,
+                BorderColor::all(bevy_presentation::THEME_BORDER),
+                BackgroundColor(bevy_presentation::THEME_SURFACE_STRONG),
+            ));
+            panel
+        }
+        _ => bevy_presentation::spawn_panel(commands, root),
     };
 
     match lifecycle.phase {
@@ -1496,12 +1498,6 @@ fn render_start(commands: &mut Commands, panel: Entity, lifecycle: &LifecycleSta
     if let Some(message) = &lifecycle.message {
         bevy_presentation::spawn_muted_label(commands, panel, message);
     }
-    bevy_presentation::spawn_gothic_divider(
-        commands,
-        panel,
-        bevy_presentation::GothicDividerStyle::Ornate,
-    );
-
     let actions = start_action_visuals(start_has_load(lifecycle));
     for (index, (icon, label)) in actions.iter().enumerate() {
         let button = bevy_presentation::spawn_action_button_with_min_width(

@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.81.**
+**Repository version at this roadmap revision: 0.53.82.**
+
+**Added in v0.53.82:** removed the Start-screen divider and placed the existing four Gothic corner arches on its fixed panel. Added a reusable auto-hidden Gothic scrollbar to shared scroll panels, with a movable diamond thumb, track seeking, and mouse/touch dragging.
 
 **Added in v0.53.81:** fine-tuned the Gothic health-gauge fill, moving it slightly upward and extending it beneath both side rails to remove visible end gaps. The active UI references now describe the final geometry.
 

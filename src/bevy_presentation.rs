@@ -4,6 +4,7 @@
 //! model. Gameplay systems remain responsible for translating authoritative game
 //! state into presentation view models and interpreting semantic input events.
 
+use bevy::ecs::system::SystemParam;
 use bevy::input::keyboard::{Key, KeyboardInput, NativeKeyCode};
 use bevy::input::mouse::MouseWheel;
 use bevy::input::ButtonState;
@@ -11,11 +12,12 @@ use bevy::input_focus::{
     tab_navigation::{TabGroup, TabIndex},
     FocusCause, InputFocus,
 };
+use bevy::math::BVec2;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::{EditableText, Justify, LineBreak, TextCursorStyle, TextLayout};
 use bevy::ui::widget::NodeImageMode;
-use bevy::ui::{Pressed, UiTransform};
+use bevy::ui::{IgnoreScroll, Pressed, UiSystems, UiTransform};
 use bevy::ui_widgets::{Activate, Button};
 use bevy::window::PrimaryWindow;
 use std::collections::{HashMap, HashSet};
@@ -160,6 +162,20 @@ pub struct TextContent;
 pub(crate) struct TouchScrollablePanel;
 
 #[derive(Component)]
+struct UiGothicScrollbarMounted;
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicScrollbarTrack {
+    panel: Entity,
+    thumb: Entity,
+}
+
+#[derive(Component, Clone, Copy)]
+struct UiGothicScrollbarThumb {
+    track: Entity,
+}
+
+#[derive(Component)]
 pub(crate) struct LifecycleTextField {
     pub(crate) index: usize,
 }
@@ -297,6 +313,21 @@ struct ActiveTouchScroll {
 #[derive(Resource, Default, Debug)]
 struct TouchScrollState {
     active: Option<ActiveTouchScroll>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct ActiveGothicScrollbarDrag {
+    panel: Entity,
+    track: Entity,
+    thumb: Entity,
+    start_y: f32,
+    start_scroll_y: f32,
+}
+
+#[derive(Resource, Default, Debug)]
+struct GothicScrollbarDragState {
+    touch: Option<(u64, ActiveGothicScrollbarDrag)>,
+    mouse: Option<ActiveGothicScrollbarDrag>,
 }
 
 #[derive(Default)]
@@ -576,6 +607,7 @@ pub fn install(app: &mut App) {
         .init_resource::<NavigationState>()
         .init_resource::<ConsoleTextInputFocus>()
         .init_resource::<TouchScrollState>()
+        .init_resource::<GothicScrollbarDragState>()
         .init_resource::<ScrollPositionMemory>()
         .init_resource::<UiIconAssets>()
         .init_resource::<UiGothicAssets>()
@@ -597,9 +629,20 @@ pub fn install(app: &mut App) {
             PostUpdate,
             sync_ui_button_visuals.after(sync_action_button_selection),
         )
+        .add_systems(Update, gothic_scrollbar_pointer_input.before(touch_scroll))
         .add_systems(Update, touch_scroll)
+        .add_systems(
+            PostUpdate,
+            mount_gothic_scrollbars.before(UiSystems::Layout),
+        )
         .add_systems(PostUpdate, resolve_ui_icons)
-        .add_systems(PostUpdate, resolve_ui_gothic_assets.after(resolve_ui_icons))
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_assets
+                .after(resolve_ui_icons)
+                .after(mount_gothic_scrollbars),
+        )
+        .add_systems(PostUpdate, sync_gothic_scrollbars.after(UiSystems::Layout))
         .add_systems(
             PostUpdate,
             resolve_ui_gothic_font.after(resolve_ui_gothic_assets),
@@ -1701,6 +1744,8 @@ struct UiIconAssets(HashMap<String, Handle<Image>>);
 struct UiGothicAssets {
     button_states: Option<Handle<Image>>,
     health_gauge_frame: Option<Handle<Image>>,
+    scrollbar_track: Option<Handle<Image>>,
+    scrollbar_thumb: Option<Handle<Image>>,
     corner_arch_left: Option<Handle<Image>>,
     corner_arch_right: Option<Handle<Image>>,
     divider_ornate: Option<Handle<Image>>,
@@ -1796,14 +1841,21 @@ fn resolve_ui_icons(
     }
 }
 
+#[derive(SystemParam)]
+struct UiGothicAssetTargets<'w, 's> {
+    buttons: Query<'w, 's, Entity, (With<UiStyledButton>, Without<ImageNode>)>,
+    gauge_frames: Query<'w, 's, Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
+    corners: Query<'w, 's, (Entity, &'static UiGothicCorner), Without<ImageNode>>,
+    scrollbar_tracks: Query<'w, 's, Entity, (With<UiGothicScrollbarTrack>, Without<ImageNode>)>,
+    scrollbar_thumbs: Query<'w, 's, Entity, (With<UiGothicScrollbarThumb>, Without<ImageNode>)>,
+}
+
 fn resolve_ui_gothic_assets(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut cache: ResMut<UiGothicAssets>,
     mut logged_missing: Local<HashSet<String>>,
-    buttons: Query<Entity, (With<UiStyledButton>, Without<ImageNode>)>,
-    gauge_frames: Query<Entity, (With<UiHealthGaugeFrame>, Without<ImageNode>)>,
-    corners: Query<(Entity, &UiGothicCorner), Without<ImageNode>>,
+    targets: UiGothicAssetTargets,
 ) {
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
@@ -1893,6 +1945,24 @@ fn resolve_ui_gothic_assets(
             Err(_) => {}
         }
     }
+    if cache.scrollbar_track.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/scrollbar_track.png") {
+            Ok(image) => cache.scrollbar_track = Some(image),
+            Err(error) if logged_missing.insert("ui/scrollbar_track.png".to_string()) => {
+                warn!("Could not load Gothic scrollbar track: {error}");
+            }
+            Err(_) => {}
+        }
+    }
+    if cache.scrollbar_thumb.is_none() {
+        match crate::asset_loading::load_image_from_data(&mut images, "ui/scrollbar_thumb.png") {
+            Ok(image) => cache.scrollbar_thumb = Some(image),
+            Err(error) if logged_missing.insert("ui/scrollbar_thumb.png".to_string()) => {
+                warn!("Could not load Gothic scrollbar thumb: {error}");
+            }
+            Err(_) => {}
+        }
+    }
     if cache.health_gauge_frame.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/health_gauge_gothic.png")
         {
@@ -1910,7 +1980,7 @@ fn resolve_ui_gothic_assets(
             max_corner_scale: 0.65,
             ..default()
         };
-        for entity in &buttons {
+        for entity in &targets.buttons {
             commands.entity(entity).insert(ImageNode {
                 image: image.clone(),
                 rect: Some(Rect::new(0.0, 0.0, 225.5, 115.0)),
@@ -1921,7 +1991,7 @@ fn resolve_ui_gothic_assets(
         }
     }
 
-    for (entity, corner) in &corners {
+    for (entity, corner) in &targets.corners {
         let image = if corner.right {
             cache.corner_arch_right.as_ref()
         } else {
@@ -1934,13 +2004,32 @@ fn resolve_ui_gothic_assets(
         commands.entity(entity).insert(node);
     }
 
+    if let Some(image) = cache.scrollbar_track.as_ref() {
+        for entity in &targets.scrollbar_tracks {
+            commands.entity(entity).insert(ImageNode {
+                image: image.clone(),
+                image_mode: NodeImageMode::Stretch,
+                ..default()
+            });
+        }
+    }
+    if let Some(image) = cache.scrollbar_thumb.as_ref() {
+        for entity in &targets.scrollbar_thumbs {
+            commands.entity(entity).insert(ImageNode {
+                image: image.clone(),
+                image_mode: NodeImageMode::Stretch,
+                ..default()
+            });
+        }
+    }
+
     if let Some(image) = cache.health_gauge_frame.as_ref() {
         let slicer = TextureSlicer {
             border: BorderRect::axes(52.0, 6.0),
             max_corner_scale: 0.75,
             ..default()
         };
-        for entity in &gauge_frames {
+        for entity in &targets.gauge_frames {
             commands.entity(entity).insert(ImageNode {
                 image: image.clone(),
                 image_mode: NodeImageMode::Sliced(slicer.clone()),
@@ -3012,22 +3101,366 @@ fn restore_rebuilt_scroll_positions(
     snapshot.panel_entities = current_entities;
 }
 
+const UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX: f32 = 18.0;
+const UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX: f32 = 24.0;
+const UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX: f32 = 44.0;
+const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
+const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
+
+fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
+    let inverse_scale = panel.inverse_scale_factor;
+    let visible_height = (panel.size.y - panel.scrollbar_size.y).max(0.0) * inverse_scale;
+    let content_height = panel.content_size.y * inverse_scale;
+    (content_height - visible_height).max(0.0)
+}
+
+fn gothic_scrollbar_pointer_progress(
+    track: &ComputedNode,
+    transform: UiGlobalTransform,
+    thumb: &ComputedNode,
+    physical_position: Vec2,
+) -> Option<f32> {
+    let normalized = track.normalize_point(transform, physical_position)?;
+    let track_height = track.size.y * track.inverse_scale_factor;
+    let thumb_height = thumb.size.y * thumb.inverse_scale_factor;
+    let travel = track_height - thumb_height;
+    if travel <= f32::EPSILON {
+        return Some(0.0);
+    }
+    let thumb_top = ((normalized.y + 0.5) * track_height - thumb_height * 0.5).clamp(0.0, travel);
+    Some((thumb_top / travel).clamp(0.0, 1.0))
+}
+
+fn mount_gothic_scrollbars(
+    mut commands: Commands,
+    panels: Query<
+        Entity,
+        (
+            With<TouchScrollablePanel>,
+            Without<UiGothicScrollbarMounted>,
+        ),
+    >,
+) {
+    for panel in &panels {
+        let thumb = commands
+            .spawn(Node {
+                position_type: PositionType::Absolute,
+                left: px(-3.0),
+                top: px(0.0),
+                width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
+                height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
+                ..default()
+            })
+            .id();
+        let track = commands
+            .spawn((
+                UiGothicScrollbarTrack { panel, thumb },
+                IgnoreScroll(BVec2::TRUE),
+                ZIndex(20),
+                Node {
+                    position_type: PositionType::Absolute,
+                    right: px(UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX),
+                    top: px(UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX),
+                    bottom: px(UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX),
+                    width: px(UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX),
+                    ..default()
+                },
+            ))
+            .id();
+        commands
+            .entity(thumb)
+            .insert(UiGothicScrollbarThumb { track });
+        commands.entity(track).add_child(thumb);
+        commands
+            .entity(panel)
+            .insert(UiGothicScrollbarMounted)
+            .add_child(track);
+    }
+}
+
+fn apply_gothic_scrollbar_drag(
+    active: ActiveGothicScrollbarDrag,
+    pointer_y: f32,
+    panel: &ComputedNode,
+    track: &ComputedNode,
+    thumb: &ComputedNode,
+    scroll: &mut ScrollPosition,
+) {
+    let max_scroll = gothic_scrollbar_max_scroll(panel);
+    let track_height = track.size.y * track.inverse_scale_factor;
+    let thumb_height = thumb.size.y * thumb.inverse_scale_factor;
+    let thumb_travel = track_height - thumb_height;
+    if max_scroll <= 0.0 || thumb_travel <= f32::EPSILON {
+        return;
+    }
+    let scroll_per_logical_pixel = max_scroll / thumb_travel;
+    scroll.0.y = (active.start_scroll_y + (pointer_y - active.start_y) * scroll_per_logical_pixel)
+        .clamp(0.0, max_scroll);
+}
+
+#[derive(SystemParam)]
+struct GothicScrollbarPointerQueries<'w, 's> {
+    tracks: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static UiGothicScrollbarTrack,
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+            &'static Visibility,
+        ),
+    >,
+    thumbs: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static UiGothicScrollbarThumb,
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+        ),
+    >,
+    panels: Query<'w, 's, &'static ComputedNode, With<TouchScrollablePanel>>,
+    scroll_positions: Query<'w, 's, &'static mut ScrollPosition, With<TouchScrollablePanel>>,
+}
+
+fn gothic_scrollbar_pointer_input(
+    touches: Res<Touches>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut state: ResMut<GothicScrollbarDragState>,
+    mut queries: GothicScrollbarPointerQueries,
+) {
+    let scale_factor = window.scale_factor();
+
+    for touch in touches.iter_just_pressed() {
+        let physical_position = physical_touch_position(touch.position(), scale_factor);
+        let Some((track_entity, track, track_node, track_transform, _)) = queries
+            .tracks
+            .iter()
+            .find(|(_, _, computed, transform, visibility)| {
+                *visibility != Visibility::Hidden
+                    && computed.contains_point(**transform, physical_position)
+            })
+        else {
+            continue;
+        };
+        let Ok(panel_node) = queries.panels.get(track.panel) else {
+            continue;
+        };
+        let Ok((thumb_entity, thumb, thumb_node, thumb_transform)) =
+            queries.thumbs.get(track.thumb)
+        else {
+            continue;
+        };
+        let Ok(scroll) = queries.scroll_positions.get(track.panel) else {
+            continue;
+        };
+
+        if thumb_node.contains_point(*thumb_transform, physical_position) {
+            state.touch = Some((
+                touch.id(),
+                ActiveGothicScrollbarDrag {
+                    panel: track.panel,
+                    track: track_entity,
+                    thumb: thumb_entity,
+                    start_y: touch.position().y,
+                    start_scroll_y: scroll.0.y,
+                },
+            ));
+        } else if thumb.track == track_entity {
+            if let Some(progress) = gothic_scrollbar_pointer_progress(
+                track_node,
+                *track_transform,
+                thumb_node,
+                physical_position,
+            ) {
+                if let Ok(mut scroll) = queries.scroll_positions.get_mut(track.panel) {
+                    scroll.0.y = gothic_scrollbar_max_scroll(panel_node) * progress;
+                }
+            }
+        }
+    }
+
+    if mouse.just_pressed(MouseButton::Left) {
+        if let Some(cursor_position) = window.cursor_position() {
+            let physical_position = physical_touch_position(cursor_position, scale_factor);
+            if let Some((track_entity, track, track_node, track_transform, _)) = queries
+                .tracks
+                .iter()
+                .find(|(_, _, computed, transform, visibility)| {
+                    *visibility != Visibility::Hidden
+                        && computed.contains_point(**transform, physical_position)
+                })
+            {
+                if let (Ok(panel_node), Ok((thumb_entity, thumb, thumb_node, thumb_transform))) = (
+                    queries.panels.get(track.panel),
+                    queries.thumbs.get(track.thumb),
+                ) {
+                    if thumb_node.contains_point(*thumb_transform, physical_position) {
+                        if let Ok(scroll) = queries.scroll_positions.get(track.panel) {
+                            state.mouse = Some(ActiveGothicScrollbarDrag {
+                                panel: track.panel,
+                                track: track_entity,
+                                thumb: thumb_entity,
+                                start_y: cursor_position.y,
+                                start_scroll_y: scroll.0.y,
+                            });
+                        }
+                    } else if thumb.track == track_entity {
+                        if let Some(progress) = gothic_scrollbar_pointer_progress(
+                            track_node,
+                            *track_transform,
+                            thumb_node,
+                            physical_position,
+                        ) {
+                            if let Ok(mut scroll) = queries.scroll_positions.get_mut(track.panel) {
+                                scroll.0.y = gothic_scrollbar_max_scroll(panel_node) * progress;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some((touch_id, active)) = state.touch {
+        if let Some(touch) = touches.iter().find(|touch| touch.id() == touch_id) {
+            if let (
+                Ok(panel_node),
+                Ok((_, track, track_node, _, visibility)),
+                Ok((_, _, thumb_node, _)),
+                Ok(mut scroll),
+            ) = (
+                queries.panels.get(active.panel),
+                queries.tracks.get(active.track),
+                queries.thumbs.get(active.thumb),
+                queries.scroll_positions.get_mut(active.panel),
+            ) {
+                if *visibility != Visibility::Hidden && track.panel == active.panel {
+                    apply_gothic_scrollbar_drag(
+                        active,
+                        touch.position().y,
+                        panel_node,
+                        track_node,
+                        thumb_node,
+                        &mut scroll,
+                    );
+                }
+            }
+        } else if touches.just_released(touch_id) || touches.just_canceled(touch_id) {
+            state.touch = None;
+        }
+    }
+
+    if let Some(active) = state.mouse {
+        if mouse.pressed(MouseButton::Left) {
+            if let Some(cursor_position) = window.cursor_position() {
+                if let (
+                    Ok(panel_node),
+                    Ok((_, track, track_node, _, visibility)),
+                    Ok((_, _, thumb_node, _)),
+                    Ok(mut scroll),
+                ) = (
+                    queries.panels.get(active.panel),
+                    queries.tracks.get(active.track),
+                    queries.thumbs.get(active.thumb),
+                    queries.scroll_positions.get_mut(active.panel),
+                ) {
+                    if *visibility != Visibility::Hidden && track.panel == active.panel {
+                        apply_gothic_scrollbar_drag(
+                            active,
+                            cursor_position.y,
+                            panel_node,
+                            track_node,
+                            thumb_node,
+                            &mut scroll,
+                        );
+                    }
+                }
+            } else {
+                state.mouse = None;
+            }
+        } else {
+            state.mouse = None;
+        }
+    }
+}
+
+fn sync_gothic_scrollbars(
+    panels: Query<(&ComputedNode, &ScrollPosition), With<TouchScrollablePanel>>,
+    mut tracks: Query<(&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility)>,
+    mut thumbs: Query<(&ComputedNode, &mut Node), With<UiGothicScrollbarThumb>>,
+) {
+    for (track, track_node, mut visibility) in &mut tracks {
+        let (Ok((panel_node, scroll)), Ok((thumb_node, mut thumb_layout))) =
+            (panels.get(track.panel), thumbs.get_mut(track.thumb))
+        else {
+            continue;
+        };
+        let max_scroll = gothic_scrollbar_max_scroll(panel_node);
+        let track_height = track_node.size.y * track_node.inverse_scale_factor;
+        let thumb_height = thumb_node.size.y * thumb_node.inverse_scale_factor;
+        let thumb_travel = track_height - thumb_height;
+
+        if max_scroll <= 0.5 || thumb_travel <= f32::EPSILON {
+            if *visibility != Visibility::Hidden {
+                *visibility = Visibility::Hidden;
+            }
+            if thumb_layout.top != px(0.0) {
+                thumb_layout.top = px(0.0);
+            }
+            continue;
+        }
+        if *visibility != Visibility::Inherited {
+            *visibility = Visibility::Inherited;
+        }
+        let progress = (scroll.0.y / max_scroll).clamp(0.0, 1.0);
+        let top = px(progress * thumb_travel);
+        if thumb_layout.top != top {
+            thumb_layout.top = top;
+        }
+    }
+}
+
+#[derive(SystemParam)]
+struct TouchScrollQueries<'w, 's> {
+    panels: Query<
+        'w,
+        's,
+        (Entity, &'static ComputedNode, &'static UiGlobalTransform),
+        With<TouchScrollablePanel>,
+    >,
+    scroll_positions: Query<'w, 's, &'static mut ScrollPosition, With<TouchScrollablePanel>>,
+    buttons:
+        Query<'w, 's, (Entity, &'static ComputedNode, &'static UiGlobalTransform), With<Button>>,
+    scrollbars: Query<
+        'w,
+        's,
+        (
+            &'static ComputedNode,
+            &'static UiGlobalTransform,
+            &'static Visibility,
+        ),
+        With<UiGothicScrollbarTrack>,
+    >,
+}
+
 fn touch_scroll(
     touches: Res<Touches>,
     mut mouse_wheel: MessageReader<MouseWheel>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut state: ResMut<TouchScrollState>,
-    panels: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<TouchScrollablePanel>>,
-    mut scroll_positions: Query<&mut ScrollPosition, With<TouchScrollablePanel>>,
-    buttons: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<Button>>,
+    mut queries: TouchScrollQueries,
 ) {
     if let Some(cursor_position) = window.cursor_position() {
         let physical_cursor = physical_touch_position(cursor_position, window.scale_factor());
         let wheel_delta: f32 = mouse_wheel.read().map(|event| event.y).sum();
         if wheel_delta != 0.0 {
-            for (entity, computed, transform) in &panels {
+            for (entity, computed, transform) in &queries.panels {
                 if computed.contains_point(*transform, physical_cursor) {
-                    if let Ok(mut scroll) = scroll_positions.get_mut(entity) {
+                    if let Ok(mut scroll) = queries.scroll_positions.get_mut(entity) {
                         scroll.0.y = (scroll.0.y - wheel_delta * 48.0).max(0.0);
                     }
                     break;
@@ -3040,7 +3473,18 @@ fn touch_scroll(
 
     for touch in touches.iter_just_pressed() {
         let physical_position = physical_touch_position(touch.position(), window.scale_factor());
-        let panel = panels
+        if queries
+            .scrollbars
+            .iter()
+            .any(|(computed, transform, visibility)| {
+                *visibility != Visibility::Hidden
+                    && computed.contains_point(*transform, physical_position)
+            })
+        {
+            continue;
+        }
+        let panel = queries
+            .panels
             .iter()
             .find(|(_, computed, transform)| {
                 computed.contains_point(**transform, physical_position)
@@ -3049,7 +3493,8 @@ fn touch_scroll(
         let Some(panel) = panel else {
             continue;
         };
-        let button = buttons
+        let button = queries
+            .buttons
             .iter()
             .find(|(_, computed, transform)| {
                 computed.contains_point(**transform, physical_position)
@@ -3086,7 +3531,7 @@ fn touch_scroll(
             } else {
                 position - active.last
             };
-            if let Ok(mut scroll) = scroll_positions.get_mut(active.panel) {
+            if let Ok(mut scroll) = queries.scroll_positions.get_mut(active.panel) {
                 scroll.0.y = (scroll.0.y - delta.y).max(0.0);
             }
         }

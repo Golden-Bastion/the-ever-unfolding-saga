@@ -98,6 +98,12 @@
       "file": "health_gauge_gothic.png",
       "source": "Generated for TEUS using OpenAI ImageGen",
       "processing": "cleared the baked-in red channel by setting its indexed-PNG palette alpha entries to fully transparent; preserved the metallic end caps and rails, leaving the inner channel transparent"
+    },
+    "scrollbar_track": {
+      "file": "scrollbar_track.png"
+    },
+    "scrollbar_thumb": {
+      "file": "scrollbar_thumb.png"
     }
   },
   "fonts": {
