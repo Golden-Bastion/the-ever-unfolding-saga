@@ -1855,7 +1855,7 @@ fn resolve_ui_gothic_assets(
     mut images: ResMut<Assets<Image>>,
     mut cache: ResMut<UiGothicAssets>,
     mut logged_missing: Local<HashSet<String>>,
-    mut targets: UiGothicAssetTargets,
+    targets: UiGothicAssetTargets,
 ) {
     if cache.button_states.is_none() {
         match crate::asset_loading::load_image_from_data(&mut images, "ui/button_states.png") {
