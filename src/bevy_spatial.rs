@@ -1251,8 +1251,8 @@ pub(crate) fn enter(
         .filter(|session| session.location_id == location_id)
         .and(game.character.exploration_position)
         .map(|position| GridPosition {
-            x: position.x.floor().max(0.0) as u16,
-            y: position.y.floor().max(0.0) as u16,
+            x: position.x.floor().clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
+            y: position.y.floor().clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         });
     crate::game::encounters::ensure_spatial_encounter_on_entry(
         game,
@@ -1312,8 +1312,8 @@ pub(crate) fn enter(
     state.session = Some(ExplorationSession {
         location_id,
         position: GridPosition {
-            x: position.x.floor().max(0.0) as u16,
-            y: position.y.floor().max(0.0) as u16,
+            x: position.x.floor().clamp(0.0, f32::from(map.width.saturating_sub(1))) as u16,
+            y: position.y.floor().clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
     map_mark_discovered(state, position);
