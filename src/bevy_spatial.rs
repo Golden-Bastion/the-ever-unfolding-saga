@@ -3581,6 +3581,7 @@ fn update_spatial_world(
     let target = {
         let SpatialExplorationState {
             maps,
+            position,
             surface,
             surface_sampler,
             ..
@@ -3589,7 +3590,7 @@ fn update_spatial_world(
             return;
         };
         map_to_world_on_global_surface(
-            state.position,
+            *position,
             map,
             surface.as_ref(),
             surface_sampler.as_mut(),
