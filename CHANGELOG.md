@@ -4,6 +4,17 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.83: Continuous outdoor traversal beyond local-map bounds
+
+- Extended the persisted local-surface coordinate transform beyond its original rectangle while retaining the location anchor as the projection origin.
+- Enabled collision-checked player movement over globally sampled outdoor land beyond the saved local map; ocean, lakes, and river channels remain impassable outside authored local crossing geometry. Outside-map collision does not yet resolve slope, structures, vegetation, or other 3D obstacles.
+- Kept the existing bounded active/prefetch terrain window centred on the player's absolute position, and allowed the outdoor camera and elevation projection to follow beyond local-map bounds.
+- Restored and saved the active character's absolute global position beyond the local map. The legacy local grid position remains clamped for map-owned systems.
+- Preserved local-map ownership of authored props, doors, rooms, encounters, exits, actors, and discoveries. These are not generated or duplicated outside their persisted map.
+- Bounded anchor-relative projection to approximately 7.85 km per horizontal axis, leaving room for the full maximum chunk window inside the existing f32 precision limit. Global-origin rebasing and authored multi-area streaming remain future work.
+- Reused TEUS's global surface sampler and active/prefetch chunk streamer. TEUS Lab's rolling-window and connected-collider experiment informed the bounded streaming review; its synthetic terrain and Rapier physics were not imported.
+- Updated spatial system references, roadmap, changelog, and Rust/Android version metadata to 0.53.83.
+
 ### v0.53.82: Gothic scrollbars and Start-screen framing
 
 - Removed the redundant horizontal divider from the Start screen and reused the four existing Gothic corner arches on its fixed panel.
