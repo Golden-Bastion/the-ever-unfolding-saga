@@ -2400,25 +2400,22 @@ fn local_exploration_position_at_global_surface_position(
         x as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         z as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
     );
-    let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
-    if sample.water() == SurfaceWaterFeature::Land {
-        return Some(local);
-    }
-
-    // A persisted position on an authored ford or bridge is valid even though
-    // the underlying global sampler still classifies its river cell as water.
-    if local.x < 0.0 || local.y < 0.0
+    if !local.is_finite()
+        || local.x < 0.0
+        || local.y < 0.0
         || local.x >= f32::from(map.width)
         || local.y >= f32::from(map.height)
     {
         return None;
     }
+    let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
     let tile = GridPosition {
         x: local.x.floor() as u16,
         y: local.y.floor() as u16,
     };
-    matches!(map.terrain_at(tile), Some(Terrain::Ford | Terrain::Bridge))
-        .then_some(local)
+    (sample.water() == SurfaceWaterFeature::Land
+        || matches!(map.terrain_at(tile), Some(Terrain::Ford | Terrain::Bridge)))
+    .then_some(local)
 }
 
 fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut LifecycleState) {
