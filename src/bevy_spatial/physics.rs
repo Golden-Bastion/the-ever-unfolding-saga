@@ -115,31 +115,32 @@ pub(super) fn prepare_physics_world(
         clear_physics_world(&mut commands, &mut physics);
         return;
     };
-    let Some(map) = state.maps.get(&location_id).cloned() else {
-        clear_physics_world(&mut commands, &mut physics);
-        return;
-    };
-    let surface = state.surface.clone();
-    let outdoor = surface.is_some() && !state.sandbox_mode;
+    let outdoor = state.surface.is_some() && !state.sandbox_mode;
 
     let mut global_player = None;
     let mut center_chunk = None;
     let mut anchor_x_mm = None;
     let mut anchor_z_mm = None;
     let origin = if outdoor {
-        let Some(surface) = surface.as_ref() else {
+        let Some(surface) = state.surface.as_ref() else {
             physics.ready = false;
             return;
         };
-        let global = state.physics_global_position.or_else(|| {
-            state.surface_sampler.as_mut().and_then(|sampler| {
-                global_surface_position_at_local_position_unbounded(
-                    surface,
-                    sampler,
-                    state.position,
-                )
-            })
-        });
+        let global = if let Some(global) = state.physics_global_position {
+            Some(global)
+        } else {
+            let local_position = state.position;
+            match (state.surface.as_ref(), state.surface_sampler.as_mut()) {
+                (Some(surface), Some(sampler)) => {
+                    global_surface_position_at_local_position_unbounded(
+                        surface,
+                        sampler,
+                        local_position,
+                    )
+                }
+                _ => None,
+            }
+        };
         let Some(global) = global else {
             physics.ready = false;
             warn!("Rapier outdoor physics is waiting for a calibrated player position");
@@ -224,25 +225,35 @@ pub(super) fn prepare_physics_world(
         })
         .unwrap_or((&[][..], 0));
 
-    let signature = collision_signature(
-        &map,
-        outdoor,
-        center_chunk,
-        surface.as_ref(),
-        modification_revision,
-    );
+    let signature = {
+        let Some(map) = state.maps.get(&location_id) else {
+            physics.ready = false;
+            return;
+        };
+        collision_signature(
+            map,
+            outdoor,
+            center_chunk,
+            state.surface.as_ref(),
+            modification_revision,
+        )
+    };
     let rebuild_collider = physics.collider_signature != Some(signature)
         || origin_changed
         || space_changed
         || chunk_changed
         || physics.collider.is_none();
     if rebuild_collider {
+        let Some(map) = state.maps.get(&location_id).cloned() else {
+            physics.ready = false;
+            return;
+        };
         let collider = if outdoor {
-            match (surface.as_ref(), center_chunk) {
+            match (state.surface.clone(), center_chunk) {
                 (Some(surface), Some(chunk)) => build_outdoor_collider(
                     &mut state,
                     &map,
-                    surface,
+                    &surface,
                     chunk,
                     origin,
                     modifications,
@@ -576,17 +587,17 @@ fn collision_signature(
     map.width.hash(&mut hasher);
     map.height.hash(&mut hasher);
     for terrain in &map.terrain {
-        format!("{terrain:?}").hash(&mut hasher);
+        std::mem::discriminant(terrain).hash(&mut hasher);
     }
     for prop in &map.props {
         prop.id.hash(&mut hasher);
-        format!("{:?}", prop.kind).hash(&mut hasher);
+        std::mem::discriminant(&prop.kind).hash(&mut hasher);
         prop.position.hash(&mut hasher);
     }
     for door in &map.doors {
         door.id.hash(&mut hasher);
         door.edge.hash(&mut hasher);
-        format!("{:?}", door.state).hash(&mut hasher);
+        std::mem::discriminant(&door.state).hash(&mut hasher);
     }
     for encounter in &map.encounters {
         if encounter.status == SpatialEncounterStatus::Active {
@@ -600,7 +611,7 @@ fn collision_signature(
     if let Some(surface) = surface {
         surface.world_seed().hash(&mut hasher);
         surface.ruleset_version().hash(&mut hasher);
-        format!("{:?}", surface.anchor()).hash(&mut hasher);
+        surface.anchor().hash(&mut hasher);
     }
     hasher.finish()
 }
