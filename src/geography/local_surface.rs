@@ -532,6 +532,18 @@ impl LocalSurfaceMap {
         if offset_x_mm < 0 || offset_z_mm < 0 || offset_x_mm > width_mm || offset_z_mm > height_mm {
             return None;
         }
+        self.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
+    }
+
+    /// Resolve a signed map offset to global X/Z without restricting it to the
+    /// original local-map rectangle. The origin remains the persisted location
+    /// anchor; callers must enforce a bounded runtime coordinate range.
+    pub fn unbounded_global_horizontal_position_at_map_offset_mm(
+        &self,
+        offset_x_mm: i64,
+        offset_z_mm: i64,
+    ) -> Option<(i64, i64)> {
+        let (width_mm, height_mm) = self.physical_extent_mm();
         let anchor = self.anchor.surface_reference_position()?;
         let delta_x_mm = offset_x_mm.checked_sub(width_mm / 2)?;
         let delta_z_mm = offset_z_mm.checked_sub(height_mm / 2)?;
