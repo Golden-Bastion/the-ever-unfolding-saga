@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
 use bevy::prelude::*;
-use bevy_rapier3d::dynamics::TransformInterpolation;
 use bevy_rapier3d::control::{
     CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
 };
+use bevy_rapier3d::dynamics::TransformInterpolation;
+use bevy_rapier3d::geometry::TriMeshFlags;
 pub(super) use bevy_rapier3d::plugin::PhysicsSet;
 use bevy_rapier3d::plugin::TimestepMode;
-use bevy_rapier3d::geometry::TriMeshFlags;
 use bevy_rapier3d::prelude::{
     CharacterLength, Collider, NoUserData, RapierPhysicsPlugin, RigidBody,
 };
@@ -211,7 +211,6 @@ pub(super) fn prepare_physics_world(
             }
         }
         physics.vertical_velocity = 0.0;
-        physics.grounded = false;
     }
 
     let (modifications, modification_revision) = lifecycle
