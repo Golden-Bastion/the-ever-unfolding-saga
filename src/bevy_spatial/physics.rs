@@ -94,9 +94,17 @@ pub(super) fn prepare_physics_world(
     mut physics: ResMut<SpatialPhysicsRuntime>,
     mut input: ResMut<SpatialPhysicsInput>,
     mut player_transforms: Query<&mut Transform, With<SpatialPhysicsCharacter>>,
+    collider_entities: Query<(), With<SpatialPhysicsCollider>>,
 ) {
     input.direction = Vec2::ZERO;
     input.strength = 0.0;
+    if physics.player.is_some_and(|entity| player_transforms.get_mut(entity).is_err()) {
+        physics.player = None;
+    }
+    if physics.collider.is_some_and(|entity| collider_entities.get(entity).is_err()) {
+        physics.collider = None;
+        physics.collider_signature = None;
+    }
 
     let scene_active = navigation.current_screen == Some(ScreenId::SpatialExploration)
         && (state.sandbox_mode || lifecycle.phase == LifecyclePhase::Complete)
@@ -1086,6 +1094,37 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Collider> {
                     ],
                 );
             }
+        }
+    }
+    // Exits remain interaction-driven in the transitional local-map model.
+    // Perimeter panels keep an actor on the reachable exit tile without allowing
+    // the capsule to walk or fall outside the unstreamed interior.
+    for x in 0..map.width {
+        let center_x = i64::from(x) * PHYSICS_INDOOR_TILE_MM
+            + PHYSICS_INDOOR_TILE_MM / 2;
+        for edge_z in [0, i64::from(map.height) * PHYSICS_INDOOR_TILE_MM] {
+            let _ = builder.box_centered(
+                [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, edge_z],
+                [
+                    PHYSICS_INDOOR_TILE_MM / 2,
+                    PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+                    PHYSICS_DOOR_THICKNESS_MM / 2,
+                ],
+            );
+        }
+    }
+    for y in 0..map.height {
+        let center_z = i64::from(y) * PHYSICS_INDOOR_TILE_MM
+            + PHYSICS_INDOOR_TILE_MM / 2;
+        for edge_x in [0, i64::from(map.width) * PHYSICS_INDOOR_TILE_MM] {
+            let _ = builder.box_centered(
+                [edge_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
+                [
+                    PHYSICS_DOOR_THICKNESS_MM / 2,
+                    PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+                    PHYSICS_INDOOR_TILE_MM / 2,
+                ],
+            );
         }
     }
     for prop in &map.props {
