@@ -1332,6 +1332,11 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
+    state.physics_global_position = if state.surface.is_some() {
+        matching_session.and(game.character.global_spatial_position)
+    } else {
+        None
+    };
     state.interaction_wheel = None;
     state.session = Some(ExplorationSession {
         location_id,
