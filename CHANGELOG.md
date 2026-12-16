@@ -8,7 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Removed the redundant horizontal divider from the Start screen and reused the four existing Gothic corner arches on its fixed panel.
 - Added an auto-hidden vertical scrollbar to shared scrollable panels. Its fixed-size diamond thumb tracks the current scroll position and supports mouse/touch dragging and track seeking.
-- Added mechanically extracted, magenta-keyed Gothic scrollbar track and thumb assets.
+- Added Gothic scrollbar track and thumb assets.
 - Updated the UI presentation reference, asset manifest, roadmap, and Rust/Android version metadata.
 
 ### v0.53.81: Fine-tune Gothic health-gauge alignment
