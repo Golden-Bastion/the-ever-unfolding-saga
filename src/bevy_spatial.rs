@@ -1298,6 +1298,15 @@ pub(crate) fn enter(
             let surface = state.surface.as_ref()?;
             let sampler = state.surface_sampler.as_mut()?;
             local_exploration_position_at_global_surface_position(map, surface, sampler, global_position)
+        })
+        .filter(|position| {
+            if let (Some(surface), Some(sampler)) =
+                (state.surface.as_ref(), state.surface_sampler.as_mut())
+            {
+                is_outdoor_position_walkable(map, surface, sampler, *position)
+            } else {
+                false
+            }
         });
     let saved_position = matching_session
         .and(game.character.exploration_position)
@@ -2400,15 +2409,17 @@ fn local_exploration_position_at_global_surface_position(
         x as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         z as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
     );
-    if !local.is_finite()
-        || local.x < 0.0
-        || local.y < 0.0
-        || local.x >= f32::from(map.width)
-        || local.y >= f32::from(map.height)
-    {
+    if !local.is_finite() {
         return None;
     }
     let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
+    let inside_map = local.x >= 0.0
+        && local.y >= 0.0
+        && local.x < f32::from(map.width)
+        && local.y < f32::from(map.height);
+    if !inside_map {
+        return (sample.water() == SurfaceWaterFeature::Land).then_some(local);
+    }
     let tile = GridPosition {
         x: local.x.floor() as u16,
         y: local.y.floor() as u16,
