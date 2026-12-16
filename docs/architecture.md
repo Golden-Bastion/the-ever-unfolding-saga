@@ -71,7 +71,8 @@ src/
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
-├── bevy_spatial.rs          # Bevy spatial exploration, active outdoor chunk rendering, movement, camera, and transient ferry scenes
+├── bevy_spatial.rs          # Bevy spatial exploration, input, 2D presentation, camera, and transient ferry scenes
+│   └── physics.rs           # Rapier character controller, bounded collision windows, and local-origin rebasing
 ├── bevy_console.rs          # developer-console presentation and input
 ├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
 ├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
@@ -139,7 +140,7 @@ The exact module list may evolve, but new modules should represent meaningful re
 
 The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. TEUS Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
 
-The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, and `bevy_spatial.rs` renderer (including viewport-derived active-chunk culling for existing outdoor local maps) describe the current transitional implementation. They must not be mistaken for the final world contract. The target architecture separates:
+The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, `bevy_spatial.rs` 2D presentation adapter, and `bevy_spatial/physics.rs` Rapier adapter describe the current transitional production implementation. Rapier 0.37 is the production player-collision backend for the current outdoor terrain window and local-map interiors; its types remain confined to the Bevy adapter. The renderer-neutral world model, global millimetre coordinates, local-map data, and persistence do not depend on Rapier. The integration does not claim that all 3D world traversal and simulation requirements are complete. The target architecture separates:
 
 - **World and geography state:** stable world/region/location identities, global coordinates, shared geographical fields, routes, persistent modifications, and domain entities.
 - **Spatial geometry:** streamed chunks and environment-specific geometry representations, with common gameplay-facing collision, traversal, navigation, and spatial-query contracts.
