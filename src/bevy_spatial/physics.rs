@@ -269,6 +269,7 @@ pub(super) fn prepare_physics_world(
                     chunk,
                     origin,
                     modifications,
+                    global_player.map(|position| position.y_mm).unwrap_or_default(),
                 ),
                 _ => None,
             }
@@ -740,6 +741,7 @@ fn build_outdoor_collider(
     center: SurfaceChunkCoordinate,
     origin: SpatialOrigin,
     modifications: &[SurfaceVertexModification],
+    fallback_ground_y_mm: i64,
 ) -> Option<Vec<Collider>> {
     let (center_x, center_z) = center.origin_xz_mm()?;
     let start_x = center_x.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
@@ -863,7 +865,14 @@ fn build_outdoor_collider(
         }
     }
 
-    add_outdoor_map_obstacles(&mut builder, map, surface, state, origin);
+    add_outdoor_map_obstacles(
+        &mut builder,
+        map,
+        surface,
+        state,
+        origin,
+        fallback_ground_y_mm,
+    );
     builder.finish()
 }
 
@@ -896,12 +905,23 @@ fn add_outdoor_map_obstacles(
     surface: &LocalSurfaceMap,
     state: &mut SpatialExplorationState,
     origin: SpatialOrigin,
+    fallback_ground_y_mm: i64,
 ) {
     for y in 0..map.height {
         for x in 0..map.width {
             let position = GridPosition { x, y };
             if matches!(map.terrain_at(position), Some(Terrain::Wall | Terrain::Water)) {
-                add_outdoor_tile_box(builder, map, surface, state, origin, position, 2_000, 2_000);
+                add_outdoor_tile_box(
+                    builder,
+                    map,
+                    surface,
+                    state,
+                    origin,
+                    position,
+                    2_000,
+                    2_000,
+                    fallback_ground_y_mm,
+                );
             }
         }
     }
@@ -913,6 +933,7 @@ fn add_outdoor_map_obstacles(
             origin,
             prop.position,
             i64::from(prop.kind.footprint_width()),
+            fallback_ground_y_mm,
         );
     }
     for encounter in &map.encounters {
@@ -926,6 +947,7 @@ fn add_outdoor_map_obstacles(
                 encounter.position,
                 2_000,
                 2_000,
+                fallback_ground_y_mm,
             );
         }
     }
@@ -940,8 +962,8 @@ fn add_outdoor_map_obstacles(
         if !within_physics_window(origin, global_x, global_z) {
             continue;
         }
-        let ground = sample_ground_height(state, global_x, global_z)
-            .unwrap_or(origin.global_position().y_mm);
+        let ground =
+            sample_ground_height(state, global_x, global_z).unwrap_or(fallback_ground_y_mm);
         let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
             global_x,
             ground + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
@@ -956,7 +978,14 @@ fn add_outdoor_map_obstacles(
         };
         let _ = builder.box_centered([local.x_mm, local.y_mm, local.z_mm], half);
     }
-    add_outdoor_crossing_platforms(builder, map, surface, state, origin);
+    add_outdoor_crossing_platforms(
+        builder,
+        map,
+        surface,
+        state,
+        origin,
+        fallback_ground_y_mm,
+    );
 }
 
 fn add_outdoor_crossing_platforms(
@@ -965,6 +994,7 @@ fn add_outdoor_crossing_platforms(
     surface: &LocalSurfaceMap,
     state: &mut SpatialExplorationState,
     origin: SpatialOrigin,
+    fallback_ground_y_mm: i64,
 ) {
     let tile_size = LOCAL_SURFACE_TILE_SIZE_MM;
     for y in 0..map.height {
@@ -994,7 +1024,7 @@ fn add_outdoor_crossing_platforms(
                     .as_mut()
                     .and_then(|sampler| sampler.sample_at_global_position(global_x, global_z))
                     .and_then(|sample| sample.height_above_sea_level_mm())
-                    .unwrap_or(origin.global_position().y_mm);
+                    .unwrap_or(fallback_ground_y_mm);
                 let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
                     global_x,
                     elevation,
@@ -1021,13 +1051,14 @@ fn add_outdoor_tile_box(
     tile: GridPosition,
     half_x_mm: i64,
     half_z_mm: i64,
+    fallback_ground_y_mm: i64,
 ) {
     let Some((global_x, global_z)) = outdoor_tile_center(surface, tile) else { return };
     if !within_physics_window(origin, global_x, global_z) {
         return;
     }
     let ground = sample_ground_height(state, global_x, global_z)
-        .unwrap_or(origin.global_position().y_mm);
+        .unwrap_or(fallback_ground_y_mm);
     let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
         global_x,
         ground + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
@@ -1048,6 +1079,7 @@ fn add_outdoor_prop_box(
     origin: SpatialOrigin,
     tile: GridPosition,
     width_tiles: i64,
+    fallback_ground_y_mm: i64,
 ) {
     let Some((anchor_x, anchor_z)) = outdoor_tile_center(surface, tile) else { return };
     let global_x = anchor_x + (width_tiles - 1) * LOCAL_SURFACE_TILE_SIZE_MM / 2;
@@ -1056,7 +1088,7 @@ fn add_outdoor_prop_box(
         return;
     }
     let ground = sample_ground_height(state, global_x, global_z)
-        .unwrap_or(origin.global_position().y_mm);
+        .unwrap_or(fallback_ground_y_mm);
     let Some(local) = origin.to_local(GlobalSpatialPosition::from_millimetres(
         global_x,
         ground + PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
