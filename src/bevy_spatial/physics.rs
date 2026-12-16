@@ -6,7 +6,6 @@
 use std::collections::BTreeMap;
 use std::hash::{Hash, Hasher};
 
-use bevy::prelude::*;
 use bevy_rapier3d::control::{
     CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
 };
@@ -19,6 +18,7 @@ use bevy_rapier3d::prelude::{
 };
 
 use crate::spatial::{DoorState, GridPosition, Terrain};
+use crate::spatial_streaming::{SURFACE_CHUNK_INTERVALS, SURFACE_CHUNK_VERTICES_PER_EDGE};
 use crate::spatial_chunks::{
     GlobalSpatialPosition, LocalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM,
 };
@@ -146,28 +146,36 @@ pub(super) fn prepare_physics_world(
     let mut anchor_x_mm = None;
     let mut anchor_z_mm = None;
     let origin = if outdoor {
-        let Some(surface) = state.surface.as_ref() else {
-            physics.ready = false;
-            return;
-        };
         let global = if let Some(global) = state.physics_global_position {
             Some(global)
         } else {
             let local_position = state.position;
-            match (state.surface.as_ref(), state.surface_sampler.as_mut()) {
-                (Some(surface), Some(sampler)) => {
-                    global_surface_position_at_local_position_unbounded(
-                        surface,
-                        sampler,
-                        local_position,
-                    )
+            let global = {
+                let SpatialExplorationState {
+                    surface,
+                    surface_sampler,
+                    ..
+                } = &mut *state;
+                match (surface.as_ref(), surface_sampler.as_mut()) {
+                    (Some(surface), Some(sampler)) => {
+                        global_surface_position_at_local_position_unbounded(
+                            surface,
+                            sampler,
+                            local_position,
+                        )
+                    }
+                    _ => None,
                 }
-                _ => None,
-            }
+            };
+            global
         };
         let Some(global) = global else {
             physics.ready = false;
             warn!("Rapier outdoor physics is waiting for a calibrated player position");
+            return;
+        };
+        let Some(surface) = state.surface.as_ref() else {
+            physics.ready = false;
             return;
         };
         let chunk = SurfaceChunkCoordinate::from_global_position(global);
