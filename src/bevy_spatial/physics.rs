@@ -18,10 +18,10 @@ use bevy_rapier3d::prelude::{
 };
 
 use crate::spatial::{DoorState, GridPosition, Terrain};
-use crate::spatial_streaming::{SURFACE_CHUNK_INTERVALS, SURFACE_CHUNK_VERTICES_PER_EDGE};
 use crate::spatial_chunks::{
     GlobalSpatialPosition, LocalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM,
 };
+use crate::spatial_streaming::{SURFACE_CHUNK_INTERVALS, SURFACE_CHUNK_VERTICES_PER_EDGE};
 
 use super::*;
 
