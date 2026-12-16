@@ -2100,53 +2100,66 @@ fn spatial_input(
             else {
                 return;
             };
-            let Some(map) = state.maps.get(&location_id) else {
-                return;
-            };
             let world_direction = screen_direction_to_world(direction);
+            let (next, footstep_surface, map_width, map_height) = {
+                let SpatialExplorationState {
+                    maps,
+                    position,
+                    surface,
+                    surface_sampler,
+                    biome,
+                    geology,
+                    ..
+                } = &mut *state;
+                let Some(map) = maps.get(&location_id) else {
+                    return;
+                };
+                let previous_position = *position;
+                let next = if let (Some(surface), Some(sampler)) =
+                    (surface.as_ref(), surface_sampler.as_mut())
+                {
+                    advance_outdoor_position(
+                        map,
+                        surface,
+                        sampler,
+                        previous_position,
+                        world_direction,
+                        time.delta_secs(),
+                        PLAYER_SPEED * input_strength,
+                    )
+                } else {
+                    advance_position(
+                        map,
+                        previous_position,
+                        world_direction,
+                        time.delta_secs(),
+                        PLAYER_SPEED * input_strength,
+                    )
+                };
+                let footstep_surface = if let (Some(surface), Some(sampler)) =
+                    (surface.as_ref(), surface_sampler.as_mut())
+                {
+                    footstep_surface_for_outdoor_position(
+                        map,
+                        surface,
+                        sampler,
+                        *biome,
+                        geology.is_some(),
+                        next,
+                    )
+                } else {
+                    footstep_surface_for_position(
+                        map,
+                        surface.as_ref(),
+                        *biome,
+                        geology.is_some(),
+                        next,
+                    )
+                };
+                (next, footstep_surface, map.width, map.height)
+            };
             let previous_position = state.position;
-            let next = if let (Some(surface), Some(sampler)) =
-                (state.surface.as_ref(), state.surface_sampler.as_mut())
-            {
-                advance_outdoor_position(
-                    map,
-                    surface,
-                    sampler,
-                    previous_position,
-                    world_direction,
-                    time.delta_secs(),
-                    PLAYER_SPEED * input_strength,
-                )
-            } else {
-                advance_position(
-                    map,
-                    previous_position,
-                    world_direction,
-                    time.delta_secs(),
-                    PLAYER_SPEED * input_strength,
-                )
-            };
             let travelled = projected_screen_delta(next - previous_position).length();
-            let footstep_surface = if let (Some(surface), Some(sampler)) =
-                (state.surface.as_ref(), state.surface_sampler.as_mut())
-            {
-                footstep_surface_for_outdoor_position(
-                    map,
-                    surface,
-                    sampler,
-                    state.biome,
-                    state.geology.is_some(),
-                    next,
-                )
-            } else {
-                footstep_surface_for_position(
-                    map,
-                    state.surface.as_ref(),
-                    state.biome,
-                    state.geology.is_some(),
-                    next,
-                )
-            };
             state.player_animation.set_motion(
                 direction.x,
                 direction.y,
@@ -2190,12 +2203,12 @@ fn spatial_input(
                     x: next
                         .x
                         .floor()
-                        .clamp(0.0, f32::from(map.width.saturating_sub(1)))
+                        .clamp(0.0, f32::from(map_width.saturating_sub(1)))
                         as u16,
                     y: next
                         .y
                         .floor()
-                        .clamp(0.0, f32::from(map.height.saturating_sub(1)))
+                        .clamp(0.0, f32::from(map_height.saturating_sub(1)))
                         as u16,
                 };
             }
@@ -3565,16 +3578,27 @@ fn update_spatial_world(
         return;
     };
     let player_frame = state.player_animation.advance(time.delta_secs());
+    let target = {
+        let SpatialExplorationState {
+            maps,
+            surface,
+            surface_sampler,
+            ..
+        } = &mut *state;
+        let Some(map) = maps.get(&location_id) else {
+            return;
+        };
+        map_to_world_on_global_surface(
+            state.position,
+            map,
+            surface.as_ref(),
+            surface_sampler.as_mut(),
+        )
+    };
     let Some(map) = state.maps.get(&location_id) else {
         return;
     };
     let position = session_position(&state);
-    let target = map_to_world_on_global_surface(
-        position,
-        map,
-        state.surface.as_ref(),
-        state.surface_sampler.as_mut(),
-    );
     for (tile, mut sprite) in &mut tiles {
         let terrain = map.terrain_at(tile.0).unwrap_or(Terrain::Wall);
         let discovered = map.is_tile_discovered(tile.0);
