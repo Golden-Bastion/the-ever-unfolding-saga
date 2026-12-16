@@ -9,13 +9,14 @@ use std::hash::{Hash, Hasher};
 use bevy::prelude::*;
 use bevy_rapier3d::dynamics::TransformInterpolation;
 use bevy_rapier3d::control::{
-    CharacterAutostep, CharacterLength, KinematicCharacterController,
-    KinematicCharacterControllerOutput,
+    CharacterAutostep, KinematicCharacterController, KinematicCharacterControllerOutput,
 };
 pub(super) use bevy_rapier3d::plugin::PhysicsSet;
 use bevy_rapier3d::plugin::TimestepMode;
 use bevy_rapier3d::geometry::TriMeshFlags;
-use bevy_rapier3d::prelude::{Collider, NoUserData, RapierPhysicsPlugin, RigidBody};
+use bevy_rapier3d::prelude::{
+    CharacterLength, Collider, NoUserData, RapierPhysicsPlugin, RigidBody,
+};
 
 use crate::spatial::{DoorState, GridPosition, Terrain};
 use crate::spatial_chunks::{
@@ -196,14 +197,11 @@ pub(super) fn prepare_physics_world(
     }
 
     if !space_changed && origin_changed {
-        if let (Some(old_origin), Some(entity)) = (physics.origin, physics.player) {
+        // Preserve the already-authoritative signed-millimetre position. Never
+        // round-trip through the previous frame's f32 Transform when rebasing.
+        if let (Some(position), Some(entity)) = (player_position, physics.player) {
             if let Ok(mut transform) = player_transforms.get_mut(entity) {
-                if let Some(global) = global_position_from_transform(old_origin, transform.translation) {
-                    player_position = local_player_position(origin, global);
-                    if let Some(position) = player_position {
-                        transform.translation = position;
-                    }
-                }
+                transform.translation = position;
             }
         }
     } else if space_changed {
@@ -341,13 +339,21 @@ pub(super) fn apply_character_input(
     >,
 ) {
     if !physics.ready {
+        if let Ok((mut controller, _, _)) = characters.single_mut() {
+            controller.translation = Some(Vec3::ZERO);
+        }
         return;
     }
     let Ok((mut controller, output, transform)) = characters.single_mut() else {
         physics.ready = false;
         return;
     };
-    let delta = time.delta_secs().clamp(0.0, PHYSICS_MAX_FRAME_DELTA_SECONDS);
+    let frame_delta = time.delta_secs();
+    let delta = if frame_delta.is_finite() {
+        frame_delta.clamp(0.0, PHYSICS_MAX_FRAME_DELTA_SECONDS)
+    } else {
+        0.0
+    };
     let grounded = output.is_some_and(|output| output.grounded);
     if grounded && physics.vertical_velocity < 0.0 {
         physics.vertical_velocity = 0.0;
@@ -638,7 +644,9 @@ impl PhysicsMeshBuilder {
     fn box_centered(&mut self, center: [i64; 3], half: [i64; 3]) -> Option<()> {
         let x0 = center[0].checked_sub(half[0])?;
         let x1 = center[0].checked_add(half[0])?;
-        let y0 = center[1].checked_sub(half[1])?;
+        // Embed static obstacle bottoms slightly into the floor so the capsule
+        // never catches on a numerically coplanar edge.
+        let y0 = center[1].checked_sub(half[1])?.checked_sub(20)?;
         let y1 = center[1].checked_add(half[1])?;
         let z0 = center[2].checked_sub(half[2])?;
         let z1 = center[2].checked_add(half[2])?;
