@@ -1165,7 +1165,11 @@ fn add_outdoor_tile_box(
     };
     let _ = builder.box_centered(
         [local.x_mm, local.y_mm, local.z_mm],
-        [half_extents_xz_mm[0], PHYSICS_OBSTACLE_HALF_HEIGHT_MM, half_extents_xz_mm[1]],
+        [
+            half_extents_xz_mm[0],
+            PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
+            half_extents_xz_mm[1],
+        ],
     );
 }
 
