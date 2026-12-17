@@ -2568,11 +2568,15 @@ fn transition_to_resident_area(
         .map(str::to_owned)
         .collect::<Vec<_>>();
     for id in candidates {
-        let (Some(map), Some(surface)) =
+        let (Some(mut map), Some(surface)) =
             (state.maps.get(&id).cloned(), state.area_surfaces.get(&id).cloned())
         else {
             continue;
         };
+        let Some(location_id) = spatial_location_entity_id(&id) else {
+            continue;
+        };
+        sync_map_interactable_placements(&mut map, game, location_id, Some(&surface));
         let Some(position) = state.surface_sampler.as_mut().and_then(|sampler| {
             local_exploration_position_at_global_surface_position(
                 &map, &surface, sampler, global,
@@ -2591,6 +2595,7 @@ fn transition_to_resident_area(
             continue;
         }
 
+        state.maps.insert(id.clone(), map);
         state.surface = Some(surface);
         state.position = position;
         state.position_valid_for_area = true;
