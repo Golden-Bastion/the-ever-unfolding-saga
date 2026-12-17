@@ -16,7 +16,7 @@ use crate::geography::routes::RouteProfile;
 use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
-pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 14;
+pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 15;
 pub const SPATIAL_AREA_TRANSFORM_VERSION: u32 = 1;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
 pub const DEFAULT_MAP_HEIGHT: u16 = 48;
@@ -585,6 +585,55 @@ impl SpatialAreaTransform {
                 .checked_add(delta_z_mm)?,
         })
     }
+
+    /// Project an absolute world position into this area's tile grid.
+    /// Flat interiors and underground areas additionally require the exact
+    /// authored floor datum; continuous surfaces ignore physical Y.
+    pub fn local_tile_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+        width: u16,
+        height: u16,
+        constrain_floor: bool,
+    ) -> Option<GridPosition> {
+        if self.tile_size_mm == 0 {
+            return None;
+        }
+        let reference_tile = self.reference_tile?;
+        let reference_global = self.reference_global_position?;
+        if constrain_floor
+            && position.y_mm
+                != reference_global.y_mm.checked_add(self.floor_level_offset_mm)?
+        {
+            return None;
+        }
+        let tile_size_mm = i64::from(self.tile_size_mm);
+        let local_x_offset = position
+            .x_mm
+            .checked_sub(reference_global.x_mm)?
+            .checked_sub(self.horizontal_offset_x_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_y_offset = position
+            .z_mm
+            .checked_sub(reference_global.z_mm)?
+            .checked_sub(self.horizontal_offset_z_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_x = i64::from(reference_tile.x)
+            .checked_add(local_x_offset.div_euclid(tile_size_mm))?;
+        let local_y = i64::from(reference_tile.y)
+            .checked_add(local_y_offset.div_euclid(tile_size_mm))?;
+        if local_x < 0
+            || local_y < 0
+            || local_x >= i64::from(width)
+            || local_y >= i64::from(height)
+        {
+            return None;
+        }
+        Some(GridPosition {
+            x: u16::try_from(local_x).ok()?,
+            y: u16::try_from(local_y).ok()?,
+        })
+    }
 }
 
 /// Persistent spatial ownership record. Geometry and gameplay state are kept
@@ -763,43 +812,15 @@ impl SpatialArea {
         &self,
         position: GlobalSpatialPosition,
     ) -> Option<GridPosition> {
-        if self.environment == SpatialEnvironment::Uncalibrated || self.transform.tile_size_mm == 0 {
+        if self.environment == SpatialEnvironment::Uncalibrated {
             return None;
         }
-        let reference_tile = self.transform.reference_tile?;
-        let reference_global = self.transform.reference_global_position?;
-        if self.environment != SpatialEnvironment::Surface
-            && position.y_mm
-                != reference_global.y_mm.checked_add(self.transform.floor_level_offset_mm)?
-        {
-            return None;
-        }
-        let tile_size_mm = i64::from(self.transform.tile_size_mm);
-        let local_x_offset = position
-            .x_mm
-            .checked_sub(reference_global.x_mm)?
-            .checked_sub(self.transform.horizontal_offset_x_mm)?
-            .checked_add(tile_size_mm / 2)?;
-        let local_y_offset = position
-            .z_mm
-            .checked_sub(reference_global.z_mm)?
-            .checked_sub(self.transform.horizontal_offset_z_mm)?
-            .checked_add(tile_size_mm / 2)?;
-        let local_x = i64::from(reference_tile.x)
-            .checked_add(local_x_offset.div_euclid(tile_size_mm))?;
-        let local_y = i64::from(reference_tile.y)
-            .checked_add(local_y_offset.div_euclid(tile_size_mm))?;
-        if local_x < 0
-            || local_y < 0
-            || local_x >= i64::from(self.geometry.width)
-            || local_y >= i64::from(self.geometry.height)
-        {
-            return None;
-        }
-        Some(GridPosition {
-            x: u16::try_from(local_x).ok()?,
-            y: u16::try_from(local_y).ok()?,
-        })
+        self.transform.local_tile_at_global_position(
+            position,
+            self.geometry.width,
+            self.geometry.height,
+            self.environment != SpatialEnvironment::Surface,
+        )
     }
 
     /// Whether an absolute position falls within this area's horizontal bounds
@@ -1227,7 +1248,23 @@ impl LocalMap {
 
     /// Place a deterministic cave entrance or shaft on a reachable interior tile.
     /// Unlike overland passages, cave transitions are not forced onto map edges.
+    /// This compatibility form chooses a deterministic reachable tile when no
+    /// calibrated source endpoint is available.
     pub fn place_cave_exit(&mut self, exit: MapExit) -> bool {
+        self.place_cave_exit_at_resolved_position(exit, None)
+    }
+
+    /// Place a cave passage at the exact tile resolved from its physical source
+    /// endpoint. The endpoint is rejected rather than silently moved elsewhere.
+    pub fn place_cave_exit_at_position(&mut self, exit: MapExit, position: GridPosition) -> bool {
+        self.place_cave_exit_at_resolved_position(exit, Some(position))
+    }
+
+    fn place_cave_exit_at_resolved_position(
+        &mut self,
+        mut exit: MapExit,
+        preferred_position: Option<GridPosition>,
+    ) -> bool {
         let Some(target) = exit.cave_target.as_ref() else {
             return false;
         };
@@ -1255,48 +1292,41 @@ impl LocalMap {
 
         let mut reachable = self.reachable_walkable_positions();
         reachable.retain(|position| {
-            *position != self.entry
+            (preferred_position.is_some() || *position != self.entry)
                 && position.x > 0
                 && position.x < self.width.saturating_sub(1)
                 && position.y > 0
                 && position.y < self.height.saturating_sub(1)
-                && !self
-                    .exits
-                    .iter()
-                    .any(|existing| existing.position == *position)
-                && !self
-                    .points_of_interest
-                    .iter()
-                    .any(|point| point.position == *position)
-                && !self
-                    .interactables
-                    .iter()
-                    .any(|actor| actor.position == *position)
-                && !self
-                    .encounters
-                    .iter()
-                    .any(|encounter| encounter.position == *position)
-                && !self
-                    .props
-                    .iter()
-                    .any(|prop| prop.footprint_contains(*position, self.width))
+                && !self.exits.iter().any(|existing| existing.position == *position)
+                && !self.points_of_interest.iter().any(|point| point.position == *position)
+                && !self.interactables.iter().any(|actor| actor.position == *position)
+                && !self.encounters.iter().any(|encounter| encounter.position == *position)
+                && !self.props.iter().any(|prop| prop.footprint_contains(*position, self.width))
         });
-        let seed = target
-            .id
-            .bytes()
-            .fold(self.seed ^ 0x9e37_79b9_7f4a_7c15, |state, byte| {
-                state.rotate_left(7) ^ u64::from(byte).wrapping_mul(0x100_0000_01b3)
-            });
-        let Some(position) = reachable.into_iter().max_by_key(|position| {
-            let dx = i64::from(position.x) - i64::from(self.entry.x);
-            let dy = i64::from(position.y) - i64::from(self.entry.y);
-            let distance = (dx * dx + dy * dy) as u64;
-            let tie = seed ^ (u64::from(position.x) << 32) ^ u64::from(position.y);
-            (distance, tie)
-        }) else {
-            return false;
+
+        let position = if let Some(preferred_position) = preferred_position {
+            if !reachable.contains(&preferred_position) {
+                return false;
+            }
+            preferred_position
+        } else {
+            let seed = target
+                .id
+                .bytes()
+                .fold(self.seed ^ 0x9e37_79b9_7f4a_7c15, |state, byte| {
+                    state.rotate_left(7) ^ u64::from(byte).wrapping_mul(0x100_0000_01b3)
+                });
+            let Some(position) = reachable.into_iter().max_by_key(|position| {
+                let dx = i64::from(position.x) - i64::from(self.entry.x);
+                let dy = i64::from(position.y) - i64::from(self.entry.y);
+                let distance = (dx * dx + dy * dy) as u64;
+                let tie = seed ^ (u64::from(position.x) << 32) ^ u64::from(position.y);
+                (distance, tie)
+            }) else {
+                return false;
+            };
+            position
         };
-        let mut exit = exit;
         exit.position = position;
         self.exits.push(exit);
         true
@@ -3561,44 +3591,125 @@ fn edge_positions_center_out(map: &LocalMap, side: MapExitSide) -> Vec<GridPosit
         .collect()
 }
 
-/// Add physical cave transitions without regenerating an established local layout.
-/// Each target receives one stable, reachable interior tile; repeated entry is idempotent.
+/// Compatibility reconciliation for maps without a calibrated area transform.
 pub fn configure_map_cave_connections(
     map: &mut LocalMap,
     targets: &[CaveConnectionTarget],
     routes: &[MapRouteDestination],
 ) {
+    configure_map_cave_connections_inner(
+        map,
+        targets,
+        routes,
+        None,
+        SpatialEnvironment::Uncalibrated,
+        true,
+    );
+}
+
+/// Reconcile cave passages at the local tile occupied by their absolute physical
+/// source endpoint. A link outside this area's footprint or on an unreachable
+/// cell is not presented as an interactable local passage.
+pub fn configure_map_cave_connections_with_transform(
+    map: &mut LocalMap,
+    targets: &[CaveConnectionTarget],
+    routes: &[MapRouteDestination],
+    transform: &SpatialAreaTransform,
+    environment: SpatialEnvironment,
+) {
+    configure_map_cave_connections_inner(
+        map,
+        targets,
+        routes,
+        Some(transform),
+        environment,
+        false,
+    );
+}
+
+fn configure_map_cave_connections_inner(
+    map: &mut LocalMap,
+    targets: &[CaveConnectionTarget],
+    routes: &[MapRouteDestination],
+    transform: Option<&SpatialAreaTransform>,
+    environment: SpatialEnvironment,
+    allow_legacy_placement: bool,
+) {
     let mut targets = targets.to_vec();
     targets.sort_by(|left, right| left.id.cmp(&right.id));
     targets.dedup_by(|left, right| left.id == right.id);
+    let target_ids = targets
+        .iter()
+        .map(|target| target.id.as_str())
+        .collect::<HashSet<_>>();
+    map.exits.retain(|exit| {
+        exit.cave_target
+            .as_ref()
+            .is_none_or(|target| target_ids.contains(target.id.as_str()))
+    });
+
     for target in targets {
         let route_id = target.route_id();
         let established = routes.iter().find(|route| route.route_id == route_id);
-        if let Some(existing) = map.exits.iter_mut().find(|exit| {
+        let source_tile = transform.and_then(|transform| {
+            transform.local_tile_at_global_position(
+                target.source_position,
+                map.width,
+                map.height,
+                environment != SpatialEnvironment::Surface,
+            )
+        });
+        let target_location_id = established
+            .map(|route| route.target_location_id)
+            .unwrap_or(0);
+
+        if let Some(existing_index) = map.exits.iter().position(|exit| {
             exit.cave_target
                 .as_ref()
                 .is_some_and(|value| value.id == target.id)
         }) {
-            existing.cave_target = Some(target.clone());
-            if let Some(route) = established {
-                existing.route_id = Some(route.route_id.clone());
-                existing.route_profile = route.profile;
-                existing.target_location_id = route.target_location_id;
+            let existing_id = map.exits[existing_index].id.clone();
+            if let Some(source_tile) = source_tile {
+                let previous_position = map.exits[existing_index].position;
+                if map.cave_exit_position_is_available(source_tile, Some(&existing_id)) {
+                    if map.is_tile_discovered(previous_position) {
+                        map.mark_tile_discovered(source_tile);
+                    }
+                    map.exits[existing_index].position = source_tile;
+                } else {
+                    map.exits.remove(existing_index);
+                    continue;
+                }
+            } else if !allow_legacy_placement {
+                map.exits.remove(existing_index);
+                continue;
             }
+            let existing = &mut map.exits[existing_index];
+            existing.cave_target = Some(target);
+            existing.target_location_id = target_location_id;
+            existing.route_id = established.map(|route| route.route_id.clone());
+            existing.route_profile = established.and_then(|route| route.profile);
             continue;
         }
+
         let exit = MapExit {
             id: format!("{}.cave.{}", map.location_id, target.id),
             route_id: established.map(|route| route.route_id.clone()),
             route_profile: established.and_then(|route| route.profile),
             frontier: None,
             cave_target: Some(target),
-            position: map.entry,
-            target_location_id: established
-                .map(|route| route.target_location_id)
-                .unwrap_or(0),
+            position: source_tile.unwrap_or(map.entry),
+            target_location_id,
         };
-        map.place_cave_exit(exit);
+        match source_tile {
+            Some(position) => {
+                map.place_cave_exit_at_position(exit, position);
+            }
+            None if allow_legacy_placement => {
+                map.place_cave_exit(exit);
+            }
+            None => {}
+        }
     }
     map.generator_version = LOCAL_MAP_GENERATOR_VERSION;
 }
