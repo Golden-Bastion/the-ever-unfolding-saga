@@ -155,7 +155,13 @@ pub fn connection_targets_for_location(
     let mut targets = Vec::new();
 
     if anchor.stratum == 0 {
-        for connection in vertical::connections_near(seed, ruleset, anchor, 2) {
+        for connection in vertical::connections_near_with_model_version(
+            seed,
+            ruleset,
+            world.cave_elevation_model_version,
+            anchor,
+            2,
+        ) {
             if connection.kind != vertical::VerticalConnectionKind::SurfaceEntrance {
                 continue;
             }
@@ -213,13 +219,13 @@ pub fn connection_targets_for_location(
             else {
                 continue;
             };
-            let Some(source_position) = super::cave_elevation::position_for_macro_coordinate(
-                seed, ruleset, chamber,
+            let Some(source_position) = super::cave_elevation::position_for_macro_coordinate_with_version(
+                seed, ruleset, world.cave_elevation_model_version, chamber,
             ) else {
                 continue;
             };
-            let Some(destination_position) = super::cave_elevation::position_for_macro_coordinate(
-                seed, ruleset, neighbor,
+            let Some(destination_position) = super::cave_elevation::position_for_macro_coordinate_with_version(
+                seed, ruleset, world.cave_elevation_model_version, neighbor,
             ) else {
                 continue;
             };
@@ -233,7 +239,13 @@ pub fn connection_targets_for_location(
             });
         }
 
-        for connection in vertical::connections_near(seed, ruleset, chamber, 2) {
+        for connection in vertical::connections_near_with_model_version(
+            seed,
+            ruleset,
+            world.cave_elevation_model_version,
+            chamber,
+            2,
+        ) {
             let (source_endpoint, destination_endpoint) =
                 if connection.upper.stratum == chamber.stratum {
                     (connection.upper, connection.lower)

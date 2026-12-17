@@ -261,6 +261,10 @@ fn read_save_file(path: &Path) -> io::Result<LoadedSaveFile> {
 fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameState {
     game.world.minutes_into_time_point = game.world.minutes_into_time_point.min(119);
     game.world.normalize_surface_vertex_modifications();
+    if game.world.cave_elevation_model_version == 0 {
+        game.world.cave_elevation_model_version =
+            crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION;
+    }
     if save_file_version < 2 {
         game.world.time_points = 3;
         game.world.day = 1;

@@ -20,6 +20,11 @@ pub const MAX_CAVE_LAYER_DEPTH_MM: i64 = 48_000;
 /// evaluation time and prevents malformed saves from requesting billions of layers.
 pub const MAX_CAVE_STRATUM_DEPTH: u32 = 1_024;
 
+/// Whether this build can evaluate a persisted cave-elevation model version.
+pub const fn supports_model_version(version: u32) -> bool {
+    version == CAVE_ELEVATION_MODEL_VERSION
+}
+
 /// Return the deterministic physical depth of one cave layer below its upper
 /// boundary. The value varies by horizontal coordinate and layer identity.
 pub fn layer_depth_mm(
@@ -29,7 +34,26 @@ pub fn layer_depth_mm(
     y: i64,
     lower_stratum: i32,
 ) -> Option<i64> {
-    if lower_stratum >= 0 || lower_stratum == i32::MIN {
+    layer_depth_mm_with_version(
+        world_seed,
+        ruleset_version,
+        CAVE_ELEVATION_MODEL_VERSION,
+        x,
+        y,
+        lower_stratum,
+    )
+}
+
+/// Version-explicit form used by persisted worlds.
+pub fn layer_depth_mm_with_version(
+    world_seed: u64,
+    ruleset_version: u32,
+    model_version: u32,
+    x: i64,
+    y: i64,
+    lower_stratum: i32,
+) -> Option<i64> {
+    if !supports_model_version(model_version) || lower_stratum >= 0 || lower_stratum == i32::MIN {
         return None;
     }
     let layer = lower_stratum.unsigned_abs();
@@ -40,7 +64,7 @@ pub fn layer_depth_mm(
     let coordinate = MacroCoordinate::in_stratum(x, y, lower_stratum);
     let seed = coordinate_seed(
         world_seed,
-        ruleset_version ^ CAVE_ELEVATION_MODEL_VERSION.rotate_left(11),
+        ruleset_version ^ model_version.rotate_left(11),
         coordinate,
     );
     let span = (MAX_CAVE_LAYER_DEPTH_MM - MIN_CAVE_LAYER_DEPTH_MM) as u64 + 1;
@@ -53,7 +77,22 @@ pub fn depth_below_surface_mm(
     ruleset_version: u32,
     coordinate: MacroCoordinate,
 ) -> Option<i64> {
-    if coordinate.stratum > 0 || coordinate.stratum == i32::MIN {
+    depth_below_surface_mm_with_version(
+        world_seed,
+        ruleset_version,
+        CAVE_ELEVATION_MODEL_VERSION,
+        coordinate,
+    )
+}
+
+/// Version-explicit form used by persisted worlds.
+pub fn depth_below_surface_mm_with_version(
+    world_seed: u64,
+    ruleset_version: u32,
+    model_version: u32,
+    coordinate: MacroCoordinate,
+) -> Option<i64> {
+    if !supports_model_version(model_version) || coordinate.stratum > 0 || coordinate.stratum == i32::MIN {
         return None;
     }
     if coordinate.stratum == 0 {
@@ -63,9 +102,10 @@ pub fn depth_below_surface_mm(
     let mut depth_mm = 0_i64;
     for layer in 1..=coordinate.stratum.unsigned_abs() {
         let lower_stratum = -(i32::try_from(layer).ok()?);
-        depth_mm = depth_mm.checked_add(layer_depth_mm(
+        depth_mm = depth_mm.checked_add(layer_depth_mm_with_version(
             world_seed,
             ruleset_version,
+            model_version,
             coordinate.x,
             coordinate.y,
             lower_stratum,
@@ -82,13 +122,33 @@ pub fn position_for_macro_coordinate(
     ruleset_version: u32,
     coordinate: MacroCoordinate,
 ) -> Option<GlobalSpatialPosition> {
+    position_for_macro_coordinate_with_version(
+        world_seed,
+        ruleset_version,
+        CAVE_ELEVATION_MODEL_VERSION,
+        coordinate,
+    )
+}
+
+/// Version-explicit form used by persisted worlds.
+pub fn position_for_macro_coordinate_with_version(
+    world_seed: u64,
+    ruleset_version: u32,
+    model_version: u32,
+    coordinate: MacroCoordinate,
+) -> Option<GlobalSpatialPosition> {
     let surface = terrain::sample_surface(
         world_seed,
         ruleset_version,
         MacroCoordinate::new(coordinate.x, coordinate.y),
     )?;
     let surface_y_mm = terrain::surface_height_above_sea_level_mm(surface.elevation_q16())?;
-    let depth_mm = depth_below_surface_mm(world_seed, ruleset_version, coordinate)?;
+    let depth_mm = depth_below_surface_mm_with_version(
+        world_seed,
+        ruleset_version,
+        model_version,
+        coordinate,
+    )?;
 
     let half_cell = MACRO_SAMPLE_SPACING_MM / 2;
     Some(GlobalSpatialPosition {

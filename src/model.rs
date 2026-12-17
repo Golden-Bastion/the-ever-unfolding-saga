@@ -323,6 +323,9 @@ pub struct World {
     pub geography_seed: Option<u64>,
     #[serde(default)]
     pub geography_ruleset_version: u32,
+    /// Version of the physical underground elevation model used by this world.
+    #[serde(default)]
+    pub cave_elevation_model_version: u32,
     #[serde(default)]
     pub geography_embedding_version: u32,
     #[serde(default)]
@@ -838,6 +841,7 @@ impl World {
             generation: None,
             geography_seed: None,
             geography_ruleset_version: 0,
+            cave_elevation_model_version: crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
             geography_embedding_version: 0,
             location_geography: Vec::new(),
             regions: Vec::new(),
