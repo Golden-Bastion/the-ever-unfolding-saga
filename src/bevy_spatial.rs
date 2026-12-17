@@ -1385,8 +1385,17 @@ pub(crate) fn enter(
         ));
     state.position = position;
     state.position_valid_for_area = local_position_is_inside_map(position, map);
-    state.physics_global_position = if state.surface.is_some() && saved_global_position.is_some() {
-        matching_session.and(game.character.global_spatial_position)
+    let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
+    state.physics_global_position = if state.surface.is_some() {
+        saved_global_position.and(saved_absolute_position)
+    } else {
+        saved_absolute_position
+    };
+    state.local_spatial_origin = if state.surface.is_none() {
+        saved_absolute_position.map(|global_position| LocalSpatialAreaOrigin {
+            global_position,
+            local_position: position,
+        })
     } else {
         None
     };
