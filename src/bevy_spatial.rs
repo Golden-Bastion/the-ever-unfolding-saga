@@ -1659,26 +1659,24 @@ fn sync_map_interactable_placements(
         .npcs
         .iter()
         .filter(|npc| {
-            npc.location_id == location_id
-                && game.world.spatial_area_id_for_actor(
-                    location_id,
-                    npc.id,
-                    SpatialEntityKind::Npc,
-                    npc.global_spatial_position,
-                ) == area_id
+            game.world.spatial_area_id_for_actor(
+                location_id,
+                npc.id,
+                SpatialEntityKind::Npc,
+                npc.global_spatial_position,
+            ) == area_id
         })
         .map(|npc| (npc.id, SpatialEntityKind::Npc, npc.global_spatial_position))
         .chain(
             game.corpses
                 .iter()
                 .filter(|corpse| {
-                    corpse.location_id == location_id
-                        && game.world.spatial_area_id_for_actor(
-                            location_id,
-                            corpse.id,
-                            SpatialEntityKind::Corpse,
-                            corpse.global_spatial_position,
-                        ) == area_id
+                    game.world.spatial_area_id_for_actor(
+                        location_id,
+                        corpse.id,
+                        SpatialEntityKind::Corpse,
+                        corpse.global_spatial_position,
+                    ) == area_id
                 })
                 .map(|corpse| {
                     (
@@ -1701,11 +1699,46 @@ fn sync_map_interactable_placements(
         reconcile_spatial_area_entity_placements(map, &entities, transform);
     } else {
         let legacy_entities = entities
-            .into_iter()
-            .map(|(entity_id, kind, _)| (entity_id, kind))
+            .iter()
+            .map(|(entity_id, kind, _)| (*entity_id, *kind))
             .collect::<Vec<_>>();
         ensure_spatial_entity_placements(map, &legacy_entities);
     }
+
+    let global_projection_available = surface.is_some()
+        || area_transform.is_some_and(|transform| {
+            transform.tile_size_mm > 0 && transform.reference_global_position.is_some()
+        });
+    for ownership in game
+        .world
+        .spatial_actor_ownership
+        .iter()
+        .filter(|ownership| ownership.area_id == area_id)
+    {
+        let actor_has_global_position = entities.iter().any(|(entity_id, kind, global)| {
+            *entity_id == ownership.entity_id && *kind == ownership.kind && global.is_some()
+        });
+        if global_projection_available && actor_has_global_position {
+            continue;
+        }
+        if !map.contains(ownership.position) {
+            continue;
+        }
+        if let Some(existing) = map.interactables.iter_mut().find(|placement| {
+            placement.entity_id == ownership.entity_id && placement.kind == ownership.kind
+        }) {
+            existing.position = ownership.position;
+        } else {
+            map.interactables.push(crate::spatial::SpatialEntityPlacement {
+                entity_id: ownership.entity_id,
+                kind: ownership.kind,
+                position: ownership.position,
+            });
+        }
+    }
+    map.interactables.sort_by_key(|placement| {
+        (placement.entity_id, matches!(placement.kind, SpatialEntityKind::Corpse) as u8)
+    });
 }
 
 fn setup_spatial_render_assets(
@@ -3127,47 +3160,41 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         .character
         .set_global_spatial_position(global_position);
 
-    // Local placements are the active spatial representation of actors owned
-    // by this location. Project them back into world coordinates for every
-    // calibrated environment, not only outdoor heightfields.
-    if let Some(location_id) = map
-        .location_id
-        .strip_prefix("location.")
-        .and_then(|value| value.parse::<EntityId>().ok())
-    {
-        let actor_positions = if let Some(surface) = state.surface.as_ref() {
-            project_spatial_entity_global_positions(map, surface)
-        } else {
-            game_session
-                .state
-                .world
-                .spatial_areas
-                .iter()
-                .find(|area| area.id == session.area_id
-                    && area.environment != SpatialEnvironment::Uncalibrated)
-                .map(project_spatial_area_entity_global_positions)
-                .unwrap_or_default()
-        };
-        for (entity_id, kind, global_position) in actor_positions {
-            match kind {
-                SpatialEntityKind::Npc => {
-                    if let Some(npc) = game_session
-                        .state
-                        .npcs
-                        .iter_mut()
-                        .find(|npc| npc.id == entity_id && npc.location_id == location_id)
-                    {
-                        npc.set_global_spatial_position(Some(global_position));
-                    }
+    // Project area-owned actor placements back into their world records. Their
+    // narrative location IDs are not spatial ownership keys.
+    let actor_positions = if let Some(surface) = state.surface.as_ref() {
+        project_spatial_entity_global_positions(map, surface)
+    } else {
+        game_session
+            .state
+            .world
+            .spatial_areas
+            .iter()
+            .find(|area| area.id == session.area_id
+                && area.environment != SpatialEnvironment::Uncalibrated)
+            .map(project_spatial_area_entity_global_positions)
+            .unwrap_or_default()
+    };
+    for (entity_id, kind, global_position) in actor_positions {
+        match kind {
+            SpatialEntityKind::Npc => {
+                if let Some(npc) = game_session
+                    .state
+                    .npcs
+                    .iter_mut()
+                    .find(|npc| npc.id == entity_id)
+                {
+                    npc.set_global_spatial_position(Some(global_position));
                 }
-                SpatialEntityKind::Corpse => {
-                    if let Some(corpse) =
-                        game_session.state.corpses.iter_mut().find(|corpse| {
-                            corpse.id == entity_id && corpse.location_id == location_id
-                        })
-                    {
-                        corpse.set_global_spatial_position(Some(global_position));
-                    }
+            }
+            SpatialEntityKind::Corpse => {
+                if let Some(corpse) = game_session
+                    .state
+                    .corpses
+                    .iter_mut()
+                    .find(|corpse| corpse.id == entity_id)
+                {
+                    corpse.set_global_spatial_position(Some(global_position));
                 }
             }
         }
