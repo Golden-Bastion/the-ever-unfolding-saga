@@ -574,6 +574,18 @@ impl CampaignContent {
                         area.id, location.id
                     ));
                 }
+                if area.environment == crate::spatial::SpatialEnvironment::Surface
+                    && area.layout_id.is_none()
+                    && area.tile_size_mm == 4_000
+                    && (area.horizontal_offset_x_mm != 0
+                        || area.horizontal_offset_z_mm != 0
+                        || area.floor_level_offset_mm != 0)
+                {
+                    issues.push(format!(
+                        "continuous surface area {} in location {} must use the world surface lattice without local offsets",
+                        area.id, location.id
+                    ));
+                }
                 if area.entry_position.is_some_and(|entry| {
                     entry.x >= area.width || entry.y >= area.height
                 }) {
