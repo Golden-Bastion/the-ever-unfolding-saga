@@ -534,6 +534,7 @@ pub(super) fn commit_character_position(
                 *biome,
                 geology.is_some(),
                 next,
+                state.physics_global_position,
             )
         } else {
             footstep_surface_for_position(map, surface.as_ref(), *biome, geology.is_some(), next)
