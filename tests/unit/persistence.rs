@@ -363,13 +363,18 @@ fn version_three_save_loads_maps_without_room_and_door_fields() {
     let world = json["game"]["world"]
         .as_object_mut()
         .expect("world should be an object");
-    let legacy_areas = world.remove("spatial_areas").expect("spatial areas should exist");
-    world.insert("local_maps".into(), legacy_areas);
-    let legacy_map = json["game"]["world"]["local_maps"][0]
+    world.remove("spatial_areas");
+    world.remove("spatial_area_blueprints");
+    world.remove("spatial_area_connections");
+    world.remove("spatial_actor_ownership");
+    let mut legacy_map = serde_json::to_value(&map)
+        .expect("legacy map should serialize in its flattened form");
+    let legacy_map_object = legacy_map
         .as_object_mut()
-        .expect("legacy local map should be an object");
-    legacy_map.remove("rooms");
-    legacy_map.remove("doors");
+        .expect("legacy map payload should be an object");
+    legacy_map_object.remove("rooms");
+    legacy_map_object.remove("doors");
+    world.insert("local_maps".into(), serde_json::json!([legacy_map]));
     fs::write(
         &path,
         serde_json::to_vec(&json).expect("legacy save JSON should serialize"),
@@ -605,8 +610,14 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
     let world = json["game"]["world"]
         .as_object_mut()
         .expect("world should be an object");
-    let legacy_areas = world.remove("spatial_areas").expect("spatial areas should exist");
-    world.insert("local_maps".into(), legacy_areas);
+    world.remove("spatial_areas");
+    world.remove("spatial_area_blueprints");
+    world.remove("spatial_area_connections");
+    world.remove("spatial_actor_ownership");
+    world.insert(
+        "local_maps".into(),
+        serde_json::json!([serde_json::to_value(&map).expect("legacy map should serialize")]),
+    );
     world.remove("routes");
     let locations = world
         .get_mut("locations")
@@ -626,7 +637,7 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
         .position(|location| location.id == destination_id)
         .unwrap();
     locations[target_index]["exits"] = serde_json::json!([]);
-    let legacy_exit = &mut world["spatial_areas"][0]["exits"][0];
+    let legacy_exit = &mut world["local_maps"][0]["exits"][0];
     legacy_exit
         .as_object_mut()
         .expect("legacy map passage should be an object")
