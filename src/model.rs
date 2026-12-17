@@ -841,7 +841,12 @@ impl World {
         let cave_model = self.cave_elevation_model_version;
         let geography = &self.location_geography;
         for area in &mut self.spatial_areas {
-            let anchor = area.owner_location_id.and_then(|location_id| {
+            let owner_location_id = area.owner_location_id.or_else(|| {
+                area.location_id
+                    .strip_prefix("location.")
+                    .and_then(|value| value.parse::<u64>().ok())
+            });
+            let anchor = owner_location_id.and_then(|location_id| {
                 geography
                     .iter()
                     .find(|record| record.location_id == location_id)

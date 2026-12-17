@@ -17,6 +17,7 @@ use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
 pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 14;
+pub const SPATIAL_AREA_TRANSFORM_VERSION: u32 = 1;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
 pub const DEFAULT_MAP_HEIGHT: u16 = 48;
 const MIN_MAP_DIMENSION: u16 = 8;
@@ -593,7 +594,7 @@ impl SpatialArea {
         });
 
         if self.transform.version == 0 {
-            self.transform.version = 1;
+            self.transform.version = SPATIAL_AREA_TRANSFORM_VERSION;
         }
         if self.transform.reference_tile.is_none() {
             self.transform.reference_tile = Some(self.geometry.entry);
