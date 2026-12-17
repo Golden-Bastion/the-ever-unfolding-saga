@@ -2544,7 +2544,7 @@ fn transition_to_resident_area(
         .as_ref()
         .into_iter()
         .flat_map(SpatialAreaStreamingPlan::active_ids)
-        .filter(|id| *id != current_id)
+        .filter(|id| *id != current_id.as_str())
         .map(str::to_owned)
         .collect::<Vec<_>>();
     for id in candidates {
