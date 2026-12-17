@@ -412,8 +412,9 @@ pub struct MapRouteDestination {
     pub frontier_id: Option<String>,
 }
 
-/// Persistent local-map state. Once generated, the stored terrain is the source
-/// of truth; loading a map must not regenerate it with a newer generator.
+/// Runtime materialization of a spatial area's generated base and persistent state.
+/// It is never stored as one flattened LocalMap inside a new SpatialArea save; see
+/// SpatialAreaGeneration and SpatialAreaState for the serialized ownership split.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalMap {
     /// Stable campaign/content location ID, not its display name.
