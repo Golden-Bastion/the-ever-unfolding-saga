@@ -16,6 +16,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 **Repository version at this roadmap revision: 0.53.87.**
 
+**In progress — unified spatial-world migration:** the first integrated slice now persists an independent cave-elevation model version per world and gives deterministic cave passage connections absolute physical endpoints. Underground strata remain topology identifiers; adjacent layers receive variable 12–48 m vertical separation rather than a fixed chunk-sized depth. This does not complete the migration: persistent area ownership, local-map replacement, full cave/interior floor transforms, actor position/ownership migration, chunk reconstruction, and deterministic legacy-save conversion remain outstanding.
+
+
 **Added in v0.53.87:** extended the authored-area residency Benchmark Lab workload beyond descriptor planning: it now constructs production local-surface projections for each unique selected active area during a multi-position traversal sequence. This measures CPU-side macro-geography, climate, shoreline, and river projection at the existing area-size profiles. Persistence I/O, Bevy scene creation, Rapier rebuilds, GPU uploads, and representative desktop/Android budgets remain unmeasured.
 
 **Added in v0.53.86:** extended the outdoor chunk-residency Benchmark Lab workload to measure deterministic authored-area descriptor construction and bounded planner selection for 64, 256, and 1,024 synthetic persisted areas at several player positions. This is a CPU scaling baseline for descriptor/planner work only; saved-map loading, active surface projection, collision rebuilds, GPU uploads, and representative desktop/Android budgets remain outstanding.

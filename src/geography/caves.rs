@@ -219,14 +219,24 @@ pub fn connection_targets_for_location(
             else {
                 continue;
             };
-            let Some(source_position) = super::cave_elevation::position_for_macro_coordinate_with_version(
-                seed, ruleset, world.cave_elevation_model_version, chamber,
-            ) else {
+            let Some(source_position) =
+                super::cave_elevation::position_for_macro_coordinate_with_version(
+                    seed,
+                    ruleset,
+                    world.cave_elevation_model_version,
+                    chamber,
+                )
+            else {
                 continue;
             };
-            let Some(destination_position) = super::cave_elevation::position_for_macro_coordinate_with_version(
-                seed, ruleset, world.cave_elevation_model_version, neighbor,
-            ) else {
+            let Some(destination_position) =
+                super::cave_elevation::position_for_macro_coordinate_with_version(
+                    seed,
+                    ruleset,
+                    world.cave_elevation_model_version,
+                    neighbor,
+                )
+            else {
                 continue;
             };
             targets.push(CaveConnectionTarget {

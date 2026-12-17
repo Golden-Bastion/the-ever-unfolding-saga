@@ -92,7 +92,10 @@ pub fn depth_below_surface_mm_with_version(
     model_version: u32,
     coordinate: MacroCoordinate,
 ) -> Option<i64> {
-    if !supports_model_version(model_version) || coordinate.stratum > 0 || coordinate.stratum == i32::MIN {
+    if !supports_model_version(model_version)
+        || coordinate.stratum > 0
+        || coordinate.stratum == i32::MIN
+    {
         return None;
     }
     if coordinate.stratum == 0 {
@@ -152,8 +155,14 @@ pub fn position_for_macro_coordinate_with_version(
 
     let half_cell = MACRO_SAMPLE_SPACING_MM / 2;
     Some(GlobalSpatialPosition {
-        x_mm: coordinate.x.checked_mul(MACRO_SAMPLE_SPACING_MM)?.checked_add(half_cell)?,
+        x_mm: coordinate
+            .x
+            .checked_mul(MACRO_SAMPLE_SPACING_MM)?
+            .checked_add(half_cell)?,
         y_mm: surface_y_mm.checked_sub(depth_mm)?,
-        z_mm: coordinate.y.checked_mul(MACRO_SAMPLE_SPACING_MM)?.checked_add(half_cell)?,
+        z_mm: coordinate
+            .y
+            .checked_mul(MACRO_SAMPLE_SPACING_MM)?
+            .checked_add(half_cell)?,
     })
 }

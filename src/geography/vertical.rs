@@ -165,6 +165,7 @@ pub fn connections_near(
     )
 }
 
+/// Version-explicit form used by persisted worlds.
 pub fn connections_near_with_model_version(
     world_seed: u64,
     ruleset_version: u32,
@@ -190,16 +191,14 @@ pub fn connections_near_with_model_version(
                 let (Some(x), Some(y)) = (cell_x.checked_add(dx), cell_y.checked_add(dy)) else {
                     continue;
                 };
-                if let Some(connection) =
-                    connection_for_cell_with_model_version(
-                        world_seed,
-                        ruleset_version,
-                        cave_elevation_model_version,
-                        x,
-                        y,
-                        upper_stratum,
-                    )
-                {
+                if let Some(connection) = connection_for_cell_with_model_version(
+                    world_seed,
+                    ruleset_version,
+                    cave_elevation_model_version,
+                    x,
+                    y,
+                    upper_stratum,
+                ) {
                     connections.push(connection);
                 }
             }
