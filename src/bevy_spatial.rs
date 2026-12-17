@@ -331,29 +331,13 @@ struct CachedSpatialCharacterAtlas {
 struct SurfaceTerrainMeshCacheKey {
     world_seed: u64,
     ruleset_version: u32,
-    anchor_x: i64,
-    anchor_y: i64,
-    anchor_stratum: i32,
-    surface_width: u16,
-    surface_height: u16,
-    map_width: u16,
-    map_height: u16,
 }
 
 impl SurfaceTerrainMeshCacheKey {
-    fn new(surface: &LocalSurfaceMap, map: &LocalMap) -> Self {
-        let anchor = surface.anchor();
-        let (surface_width, surface_height) = surface.dimensions();
+    fn new(surface: &LocalSurfaceMap) -> Self {
         Self {
             world_seed: surface.world_seed(),
             ruleset_version: surface.ruleset_version(),
-            anchor_x: anchor.x,
-            anchor_y: anchor.y,
-            anchor_stratum: anchor.stratum,
-            surface_width,
-            surface_height,
-            map_width: map.width,
-            map_height: map.height,
         }
     }
 }
@@ -4111,7 +4095,6 @@ fn render_spatial_screen(
     if let Some(surface) = state.surface.as_ref() {
         update_surface_terrain_mesh_cache(
             surface,
-            map,
             &state.surface_chunk_residency,
             &mut terrain_mesh_cache,
             &mut meshes,
@@ -7486,12 +7469,11 @@ fn surface_heightfield_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
 /// Reuses mesh handles while chunks move between active and prefetch residency.
 fn update_surface_terrain_mesh_cache(
     surface: &LocalSurfaceMap,
-    map: &LocalMap,
     residency: &SurfaceChunkResidency,
     cache: &mut SurfaceTerrainMeshCache,
     meshes: &mut Assets<Mesh>,
 ) {
-    let key = SurfaceTerrainMeshCacheKey::new(surface, map);
+    let key = SurfaceTerrainMeshCacheKey::new(surface);
     if cache.key != Some(key) {
         clear_surface_terrain_mesh_cache(cache);
         cache.key = Some(key);
