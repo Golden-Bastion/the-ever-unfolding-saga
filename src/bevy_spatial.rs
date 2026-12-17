@@ -2318,6 +2318,7 @@ fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceCh
 
 fn refresh_surface_chunk_residency(
     state: &mut SpatialExplorationState,
+    game: Option<&GameState>,
     camera_view: Option<(Vec2, f32)>,
     modifications: &[SurfaceVertexModification],
     modification_revision: u64,
@@ -2334,6 +2335,29 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
+    if let Some(game) = game {
+        refresh_spatial_area_residency(state, game, global_position);
+    }
+    let chunk = SurfaceChunkCoordinate::from_global_position(global_position);
+    let Some((chunk_x_mm, chunk_z_mm)) = chunk.origin_xz_mm() else {
+        return false;
+    };
+    let Some(origin_x_mm) = chunk_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2) else {
+        return false;
+    };
+    let Some(origin_z_mm) = chunk_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2) else {
+        return false;
+    };
+    let next_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm,
+        0,
+        origin_z_mm,
+    ));
+    if state.presentation_origin != Some(next_origin) {
+        state.presentation_origin = Some(next_origin);
+        state.camera_rebase_pending = true;
+        state.dirty = true;
+    }
     let config = surface_chunk_streaming_config(camera_view);
     let Ok(plan) = SurfaceChunkStreamingPlan::around(global_position, config) else {
         warn!("Could not construct bounded outdoor surface chunk plan");
@@ -2371,6 +2395,107 @@ fn refresh_surface_chunk_residency(
         );
     }
     delta.plan_changed || delta.active_geometry_rebuilt > 0
+}
+
+
+/// Reconcile the bounded authored-area working set around the authoritative global
+/// player position. Only maps already persisted in the world are eligible; this
+/// path never generates or mutates neighbouring location content.
+fn refresh_spatial_area_residency(
+    state: &mut SpatialExplorationState,
+    game: &GameState,
+    player: GlobalSpatialPosition,
+) {
+    let (world_seed, ruleset_version) = world_surface_context(game);
+    let mut descriptors = Vec::new();
+    for map in &game.world.local_maps {
+        let Ok(location_id) = map.location_id.parse::<EntityId>() else {
+            continue;
+        };
+        let Some(geography) = game
+            .world
+            .location_geography
+            .iter()
+            .find(|record| record.location_id == location_id)
+        else {
+            continue;
+        };
+        let Some(anchor) = geography.anchor.surface_reference_position() else {
+            continue;
+        };
+        let Some(width_mm) = i64::from(map.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+            continue;
+        };
+        let Some(depth_mm) = i64::from(map.height).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+            continue;
+        };
+        if let Some(area) =
+            SpatialAreaDescriptor::around_anchor(map.location_id.clone(), anchor, width_mm, depth_mm)
+        {
+            descriptors.push(area);
+        }
+    }
+    let config = SpatialAreaStreamingConfig {
+        active_radius_mm: SPATIAL_AREA_ACTIVE_RADIUS_MM,
+        prefetch_radius_mm: SPATIAL_AREA_PREFETCH_RADIUS_MM,
+        max_resident_areas: SPATIAL_AREA_MAX_RESIDENT,
+    };
+    let Some(plan) = SpatialAreaStreamingPlan::around(player, &descriptors, config) else {
+        return;
+    };
+    if state.area_streaming_plan.as_ref() == Some(&plan)
+        && plan.resident_ids().all(|id| {
+            state.maps.contains_key(id) && state.area_surfaces.contains_key(id)
+        })
+    {
+        return;
+    }
+
+    let resident_ids = plan.resident_ids().map(str::to_owned).collect::<HashSet<_>>();
+    if let Some(active_id) = state.session.as_ref().map(|session| session.location_id.clone()) {
+        resident_ids.insert(active_id);
+    }
+    state.maps.retain(|id, _| resident_ids.contains(id));
+    state.area_surfaces.retain(|id, _| resident_ids.contains(id));
+
+    for id in plan.resident_ids() {
+        if state.maps.contains_key(id) && state.area_surfaces.contains_key(id) {
+            continue;
+        }
+        let Some(map) = game
+            .world
+            .local_maps
+            .iter()
+            .find(|map| map.location_id == id)
+            .cloned()
+        else {
+            continue;
+        };
+        let Ok(location_id) = id.parse::<EntityId>() else {
+            continue;
+        };
+        let Some(geography) = game
+            .world
+            .location_geography
+            .iter()
+            .find(|record| record.location_id == location_id)
+        else {
+            continue;
+        };
+        let Some(surface) = LocalSurfaceMap::sample_location(
+            world_seed,
+            ruleset_version,
+            geography.anchor,
+            map.width,
+            map.height,
+        ) else {
+            continue;
+        };
+        state.maps.entry(id.to_owned()).or_insert(map);
+        state.area_surfaces.insert(id.to_owned(), surface);
+    }
+    state.area_streaming_plan = Some(plan);
+    state.dirty = true;
 }
 
 fn surface_tile_is_active(
@@ -3695,6 +3820,7 @@ fn render_spatial_screen(
     if (benchmark_active || !state.sandbox_mode)
         && refresh_surface_chunk_residency(
             &mut state,
+            lifecycle.session.as_ref().map(|session| &session.state),
             camera_view,
             surface_modifications,
             surface_modification_revision,
