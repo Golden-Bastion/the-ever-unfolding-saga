@@ -840,12 +840,26 @@ impl World {
         let ruleset = self.geography_ruleset_version;
         let cave_model = self.cave_elevation_model_version;
         let geography = &self.location_geography;
+        let location_layouts = self
+            .locations
+            .iter()
+            .filter_map(|location| {
+                location
+                    .spatial_layout
+                    .as_ref()
+                    .map(|layout| (location.id, layout.clone()))
+            })
+            .collect::<BTreeMap<_, _>>();
         for area in &mut self.spatial_areas {
             let owner_location_id = area.owner_location_id.or_else(|| {
                 area.location_id
                     .strip_prefix("location.")
                     .and_then(|value| value.parse::<u64>().ok())
             });
+            if area.geometry.layout_id.is_none() {
+                area.geometry.layout_id = owner_location_id
+                    .and_then(|location_id| location_layouts.get(&location_id).cloned());
+            }
             let anchor = owner_location_id.and_then(|location_id| {
                 geography
                     .iter()
@@ -859,11 +873,17 @@ impl World {
 
     /// Insert or update the one current spatial area for a legacy location key.
     /// Its persistent area metadata survives geometry synchronization.
-    pub fn upsert_spatial_area(&mut self, map: LocalMap) {
+    pub fn upsert_spatial_area(&mut self, mut map: LocalMap) {
         let owner_location_id = map
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
+        if map.layout_id.is_none() {
+            map.layout_id = owner_location_id.and_then(|location_id| {
+                self.location_by_id(location_id)
+                    .and_then(|location| location.spatial_layout.clone())
+            });
+        }
         let anchor = owner_location_id.and_then(|location_id| {
             self.location_geography
                 .iter()
