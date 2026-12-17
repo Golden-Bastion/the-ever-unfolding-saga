@@ -81,6 +81,7 @@ fn infrastructure_test_world() -> World {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         });
     }
     assert!(world.add_route(WorldRoute::new(
@@ -684,6 +685,7 @@ fn legacy_route_migration_preserves_missing_directions_and_is_idempotent() {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         },
         Location {
             id: 20,
@@ -694,6 +696,7 @@ fn legacy_route_migration_preserves_missing_directions_and_is_idempotent() {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         },
     ];
     assert!(world.add_route(WorldRoute::new(
@@ -744,6 +747,7 @@ fn parallel_world_routes_keep_distinct_identity_and_update_the_derived_exit_cach
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
 
     assert!(state.world.add_route(WorldRoute::new(
