@@ -49,7 +49,8 @@ use crate::model::{
 };
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_area_connections,
-    configure_map_cave_connections, configure_map_frontiers, configure_map_routes,
+    configure_map_cave_connections_with_transform, configure_map_frontiers,
+    configure_map_routes,
     ensure_spatial_entity_placements, generate_local_map_with_layout,
     generate_local_map_with_surface_and_crossings, project_spatial_area_entity_global_positions,
     project_spatial_entity_global_positions, reconcile_spatial_area_entity_placements,
@@ -1450,6 +1451,34 @@ pub(crate) fn enter(
     } else {
         location_geology(game, location.id)
     };
+    let placement_transform = existing_area
+        .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
+        .map(|area| area.transform.clone())
+        .or_else(|| {
+            location_entry_spatial_origin(game, location.id, &area_id, map.entry).map(|origin| {
+                let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
+                let reference_global_position = crate::spatial_chunks::GlobalSpatialPosition {
+                    x_mm: origin.global_position.x_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
+                    )?,
+                    y_mm: origin.global_position.y_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.floor_level_offset_mm),
+                    )?,
+                    z_mm: origin.global_position.z_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
+                    )?,
+                };
+                SpatialAreaTransform {
+                    version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                    reference_tile: Some(map.entry),
+                    reference_global_position: Some(reference_global_position),
+                    tile_size_mm: origin.tile_size_mm,
+                    horizontal_offset_x_mm: blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
+                    horizontal_offset_z_mm: blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
+                    floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
+                }
+            })
+        });
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.
     if area_is_primary {
@@ -1457,7 +1486,15 @@ pub(crate) fn enter(
         configure_map_frontiers(&mut map, &map_frontiers);
         let cave_targets =
             crate::geography::caves::connection_targets_for_location(&game.world, location.id);
-        configure_map_cave_connections(&mut map, &cave_targets, &map_routes);
+        if let Some(transform) = placement_transform.as_ref() {
+            configure_map_cave_connections_with_transform(
+                &mut map,
+                &cave_targets,
+                &map_routes,
+                transform,
+                area_environment,
+            );
+        }
     }
     configure_map_area_connections(
         &mut map,
@@ -1494,34 +1531,6 @@ pub(crate) fn enter(
             avoid_position,
         );
     }
-    let placement_transform = existing_area
-        .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
-        .map(|area| area.transform.clone())
-        .or_else(|| {
-            location_entry_spatial_origin(game, location.id, &area_id, map.entry).map(|origin| {
-                let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
-                let reference_global_position = crate::spatial_chunks::GlobalSpatialPosition {
-                    x_mm: origin.global_position.x_mm.checked_sub(
-                        blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
-                    )?,
-                    y_mm: origin.global_position.y_mm.checked_sub(
-                        blueprint.map_or(0, |value| value.floor_level_offset_mm),
-                    )?,
-                    z_mm: origin.global_position.z_mm.checked_sub(
-                        blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
-                    )?,
-                };
-                SpatialAreaTransform {
-                    version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
-                    reference_tile: Some(map.entry),
-                    reference_global_position: Some(reference_global_position),
-                    tile_size_mm: origin.tile_size_mm,
-                    horizontal_offset_x_mm: blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
-                    horizontal_offset_z_mm: blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
-                    floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
-                }
-            })
-        });
     sync_map_interactable_placements(
         &mut map,
         game,
