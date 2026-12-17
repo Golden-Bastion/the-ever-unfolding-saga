@@ -28,7 +28,7 @@ fn test_state() -> GameState {
         location(14, "Far Ruin", vec![]),
     ];
     state.world.migrate_legacy_exits();
-    state.world.local_maps.clear();
+    state.world.spatial_areas.clear();
     state.character.location_id = 10;
     state
 }
