@@ -516,6 +516,18 @@ impl SpatialAreaGeneration {
         {
             return;
         }
+        // Keep the last legacy delta for each tile, matching the previous
+        // sequential materialization semantics, then stabilize serialization order.
+        state.terrain_changes.reverse();
+        let mut seen_positions = HashSet::new();
+        state
+            .terrain_changes
+            .retain(|change| seen_positions.insert(change.position));
+        state.terrain_changes.reverse();
+        state
+            .terrain_changes
+            .sort_by_key(|change| (change.position.y, change.position.x));
+
         let mut expected = self.terrain.clone();
         for change in &state.terrain_changes {
             if change.position.x >= self.width || change.position.y >= self.height {
