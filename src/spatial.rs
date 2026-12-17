@@ -463,7 +463,10 @@ pub struct LocalMap {
 /// separately persisted mutable SpatialAreaState.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaGeneration {
-    pub location_id: String,
+    /// Compatibility-only input for in-branch v9 saves. New records keep this
+    /// location key on SpatialArea metadata, never inside generated geometry.
+    #[serde(default, rename = "location_id", skip_serializing)]
+    legacy_location_id: Option<String>,
     pub generator_version: u32,
     #[serde(default)]
     pub layout_id: Option<String>,
@@ -479,7 +482,7 @@ pub struct SpatialAreaGeneration {
 impl SpatialAreaGeneration {
     fn from_local_map(map: &LocalMap) -> Self {
         Self {
-            location_id: map.location_id.clone(),
+            legacy_location_id: None,
             generator_version: map.generator_version,
             layout_id: map.layout_id.clone(),
             seed: map.seed,
@@ -492,8 +495,7 @@ impl SpatialAreaGeneration {
     }
 
     fn matches_structure(&self, map: &LocalMap) -> bool {
-        self.location_id == map.location_id
-            && self.generator_version == map.generator_version
+        self.generator_version == map.generator_version
             && self.layout_id == map.layout_id
             && self.seed == map.seed
             && self.width == map.width
@@ -579,7 +581,12 @@ impl SpatialAreaGeneration {
         state
     }
 
-    fn materialize(&self, state: &SpatialAreaState, interactables: Vec<SpatialEntityPlacement>) -> LocalMap {
+    fn materialize(
+        &self,
+        state: &SpatialAreaState,
+        interactables: Vec<SpatialEntityPlacement>,
+        location_id: String,
+    ) -> LocalMap {
         let mut terrain = self.terrain.clone();
         for change in &state.terrain_changes {
             let Some(index) = usize::from(change.position.y)
@@ -595,7 +602,7 @@ impl SpatialAreaGeneration {
             }
         }
         LocalMap {
-            location_id: self.location_id.clone(),
+            location_id,
             generator_version: self.generator_version,
             layout_id: self.layout_id.clone(),
             seed: self.seed,
@@ -702,6 +709,8 @@ impl LegacyLocalMap {
 struct SerializedSpatialArea {
     id: String,
     owner_location_id: Option<u64>,
+    /// Narrative location context belongs to the area record, not its generated base.
+    location_key: String,
     environment: SpatialEnvironment,
     transform: SpatialAreaTransform,
     generation: SpatialAreaGeneration,
@@ -714,6 +723,8 @@ struct DeserializedSpatialArea {
     id: String,
     #[serde(default)]
     owner_location_id: Option<u64>,
+    #[serde(default)]
+    location_key: Option<String>,
     #[serde(default)]
     environment: SpatialEnvironment,
     #[serde(default)]
@@ -736,6 +747,7 @@ impl Serialize for SpatialArea {
         SerializedSpatialArea {
             id: self.id.clone(),
             owner_location_id: self.owner_location_id,
+            location_key: self.geometry.location_id.clone(),
             environment: self.environment,
             transform: self.transform.clone(),
             state: generation.state_from_local_map(&self.geometry),
@@ -748,9 +760,19 @@ impl Serialize for SpatialArea {
 impl<'de> Deserialize<'de> for SpatialArea {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
+        let legacy_location_key = serialized
+            .generation
+            .as_ref()
+            .and_then(|generation| generation.legacy_location_id.clone())
+            .or_else(|| serialized.legacy_geometry.location_id.clone());
+        let location_key = serialized
+            .location_key
+            .or(legacy_location_key)
+            .or_else(|| serialized.owner_location_id.map(|id| format!("location.{id}")))
+            .unwrap_or_default();
         let (generation, geometry) = if let Some(generation) = serialized.generation {
             let state = serialized.state.unwrap_or_default();
-            let geometry = generation.materialize(&state, Vec::new());
+            let geometry = generation.materialize(&state, Vec::new(), location_key);
             (generation, geometry)
         } else {
             let geometry = serialized.legacy_geometry.into_local_map::<D::Error>()?;
