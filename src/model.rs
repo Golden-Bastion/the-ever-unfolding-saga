@@ -1288,11 +1288,23 @@ impl World {
                 &connection.source_area_id,
                 connection.owner_location_id,
                 connection.source_position,
+                Some(&crate::spatial::spatial_area_connection_exit_id(
+                    &connection.id,
+                    false,
+                    &connection.source_exit_id,
+                )),
             )
             || !self.spatial_area_endpoint_is_valid(
                 &connection.destination_area_id,
                 connection.owner_location_id,
                 connection.destination_position,
+                connection.bidirectional.then(|| {
+                    crate::spatial::spatial_area_connection_exit_id(
+                        &connection.id,
+                        true,
+                        &connection.destination_exit_id,
+                    )
+                }).as_deref(),
             )
         {
             return false;
@@ -1318,12 +1330,15 @@ impl World {
         area_id: &str,
         owner_location_id: EntityId,
         position: crate::spatial::GridPosition,
+        ignored_exit_id: Option<&str>,
     ) -> bool {
         if let Some(area) = self
             .spatial_area_by_id(area_id)
             .filter(|area| area.owner_location_id == Some(owner_location_id))
         {
-            return area.geometry.area_connection_position_is_valid(position);
+            return area
+                .geometry
+                .area_connection_position_is_valid(position, ignored_exit_id);
         }
         if let Some(blueprint) = self
             .spatial_area_blueprint_by_id(area_id)
