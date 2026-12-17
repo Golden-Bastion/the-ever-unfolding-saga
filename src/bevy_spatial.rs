@@ -2475,9 +2475,24 @@ fn refresh_spatial_area_residency(
         prefetch_radius_mm: SPATIAL_AREA_PREFETCH_RADIUS_MM,
         max_resident_areas: SPATIAL_AREA_MAX_RESIDENT,
     };
-    let Some(plan) = SpatialAreaStreamingPlan::around(player, &descriptors, config) else {
+    let Some(mut plan) = SpatialAreaStreamingPlan::around(player, &descriptors, config) else {
         return;
     };
+    if plan.requests.len() >= SPATIAL_AREA_MAX_RESIDENT
+        && active_location_id.is_some_and(|active_id| {
+            !plan.resident_ids().any(|resident_id| resident_id == active_id)
+        })
+    {
+        let pinned_config = SpatialAreaStreamingConfig {
+            max_resident_areas: SPATIAL_AREA_MAX_RESIDENT.saturating_sub(1),
+            ..config
+        };
+        if let Some(pinned_plan) =
+            SpatialAreaStreamingPlan::around(player, &descriptors, pinned_config)
+        {
+            plan = pinned_plan;
+        }
+    }
     if area_streaming_plan.as_ref() == Some(&plan)
         && plan.resident_ids().all(|id| maps.contains_key(id) && area_surfaces.contains_key(id))
     {
