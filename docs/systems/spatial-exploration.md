@@ -1,5 +1,7 @@
 # Spatial Exploration
 
+Persisted spatial areas store a versioned immutable `SpatialAreaGeneration` base (generator version, seed, dimensions, terrain, entry, and room topology) separately from `SpatialAreaState` (POIs, door states, exits, discoveries, terrain changes, props, and encounters). Loading materializes the runtime `LocalMap` from those records. Older flattened map payloads are accepted only as migration input and are split without regenerating the established geometry.
+
 World-owned NPC and corpse placement is persisted in `World.spatial_actor_ownership`, keyed by actor identity and actor kind. Each record retains the owning spatial-area ID and local tile independently of the actor's narrative `location_id` and the area's runtime residency. `LocalMap.interactables` is a synchronized gameplay/rendering projection; legacy saves migrate those placements into the world registry and rebuild the projections from it. Calibrated global actor positions remain stored on their NPC/corpse records and are used to reconcile local tiles when an area is entered.
 
 ## Responsibility boundaries
