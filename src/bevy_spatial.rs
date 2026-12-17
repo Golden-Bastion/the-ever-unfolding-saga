@@ -4031,17 +4031,6 @@ fn render_spatial_screen(
         (map, player_ground_position, player_position)
     };
     let map = &map;
-    let player_depth_position = state
-        .physics_global_position
-        .zip(state.presentation_origin)
-        .and_then(|(global, origin)| {
-            let local = origin.to_local(global)?;
-            Some(Vec2::new(
-                local.x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-                local.z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-            ))
-        })
-        .unwrap_or(player_ground_position);
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
