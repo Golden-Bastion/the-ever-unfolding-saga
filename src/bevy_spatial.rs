@@ -2812,6 +2812,35 @@ fn refresh_spatial_area_residency(
         }
     }
 
+    let materialized_ids = game
+        .world
+        .spatial_areas
+        .iter()
+        .map(|area| area.id.as_str())
+        .collect::<HashSet<_>>();
+    for blueprint in &game.world.spatial_area_blueprints {
+        if materialized_ids.contains(blueprint.id.as_str()) {
+            continue;
+        }
+        let entry = blueprint.entry_position.unwrap_or(GridPosition {
+            x: 1,
+            y: blueprint.height / 2,
+        });
+        let Some(origin) = location_entry_spatial_origin(
+            game,
+            blueprint.owner_location_id,
+            &blueprint.id,
+            entry,
+        ) else {
+            continue;
+        };
+        if let Some(descriptor) =
+            SpatialAreaDescriptor::from_blueprint(blueprint, origin.global_position)
+        {
+            descriptors.push(descriptor);
+        }
+    }
+
     descriptors.sort_by(|left, right| left.id.cmp(&right.id));
     descriptors.dedup_by(|left, right| left.id == right.id);
     let config = SpatialAreaStreamingConfig {
@@ -2841,12 +2870,16 @@ fn refresh_spatial_area_residency(
     }
 
     let plan_is_resident = plan.requests.iter().all(|request| {
-        let Some(area) = game.world.spatial_area_by_id(&request.id) else {
+        let surface_required = if let Some(area) = game.world.spatial_area_by_id(&request.id) {
+            area_requires_surface_projection(area)
+        } else if let Some(blueprint) = game.world.spatial_area_blueprint_by_id(&request.id) {
+            blueprint_requires_surface_projection(blueprint)
+        } else {
             return false;
         };
         residency.maps.contains_key(&request.id)
             && (request.tier == SpatialAreaLoadTier::Prefetch
-                || !area_requires_surface_projection(area)
+                || !surface_required
                 || residency.area_surfaces.contains_key(&request.id))
     });
     if residency.area_streaming_plan.as_ref() == Some(&plan) && plan_is_resident {
@@ -2860,7 +2893,10 @@ fn refresh_spatial_area_residency(
     if let Some(active_id) = active_area_id {
         resident_ids.insert(active_id.to_owned());
     }
-    let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
+    let mut active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
+    if let Some(active_id) = active_area_id {
+        active_ids.insert(active_id.to_owned());
+    }
     residency.maps.retain(|id, _| resident_ids.contains(id));
     residency
         .area_surfaces
@@ -2868,42 +2904,63 @@ fn refresh_spatial_area_residency(
 
     for request in &plan.requests {
         let id = request.id.as_str();
-        let Some(area) = game.world.spatial_area_by_id(id) else {
+        if let Some(area) = game.world.spatial_area_by_id(id) {
+            let surface_required = area_requires_surface_projection(area);
+            if residency.maps.contains_key(id)
+                && (request.tier == SpatialAreaLoadTier::Prefetch
+                    || !surface_required
+                    || residency.area_surfaces.contains_key(id))
+            {
+                continue;
+            }
+
+            let map = area.geometry.clone();
+            residency
+                .maps
+                .entry(id.to_owned())
+                .or_insert_with(|| map.clone());
+
+            if request.tier == SpatialAreaLoadTier::Active && surface_required {
+                let Some(location_id) = area
+                    .owner_location_id
+                    .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
+                else {
+                    continue;
+                };
+                let Some(anchor) = geography_by_location.get(&location_id).copied() else {
+                    continue;
+                };
+                let Some(surface) = LocalSurfaceMap::sample_location(
+                    world_seed,
+                    ruleset_version,
+                    anchor,
+                    map.width,
+                    map.height,
+                ) else {
+                    continue;
+                };
+                residency.area_surfaces.insert(id.to_owned(), surface);
+            }
+            continue;
+        }
+
+        let Some(blueprint) = game.world.spatial_area_blueprint_by_id(id) else {
             continue;
         };
+        let surface_required = blueprint_requires_surface_projection(blueprint);
         if residency.maps.contains_key(id)
             && (request.tier == SpatialAreaLoadTier::Prefetch
-                || !area_requires_surface_projection(area)
+                || !surface_required
                 || residency.area_surfaces.contains_key(id))
         {
             continue;
         }
-
-        let map = area.geometry.clone();
-        residency
-            .maps
-            .entry(id.to_owned())
-            .or_insert_with(|| map.clone());
-
-        // Surface heightfields are generated only for generic outdoor maps.
-        // Interior and underground maps remain calibrated flat-floor areas.
-        if request.tier == SpatialAreaLoadTier::Active && area_requires_surface_projection(area) {
-            let Some(location_id) = area
-                .owner_location_id
-                .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
-            else {
-                continue;
-            };
-            let Some(anchor) = geography_by_location.get(&location_id).copied() else {
-                continue;
-            };
-            let Some(surface) = LocalSurfaceMap::sample_location(
-                world_seed,
-                ruleset_version,
-                anchor,
-                map.width,
-                map.height,
-            ) else {
+        let Some((map, surface)) = generate_prefetched_blueprint_map(game, blueprint) else {
+            continue;
+        };
+        residency.maps.insert(id.to_owned(), map);
+        if request.tier == SpatialAreaLoadTier::Active && surface_required {
+            let Some(surface) = surface else {
                 continue;
             };
             residency.area_surfaces.insert(id.to_owned(), surface);
@@ -2915,8 +2972,10 @@ fn refresh_spatial_area_residency(
 
 fn area_requires_surface_projection(area: &crate::spatial::SpatialArea) -> bool {
     area.environment == SpatialEnvironment::Surface
-        && area.geometry.layout_id.is_none()
-        && area.transform.tile_size_mm == 4_000
+}
+
+fn blueprint_requires_surface_projection(blueprint: &SpatialAreaBlueprint) -> bool {
+    blueprint.environment == SpatialEnvironment::Surface
 }
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
     position.is_finite()
