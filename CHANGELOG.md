@@ -7,7 +7,7 @@ This file records completed work in the current unreleased development line. Old
 ### Unified spatial-world migration (in progress)
 
 - Added a separately versioned, world-persisted cave-elevation model. It deterministically assigns variable 12–48 m vertical separations to underground strata and resolves cave passage endpoints into absolute signed-millimetre positions.
-- Cave connection targets now retain physical source/destination endpoints; legacy targets are refreshed when their local map passages are reconciled. Existing cave-floor geometry, interior datums, actor ownership/positions, and collision remain pending integration.
+- Cave connection targets now retain physical source/destination endpoints; legacy targets are refreshed when their local map passages are reconciled. The active character receives the destination endpoint as its cave floor datum, derives global X/Z from local one-metre movement, and restores that transform from saved position on re-entry. Cave actor positions, 3D cave geometry/collision, and ordinary interior datums remain pending integration.
 
 ### v0.53.87: Resident-area surface projection benchmark
 
