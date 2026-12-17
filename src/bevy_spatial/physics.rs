@@ -170,10 +170,6 @@ pub(super) fn prepare_physics_world(
             warn!("Rapier outdoor physics is waiting for a calibrated player position");
             return;
         };
-        let Some(surface) = state.surface.as_ref() else {
-            physics.ready = false;
-            return;
-        };
         let chunk = SurfaceChunkCoordinate::from_global_position(global);
         let Some((chunk_x_mm, chunk_z_mm)) = chunk.origin_xz_mm() else {
             physics.ready = false;
@@ -307,11 +303,13 @@ pub(super) fn prepare_physics_world(
                     &surface,
                     chunk,
                     origin,
-                    &resident_maps,
-                    modifications,
-                    global_player
-                        .map(|position| position.y_mm)
-                        .unwrap_or_default(),
+                    OutdoorColliderContext {
+                        resident_maps: &resident_maps,
+                        modifications,
+                        fallback_ground_y_mm: global_player
+                            .map(|position| position.y_mm)
+                            .unwrap_or_default(),
+                    },
                 ),
                 _ => None,
             }
@@ -399,18 +397,17 @@ pub(super) fn apply_character_input(
         (
             &mut KinematicCharacterController,
             Option<&KinematicCharacterControllerOutput>,
-            &Transform,
         ),
         With<SpatialPhysicsCharacter>,
     >,
 ) {
     if !physics.ready {
-        if let Ok((mut controller, _, _)) = characters.single_mut() {
+        if let Ok((mut controller, _)) = characters.single_mut() {
             controller.translation = Some(Vec3::ZERO);
         }
         return;
     }
-    let Ok((mut controller, output, transform)) = characters.single_mut() else {
+    let Ok((mut controller, output)) = characters.single_mut() else {
         physics.ready = false;
         return;
     };
@@ -843,16 +840,25 @@ impl PhysicsMeshBuilder {
     }
 }
 
+struct OutdoorColliderContext<'a> {
+    resident_maps: &'a [(LocalMap, LocalSurfaceMap)],
+    modifications: &'a [SurfaceVertexModification],
+    fallback_ground_y_mm: i64,
+}
+
 fn build_outdoor_collider(
     state: &mut SpatialExplorationState,
     map: &LocalMap,
     surface: &LocalSurfaceMap,
     center: SurfaceChunkCoordinate,
     origin: SpatialOrigin,
-    resident_maps: &[(LocalMap, LocalSurfaceMap)],
-    modifications: &[SurfaceVertexModification],
-    fallback_ground_y_mm: i64,
+    context: OutdoorColliderContext<'_>,
 ) -> Option<Vec<Collider>> {
+    let OutdoorColliderContext {
+        resident_maps,
+        modifications,
+        fallback_ground_y_mm,
+    } = context;
     let (center_x, center_z) = center.origin_xz_mm()?;
     let start_x = center_x.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
     let start_z = center_z.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
