@@ -1370,6 +1370,7 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
+    state.position_valid_for_area = local_position_is_inside_map(position, map);
     state.physics_global_position = if state.surface.is_some() && saved_global_position.is_some() {
         matching_session.and(game.character.global_spatial_position)
     } else {
@@ -2528,10 +2529,11 @@ fn transition_to_resident_area(
     let Some(current_id) = state.session.as_ref().map(|session| session.location_id.clone()) else {
         return false;
     };
-    let current_contains = state
-        .maps
-        .get(&current_id)
-        .is_some_and(|map| local_position_is_inside_map(state.position, map));
+    let current_contains = state.position_valid_for_area
+        && state
+            .maps
+            .get(&current_id)
+            .is_some_and(|map| local_position_is_inside_map(state.position, map));
     state.position_valid_for_area = current_contains;
     if current_contains {
         return false;
