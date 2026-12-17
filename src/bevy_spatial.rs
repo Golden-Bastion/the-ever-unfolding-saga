@@ -2433,6 +2433,14 @@ fn refresh_spatial_area_residency(
         let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
+        if map.layout_id.is_some()
+            || game
+                .world
+                .location_by_id(location_id)
+                .is_none_or(|location| location.spatial_layout.is_some())
+        {
+            continue;
+        }
         let Some(geography) = game
             .world
             .location_geography
@@ -2493,6 +2501,14 @@ fn refresh_spatial_area_residency(
         let Some(location_id) = spatial_location_entity_id(id) else {
             continue;
         };
+        if map.layout_id.is_some()
+            || game
+                .world
+                .location_by_id(location_id)
+                .is_none_or(|location| location.spatial_layout.is_some())
+        {
+            continue;
+        }
         let Some(geography) = game
             .world
             .location_geography
