@@ -2924,11 +2924,19 @@ fn benchmark_authored_area_residency(
     for index in 0..area_count {
         let column = (index % side as usize) as i64;
         let row = (index / side as usize) as i64;
-        let x_mm = (column - side / 2)
+        let x_offset_mm = (column - side / 2)
             .checked_mul(spacing_x_mm)
-            .ok_or_else(|| "Benchmark area X coordinate overflowed.".to_string())?;
-        let z_mm = (row - side / 2)
+            .ok_or_else(|| "Benchmark area X offset overflowed.".to_string())?;
+        let z_offset_mm = (row - side / 2)
             .checked_mul(spacing_z_mm)
+            .ok_or_else(|| "Benchmark area Z offset overflowed.".to_string())?;
+        let x_mm = anchor
+            .x_mm
+            .checked_add(x_offset_mm)
+            .ok_or_else(|| "Benchmark area X coordinate overflowed.".to_string())?;
+        let z_mm = anchor
+            .z_mm
+            .checked_add(z_offset_mm)
             .ok_or_else(|| "Benchmark area Z coordinate overflowed.".to_string())?;
         let descriptor = SpatialAreaDescriptor::around_anchor(
             format!("benchmark.area.{index:04}"),
