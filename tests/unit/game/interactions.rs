@@ -299,7 +299,7 @@ fn only_nearby_npcs_with_clear_sight_witness_local_encounter_defeats() {
             position: crate::spatial::GridPosition { x: 10, y: 14 },
         },
     ]);
-    state.world.local_maps.push(map);
+    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map));
 
     let player_name = state.character.display_name();
     let recorded = record_spatial_encounter_defeat_witnesses(
