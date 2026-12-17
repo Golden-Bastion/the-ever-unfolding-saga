@@ -2688,7 +2688,7 @@ fn local_exploration_position_at_global_surface_position(
     if !local.is_finite() {
         return None;
     }
-    let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
+    let sample = sampler.sample_at_global_position(position.x_mm, position.z_mm)?;
     let inside_map = local.x >= 0.0
         && local.y >= 0.0
         && local.x < f32::from(map.width)
