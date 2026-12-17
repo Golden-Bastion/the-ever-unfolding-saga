@@ -434,6 +434,7 @@ pub(crate) struct SpatialExplorationState {
     /// Calibrated global surface projection for each resident outdoor area.
     area_surfaces: HashMap<String, LocalSurfaceMap>,
     area_streaming_plan: Option<SpatialAreaStreamingPlan>,
+    area_streaming_center: Option<SurfaceChunkCoordinate>,
     session: Option<ExplorationSession>,
     /// Current-area tile coordinates. Never used as the authoritative world position.
     position: Vec2,
@@ -2329,6 +2330,7 @@ fn refresh_surface_chunk_residency(
             &mut state.maps,
             &mut state.area_surfaces,
             &mut state.area_streaming_plan,
+            &mut state.area_streaming_center,
             &mut state.dirty,
             active_location_id,
             game,
@@ -2402,11 +2404,17 @@ fn refresh_spatial_area_residency(
     maps: &mut HashMap<String, LocalMap>,
     area_surfaces: &mut HashMap<String, LocalSurfaceMap>,
     area_streaming_plan: &mut Option<SpatialAreaStreamingPlan>,
+    area_streaming_center: &mut Option<SurfaceChunkCoordinate>,
     dirty: &mut bool,
     active_location_id: Option<&str>,
     game: &GameState,
     player: GlobalSpatialPosition,
 ) {
+    let center = SurfaceChunkCoordinate::from_global_position(player);
+    if *area_streaming_center == Some(center) {
+        return;
+    }
+    *area_streaming_center = Some(center);
     let (world_seed, ruleset_version) = world_surface_context(game);
     let mut descriptors = Vec::new();
     for map in &game.world.local_maps {
