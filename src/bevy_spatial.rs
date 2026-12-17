@@ -59,7 +59,7 @@ use crate::spatial_chunks::{
     GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM,
 };
 use crate::spatial_streaming::{
-    SpatialAreaDescriptor, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
+    SpatialAreaDescriptor, SpatialAreaLoadTier, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
     SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
@@ -2503,11 +2503,16 @@ fn refresh_spatial_area_residency(
     if let Some(active_id) = active_location_id {
         resident_ids.insert(active_id.to_owned());
     }
+    let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
     maps.retain(|id, _| resident_ids.contains(id));
-    area_surfaces.retain(|id, _| resident_ids.contains(id));
+    area_surfaces.retain(|id, _| active_ids.contains(id));
 
-    for id in plan.resident_ids() {
-        if maps.contains_key(id) && area_surfaces.contains_key(id) {
+    for request in &plan.requests {
+        let id = request.id.as_str();
+        if maps.contains_key(id)
+            && (request.tier == SpatialAreaLoadTier::Prefetch
+                || area_surfaces.contains_key(id))
+        {
             continue;
         }
         let Some(map) = game
@@ -2530,25 +2535,27 @@ fn refresh_spatial_area_residency(
         {
             continue;
         }
-        let Some(geography) = game
-            .world
-            .location_geography
-            .iter()
-            .find(|record| record.location_id == location_id)
-        else {
-            continue;
-        };
-        let Some(surface) = LocalSurfaceMap::sample_location(
-            world_seed,
-            ruleset_version,
-            geography.anchor,
-            map.width,
-            map.height,
-        ) else {
-            continue;
-        };
-        maps.entry(id.to_owned()).or_insert(map);
-        area_surfaces.insert(id.to_owned(), surface);
+        maps.entry(id.to_owned()).or_insert_with(|| map.clone());
+        if request.tier == SpatialAreaLoadTier::Active {
+            let Some(geography) = game
+                .world
+                .location_geography
+                .iter()
+                .find(|record| record.location_id == location_id)
+            else {
+                continue;
+            };
+            let Some(surface) = LocalSurfaceMap::sample_location(
+                world_seed,
+                ruleset_version,
+                geography.anchor,
+                map.width,
+                map.height,
+            ) else {
+                continue;
+            };
+            area_surfaces.insert(id.to_owned(), surface);
+        }
     }
     *area_streaming_plan = Some(plan);
     *dirty = true;
