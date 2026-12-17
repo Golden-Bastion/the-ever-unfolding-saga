@@ -2520,7 +2520,7 @@ fn refresh_spatial_area_residency(
         .map(|record| (record.location_id, record.anchor))
         .collect::<HashMap<_, _>>();
     let mut descriptors = Vec::new();
-    for map in &game.world.local_maps {
+    for map in &game.world.spatial_areas {
         let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
@@ -2834,7 +2834,7 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
     if let Some(existing) = game_session
         .state
         .world
-        .local_maps
+        .spatial_areas
         .iter_mut()
         .find(|existing| existing.location_id == map.location_id)
     {
@@ -3702,7 +3702,7 @@ fn travel_to_location(
                 session
                     .state
                     .world
-                    .local_maps
+                    .spatial_areas
                     .iter()
                     .any(|map| map.location_id == destination_map_id),
             )

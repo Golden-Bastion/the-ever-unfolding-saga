@@ -451,7 +451,7 @@ fn set_spatial_encounter_defeated(
     let map_id = format!("location.{location_id}");
     if let Some(spatial_encounter) = state
         .world
-        .local_maps
+        .spatial_areas
         .iter_mut()
         .find(|map| map.location_id == map_id)
         .and_then(|map| {
