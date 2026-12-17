@@ -995,6 +995,25 @@ impl World {
         self.spatial_areas.iter_mut().find(|area| area.id == area_id)
     }
 
+    /// Return the canonical entry area for a location. A legacy location's
+    /// default area wins; otherwise the first stable owned area is selected.
+    pub fn primary_spatial_area_id(&self, location_id: EntityId) -> String {
+        let default_id =
+            SpatialArea::default_id_for_location_key(&format!("location.{location_id}"));
+        if self
+            .spatial_area_by_id(&default_id)
+            .is_some_and(|area| area.owner_location_id == Some(location_id))
+        {
+            return default_id;
+        }
+        self.spatial_areas
+            .iter()
+            .filter(|area| area.owner_location_id == Some(location_id))
+            .map(|area| area.id.clone())
+            .min()
+            .unwrap_or(default_id)
+    }
+
     /// Resolve an actor's single persistent area assignment.
     ///
     /// Existing area placements are authoritative. Otherwise a calibrated

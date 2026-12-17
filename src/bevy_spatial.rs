@@ -1251,13 +1251,7 @@ pub(crate) fn enter(
                 .is_some_and(|area| area.owner_location_id == Some(location.id))
         });
     let area_id = requested_area_id
-        .or_else(|| game.world.spatial_area_by_id(&default_area_id)
-            .filter(|area| area.owner_location_id == Some(location.id))
-            .map(|area| area.id.clone()))
-        .or_else(|| game.world.spatial_areas.iter()
-            .filter(|area| area.owner_location_id == Some(location.id))
-            .map(|area| area.id.clone()).min())
-        .unwrap_or(default_area_id);
+        .unwrap_or_else(|| game.world.primary_spatial_area_id(location.id));
     let existing_area = game.world.spatial_area_by_id(&area_id)
         .filter(|area| area.owner_location_id == Some(location.id));
     let map_config = existing_area
@@ -3845,7 +3839,7 @@ pub(crate) fn fast_travel_to_known_location(
                 .world
                 .spatial_areas
                 .iter_mut()
-                .find(|area| area.id == destination_area_id)
+                .find(|area| area.id == active_destination_area_id)
             {
                 area.transform.version = crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION;
                 area.transform.reference_tile = Some(GridPosition {
@@ -3872,18 +3866,17 @@ fn travel_to_location(
 ) -> Result<(), &'static str> {
     sync_spatial_to_game(state, lifecycle);
     let destination_map_id = format!("location.{target_location_id}");
-    let destination_area_id = SpatialArea::default_id_for_location_key(&destination_map_id);
+    let destination_area_id = lifecycle
+        .session
+        .as_ref()
+        .map(|session| session.state.world.primary_spatial_area_id(target_location_id))
+        .ok_or("The current world session is unavailable.")?;
     let Some((old_turn, source_location_id, destination_map_existed)) =
         lifecycle.session.as_ref().map(|session| {
             (
                 session.state.character.turn,
                 session.state.character.location_id,
-                session
-                    .state
-                    .world
-                    .spatial_areas
-                    .iter()
-                    .any(|area| area.id == destination_area_id),
+                session.state.world.spatial_area_by_id(&destination_area_id).is_some(),
             )
         })
     else {
@@ -3958,6 +3951,11 @@ fn travel_to_location(
     }
 
     enter(state, game_state, navigation);
+    let active_destination_area_id = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.clone())
+        .unwrap_or(destination_area_id);
     {
         let route_id = selected_route_id.as_str();
         let preferred_edge = lifecycle
@@ -3984,7 +3982,7 @@ fn travel_to_location(
             }
         });
         let preferred_offset = preferred_edge.map(|edge| edge.offset_q16);
-        let arrival = state.maps.get_mut(&destination_area_id).and_then(|map| {
+        let arrival = state.maps.get_mut(&active_destination_area_id).and_then(|map| {
             if destination_map_existed {
                 map.route_arrival_position(
                     route_id,
@@ -4009,7 +4007,7 @@ fn travel_to_location(
     if let Some(global_position) = arrival_global_position {
         state.physics_global_position = Some(global_position);
         state.local_spatial_origin = if state.surface.is_none() {
-            state.maps.get(&destination_area_id).and_then(|map| {
+            state.maps.get(&active_destination_area_id).and_then(|map| {
                 map.exits
                     .iter()
                     .find(|exit| {
