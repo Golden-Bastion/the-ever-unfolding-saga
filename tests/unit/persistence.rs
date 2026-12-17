@@ -158,6 +158,7 @@ fn legacy_cartography_migration_preserves_known_travel_between_visited_locations
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     state
         .world

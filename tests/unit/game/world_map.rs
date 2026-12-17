@@ -43,6 +43,7 @@ fn location(id: u64, name: &str, exits: Vec<u64>) -> Location {
         corpse_ids: Vec::new(),
         exits,
         spatial_layout: None,
+        spatial_environment: None,
     }
 }
 

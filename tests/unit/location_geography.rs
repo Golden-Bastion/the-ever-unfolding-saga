@@ -31,6 +31,7 @@ fn legacy_world() -> World {
             corpse_ids: vec![],
             exits: vec![11],
             spatial_layout: None,
+            spatial_environment: None,
         },
         Location {
             id: 11,
@@ -41,6 +42,7 @@ fn legacy_world() -> World {
             corpse_ids: vec![],
             exits: vec![10],
             spatial_layout: None,
+            spatial_environment: None,
         },
     ];
     world.add_route(WorldRoute::new(
