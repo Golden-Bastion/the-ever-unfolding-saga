@@ -1221,6 +1221,10 @@ fn add_outdoor_crossing_platforms(
                     corners.clear();
                     break;
                 };
+                if !within_physics_window(origin, global_x, global_z) {
+                    corners.clear();
+                    break;
+                }
                 let elevation = state
                     .surface_sampler
                     .as_mut()
