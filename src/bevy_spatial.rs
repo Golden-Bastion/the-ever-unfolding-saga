@@ -431,12 +431,12 @@ enum SpatialAction {
 pub(crate) struct SpatialExplorationState {
     /// Runtime copies of persistent authored maps selected by the area streamer.
     maps: HashMap<String, LocalMap>,
-    /// Calibrated global surface projection for each resident outdoor area.
+    /// Calibrated global surface projections for active resident outdoor areas.
     area_surfaces: HashMap<String, LocalSurfaceMap>,
     area_streaming_plan: Option<SpatialAreaStreamingPlan>,
     area_streaming_center: Option<SurfaceChunkCoordinate>,
     session: Option<ExplorationSession>,
-    /// Current-area tile coordinates. Never used as the authoritative world position.
+    /// Current-area-relative coordinates for legacy map systems; never authoritative globally.
     position: Vec2,
     position_valid_for_area: bool,
     physics_global_position: Option<GlobalSpatialPosition>,
