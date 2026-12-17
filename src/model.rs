@@ -1166,6 +1166,7 @@ impl World {
             {
                 return false;
             }
+            existing.refresh_generation_if_structure_changed(&map);
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
