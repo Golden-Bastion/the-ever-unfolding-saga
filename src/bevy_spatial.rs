@@ -2408,6 +2408,10 @@ fn refresh_surface_chunk_residency(
 /// Reconcile the bounded authored-area working set around the authoritative global
 /// player position. Only maps already persisted in the world are eligible; this
 /// path never generates or mutates neighbouring location content.
+fn spatial_location_entity_id(location_key: &str) -> Option<EntityId> {
+    location_key.strip_prefix("location.")?.parse().ok()
+}
+
 fn refresh_spatial_area_residency(
     maps: &mut HashMap<String, LocalMap>,
     area_surfaces: &mut HashMap<String, LocalSurfaceMap>,
@@ -2426,7 +2430,7 @@ fn refresh_spatial_area_residency(
     let (world_seed, ruleset_version) = world_surface_context(game);
     let mut descriptors = Vec::new();
     for map in &game.world.local_maps {
-        let Ok(location_id) = map.location_id.parse::<EntityId>() else {
+        let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
         let Some(geography) = game
@@ -2486,7 +2490,7 @@ fn refresh_spatial_area_residency(
         else {
             continue;
         };
-        let Ok(location_id) = id.parse::<EntityId>() else {
+        let Some(location_id) = spatial_location_entity_id(id) else {
             continue;
         };
         let Some(geography) = game
@@ -2579,7 +2583,7 @@ fn transition_to_resident_area(
             .world
             .locations
             .iter()
-            .find(|location| location.id.to_string() == id)
+            .find(|location| format!("location.{}", location.id) == id)
             .and_then(|location| location_biome(game, location.id));
         if let Some(session) = state.session.as_mut() {
             session.location_id = id.clone();
