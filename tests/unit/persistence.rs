@@ -241,7 +241,7 @@ fn save_list_metadata_exposes_character_world_and_format_details() {
     assert_eq!(metadata.mod_dependency_count, 1);
     assert_eq!(
         metadata.details_line(),
-        "Level 4 | The Cinder March | Day 12 | Format v6 | 1 mod"
+        "Level 4 | The Cinder March | Day 12 | Format v8 | 1 mod"
     );
     fs::remove_dir_all(&dir).expect("temporary directory should be removed");
 }
