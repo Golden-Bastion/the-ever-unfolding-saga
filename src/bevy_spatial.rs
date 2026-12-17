@@ -55,12 +55,11 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::{
-    GlobalSpatialPosition, MAX_F32_LOCAL_OFFSET_MM, SPATIAL_CHUNK_EDGE_MM,
-};
+use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
-    SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
-    SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
+    SpatialAreaDescriptor, SpatialAreaLoadTier, SpatialAreaStreamingConfig,
+    SpatialAreaStreamingPlan, SurfaceChunkCoordinate, SurfaceChunkResidency,
+    SurfaceChunkStreamingConfig, SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
 use verdandi::prelude::realistic::FootstepSurface;
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
@@ -127,10 +126,13 @@ const SURFACE_HEIGHT_SCREEN_SCALE: f32 = 0.08;
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
 const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
 const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
-/// Leave one chunk beyond the maximum camera-derived radius inside the f32
-/// precision boundary so every vertex in the active window remains representable.
-const MAX_OUTDOOR_PLAYER_OFFSET_MM: u64 = MAX_F32_LOCAL_OFFSET_MM
-    - (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
+/// Persistent authored areas are loaded around the active world window. The old
+/// location anchor is not a movement or presentation boundary.
+const SPATIAL_AREA_ACTIVE_RADIUS_MM: u64 =
+    (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
+const SPATIAL_AREA_PREFETCH_RADIUS_MM: u64 =
+    (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 2) * SPATIAL_CHUNK_EDGE_MM as u64;
+const SPATIAL_AREA_MAX_RESIDENT: usize = 8;
 pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
     + 1)
     * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
@@ -327,29 +329,13 @@ struct CachedSpatialCharacterAtlas {
 struct SurfaceTerrainMeshCacheKey {
     world_seed: u64,
     ruleset_version: u32,
-    anchor_x: i64,
-    anchor_y: i64,
-    anchor_stratum: i32,
-    surface_width: u16,
-    surface_height: u16,
-    map_width: u16,
-    map_height: u16,
 }
 
 impl SurfaceTerrainMeshCacheKey {
-    fn new(surface: &LocalSurfaceMap, map: &LocalMap) -> Self {
-        let anchor = surface.anchor();
-        let (surface_width, surface_height) = surface.dimensions();
+    fn new(surface: &LocalSurfaceMap) -> Self {
         Self {
             world_seed: surface.world_seed(),
             ruleset_version: surface.ruleset_version(),
-            anchor_x: anchor.x,
-            anchor_y: anchor.y,
-            anchor_stratum: anchor.stratum,
-            surface_width,
-            surface_height,
-            map_width: map.width,
-            map_height: map.height,
         }
     }
 }
@@ -421,10 +407,20 @@ enum SpatialAction {
 
 #[derive(Resource, Default)]
 pub(crate) struct SpatialExplorationState {
+    /// Runtime copies of persistent authored maps selected by the area streamer.
     maps: HashMap<String, LocalMap>,
+    /// Calibrated global surface projections for active resident outdoor areas.
+    area_surfaces: HashMap<String, LocalSurfaceMap>,
+    area_streaming_plan: Option<SpatialAreaStreamingPlan>,
+    area_streaming_center: Option<SurfaceChunkCoordinate>,
     session: Option<ExplorationSession>,
+    /// Current-area-relative coordinates for legacy map systems; never authoritative globally.
     position: Vec2,
+    position_valid_for_area: bool,
     physics_global_position: Option<GlobalSpatialPosition>,
+    /// Chunk-centred presentation frame, independent of the current named area.
+    presentation_origin: Option<SpatialOrigin>,
+    camera_rebase_pending: bool,
     message: Option<String>,
     location_notice: Option<String>,
     location_notice_remaining_seconds: f32,
@@ -460,7 +456,7 @@ impl SpatialExplorationState {
     }
 
     pub(crate) fn outdoor_ambience_active(&self) -> bool {
-        self.surface.is_some()
+        self.surface_sampler.is_some()
             && !self.sandbox_mode
             && !self.benchmark_mode
             && self.route_transit.is_none()
@@ -1049,6 +1045,13 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.maps.clear();
+    state.area_surfaces.clear();
+    state.area_streaming_plan = None;
+    state.area_streaming_center = None;
+    state.presentation_origin = None;
+    state.camera_rebase_pending = false;
+    state.position_valid_for_area = false;
     state.physics_global_position = None;
     state.surface_sampler = None;
     state.sandbox_mode = false;
@@ -1307,7 +1310,13 @@ pub(crate) fn enter(
             if let (Some(surface), Some(sampler)) =
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
-                is_outdoor_position_walkable(map, surface, sampler, *position)
+                is_outdoor_position_walkable(
+                    map,
+                    surface,
+                    sampler,
+                    *position,
+                    matching_session.and(game.character.global_spatial_position),
+                )
             } else {
                 false
             }
@@ -1329,7 +1338,7 @@ pub(crate) fn enter(
             if let (Some(surface), Some(sampler)) =
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
-                is_outdoor_position_walkable(map, surface, sampler, *position)
+                is_outdoor_position_walkable(map, surface, sampler, *position, None)
             } else {
                 position.x >= 0.0
                     && position.y >= 0.0
@@ -1345,6 +1354,7 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
+    state.position_valid_for_area = local_position_is_inside_map(position, map);
     state.physics_global_position = if state.surface.is_some() && saved_global_position.is_some() {
         matching_session.and(game.character.global_spatial_position)
     } else {
@@ -1663,14 +1673,19 @@ fn load_spatial_actor_image(
     image
 }
 
+struct SpatialActorProjection<'a> {
+    map: &'a LocalMap,
+    surface: Option<&'a LocalSurfaceMap>,
+    origin: Option<SpatialOrigin>,
+}
+
 fn spawn_spatial_actor(
     commands: &mut Commands,
-    map: &LocalMap,
     position: GridPosition,
     visual_kind: SpatialActorVisualKind,
     animated_image: Option<Handle<Image>>,
     assets: &SpatialRenderAssets,
-    surface: Option<&LocalSurfaceMap>,
+    projection: SpatialActorProjection<'_>,
 ) {
     let image = match visual_kind {
         SpatialActorVisualKind::Npc => assets.npc_actor_image.clone(),
@@ -1680,7 +1695,13 @@ fn spawn_spatial_actor(
         }
     };
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world_on_surface(grid_position, map, surface);
+    let projected = map_to_world_rebased(
+        grid_position,
+        projection.map,
+        projection.surface,
+        projection.origin,
+        None,
+    );
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
         let mut sprite = Sprite::from_atlas_image(
             image,
@@ -2203,19 +2224,7 @@ fn global_surface_horizontal_position_at_local_position(
 ) -> Option<(i64, i64)> {
     let offset_x_mm = local_surface_offset_mm(position.x)?;
     let offset_z_mm = local_surface_offset_mm(position.y)?;
-    let (width_mm, height_mm) = surface.physical_extent_mm();
-    let (anchor_x_mm, anchor_z_mm) =
-        surface.global_horizontal_position_at_map_offset_mm(width_mm / 2, height_mm / 2)?;
-    let (x_mm, z_mm) =
-        surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
-
-    if x_mm.abs_diff(anchor_x_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-        || z_mm.abs_diff(anchor_z_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-    {
-        return None;
-    }
-
-    Some((x_mm, z_mm))
+    surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
 }
 
 fn global_surface_sample_at_local_position(
@@ -2298,6 +2307,7 @@ fn surface_chunk_streaming_config(camera_view: Option<(Vec2, f32)>) -> SurfaceCh
 
 fn refresh_surface_chunk_residency(
     state: &mut SpatialExplorationState,
+    game: Option<&GameState>,
     camera_view: Option<(Vec2, f32)>,
     modifications: &[SurfaceVertexModification],
     modification_revision: u64,
@@ -2307,13 +2317,58 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let Some(global_position) = state.surface_sampler.as_mut().and_then(|sampler| {
-        global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+    let authoritative_global = if state.benchmark_mode {
+        None
+    } else {
+        state.physics_global_position
+    };
+    let Some(global_position) = authoritative_global.or_else(|| {
+        state.surface_sampler.as_mut().and_then(|sampler| {
+            global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+        })
     }) else {
         let changed = state.surface_chunk_residency.resident_count() > 0;
         state.surface_chunk_residency.clear();
         return changed;
     };
+    if let Some(game) = game.filter(|_| !state.benchmark_mode && !state.sandbox_mode) {
+        let active_location_id = state
+            .session
+            .as_ref()
+            .map(|session| session.location_id.as_str());
+        refresh_spatial_area_residency(
+            SpatialAreaResidencyState {
+                maps: &mut state.maps,
+                area_surfaces: &mut state.area_surfaces,
+                area_streaming_plan: &mut state.area_streaming_plan,
+                area_streaming_center: &mut state.area_streaming_center,
+                dirty: &mut state.dirty,
+            },
+            active_location_id,
+            game,
+            global_position,
+        );
+    }
+    let chunk = SurfaceChunkCoordinate::from_global_position(global_position);
+    let Some((chunk_x_mm, chunk_z_mm)) = chunk.origin_xz_mm() else {
+        return false;
+    };
+    let Some(origin_x_mm) = chunk_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2) else {
+        return false;
+    };
+    let Some(origin_z_mm) = chunk_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2) else {
+        return false;
+    };
+    let next_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm,
+        0,
+        origin_z_mm,
+    ));
+    if state.presentation_origin != Some(next_origin) {
+        state.presentation_origin = Some(next_origin);
+        state.camera_rebase_pending = true;
+        state.dirty = true;
+    }
     let config = surface_chunk_streaming_config(camera_view);
     let Ok(plan) = SurfaceChunkStreamingPlan::around(global_position, config) else {
         warn!("Could not construct bounded outdoor surface chunk plan");
@@ -2351,6 +2406,267 @@ fn refresh_surface_chunk_residency(
         );
     }
     delta.plan_changed || delta.active_geometry_rebuilt > 0
+}
+
+/// Reconcile the bounded authored-area working set around the authoritative global
+/// player position. Only maps already persisted in the world are eligible; this
+/// path never generates or mutates neighbouring location content.
+fn spatial_location_entity_id(location_key: &str) -> Option<EntityId> {
+    location_key.strip_prefix("location.")?.parse().ok()
+}
+
+struct SpatialAreaResidencyState<'a> {
+    maps: &'a mut HashMap<String, LocalMap>,
+    area_surfaces: &'a mut HashMap<String, LocalSurfaceMap>,
+    area_streaming_plan: &'a mut Option<SpatialAreaStreamingPlan>,
+    area_streaming_center: &'a mut Option<SurfaceChunkCoordinate>,
+    dirty: &'a mut bool,
+}
+
+fn refresh_spatial_area_residency(
+    residency: SpatialAreaResidencyState<'_>,
+    active_location_id: Option<&str>,
+    game: &GameState,
+    player: GlobalSpatialPosition,
+) {
+    let center = SurfaceChunkCoordinate::from_global_position(player);
+    if *residency.area_streaming_center == Some(center) {
+        return;
+    }
+    *residency.area_streaming_center = Some(center);
+    let (world_seed, ruleset_version) = world_surface_context(game);
+    let generic_outdoor_locations = game
+        .world
+        .locations
+        .iter()
+        .filter(|location| location.spatial_layout.is_none())
+        .map(|location| location.id)
+        .collect::<HashSet<_>>();
+    let geography_by_location = game
+        .world
+        .location_geography
+        .iter()
+        .map(|record| (record.location_id, record.anchor))
+        .collect::<HashMap<_, _>>();
+    let mut descriptors = Vec::new();
+    for map in &game.world.local_maps {
+        let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
+            continue;
+        };
+        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
+            continue;
+        }
+        let Some(anchor) = geography_by_location
+            .get(&location_id)
+            .and_then(|anchor| anchor.surface_reference_position())
+        else {
+            continue;
+        };
+        let Some(width_mm) = i64::from(map.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+            continue;
+        };
+        let Some(depth_mm) = i64::from(map.height).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+            continue;
+        };
+        if let Some(area) = SpatialAreaDescriptor::around_anchor(
+            map.location_id.clone(),
+            anchor,
+            width_mm,
+            depth_mm,
+        ) {
+            descriptors.push(area);
+        }
+    }
+    descriptors.sort_by(|left, right| left.id.cmp(&right.id));
+    descriptors.dedup_by(|left, right| left.id == right.id);
+    let config = SpatialAreaStreamingConfig {
+        active_radius_mm: SPATIAL_AREA_ACTIVE_RADIUS_MM,
+        prefetch_radius_mm: SPATIAL_AREA_PREFETCH_RADIUS_MM,
+        max_resident_areas: SPATIAL_AREA_MAX_RESIDENT,
+    };
+    let Some(mut plan) = SpatialAreaStreamingPlan::around(player, &descriptors, config) else {
+        return;
+    };
+    if plan.requests.len() >= SPATIAL_AREA_MAX_RESIDENT
+        && active_location_id.is_some_and(|active_id| {
+            !plan
+                .resident_ids()
+                .any(|resident_id| resident_id == active_id)
+        })
+    {
+        let pinned_config = SpatialAreaStreamingConfig {
+            max_resident_areas: SPATIAL_AREA_MAX_RESIDENT.saturating_sub(1),
+            ..config
+        };
+        if let Some(pinned_plan) =
+            SpatialAreaStreamingPlan::around(player, &descriptors, pinned_config)
+        {
+            plan = pinned_plan;
+        }
+    }
+    if residency.area_streaming_plan.as_ref() == Some(&plan)
+        && plan.requests.iter().all(|request| {
+            residency.maps.contains_key(&request.id)
+                && (request.tier == SpatialAreaLoadTier::Prefetch
+                    || residency.area_surfaces.contains_key(&request.id))
+        })
+    {
+        return;
+    }
+
+    let mut resident_ids = plan
+        .resident_ids()
+        .map(str::to_owned)
+        .collect::<HashSet<_>>();
+    if let Some(active_id) = active_location_id {
+        resident_ids.insert(active_id.to_owned());
+    }
+    let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
+    residency.maps.retain(|id, _| resident_ids.contains(id));
+    residency
+        .area_surfaces
+        .retain(|id, _| active_ids.contains(id));
+
+    for request in &plan.requests {
+        let id = request.id.as_str();
+        if residency.maps.contains_key(id)
+            && (request.tier == SpatialAreaLoadTier::Prefetch
+                || residency.area_surfaces.contains_key(id))
+        {
+            continue;
+        }
+        let Some(map) = game
+            .world
+            .local_maps
+            .iter()
+            .find(|map| map.location_id == id)
+            .cloned()
+        else {
+            continue;
+        };
+        let Some(location_id) = spatial_location_entity_id(id) else {
+            continue;
+        };
+        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
+            continue;
+        }
+        residency
+            .maps
+            .entry(id.to_owned())
+            .or_insert_with(|| map.clone());
+        if request.tier == SpatialAreaLoadTier::Active {
+            let Some(anchor) = geography_by_location.get(&location_id).copied() else {
+                continue;
+            };
+            let Some(surface) = LocalSurfaceMap::sample_location(
+                world_seed,
+                ruleset_version,
+                anchor,
+                map.width,
+                map.height,
+            ) else {
+                continue;
+            };
+            residency.area_surfaces.insert(id.to_owned(), surface);
+        }
+    }
+    *residency.area_streaming_plan = Some(plan);
+    *residency.dirty = true;
+}
+
+fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
+    position.is_finite()
+        && position.x >= 0.0
+        && position.y >= 0.0
+        && position.x < f32::from(map.width)
+        && position.y < f32::from(map.height)
+}
+
+fn transition_to_resident_area(
+    state: &mut SpatialExplorationState,
+    game: &GameState,
+    global: GlobalSpatialPosition,
+) -> bool {
+    let Some(current_id) = state
+        .session
+        .as_ref()
+        .map(|session| session.location_id.clone())
+    else {
+        return false;
+    };
+    let current_contains = state.position_valid_for_area
+        && state
+            .maps
+            .get(&current_id)
+            .is_some_and(|map| local_position_is_inside_map(state.position, map));
+    state.position_valid_for_area = current_contains;
+    if current_contains {
+        return false;
+    }
+
+    let candidates = state
+        .area_streaming_plan
+        .as_ref()
+        .into_iter()
+        .flat_map(|plan| plan.active_ids())
+        .filter(|id| *id != current_id.as_str())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for id in candidates {
+        let (Some(mut map), Some(surface)) = (
+            state.maps.get(&id).cloned(),
+            state.area_surfaces.get(&id).cloned(),
+        ) else {
+            continue;
+        };
+        let Some(location_id) = spatial_location_entity_id(&id) else {
+            continue;
+        };
+        sync_map_interactable_placements(&mut map, game, location_id, Some(&surface));
+        let Some(position) = state.surface_sampler.as_mut().and_then(|sampler| {
+            local_exploration_position_at_global_surface_position(&map, &surface, sampler, global)
+        }) else {
+            continue;
+        };
+        if !local_position_is_inside_map(position, &map) {
+            continue;
+        }
+        let tile = GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        };
+        if !map.is_walkable(tile) || !is_position_walkable(&map, position) {
+            continue;
+        }
+
+        state.maps.insert(id.clone(), map);
+        state.surface = Some(surface);
+        state.position = position;
+        state.position_valid_for_area = true;
+        state.geology = None;
+        state.biome = game
+            .world
+            .locations
+            .iter()
+            .find(|location| format!("location.{}", location.id) == id)
+            .and_then(|location| location_biome(game, location.id));
+        if let Some(session) = state.session.as_mut() {
+            session.location_id = id.clone();
+            session.position = tile;
+        }
+        let location_name = game
+            .world
+            .locations
+            .iter()
+            .find(|location| format!("location.{}", location.id) == id)
+            .map(|location| location.name.as_str())
+            .unwrap_or("the surrounding area");
+        announce_location(state, location_name);
+        map_mark_discovered(state, position);
+        state.dirty = true;
+        return true;
+    }
+    false
 }
 
 fn surface_tile_is_active(
@@ -2416,7 +2732,7 @@ fn local_exploration_position_at_global_surface_position(
     if !local.is_finite() {
         return None;
     }
-    let sample = global_surface_sample_at_local_position(surface, sampler, local)?;
+    let sample = sampler.sample_at_global_position(position.x_mm, position.z_mm)?;
     let inside_map = local.x >= 0.0
         && local.y >= 0.0
         && local.x < f32::from(map.width)
@@ -2495,7 +2811,13 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         if let (Some(surface), Some(sampler)) =
             (state.surface.as_ref(), state.surface_sampler.as_mut())
         {
-            if is_outdoor_position_walkable(map, surface, sampler, state.position) {
+            if is_outdoor_position_walkable(
+                map,
+                surface,
+                sampler,
+                state.position,
+                state.physics_global_position,
+            ) {
                 global_surface_position_at_local_position_unbounded(
                     surface,
                     sampler,
@@ -3517,12 +3839,32 @@ fn update_spatial_world(
             position,
             surface,
             surface_sampler,
+            physics_global_position,
+            presentation_origin,
             ..
         } = &mut *state;
         let Some(map) = maps.get(&location_id) else {
             return;
         };
-        map_to_world_on_global_surface(*position, map, surface.as_ref(), surface_sampler.as_mut())
+        let global_player = (*physics_global_position).or_else(|| {
+            match (surface.as_ref(), surface_sampler.as_mut()) {
+                (Some(surface), Some(sampler)) => {
+                    global_surface_position_at_local_position_unbounded(surface, sampler, *position)
+                }
+                _ => None,
+            }
+        });
+        global_player
+            .zip(*presentation_origin)
+            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .unwrap_or_else(|| {
+                map_to_world_on_global_surface(
+                    *position,
+                    map,
+                    surface.as_ref(),
+                    surface_sampler.as_mut(),
+                )
+            })
     };
     let Some(map) = state.maps.get(&location_id) else {
         return;
@@ -3589,6 +3931,7 @@ fn update_spatial_world(
             .map(|(material, _)| geological_wall_face_tint(material, discovered))
             .unwrap_or_else(|| terrain_tint(Terrain::Wall, discovered, state.biome));
     }
+    let camera_rebase_pending = state.camera_rebase_pending;
     for (mut transform, mut sprite) in &mut player {
         let player_sprite_size = if sprite.texture_atlas.is_some() {
             Vec2::new(
@@ -3610,17 +3953,24 @@ fn update_spatial_world(
             .logical_viewport_size()
             .unwrap_or(Vec2::ZERO);
         let current = transform.translation.truncate();
-        let camera_position = camera_follow_position(
-            target,
-            position,
-            current,
-            viewport,
-            map,
-            state.surface.is_some(),
-            time.delta_secs(),
-        );
+        let camera_position = if camera_rebase_pending {
+            target
+        } else {
+            camera_follow_position(
+                target,
+                position,
+                current,
+                viewport,
+                map,
+                state.surface.is_some(),
+                time.delta_secs(),
+            )
+        };
         transform.translation.x = camera_position.x;
         transform.translation.y = camera_position.y;
+    }
+    if camera_rebase_pending {
+        state.camera_rebase_pending = false;
     }
 }
 
@@ -3675,6 +4025,7 @@ fn render_spatial_screen(
     if (benchmark_active || !state.sandbox_mode)
         && refresh_surface_chunk_residency(
             &mut state,
+            lifecycle.session.as_ref().map(|session| &session.state),
             camera_view,
             surface_modifications,
             surface_modification_revision,
@@ -3720,6 +4071,8 @@ fn render_spatial_screen(
             position,
             surface,
             surface_sampler,
+            physics_global_position,
+            presentation_origin,
             ..
         } = &mut *state;
         let map = if benchmark_active {
@@ -3738,12 +4091,30 @@ fn render_spatial_screen(
         // read independent from the mutable resource borrow.
         let map = (*map).clone();
         let player_ground_position = *position;
-        let player_position = map_to_world_on_global_surface(
-            player_ground_position,
-            &map,
-            surface.as_ref(),
-            surface_sampler.as_mut(),
-        );
+        let global_player = if benchmark_active {
+            None
+        } else {
+            *physics_global_position
+        }
+        .or_else(|| match (surface.as_ref(), surface_sampler.as_mut()) {
+            (Some(surface), Some(sampler)) => global_surface_position_at_local_position_unbounded(
+                surface,
+                sampler,
+                player_ground_position,
+            ),
+            _ => None,
+        });
+        let player_position = global_player
+            .zip(*presentation_origin)
+            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .unwrap_or_else(|| {
+                map_to_world_on_global_surface(
+                    player_ground_position,
+                    &map,
+                    surface.as_ref(),
+                    surface_sampler.as_mut(),
+                )
+            });
         (map, player_ground_position, player_position)
     };
     let map = &map;
@@ -3754,19 +4125,22 @@ fn render_spatial_screen(
     if let Some(surface) = state.surface.as_ref() {
         update_surface_terrain_mesh_cache(
             surface,
-            map,
             &state.surface_chunk_residency,
             &mut terrain_mesh_cache,
             &mut meshes,
         );
-        for coordinate in state.surface_chunk_residency.active_coordinates() {
-            if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
-                commands.spawn((
-                    SpatialWorldEntity,
-                    Mesh2d(mesh),
-                    MeshMaterial2d(assets.terrain_material.clone()),
-                    Transform::from_xyz(0.0, 0.0, GROUND_TERRAIN_DEPTH + 0.01),
-                ));
+        if let Some(origin) = state.presentation_origin {
+            for coordinate in state.surface_chunk_residency.active_coordinates() {
+                if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
+                    let offset =
+                        surface_chunk_presentation_offset(coordinate, origin).unwrap_or(Vec2::ZERO);
+                    commands.spawn((
+                        SpatialWorldEntity,
+                        Mesh2d(mesh),
+                        MeshMaterial2d(assets.terrain_material.clone()),
+                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH + 0.01),
+                    ));
+                }
             }
         }
     } else {
@@ -3785,7 +4159,13 @@ fn render_spatial_screen(
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
             let surface_sample = surface_sample_at(state.surface.as_ref(), position);
-            let world_position = map_to_world_with_surface_sample(tile_center, map, surface_sample);
+            let world_position = map_to_world_rebased(
+                tile_center,
+                map,
+                state.surface.as_ref(),
+                state.presentation_origin,
+                None,
+            );
 
             if terrain == Terrain::Wall {
                 for (face_index, right_face) in [(0, false), (1, true)] {
@@ -3903,7 +4283,13 @@ fn render_spatial_screen(
         let Some(image) = assets.prop_images[image_index].clone() else {
             continue;
         };
-        let projected = map_to_world_on_surface(ground_position, map, state.surface.as_ref());
+        let projected = map_to_world_rebased(
+            ground_position,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         let mut sprite = Sprite::from_image(image);
         sprite.custom_size = Some(sprite_size);
         sprite.color = spatial_prop_tint(prop.kind, map.is_tile_discovered(prop.position));
@@ -3937,7 +4323,13 @@ fn render_spatial_screen(
             f32::from(exit.position.x) + 0.5,
             f32::from(exit.position.y) + 0.5,
         );
-        let exit_position = map_to_world_on_surface(exit_grid, map, state.surface.as_ref());
+        let exit_position = map_to_world_rebased(
+            exit_grid,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         let visual_kind = exit.visual_kind();
         let cave_sprite = match (
             assets.cave_entrance_image.clone(),
@@ -4004,7 +4396,13 @@ fn render_spatial_screen(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
         );
-        let poi_position = map_to_world_on_surface(poi_grid, map, state.surface.as_ref());
+        let poi_position = map_to_world_rebased(
+            poi_grid,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         if let Some(image) = assets.poi_image.clone() {
             let mut sprite = Sprite::from_image(image);
             sprite.custom_size = Some(Vec2::new(24.0, 24.0));
@@ -4123,12 +4521,15 @@ fn render_spatial_screen(
         };
         spawn_spatial_actor(
             &mut commands,
-            map,
             placement.position,
             visual_kind,
             animated_image,
             &assets,
-            state.surface.as_ref(),
+            SpatialActorProjection {
+                map,
+                surface: state.surface.as_ref(),
+                origin: state.presentation_origin,
+            },
         );
     }
 
@@ -4158,12 +4559,15 @@ fn render_spatial_screen(
         };
         spawn_spatial_actor(
             &mut commands,
-            map,
             encounter.position,
             visual_kind,
             animated_image,
             &assets,
-            state.surface.as_ref(),
+            SpatialActorProjection {
+                map,
+                surface: state.surface.as_ref(),
+                origin: state.presentation_origin,
+            },
         );
     }
 
@@ -5331,9 +5735,17 @@ fn spatial_player_screen_position(
     position: Vec2,
     map: &LocalMap,
     surface: Option<&LocalSurfaceMap>,
+    global_position: Option<GlobalSpatialPosition>,
+    origin: Option<SpatialOrigin>,
     cameras: &Query<(&Camera, &GlobalTransform), With<SpatialWorldCamera>>,
 ) -> Option<(Vec2, Vec2, Vec2, f32)> {
-    let projected = map_to_world_on_surface(position, map, surface);
+    let global_position = global_position.or_else(|| {
+        surface.and_then(|surface| global_surface_position_at_local_position(surface, position))
+    });
+    let projected = global_position
+        .zip(origin)
+        .and_then(|(global, origin)| project_global_surface_position(global, origin))
+        .unwrap_or_else(|| map_to_world_on_surface(position, map, surface));
     let player_world = Vec3::new(projected.x, projected.y + PLAYER_SPRITE_HEIGHT * 0.5, 0.0);
     cameras.iter().find_map(|(camera, camera_transform)| {
         let screen_position = camera
@@ -5401,9 +5813,14 @@ fn sync_spatial_interaction_wheel(
     let Some(map) = state.maps.get(&session.location_id) else {
         return;
     };
-    let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
-    else {
+    let Some((anchor, map_viewport, target_size, viewport_top)) = spatial_player_screen_position(
+        state.position,
+        map,
+        state.surface.as_ref(),
+        state.physics_global_position,
+        state.presentation_origin,
+        &cameras,
+    ) else {
         return;
     };
     let Some(parent) = spatial_roots.iter().next() else {
@@ -5433,9 +5850,14 @@ fn update_spatial_wheel_anchor(
     let Some(map) = state.maps.get(&session.location_id) else {
         return;
     };
-    let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
-    else {
+    let Some((anchor, map_viewport, target_size, viewport_top)) = spatial_player_screen_position(
+        state.position,
+        map,
+        state.surface.as_ref(),
+        state.physics_global_position,
+        state.presentation_origin,
+        &cameras,
+    ) else {
         return;
     };
     let size = interaction_wheel_size(map_viewport);
@@ -6929,16 +7351,66 @@ fn surface_height_screen_offset(elevation_mm: i64) -> f32 {
     (elevation_mm as f64 / 1_000.0 * f64::from(SURFACE_HEIGHT_SCREEN_SCALE)) as f32
 }
 
-fn map_to_world_with_surface_sample(
+fn project_global_surface_position(
+    position: GlobalSpatialPosition,
+    origin: SpatialOrigin,
+) -> Option<Vec2> {
+    let local = origin.to_local(position)?;
+    let x_tiles = local.x_mm as f64 / LOCAL_SURFACE_TILE_SIZE_MM as f64;
+    let z_tiles = local.z_mm as f64 / LOCAL_SURFACE_TILE_SIZE_MM as f64;
+    let x = ((x_tiles - z_tiles) * f64::from(TILE_HALF_WIDTH)) as f32;
+    let y = ((-x_tiles - z_tiles) * f64::from(TILE_HALF_HEIGHT)) as f32
+        + surface_height_screen_offset(local.y_mm);
+    (x.is_finite() && y.is_finite()).then_some(Vec2::new(x, y))
+}
+
+fn surface_chunk_presentation_offset(
+    coordinate: SurfaceChunkCoordinate,
+    origin: SpatialOrigin,
+) -> Option<Vec2> {
+    let (chunk_x_mm, chunk_z_mm) = coordinate.origin_xz_mm()?;
+    let center = GlobalSpatialPosition::from_millimetres(
+        chunk_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        chunk_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    );
+    project_global_surface_position(center, origin)
+}
+
+fn map_to_world_rebased(
     position: Vec2,
     map: &LocalMap,
-    sample: Option<LocalSurfaceSample>,
+    surface: Option<&LocalSurfaceMap>,
+    origin: Option<SpatialOrigin>,
+    sampler: Option<&mut GlobalSurfaceSampler>,
 ) -> Vec2 {
-    let mut projected = map_to_world(position, Some(map));
-    if let Some(elevation_mm) = sample.and_then(LocalSurfaceSample::height_above_sea_level_mm) {
-        projected.y += surface_height_screen_offset(elevation_mm);
+    if let (Some(surface), Some(origin)) = (surface, origin) {
+        if let (Some(offset_x), Some(offset_z)) = (
+            local_surface_offset_mm(position.x),
+            local_surface_offset_mm(position.y),
+        ) {
+            if let Some((x_mm, z_mm)) =
+                surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x, offset_z)
+            {
+                let elevation = sampler
+                    .and_then(|sampler| sampler.sample_at_global_position(x_mm, z_mm))
+                    .and_then(|sample| sample.height_above_sea_level_mm())
+                    .or_else(|| {
+                        surface
+                            .global_position_at_map_offset_mm(offset_x, offset_z)
+                            .map(|global| global.y_mm)
+                    })
+                    .unwrap_or_default();
+                if let Some(projected) = project_global_surface_position(
+                    GlobalSpatialPosition::from_millimetres(x_mm, elevation, z_mm),
+                    origin,
+                ) {
+                    return projected;
+                }
+            }
+        }
     }
-    projected
+    map_to_world_on_surface(position, map, surface)
 }
 
 fn map_to_world_on_surface(
@@ -6976,31 +7448,25 @@ fn map_to_world_on_global_surface(
 
 /// Build one projected surface mesh from the same authoritative samples used by
 /// the renderer-neutral heightfield. Shared global vertices remain coincident.
-fn surface_heightfield_mesh(
-    surface: &LocalSurfaceMap,
-    map: &LocalMap,
-    chunk: &SurfaceHeightfieldChunk,
-) -> Option<Mesh> {
+fn surface_heightfield_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
     let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
+    let chunk_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        origin_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    ));
     let mut positions = Vec::with_capacity(chunk.vertices.len());
     let mut uvs = Vec::with_capacity(chunk.vertices.len());
 
     for vertex in &chunk.vertices {
         let global_x_mm = origin_x_mm.checked_add(i64::from(vertex.x_mm))?;
         let global_z_mm = origin_z_mm.checked_add(i64::from(vertex.z_mm))?;
-        let (map_x_mm, map_z_mm) = surface.unbounded_map_offset_mm_at_global_position(
-            GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm),
+        let elevation = vertex.elevation_mm.unwrap_or_default();
+        let projected = project_global_surface_position(
+            GlobalSpatialPosition::from_millimetres(global_x_mm, elevation, global_z_mm),
+            chunk_origin,
         )?;
-        let local_position = Vec2::new(
-            map_x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-            map_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-        );
-        let projected = map_to_world(local_position, Some(map));
-        let height_offset = vertex
-            .elevation_mm
-            .map(surface_height_screen_offset)
-            .unwrap_or_default();
-        positions.push([projected.x, projected.y + height_offset, 0.0]);
+        positions.push([projected.x, projected.y, 0.0]);
         uvs.push([
             f32::from(vertex.x_mm) / SPATIAL_CHUNK_EDGE_MM as f32,
             f32::from(vertex.z_mm) / SPATIAL_CHUNK_EDGE_MM as f32,
@@ -7029,12 +7495,11 @@ fn surface_heightfield_mesh(
 /// Reuses mesh handles while chunks move between active and prefetch residency.
 fn update_surface_terrain_mesh_cache(
     surface: &LocalSurfaceMap,
-    map: &LocalMap,
     residency: &SurfaceChunkResidency,
     cache: &mut SurfaceTerrainMeshCache,
     meshes: &mut Assets<Mesh>,
 ) {
-    let key = SurfaceTerrainMeshCacheKey::new(surface, map);
+    let key = SurfaceTerrainMeshCacheKey::new(surface);
     if cache.key != Some(key) {
         clear_surface_terrain_mesh_cache(cache);
         cache.key = Some(key);
@@ -7065,7 +7530,7 @@ fn update_surface_terrain_mesh_cache(
         let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
-        if let Some(mesh) = surface_heightfield_mesh(surface, map, chunk) {
+        if let Some(mesh) = surface_heightfield_mesh(chunk) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
             cache.modification_signatures.insert(coordinate, signature);
         }
@@ -7172,11 +7637,7 @@ fn camera_follow_position(
     outdoor: bool,
     delta_secs: f32,
 ) -> Vec2 {
-    let outside_local_map = player_grid_position.x < 0.0
-        || player_grid_position.y < 0.0
-        || player_grid_position.x >= f32::from(map.width)
-        || player_grid_position.y >= f32::from(map.height);
-    let unbounded_outdoor = outdoor && outside_local_map;
+    let unbounded_outdoor = outdoor;
     let dead_zone_target = camera_target_with_dead_zone(player, camera, viewport);
 
     let target = if unbounded_outdoor {
@@ -7402,14 +7863,14 @@ fn advance_outdoor_position(
 
     for _ in 0..steps {
         let candidate_x = Vec2::new(result.x + step.x, result.y);
-        if is_outdoor_position_walkable(map, surface, sampler, candidate_x)
+        if is_outdoor_position_walkable(map, surface, sampler, candidate_x, None)
             && can_cross_outdoor_position_edge(map, result, candidate_x)
         {
             result.x = candidate_x.x;
         }
 
         let candidate_y = Vec2::new(result.x, result.y + step.y);
-        if is_outdoor_position_walkable(map, surface, sampler, candidate_y)
+        if is_outdoor_position_walkable(map, surface, sampler, candidate_y, None)
             && can_cross_outdoor_position_edge(map, result, candidate_y)
         {
             result.y = candidate_y.y;
@@ -7503,6 +7964,7 @@ fn is_outdoor_position_walkable(
     surface: &LocalSurfaceMap,
     sampler: &mut GlobalSurfaceSampler,
     position: Vec2,
+    global_position: Option<GlobalSpatialPosition>,
 ) -> bool {
     if !position.is_finite() {
         return false;
@@ -7542,8 +8004,24 @@ fn is_outdoor_position_walkable(
                 });
         }
 
-        global_surface_sample_at_local_position(surface, sampler, sample_position)
-            .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
+        let sample = if let Some(global) = global_position {
+            let Some(delta_x_mm) = local_surface_offset_mm(offset.x) else {
+                return false;
+            };
+            let Some(delta_z_mm) = local_surface_offset_mm(offset.y) else {
+                return false;
+            };
+            let Some(x_mm) = global.x_mm.checked_add(delta_x_mm) else {
+                return false;
+            };
+            let Some(z_mm) = global.z_mm.checked_add(delta_z_mm) else {
+                return false;
+            };
+            sampler.sample_at_global_position(x_mm, z_mm)
+        } else {
+            global_surface_sample_at_local_position(surface, sampler, sample_position)
+        };
+        sample.is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
     })
 }
 
@@ -7554,6 +8032,7 @@ fn footstep_surface_for_outdoor_position(
     biome: Option<Biome>,
     underground: bool,
     position: Vec2,
+    global_position: Option<GlobalSpatialPosition>,
 ) -> FootstepSurface {
     let inside_local_map = position.x >= 0.0
         && position.y >= 0.0
@@ -7563,7 +8042,10 @@ fn footstep_surface_for_outdoor_position(
         return footstep_surface_for_position(map, Some(surface), biome, underground, position);
     }
 
-    let Some(sample) = global_surface_sample_at_local_position(surface, sampler, position) else {
+    let sample = global_position
+        .and_then(|global| sampler.sample_at_global_position(global.x_mm, global.z_mm))
+        .or_else(|| global_surface_sample_at_local_position(surface, sampler, position));
+    let Some(sample) = sample else {
         return FootstepSurface::Stone;
     };
     let terrain = if sample.water() == SurfaceWaterFeature::Land {

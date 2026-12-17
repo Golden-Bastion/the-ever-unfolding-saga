@@ -4,6 +4,16 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.85: Global-origin presentation and authored-area streaming
+
+- Rebased outdoor terrain relief meshes, authored map tiles and objects, actor sprites, the player sprite, camera, and interaction-wheel anchoring around the player's current global 16 m chunk.
+- Removed the former location-anchor movement and presentation cap. Global signed-millimetre coordinates remain authoritative; floating-point coordinates are derived only after rebasing into the nearby presentation or physics frame.
+- Added deterministic, bounded runtime residency for already-persisted generic outdoor maps. The eight-area working set pins the active area and excludes authored interiors, underground spaces, and locations without saved maps.
+- Combined authored collision blockers and ford/bridge platforms from resident areas inside the active Rapier physics window, including crossing-aware suppression of global water-edge barriers.
+- Switched the active exploration map/session frame when the player enters another resident area's walkable footprint, preserving the exact global position and reconciling actor placements from persistent world records.
+- Kept residency transient and save-compatible. No neighbouring locations are generated, and no global NPC simulation, unloaded-area AI, or actor ownership migration is introduced.
+- Updated spatial system documentation, world-scale design references, roadmap, and Rust/Android version metadata to 0.53.85. Automated CI and owner physical-device validation remain subject to the repository workflow.
+
 ### v0.53.84: Production Rapier spatial physics
 
 - Added `bevy_rapier3d 0.37.0` with default features disabled and only the 3D backend enabled. Rapier is confined to the Bevy spatial adapter; the renderer-neutral model and persistence layers remain independent.

@@ -730,6 +730,170 @@ impl ChunkStreamingPlan {
     }
 }
 
+/// Stable physical bounds for one persistent authored outdoor area.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpatialAreaDescriptor {
+    pub id: String,
+    pub min_x_mm: i64,
+    pub max_x_mm: i64,
+    pub min_z_mm: i64,
+    pub max_z_mm: i64,
+}
+
+impl SpatialAreaDescriptor {
+    /// Build an area extent around its global surface anchor.
+    ///
+    /// The dimensions are full physical extents in millimetres. Checked
+    /// arithmetic rejects malformed or unrepresentable persisted geography.
+    pub fn around_anchor(
+        id: impl Into<String>,
+        anchor: GlobalSpatialPosition,
+        width_mm: i64,
+        depth_mm: i64,
+    ) -> Option<Self> {
+        if width_mm <= 0 || depth_mm <= 0 {
+            return None;
+        }
+        let half_width = width_mm / 2;
+        let half_depth = depth_mm / 2;
+        Some(Self {
+            id: id.into(),
+            min_x_mm: anchor.x_mm.checked_sub(half_width)?,
+            max_x_mm: anchor.x_mm.checked_add(width_mm - half_width)?,
+            min_z_mm: anchor.z_mm.checked_sub(half_depth)?,
+            max_z_mm: anchor.z_mm.checked_add(depth_mm - half_depth)?,
+        })
+    }
+
+    fn distance_squared_to(&self, position: GlobalSpatialPosition) -> u128 {
+        let dx = if position.x_mm < self.min_x_mm {
+            i128::from(self.min_x_mm) - i128::from(position.x_mm)
+        } else if position.x_mm > self.max_x_mm {
+            i128::from(position.x_mm) - i128::from(self.max_x_mm)
+        } else {
+            0
+        };
+        let dz = if position.z_mm < self.min_z_mm {
+            i128::from(self.min_z_mm) - i128::from(position.z_mm)
+        } else if position.z_mm > self.max_z_mm {
+            i128::from(position.z_mm) - i128::from(self.max_z_mm)
+        } else {
+            0
+        };
+        let dx = dx.unsigned_abs();
+        let dz = dz.unsigned_abs();
+        dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
+    }
+}
+
+/// Residency priority for a persistent outdoor area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SpatialAreaLoadTier {
+    Active,
+    Prefetch,
+}
+
+/// One area selected for runtime residency.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpatialAreaLoadRequest {
+    pub id: String,
+    pub tier: SpatialAreaLoadTier,
+    pub distance_squared_mm: u128,
+}
+
+/// Bounded area residency policy. The authored area's identity and persistent
+/// state remain independent from this temporary loading decision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpatialAreaStreamingConfig {
+    pub active_radius_mm: u64,
+    pub prefetch_radius_mm: u64,
+    pub max_resident_areas: usize,
+}
+
+impl SpatialAreaStreamingConfig {
+    pub fn validate(self) -> Option<Self> {
+        (self.active_radius_mm <= self.prefetch_radius_mm && self.max_resident_areas > 0)
+            .then_some(self)
+    }
+}
+
+/// Deterministic selection of authored areas around an absolute world position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpatialAreaStreamingPlan {
+    pub requests: Vec<SpatialAreaLoadRequest>,
+    pub omitted_active_areas: usize,
+    pub omitted_prefetch_areas: usize,
+}
+
+impl SpatialAreaStreamingPlan {
+    pub fn around(
+        position: GlobalSpatialPosition,
+        areas: &[SpatialAreaDescriptor],
+        config: SpatialAreaStreamingConfig,
+    ) -> Option<Self> {
+        let config = config.validate()?;
+        let active_radius_squared =
+            u128::from(config.active_radius_mm).saturating_mul(u128::from(config.active_radius_mm));
+        let prefetch_radius_squared = u128::from(config.prefetch_radius_mm)
+            .saturating_mul(u128::from(config.prefetch_radius_mm));
+        let mut requests = Vec::new();
+
+        for area in areas {
+            if area.id.is_empty() || area.min_x_mm > area.max_x_mm || area.min_z_mm > area.max_z_mm
+            {
+                continue;
+            }
+            let distance_squared_mm = area.distance_squared_to(position);
+            let tier = if distance_squared_mm <= active_radius_squared {
+                SpatialAreaLoadTier::Active
+            } else if distance_squared_mm <= prefetch_radius_squared {
+                SpatialAreaLoadTier::Prefetch
+            } else {
+                continue;
+            };
+            requests.push(SpatialAreaLoadRequest {
+                id: area.id.clone(),
+                tier,
+                distance_squared_mm,
+            });
+        }
+
+        requests.sort_by(|left, right| {
+            left.tier
+                .cmp(&right.tier)
+                .then_with(|| left.distance_squared_mm.cmp(&right.distance_squared_mm))
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        requests.dedup_by(|left, right| left.id == right.id);
+        let omitted = requests.iter().skip(config.max_resident_areas);
+        let omitted_active_areas = omitted
+            .clone()
+            .filter(|request| request.tier == SpatialAreaLoadTier::Active)
+            .count();
+        let omitted_prefetch_areas = omitted
+            .filter(|request| request.tier == SpatialAreaLoadTier::Prefetch)
+            .count();
+        requests.truncate(config.max_resident_areas);
+
+        Some(Self {
+            requests,
+            omitted_active_areas,
+            omitted_prefetch_areas,
+        })
+    }
+
+    pub fn resident_ids(&self) -> impl Iterator<Item = &str> {
+        self.requests.iter().map(|request| request.id.as_str())
+    }
+
+    pub fn active_ids(&self) -> impl Iterator<Item = &str> {
+        self.requests
+            .iter()
+            .filter(|request| request.tier == SpatialAreaLoadTier::Active)
+            .map(|request| request.id.as_str())
+    }
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/spatial_streaming.rs"]
 mod tests;

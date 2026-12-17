@@ -62,8 +62,6 @@ pub(super) struct SpatialPhysicsRuntime {
     outdoor: bool,
     chunk: Option<SurfaceChunkCoordinate>,
     collider_signature: Option<u64>,
-    anchor_x_mm: Option<i64>,
-    anchor_z_mm: Option<i64>,
     vertical_velocity: f32,
     ready: bool,
 }
@@ -143,8 +141,6 @@ pub(super) fn prepare_physics_world(
 
     let mut global_player = None;
     let mut center_chunk = None;
-    let mut anchor_x_mm = None;
-    let mut anchor_z_mm = None;
     let origin = if outdoor {
         let global = if let Some(global) = state.physics_global_position {
             Some(global)
@@ -174,10 +170,6 @@ pub(super) fn prepare_physics_world(
             warn!("Rapier outdoor physics is waiting for a calibrated player position");
             return;
         };
-        let Some(surface) = state.surface.as_ref() else {
-            physics.ready = false;
-            return;
-        };
         let chunk = SurfaceChunkCoordinate::from_global_position(global);
         let Some((chunk_x_mm, chunk_z_mm)) = chunk.origin_xz_mm() else {
             physics.ready = false;
@@ -191,15 +183,8 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
-        let (surface_width_mm, surface_height_mm) = surface.physical_extent_mm();
-        let anchor = surface.global_horizontal_position_at_map_offset_mm(
-            surface_width_mm / 2,
-            surface_height_mm / 2,
-        );
         global_player = Some(global);
         center_chunk = Some(chunk);
-        anchor_x_mm = anchor.map(|position| position.0);
-        anchor_z_mm = anchor.map(|position| position.1);
         // Sea level is a fixed vertical datum. Following player elevation here
         // would rebase the entire physics world on every uphill/downhill movement.
         SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
@@ -267,11 +252,24 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
+        let mut resident_maps = state
+            .maps
+            .iter()
+            .filter(|(id, _)| *id != &location_id)
+            .filter_map(|(id, map)| {
+                state
+                    .area_surfaces
+                    .get(id)
+                    .map(|surface| (map.clone(), surface.clone()))
+            })
+            .collect::<Vec<_>>();
+        resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
         collision_signature(
             map,
             outdoor,
             center_chunk,
             state.surface.as_ref(),
+            &resident_maps,
             modification_revision,
         )
     };
@@ -285,6 +283,18 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
+        let mut resident_maps = state
+            .maps
+            .iter()
+            .filter(|(id, _)| *id != &location_id)
+            .filter_map(|(id, map)| {
+                state
+                    .area_surfaces
+                    .get(id)
+                    .map(|surface| (map.clone(), surface.clone()))
+            })
+            .collect::<Vec<_>>();
+        resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
         let collider = if outdoor {
             match (state.surface.clone(), center_chunk) {
                 (Some(surface), Some(chunk)) => build_outdoor_collider(
@@ -293,10 +303,13 @@ pub(super) fn prepare_physics_world(
                     &surface,
                     chunk,
                     origin,
-                    modifications,
-                    global_player
-                        .map(|position| position.y_mm)
-                        .unwrap_or_default(),
+                    OutdoorColliderContext {
+                        resident_maps: &resident_maps,
+                        modifications,
+                        fallback_ground_y_mm: global_player
+                            .map(|position| position.y_mm)
+                            .unwrap_or_default(),
+                    },
                 ),
                 _ => None,
             }
@@ -373,8 +386,6 @@ pub(super) fn prepare_physics_world(
     physics.space_key = Some(space_key);
     physics.outdoor = outdoor;
     physics.chunk = center_chunk;
-    physics.anchor_x_mm = anchor_x_mm;
-    physics.anchor_z_mm = anchor_z_mm;
     physics.ready = physics.player.is_some() && !physics.colliders.is_empty();
 }
 
@@ -386,18 +397,17 @@ pub(super) fn apply_character_input(
         (
             &mut KinematicCharacterController,
             Option<&KinematicCharacterControllerOutput>,
-            &Transform,
         ),
         With<SpatialPhysicsCharacter>,
     >,
 ) {
     if !physics.ready {
-        if let Ok((mut controller, _, _)) = characters.single_mut() {
+        if let Ok((mut controller, _)) = characters.single_mut() {
             controller.translation = Some(Vec3::ZERO);
         }
         return;
     }
-    let Ok((mut controller, output, transform)) = characters.single_mut() else {
+    let Ok((mut controller, output)) = characters.single_mut() else {
         physics.ready = false;
         return;
     };
@@ -416,27 +426,7 @@ pub(super) fn apply_character_input(
 
     let world_direction = screen_direction_to_world(input.direction);
     let tile_size = physics_tile_size(physics.outdoor);
-    let mut horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
-    if physics.outdoor {
-        if let (Some(origin), Some(anchor_x), Some(anchor_z)) =
-            (physics.origin, physics.anchor_x_mm, physics.anchor_z_mm)
-        {
-            let current_x = world_units_to_mm(transform.translation.x)
-                .and_then(|offset| offset.checked_add(origin.global_position().x_mm));
-            let current_z = world_units_to_mm(transform.translation.z)
-                .and_then(|offset| offset.checked_add(origin.global_position().z_mm));
-            if let (Some(current_x), Some(current_z)) = (current_x, current_z) {
-                let next_x = current_x.saturating_add((horizontal.x * 1_000.0).round() as i64);
-                let next_z = current_z.saturating_add((horizontal.y * 1_000.0).round() as i64);
-                if next_x.abs_diff(anchor_x) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-                    || next_z.abs_diff(anchor_z) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-                {
-                    horizontal = Vec2::ZERO;
-                }
-            }
-        }
-    }
-
+    let horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
     controller.translation = Some(Vec3::new(
         horizontal.x,
         physics.vertical_velocity * delta,
@@ -472,7 +462,8 @@ pub(super) fn commit_character_position(
     };
 
     let previous = state.position;
-    let next = if physics.outdoor {
+    let previous_global = state.physics_global_position;
+    let mut next = if physics.outdoor {
         let Some(global) = global_position_from_transform(origin, transform.translation) else {
             return;
         };
@@ -495,6 +486,25 @@ pub(super) fn commit_character_position(
     if !next.is_finite() {
         return;
     }
+    if physics.outdoor {
+        if let (Some(global), Some(game)) = (
+            state.physics_global_position,
+            lifecycle.session.as_ref().map(|session| &session.state),
+        ) {
+            if super::transition_to_resident_area(&mut state, game, global) {
+                next = state.position;
+            } else if let Some(location_id) = state
+                .session
+                .as_ref()
+                .map(|session| session.location_id.clone())
+            {
+                state.position_valid_for_area = state
+                    .maps
+                    .get(&location_id)
+                    .is_some_and(|map| super::local_position_is_inside_map(next, map));
+            }
+        }
+    }
     let Some(location_id) = state
         .session
         .as_ref()
@@ -503,6 +513,7 @@ pub(super) fn commit_character_position(
         return;
     };
 
+    let global_player_position = state.physics_global_position;
     let (footstep_surface, map_width, map_height) = {
         let SpatialExplorationState {
             maps,
@@ -525,6 +536,7 @@ pub(super) fn commit_character_position(
                 *biome,
                 geology.is_some(),
                 next,
+                global_player_position,
             )
         } else {
             footstep_surface_for_position(map, surface.as_ref(), *biome, geology.is_some(), next)
@@ -532,8 +544,29 @@ pub(super) fn commit_character_position(
         (footstep_surface, map.width, map.height)
     };
 
-    let travelled = projected_screen_delta(next - previous).length();
-    let moving = next.distance_squared(previous) > 0.000_001;
+    let travelled = if physics.outdoor {
+        previous_global
+            .zip(state.physics_global_position)
+            .map(|(before, after)| {
+                let delta = Vec2::new(
+                    ((i128::from(after.x_mm) - i128::from(before.x_mm)) as f64
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f64) as f32,
+                    ((i128::from(after.z_mm) - i128::from(before.z_mm)) as f64
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f64) as f32,
+                );
+                projected_screen_delta(delta).length()
+            })
+            .unwrap_or_else(|| projected_screen_delta(next - previous).length())
+    } else {
+        projected_screen_delta(next - previous).length()
+    };
+    let moving = if physics.outdoor {
+        previous_global
+            .zip(state.physics_global_position)
+            .is_some_and(|(before, after)| before.x_mm != after.x_mm || before.z_mm != after.z_mm)
+    } else {
+        next.distance_squared(previous) > 0.000_001
+    };
     state
         .player_animation
         .set_motion(input.direction.x, input.direction.y, moving, input.strength);
@@ -648,6 +681,7 @@ fn collision_signature(
     outdoor: bool,
     chunk: Option<SurfaceChunkCoordinate>,
     surface: Option<&LocalSurfaceMap>,
+    resident_maps: &[(LocalMap, LocalSurfaceMap)],
     modification_revision: u64,
 ) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -672,6 +706,31 @@ fn collision_signature(
             encounter.id.hash(&mut hasher);
             encounter.position.hash(&mut hasher);
         }
+    }
+    for (resident_map, resident_surface) in resident_maps {
+        resident_map.location_id.hash(&mut hasher);
+        resident_map.width.hash(&mut hasher);
+        resident_map.height.hash(&mut hasher);
+        for terrain in &resident_map.terrain {
+            std::mem::discriminant(terrain).hash(&mut hasher);
+        }
+        for prop in &resident_map.props {
+            prop.id.hash(&mut hasher);
+            std::mem::discriminant(&prop.kind).hash(&mut hasher);
+            prop.position.hash(&mut hasher);
+        }
+        for door in &resident_map.doors {
+            door.id.hash(&mut hasher);
+            door.edge.hash(&mut hasher);
+            std::mem::discriminant(&door.state).hash(&mut hasher);
+        }
+        for encounter in &resident_map.encounters {
+            if encounter.status == SpatialEncounterStatus::Active {
+                encounter.id.hash(&mut hasher);
+                encounter.position.hash(&mut hasher);
+            }
+        }
+        resident_surface.anchor().hash(&mut hasher);
     }
     outdoor.hash(&mut hasher);
     chunk.hash(&mut hasher);
@@ -781,15 +840,25 @@ impl PhysicsMeshBuilder {
     }
 }
 
+struct OutdoorColliderContext<'a> {
+    resident_maps: &'a [(LocalMap, LocalSurfaceMap)],
+    modifications: &'a [SurfaceVertexModification],
+    fallback_ground_y_mm: i64,
+}
+
 fn build_outdoor_collider(
     state: &mut SpatialExplorationState,
     map: &LocalMap,
     surface: &LocalSurfaceMap,
     center: SurfaceChunkCoordinate,
     origin: SpatialOrigin,
-    modifications: &[SurfaceVertexModification],
-    fallback_ground_y_mm: i64,
+    context: OutdoorColliderContext<'_>,
 ) -> Option<Vec<Collider>> {
+    let OutdoorColliderContext {
+        resident_maps,
+        modifications,
+        fallback_ground_y_mm,
+    } = context;
     let (center_x, center_z) = center.origin_xz_mm()?;
     let start_x = center_x.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
     let start_z = center_z.checked_sub(SPATIAL_CHUNK_EDGE_MM)?;
@@ -934,7 +1003,18 @@ fn build_outdoor_collider(
                 ),
             ];
             for (blocked, global_x, global_z, vertical_x, first_y, second_y) in boundaries {
-                if !blocked || authored_water_crossing(surface, map, global_x, global_z) {
+                let authored_crossing = authored_water_crossing(surface, map, global_x, global_z)
+                    || resident_maps
+                        .iter()
+                        .any(|(resident_map, resident_surface)| {
+                            authored_water_crossing(
+                                resident_surface,
+                                resident_map,
+                                global_x,
+                                global_z,
+                            )
+                        });
+                if !blocked || authored_crossing {
                     continue;
                 }
                 let Some(ground_y) = first_y.zip(second_y).map(|(a, b)| (a + b) / 2) else {
@@ -966,6 +1046,16 @@ fn build_outdoor_collider(
         origin,
         fallback_ground_y_mm,
     );
+    for (resident_map, resident_surface) in resident_maps {
+        add_outdoor_map_obstacles(
+            &mut builder,
+            resident_map,
+            resident_surface,
+            state,
+            origin,
+            fallback_ground_y_mm,
+        );
+    }
     builder.finish()
 }
 
@@ -1119,6 +1209,10 @@ fn add_outdoor_crossing_platforms(
                     corners.clear();
                     break;
                 };
+                if !within_physics_window(origin, global_x, global_z) {
+                    corners.clear();
+                    break;
+                }
                 let elevation = state
                     .surface_sampler
                     .as_mut()

@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.84.**
+**Repository version at this roadmap revision: 0.53.85.**
+
+**Added in v0.53.85:** removed the location-anchor movement/presentation cap by rebasing terrain relief, authored map content, actors, player, camera, and interaction-wheel presentation around the player's current global 16 m chunk. Global signed-millimetre position remains authoritative. Added deterministic bounded residency for already-persisted generic outdoor maps, with an eight-area working set that pins the active area and excludes interiors, underground spaces, and unmaterialized locations. Resident areas contribute authored blockers and ford/bridge platforms to the Rapier collision window; entering another resident area's walkable footprint switches the active map/session frame without changing global position and reconciles actor placements from persistent world records. Residency remains runtime-only and does not generate neighbouring content or migrate actor ownership.
 
 **Added in v0.53.84:** integrated Rapier 0.37 as the production player movement and static-collision backend. Outdoor movement now uses a kinematic capsule against a welded 48 × 48 m terrain mesh reconstructed from the same 49 × 49 global terrain sample grid and sparse world edits as surface streaming, plus a separate compound for water-edge barriers, authored ford/bridge crossings, local walls, water tiles, props, active encounters, and closed/locked doors. A 3 × 3 chunk collision window rolls with the player using a sea-level local physics origin while signed-millimetre global position remains authoritative and save-compatible. Indoor and underground maps use a local flat 1 m floor collider with their current authored blockers because their vertical mappings remain undefined. The existing 2D sprite presentation is retained; its location-centred projection still has the approximately 7.85 km per-axis range cap. No PBR, real-time shadows, or shadow-map features were enabled.
 
