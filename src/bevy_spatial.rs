@@ -3869,7 +3869,7 @@ fn update_spatial_world(
         };
         transform.translation.x = target.x;
         transform.translation.y = target.y + player_sprite_size.y * 0.5;
-        transform.translation.z = depth_for_position(presentation_position) + PLAYER_DEPTH_OFFSET;
+        transform.translation.z = depth_for_position(position) + PLAYER_DEPTH_OFFSET;
         if let Some(atlas) = sprite.texture_atlas.as_mut() {
             atlas.index = player_frame;
         }
@@ -4563,7 +4563,7 @@ fn render_spatial_screen(
             Transform::from_xyz(
                 player_position.x,
                 player_position.y + player_sprite_size.y * 0.5,
-                depth_for_position(player_depth_position) + PLAYER_DEPTH_OFFSET,
+                depth_for_position(player_ground_position) + PLAYER_DEPTH_OFFSET,
             ),
         ));
     }
