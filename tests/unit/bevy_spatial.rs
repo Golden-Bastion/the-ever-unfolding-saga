@@ -681,6 +681,7 @@ fn eligible_interactions_preserve_multiple_nearby_targets_and_bindings() {
         corpse_ids: Vec::new(),
         exits: vec![location_id],
         spatial_layout: None,
+        spatial_environment: None,
     });
     assert!(game.world.add_route(crate::model::WorldRoute::new(
         "route.test.passage",
@@ -1228,6 +1229,7 @@ fn connected_spatial_fixture() -> (
         corpse_ids: Vec::new(),
         exits: vec![source_location_id],
         spatial_layout: None,
+        spatial_environment: None,
     });
     assert!(game.world.add_route(crate::model::WorldRoute::new(
         "route.test.connected",
@@ -1310,6 +1312,7 @@ fn extend_known_spatial_route(
         corpse_ids: Vec::new(),
         exits: vec![middle_id],
         spatial_layout: None,
+        spatial_environment: None,
     });
     assert!(game.world.add_route(crate::model::WorldRoute::new(
         format!("route.test.middle.{destination_id}"),
