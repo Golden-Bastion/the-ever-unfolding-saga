@@ -1673,15 +1673,19 @@ fn load_spatial_actor_image(
     image
 }
 
+struct SpatialActorProjection<'a> {
+    map: &'a LocalMap,
+    surface: Option<&'a LocalSurfaceMap>,
+    origin: Option<SpatialOrigin>,
+}
+
 fn spawn_spatial_actor(
     commands: &mut Commands,
-    map: &LocalMap,
     position: GridPosition,
     visual_kind: SpatialActorVisualKind,
     animated_image: Option<Handle<Image>>,
     assets: &SpatialRenderAssets,
-    surface: Option<&LocalSurfaceMap>,
-    origin: Option<SpatialOrigin>,
+    projection: SpatialActorProjection<'_>,
 ) {
     let image = match visual_kind {
         SpatialActorVisualKind::Npc => assets.npc_actor_image.clone(),
@@ -1691,7 +1695,13 @@ fn spawn_spatial_actor(
         }
     };
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world_rebased(grid_position, map, surface, origin, None);
+    let projected = map_to_world_rebased(
+        grid_position,
+        projection.map,
+        projection.surface,
+        projection.origin,
+        None,
+    );
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
         let mut sprite = Sprite::from_atlas_image(
             image,
@@ -2327,11 +2337,13 @@ fn refresh_surface_chunk_residency(
             .as_ref()
             .map(|session| session.location_id.as_str());
         refresh_spatial_area_residency(
-            &mut state.maps,
-            &mut state.area_surfaces,
-            &mut state.area_streaming_plan,
-            &mut state.area_streaming_center,
-            &mut state.dirty,
+            SpatialAreaResidencyState {
+                maps: &mut state.maps,
+                area_surfaces: &mut state.area_surfaces,
+                area_streaming_plan: &mut state.area_streaming_plan,
+                area_streaming_center: &mut state.area_streaming_center,
+                dirty: &mut state.dirty,
+            },
             active_location_id,
             game,
             global_position,
@@ -2403,21 +2415,25 @@ fn spatial_location_entity_id(location_key: &str) -> Option<EntityId> {
     location_key.strip_prefix("location.")?.parse().ok()
 }
 
+struct SpatialAreaResidencyState<'a> {
+    maps: &'a mut HashMap<String, LocalMap>,
+    area_surfaces: &'a mut HashMap<String, LocalSurfaceMap>,
+    area_streaming_plan: &'a mut Option<SpatialAreaStreamingPlan>,
+    area_streaming_center: &'a mut Option<SurfaceChunkCoordinate>,
+    dirty: &'a mut bool,
+}
+
 fn refresh_spatial_area_residency(
-    maps: &mut HashMap<String, LocalMap>,
-    area_surfaces: &mut HashMap<String, LocalSurfaceMap>,
-    area_streaming_plan: &mut Option<SpatialAreaStreamingPlan>,
-    area_streaming_center: &mut Option<SurfaceChunkCoordinate>,
-    dirty: &mut bool,
+    residency: SpatialAreaResidencyState<'_>,
     active_location_id: Option<&str>,
     game: &GameState,
     player: GlobalSpatialPosition,
 ) {
     let center = SurfaceChunkCoordinate::from_global_position(player);
-    if *area_streaming_center == Some(center) {
+    if *residency.area_streaming_center == Some(center) {
         return;
     }
-    *area_streaming_center = Some(center);
+    *residency.area_streaming_center = Some(center);
     let (world_seed, ruleset_version) = world_surface_context(game);
     let generic_outdoor_locations = game
         .world
@@ -2488,11 +2504,11 @@ fn refresh_spatial_area_residency(
             plan = pinned_plan;
         }
     }
-    if area_streaming_plan.as_ref() == Some(&plan)
+    if residency.area_streaming_plan.as_ref() == Some(&plan)
         && plan.requests.iter().all(|request| {
-            maps.contains_key(&request.id)
+            residency.maps.contains_key(&request.id)
                 && (request.tier == SpatialAreaLoadTier::Prefetch
-                    || area_surfaces.contains_key(&request.id))
+                    || residency.area_surfaces.contains_key(&request.id))
         })
     {
         return;
@@ -2506,13 +2522,13 @@ fn refresh_spatial_area_residency(
         resident_ids.insert(active_id.to_owned());
     }
     let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
-    maps.retain(|id, _| resident_ids.contains(id));
-    area_surfaces.retain(|id, _| active_ids.contains(id));
+    residency.maps.retain(|id, _| resident_ids.contains(id));
+    residency.area_surfaces.retain(|id, _| active_ids.contains(id));
 
     for request in &plan.requests {
         let id = request.id.as_str();
-        if maps.contains_key(id)
-            && (request.tier == SpatialAreaLoadTier::Prefetch || area_surfaces.contains_key(id))
+        if residency.maps.contains_key(id)
+            && (request.tier == SpatialAreaLoadTier::Prefetch || residency.area_surfaces.contains_key(id))
         {
             continue;
         }
@@ -2531,7 +2547,7 @@ fn refresh_spatial_area_residency(
         if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
             continue;
         }
-        maps.entry(id.to_owned()).or_insert_with(|| map.clone());
+        residency.maps.entry(id.to_owned()).or_insert_with(|| map.clone());
         if request.tier == SpatialAreaLoadTier::Active {
             let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                 continue;
@@ -2545,11 +2561,11 @@ fn refresh_spatial_area_residency(
             ) else {
                 continue;
             };
-            area_surfaces.insert(id.to_owned(), surface);
+            residency.area_surfaces.insert(id.to_owned(), surface);
         }
     }
-    *area_streaming_plan = Some(plan);
-    *dirty = true;
+    *residency.area_streaming_plan = Some(plan);
+    *residency.dirty = true;
 }
 
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
@@ -4499,13 +4515,15 @@ fn render_spatial_screen(
         };
         spawn_spatial_actor(
             &mut commands,
-            map,
             placement.position,
             visual_kind,
             animated_image,
             &assets,
-            state.surface.as_ref(),
-            state.presentation_origin,
+            SpatialActorProjection {
+                map,
+                surface: state.surface.as_ref(),
+                origin: state.presentation_origin,
+            },
         );
     }
 
@@ -4535,13 +4553,15 @@ fn render_spatial_screen(
         };
         spawn_spatial_actor(
             &mut commands,
-            map,
             encounter.position,
             visual_kind,
             animated_image,
             &assets,
-            state.surface.as_ref(),
-            state.presentation_origin,
+            SpatialActorProjection {
+                map,
+                surface: state.surface.as_ref(),
+                origin: state.presentation_origin,
+            },
         );
     }
 
