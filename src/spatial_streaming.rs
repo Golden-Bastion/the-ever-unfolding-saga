@@ -1,7 +1,8 @@
-//! Renderer-neutral surface geometry, bounded chunk planning, and transient residency.
+//! Renderer-neutral surface geometry, spatial-area planning, and transient residency.
 //!
-//! Surface heightfields and their residency cache are derived runtime data.
-//! Persistent world state remains authoritative and can reconstruct evicted chunks.
+//! Surface heightfields and bounded area/chunk plans are derived runtime data.
+//! Persistent world area bases, mutable state, and actor ownership remain authoritative
+//! and can reconstruct evicted runtime projections without regenerating established maps.
 
 use std::collections::{BTreeMap, BTreeSet};
 
