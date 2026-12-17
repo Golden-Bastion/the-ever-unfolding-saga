@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{coordinate_seed, underground, vertical, MacroCoordinate};
 use crate::model::{Location, LocationGeographyRecord, Region, RouteDirection, World, WorldRoute};
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 /// Physical relationship represented by one cave route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,6 +25,10 @@ pub struct CaveConnectionTarget {
     /// Stable identity independent of world entity allocation order.
     pub id: String,
     pub destination_anchor: MacroCoordinate,
+    /// Absolute physical position of the source side of this passage.
+    pub source_position: GlobalSpatialPosition,
+    /// Absolute physical position of the destination side of this passage.
+    pub destination_position: GlobalSpatialPosition,
     /// Existing endpoint when a reverse vertical link leads to an already materialized location.
     #[serde(default)]
     pub destination_location_id: Option<u64>,
@@ -160,6 +165,8 @@ pub fn connection_targets_for_location(
             targets.push(CaveConnectionTarget {
                 id: format!("vertical.{:016x}", connection.id),
                 destination_anchor: chamber,
+                source_position: connection.upper_position,
+                destination_position: connection.lower_position,
                 destination_location_id: None,
                 kind: CaveConnectionKind::SurfaceEntrance,
             });
@@ -204,9 +211,21 @@ pub fn connection_targets_for_location(
             else {
                 continue;
             };
+            let Some(source_position) = super::cave_elevation::position_for_macro_coordinate(
+                seed, ruleset, chamber,
+            ) else {
+                continue;
+            };
+            let Some(destination_position) = super::cave_elevation::position_for_macro_coordinate(
+                seed, ruleset, neighbor,
+            ) else {
+                continue;
+            };
             targets.push(CaveConnectionTarget {
                 id: horizontal_target_id(chamber, neighbor),
                 destination_anchor: neighbor,
+                source_position,
+                destination_position,
                 destination_location_id: None,
                 kind: CaveConnectionKind::HorizontalPassage,
             });
@@ -266,9 +285,17 @@ pub fn connection_targets_for_location(
                 };
                 (destination, None, CaveConnectionKind::VerticalShaft)
             };
+            let (source_position, destination_position) =
+                if source_endpoint.stratum == connection.upper.stratum {
+                    (connection.upper_position, connection.lower_position)
+                } else {
+                    (connection.lower_position, connection.upper_position)
+                };
             targets.push(CaveConnectionTarget {
                 id: format!("vertical.{:016x}", connection.id),
                 destination_anchor: destination,
+                source_position,
+                destination_position,
                 destination_location_id,
                 kind,
             });

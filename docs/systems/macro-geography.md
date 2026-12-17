@@ -12,6 +12,12 @@ MacroSpatialAddress uses Euclidean division to identify the containing surface c
 
 This mapping does not alter terrain generation, GEOGRAPHY_RULESET_VERSION, save data, or deterministic sample seeds. Macro terrain elevation is not yet a physical metre value, and underground stratum values are not a depth scale; both remain separate from the horizontal mapping.
 
+## Physical cave elevations
+
+Underground stratum values remain topology identifiers; they are not multiplied by the 16 m spatial-chunk edge or interpreted as fixed metre depths. The separate `cave_elevation` model is versioned independently from the geography sampling ruleset. For each horizontal macro cell, it deterministically assigns each successive underground layer a vertical separation between 12 m and 48 m, keyed by world seed, geography ruleset, model version, cell, and layer. Cumulative depth is measured below the generated surface elevation, and all resolved positions use signed global millimetres. Evaluation is bounded to 1,024 underground strata.
+
+A generated vertical connection now carries physical positions for both openings. Cave passage targets also carry source and destination positions; horizontal cave targets resolve their chamber anchors through the same physical model. This calibrates the generated connection endpoints, not yet every point of cave floor geometry, interior floor datum, actor position, or collision. Those systems must consume the same authoritative positions as the spatial-world migration proceeds. The existing geology sampler remains a material classifier and is not used as a depth estimator.
+
 ## Region/chunk continuity contract
 
 A region coordinate identifies a 256 × 256 partition of the shared signed global macro-sample lattice, not an independently seeded terrain island. At the selected 32-metre cell spacing, each such partition covers 8.192 km × 8.192 km. Every derived surface field is keyed by the world seed, geography ruleset, and global sample coordinates; neighboring partitions therefore read the same underlying terrain, climate, watershed, and water features regardless of which partition is visited first. Negative coordinates use Euclidean partitioning so samples immediately west/north of the origin belong to negative chunks without changing their global identity.
