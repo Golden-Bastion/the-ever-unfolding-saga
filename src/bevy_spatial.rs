@@ -1306,7 +1306,11 @@ pub(crate) fn enter(
     let area_is_primary = game.world.primary_spatial_area_id(location.id) == area_id;
     let area_tile_size_mm = blueprint
         .map(|blueprint| blueprint.tile_size_mm)
-        .or_else(|| existing_area.map(|area| area.transform.tile_size_mm))
+        .or_else(|| {
+            existing_area
+                .map(|area| area.transform.tile_size_mm)
+                .filter(|tile_size_mm| *tile_size_mm > 0)
+        })
         .unwrap_or_else(|| {
             if area_layout_id.is_none() {
                 LOCAL_SURFACE_TILE_SIZE_MM as u32
