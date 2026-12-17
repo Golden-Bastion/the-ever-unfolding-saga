@@ -2978,7 +2978,7 @@ fn benchmark_authored_area_residency(
             }
             let area = areas
                 .iter()
-                .find(|area| area.id == id)
+                .find(|area| area.id.as_str() == id)
                 .ok_or_else(|| "Benchmark plan referenced an unknown area.".to_string())?;
             let center_x_mm = i64::try_from(
                 (i128::from(area.min_x_mm) + i128::from(area.max_x_mm)) / 2,
