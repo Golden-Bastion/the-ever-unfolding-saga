@@ -3848,17 +3848,6 @@ fn update_spatial_world(
             .map(|(material, _)| geological_wall_face_tint(material, discovered))
             .unwrap_or_else(|| terrain_tint(Terrain::Wall, discovered, state.biome));
     }
-    let presentation_position = state
-        .physics_global_position
-        .zip(state.presentation_origin)
-        .and_then(|(global, origin)| {
-            let local = origin.to_local(global)?;
-            Some(Vec2::new(
-                local.x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-                local.z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-            ))
-        })
-        .unwrap_or(position);
     let camera_rebase_pending = state.camera_rebase_pending;
     for (mut transform, mut sprite) in &mut player {
         let player_sprite_size = if sprite.texture_atlas.is_some() {
@@ -3886,7 +3875,7 @@ fn update_spatial_world(
         } else {
             camera_follow_position(
                 target,
-                presentation_position,
+                position,
                 current,
                 viewport,
                 map,
@@ -7540,7 +7529,7 @@ fn camera_follow_position(
         || player_grid_position.y < 0.0
         || player_grid_position.x >= f32::from(map.width)
         || player_grid_position.y >= f32::from(map.height);
-    let unbounded_outdoor = outdoor && outside_local_map;
+    let unbounded_outdoor = outdoor;
     let dead_zone_target = camera_target_with_dead_zone(player, camera, viewport);
 
     let target = if unbounded_outdoor {
