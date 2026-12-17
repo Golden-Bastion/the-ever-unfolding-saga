@@ -512,6 +512,7 @@ pub(super) fn commit_character_position(
         return;
     };
 
+    let global_player_position = state.physics_global_position;
     let (footstep_surface, map_width, map_height) = {
         let SpatialExplorationState {
             maps,
@@ -534,7 +535,7 @@ pub(super) fn commit_character_position(
                 *biome,
                 geology.is_some(),
                 next,
-                state.physics_global_position,
+                global_player_position,
             )
         } else {
             footstep_surface_for_position(map, surface.as_ref(), *biome, geology.is_some(), next)
