@@ -1688,6 +1688,7 @@ fn spawn_spatial_actor(
     animated_image: Option<Handle<Image>>,
     assets: &SpatialRenderAssets,
     surface: Option<&LocalSurfaceMap>,
+    origin: Option<SpatialOrigin>,
 ) {
     let image = match visual_kind {
         SpatialActorVisualKind::Npc => assets.npc_actor_image.clone(),
@@ -1697,7 +1698,7 @@ fn spawn_spatial_actor(
         }
     };
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world_on_surface(grid_position, map, surface);
+    let projected = map_to_world_rebased(grid_position, map, surface, origin, None);
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
         let mut sprite = Sprite::from_atlas_image(
             image,
@@ -3971,13 +3972,16 @@ fn render_spatial_screen(
 
     let surface_streaming_enabled = state.surface.is_some();
     if let Some(surface) = state.surface.as_ref() {
-        update_surface_terrain_mesh_cache(
-            surface,
-            map,
-            &state.surface_chunk_residency,
-            &mut terrain_mesh_cache,
-            &mut meshes,
-        );
+        if let Some(origin) = state.presentation_origin {
+            update_surface_terrain_mesh_cache(
+                surface,
+                map,
+                &state.surface_chunk_residency,
+                origin,
+                &mut terrain_mesh_cache,
+                &mut meshes,
+            );
+        }
         for coordinate in state.surface_chunk_residency.active_coordinates() {
             if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
                 commands.spawn((
@@ -4004,7 +4008,13 @@ fn render_spatial_screen(
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
             let surface_sample = surface_sample_at(state.surface.as_ref(), position);
-            let world_position = map_to_world_with_surface_sample(tile_center, map, surface_sample);
+            let world_position = map_to_world_rebased(
+                tile_center,
+                map,
+                state.surface.as_ref(),
+                state.presentation_origin,
+                None,
+            );
 
             if terrain == Terrain::Wall {
                 for (face_index, right_face) in [(0, false), (1, true)] {
@@ -4122,7 +4132,13 @@ fn render_spatial_screen(
         let Some(image) = assets.prop_images[image_index].clone() else {
             continue;
         };
-        let projected = map_to_world_on_surface(ground_position, map, state.surface.as_ref());
+        let projected = map_to_world_rebased(
+            ground_position,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         let mut sprite = Sprite::from_image(image);
         sprite.custom_size = Some(sprite_size);
         sprite.color = spatial_prop_tint(prop.kind, map.is_tile_discovered(prop.position));
@@ -4156,7 +4172,13 @@ fn render_spatial_screen(
             f32::from(exit.position.x) + 0.5,
             f32::from(exit.position.y) + 0.5,
         );
-        let exit_position = map_to_world_on_surface(exit_grid, map, state.surface.as_ref());
+        let exit_position = map_to_world_rebased(
+            exit_grid,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         let visual_kind = exit.visual_kind();
         let cave_sprite = match (
             assets.cave_entrance_image.clone(),
@@ -4223,7 +4245,13 @@ fn render_spatial_screen(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
         );
-        let poi_position = map_to_world_on_surface(poi_grid, map, state.surface.as_ref());
+        let poi_position = map_to_world_rebased(
+            poi_grid,
+            map,
+            state.surface.as_ref(),
+            state.presentation_origin,
+            None,
+        );
         if let Some(image) = assets.poi_image.clone() {
             let mut sprite = Sprite::from_image(image);
             sprite.custom_size = Some(Vec2::new(24.0, 24.0));
@@ -4348,6 +4376,7 @@ fn render_spatial_screen(
             animated_image,
             &assets,
             state.surface.as_ref(),
+            state.presentation_origin,
         );
     }
 
