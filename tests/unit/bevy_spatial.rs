@@ -1260,7 +1260,7 @@ fn connected_spatial_fixture() -> (
             any_prerequisites: Vec::new(),
             conclusion_prerequisites: Vec::new(),
         });
-    game.world.local_maps.push(destination_map);
+    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(destination_map));
 
     let mut lifecycle = LifecycleState::default();
     lifecycle.phase = LifecyclePhase::Complete;
@@ -1332,7 +1332,7 @@ fn extend_known_spatial_route(
         format!("location.{destination_id}"),
         LocalMapConfig::default(),
     );
-    game.world.local_maps.push(map);
+    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(map));
     destination_id
 }
 
@@ -1369,7 +1369,7 @@ fn map_fast_travel_follows_multiple_known_route_steps_and_restores_the_final_map
         .is_some_and(|message| message.contains("Remote Hollow")));
     assert!(game
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .any(|map| map.location_id == target_key));
 }
@@ -1536,10 +1536,10 @@ fn physical_passage_travel_keeps_spatial_mode_and_restores_destination_map() {
     assert!(spatial.maps[&destination_key]
         .point_of_interest("poi.destination.persisted")
         .is_some_and(|poi| poi.discovered));
-    assert!(game.world.local_maps.iter().any(|map| {
+    assert!(game.world.spatial_areas.iter().any(|map| {
         map.location_id == source_key && map.terrain_at(source_entry) == Some(Terrain::Rubble)
     }));
-    assert!(game.world.local_maps.iter().any(|map| {
+    assert!(game.world.spatial_areas.iter().any(|map| {
         map.location_id == destination_key
             && map
                 .point_of_interest("poi.destination.persisted")
@@ -1690,7 +1690,7 @@ fn physical_passage_generates_a_destination_map_on_first_arrival() {
         .unwrap()
         .state
         .world
-        .local_maps
+        .spatial_areas
         .retain(|map| map.location_id != destination_key);
     let exit = spatial
         .maps
@@ -1733,7 +1733,7 @@ fn physical_passage_generates_a_destination_map_on_first_arrival() {
         .any(|map_exit| { map_exit.target_location_id == source_location_id }));
     assert!(game
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .any(|map| map.location_id == destination_key));
     assert_eq!(
@@ -1778,7 +1778,7 @@ fn known_location_fast_travel_saves_the_source_map_and_restores_the_destination_
     let destination_key = format!("location.{destination_id}");
     assert_eq!(game.character.location_id, destination_id);
     assert!(game.character.turn > before_turn);
-    assert!(game.world.local_maps.iter().any(|map| {
+    assert!(game.world.spatial_areas.iter().any(|map| {
         map.location_id == source_key && map.terrain_at(source_entry) == Some(Terrain::Rubble)
     }));
     assert_eq!(
@@ -1868,13 +1868,13 @@ fn world_lab_playtest_is_disposable_and_returns_updated_map_to_editor() {
         state: game,
         save_path: std::path::PathBuf::new(),
     });
-    let original_local_maps = lifecycle
+    let original_spatial_areas = lifecycle
         .session
         .as_ref()
         .expect("campaign fixture should exist")
         .state
         .world
-        .local_maps
+        .spatial_areas
         .clone();
     let original_exploration = lifecycle
         .session
@@ -1888,7 +1888,7 @@ fn world_lab_playtest_is_disposable_and_returns_updated_map_to_editor() {
     sync_spatial_to_game(&state, &mut lifecycle);
 
     let game_after_sync = &lifecycle.session.as_ref().unwrap().state;
-    assert_eq!(game_after_sync.world.local_maps, original_local_maps);
+    assert_eq!(game_after_sync.world.spatial_areas, original_spatial_areas);
     assert_eq!(
         game_after_sync.character.exploration_session,
         original_exploration
