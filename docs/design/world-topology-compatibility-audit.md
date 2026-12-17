@@ -11,7 +11,14 @@ This is an implementation audit of the v0.53.x graph, local-map, and macro-geogr
 
 This change is documentation-only. It adds no coordinates, route entities, generator changes, save migrations, or gameplay behavior. Requirements already settled in the topology design remain authoritative; unresolved implementation choices are identified rather than silently decided here.
 
-## Current implementation
+## Current implementation update — unified spatial-world migration
+
+- `World.spatial_areas` is now the authoritative persistent area collection. Each `SpatialArea` has a stable area ID, optional owning location, environment classification, and a versioned local-to-global transform; its flattened renderer-neutral geometry payload preserves the existing terrain, rooms, props, discoveries, encounters, and passages.
+- Save format v7 writes `spatial_areas`. The loader accepts the old `local_maps` field as an alias, embeds legacy geometry into `SpatialArea`, derives owner/environment/transform metadata from deterministic location geography, and never serializes a second `local_maps` collection.
+- Surface areas use the existing 4 m surface projection; authored local layouts use 1 m tiles. Single-floor interiors are anchored to the calibrated surface elevation at their location entry. Underground areas use the independent, per-world cave-elevation model; cave strata remain topology identifiers rather than fixed physical depths.
+- The active character's cave/interior position is persisted in signed global millimetres and reconstructed from the area's local transform. Cave NPC/corpse positions, full 3D cave-floor geometry/collision, authored multi-level offsets, one-to-many area splitting, and removal of the legacy location key from the geometry payload remain outstanding.
+
+## Historical implementation baseline (at original audit time)
 
 ### World and region identity
 
@@ -61,7 +68,7 @@ The graph stores adjacency only. It has no first-class route ID, route type, ter
 
 ### Local-map identity, passages, and persistence
 
-Local maps are generated lazily when the player enters Explore. Existing maps are reused on re-entry and saved in `World.spatial_areas` as persistent area records. Each record owns a stable area ID, optional location owner, environment classification, and versioned transform; the renderer-neutral geometry payload retains terrain, room geometry, props, discoveries, and other meaningful state are authoritative rather than regenerated when generator code changes.
+Local maps are generated lazily when the player enters Explore. Existing areas are reused on re-entry and saved in `World.spatial_areas` as persistent records. Each record owns a stable area ID, optional location owner, environment classification, and versioned transform; its renderer-neutral geometry payload retains terrain, room geometry, props, discoveries, encounters, and passages as authoritative state rather than regenerating them when generator code changes.
 
 There are three related identity contracts to preserve:
 
@@ -88,7 +95,7 @@ A topology migration must preserve at least:
 - Existing world, region, and location runtime IDs, and the `next_id` allocator boundary.
 - Existing graph adjacency and whether a connection is reciprocal.
 - Existing world history, character location, inherited-world state, and visited-location semantics.
-- Existing `World.local_maps`, map keys, terrain, rooms, doors, props, discoveries, encounter records, and passage state.
+- Existing `World.spatial_areas`, area IDs/owners/transforms, geometry payloads, terrain, rooms, doors, props, discoveries, encounter records, and passage state.
 - Existing local-map seeds and generator versions. New world/region generation must not silently regenerate a saved local map.
 
 ## Gaps against the v0.53 topology plan at audit time (historical)

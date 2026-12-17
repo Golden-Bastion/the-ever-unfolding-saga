@@ -8,7 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Added a separately versioned, world-persisted cave-elevation model. It deterministically assigns variable 12–48 m vertical separations to underground strata and resolves cave passage endpoints into absolute signed-millimetre positions.
 - Replaced `World.local_maps` with authoritative `World.spatial_areas` records containing stable area identity, location ownership, environment classification, and a persisted local-to-global transform. Save format v7 accepts the old `local_maps` key only for migration and writes the new collection on subsequent saves.
-- Cave connection targets now retain physical source/destination endpoints; legacy targets are refreshed when their local map passages are reconciled. The active character receives the destination endpoint as its cave floor datum, derives global X/Z from local one-metre movement, and restores that transform from saved position on re-entry. Cave actor positions, 3D cave geometry/collision, and ordinary interior datums remain pending integration.
+- Cave connection targets now retain physical source/destination endpoints; legacy targets are refreshed when their local map passages are reconciled. The active character receives the destination endpoint as its cave floor datum, derives global X/Z from local one-metre movement, and restores that transform from saved position on re-entry. Single-floor authored interiors also use their calibrated location surface anchor as the entrance floor datum, with no invented extra floors. Cave NPC/corpse positions, 3D cave geometry/collision, and authored multi-level floor offsets remain pending integration.
 
 ### v0.53.87: Resident-area surface projection benchmark
 
