@@ -496,6 +496,7 @@ pub(super) fn commit_character_position(
     };
 
     let previous = state.position;
+    let previous_global = state.physics_global_position;
     let mut next = if physics.outdoor {
         let Some(global) = global_position_from_transform(origin, transform.translation) else {
             return;
@@ -573,8 +574,31 @@ pub(super) fn commit_character_position(
         (footstep_surface, map.width, map.height)
     };
 
-    let travelled = projected_screen_delta(next - previous).length();
-    let moving = next.distance_squared(previous) > 0.000_001;
+    let travelled = if physics.outdoor {
+        previous_global
+            .zip(state.physics_global_position)
+            .map(|(before, after)| {
+                let delta = Vec2::new(
+                    (after.x_mm - before.x_mm) as f32
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+                    (after.z_mm - before.z_mm) as f32
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+                );
+                projected_screen_delta(delta).length()
+            })
+            .unwrap_or_else(|| projected_screen_delta(next - previous).length())
+    } else {
+        projected_screen_delta(next - previous).length()
+    };
+    let moving = if physics.outdoor {
+        previous_global
+            .zip(state.physics_global_position)
+            .is_some_and(|(before, after)| {
+                before.x_mm != after.x_mm || before.z_mm != after.z_mm
+            })
+    } else {
+        next.distance_squared(previous) > 0.000_001
+    };
     state
         .player_animation
         .set_motion(input.direction.x, input.direction.y, moving, input.strength);
