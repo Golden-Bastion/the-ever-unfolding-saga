@@ -83,6 +83,12 @@ pub struct LocationContent {
     /// Explicit physical environment; omitted values are inferred only where safe.
     #[serde(default)]
     pub spatial_environment: Option<crate::spatial::SpatialEnvironment>,
+    /// Additional independently generated local areas owned by this location.
+    #[serde(default)]
+    pub spatial_areas: Vec<SpatialAreaContent>,
+    /// Explicit physical passages between this location's local areas.
+    #[serde(default)]
+    pub spatial_area_connections: Vec<SpatialAreaConnectionContent>,
     /// Optional macro-geographic anchor and footprint for authored placement.
     #[serde(default)]
     pub geography: Option<LocationGeographyContent>,
@@ -108,6 +114,37 @@ impl LocationContent {
                     .map(|side| (side, None))
             })
     }
+}
+
+/// Content-authored definition of an additional persistent spatial area.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpatialAreaContent {
+    /// Stable identifier local to the owning location.
+    pub id: String,
+    pub environment: crate::spatial::SpatialEnvironment,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    pub width: u16,
+    pub height: u16,
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+    #[serde(default)]
+    pub entry_position: Option<crate::spatial::GridPosition>,
+}
+
+/// Content-authored passage between two local area IDs in the same location.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpatialAreaConnectionContent {
+    pub id: String,
+    pub source_area_id: String,
+    pub source_exit_id: String,
+    pub source_position: crate::spatial::GridPosition,
+    pub destination_area_id: String,
+    pub destination_exit_id: String,
+    pub destination_position: crate::spatial::GridPosition,
+    #[serde(default)]
+    pub bidirectional: bool,
 }
 
 /// Optional authored macro-geographic placement for a location.

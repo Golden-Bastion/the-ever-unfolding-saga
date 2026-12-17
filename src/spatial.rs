@@ -476,6 +476,41 @@ pub enum SpatialEnvironment {
     Uncalibrated,
 }
 
+/// Authored persistent blueprint for an independently identified area within
+/// a named location. Geometry is materialized only when the area is entered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaBlueprint {
+    pub id: String,
+    pub owner_location_id: u64,
+    pub local_key: String,
+    pub environment: SpatialEnvironment,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    pub width: u16,
+    pub height: u16,
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+    #[serde(default)]
+    pub entry_position: Option<GridPosition>,
+}
+
+/// Stable physical passage connecting two independently loaded areas owned by
+/// the same world location. A reverse passage exists only when bidirectional.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaConnection {
+    pub id: String,
+    pub owner_location_id: u64,
+    pub source_area_id: String,
+    pub source_exit_id: String,
+    pub source_position: GridPosition,
+    pub destination_area_id: String,
+    pub destination_exit_id: String,
+    pub destination_position: GridPosition,
+    #[serde(default)]
+    pub bidirectional: bool,
+}
+
 /// Persisted transform from local area tiles to the global millimetre lattice.
 ///
 /// The reference tile is normally the area's entry/threshold tile. Its global
@@ -545,6 +580,11 @@ impl SpatialArea {
     /// Stable identity used by the first spatial area embedded from a legacy location.
     pub fn default_id_for_location_key(location_key: &str) -> String {
         format!("spatial-area.{location_key}")
+    }
+
+    /// Build a stable independent identity for an authored local area key.
+    pub fn id_for_location_and_key(location_key: &str, local_key: &str) -> String {
+        format!("spatial-area.{location_key}.area.{local_key}")
     }
 
     /// Fill missing stable identity, environment, and physical transform data.

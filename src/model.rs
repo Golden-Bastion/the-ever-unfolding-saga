@@ -4,7 +4,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, LocalMap, SpatialArea, SpatialEntityKind, SpatialEnvironment};
+use crate::spatial::{
+    ExplorationSession, LocalMap, SpatialArea, SpatialAreaBlueprint, SpatialAreaConnection,
+    SpatialEntityKind, SpatialEnvironment,
+};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -369,6 +372,12 @@ pub struct World {
     pub completed_quest_ids: Vec<String>,
     #[serde(default)]
     pub event_cooldowns: Vec<EventCooldown>,
+    /// Authored descriptors for areas that have not necessarily been materialized.
+    #[serde(default)]
+    pub spatial_area_blueprints: Vec<SpatialAreaBlueprint>,
+    /// Persistent physical passages connecting areas within the same location.
+    #[serde(default)]
+    pub spatial_area_connections: Vec<SpatialAreaConnection>,
     /// Authoritative persistent spatial areas. `local_maps` is accepted only as a legacy save alias.
     #[serde(default, alias = "local_maps")]
     pub spatial_areas: Vec<SpatialArea>,
@@ -987,6 +996,84 @@ impl World {
         true
     }
 
+    pub fn upsert_spatial_area_blueprint(&mut self, blueprint: SpatialAreaBlueprint) -> bool {
+        if blueprint.id.trim().is_empty()
+            || blueprint.local_key.trim().is_empty()
+            || blueprint.width == 0
+            || blueprint.height == 0
+            || blueprint.tile_size_mm == 0
+            || self.location_by_id(blueprint.owner_location_id).is_none()
+        {
+            return false;
+        }
+        if let Some(existing) = self
+            .spatial_area_blueprints
+            .iter_mut()
+            .find(|existing| existing.id == blueprint.id)
+        {
+            if existing.owner_location_id != blueprint.owner_location_id {
+                return false;
+            }
+            *existing = blueprint;
+        } else {
+            self.spatial_area_blueprints.push(blueprint);
+        }
+        self.spatial_area_blueprints.sort_by(|a, b| a.id.cmp(&b.id));
+        true
+    }
+
+    pub fn upsert_spatial_area_connection(&mut self, connection: SpatialAreaConnection) -> bool {
+        if connection.id.trim().is_empty()
+            || connection.source_exit_id.trim().is_empty()
+            || connection.destination_exit_id.trim().is_empty()
+            || connection.source_area_id == connection.destination_area_id
+            || connection.owner_location_id
+                != self.spatial_area_blueprints
+                    .iter()
+                    .find(|area| area.id == connection.source_area_id)
+                    .map(|area| area.owner_location_id)
+                    .unwrap_or_default()
+            || connection.owner_location_id
+                != self.spatial_area_blueprints
+                    .iter()
+                    .find(|area| area.id == connection.destination_area_id)
+                    .map(|area| area.owner_location_id)
+                    .unwrap_or_default()
+        {
+            return false;
+        }
+        if let Some(existing) = self
+            .spatial_area_connections
+            .iter_mut()
+            .find(|existing| existing.id == connection.id)
+        {
+            if existing.owner_location_id != connection.owner_location_id {
+                return false;
+            }
+            *existing = connection;
+        } else {
+            self.spatial_area_connections.push(connection);
+        }
+        self.spatial_area_connections.sort_by(|a, b| a.id.cmp(&b.id));
+        true
+    }
+
+    pub fn spatial_area_blueprint_by_id(&self, area_id: &str) -> Option<&SpatialAreaBlueprint> {
+        self.spatial_area_blueprints.iter().find(|area| area.id == area_id)
+    }
+
+    pub fn spatial_area_connections_from(&self, area_id: &str) -> impl Iterator<Item = (&SpatialAreaConnection, bool)> {
+        self.spatial_area_connections.iter().filter_map(move |connection| {
+            if connection.source_area_id == area_id {
+                Some((connection, false))
+            } else if connection.bidirectional && connection.destination_area_id == area_id {
+                Some((connection, true))
+            } else {
+                None
+            }
+        })
+    }
+
     pub fn spatial_area_by_id(&self, area_id: &str) -> Option<&SpatialArea> {
         self.spatial_areas.iter().find(|area| area.id == area_id)
     }
@@ -1089,6 +1176,8 @@ impl World {
             day: 1,
             completed_quest_ids: Vec::new(),
             event_cooldowns: Vec::new(),
+            spatial_area_blueprints: Vec::new(),
+            spatial_area_connections: Vec::new(),
             spatial_areas: Vec::new(),
         }
     }
