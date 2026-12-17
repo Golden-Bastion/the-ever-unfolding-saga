@@ -128,6 +128,10 @@ pub struct SpatialAreaContent {
     pub height: u16,
     pub tile_size_mm: u32,
     #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
     pub floor_level_offset_mm: i64,
     #[serde(default)]
     pub entry_position: Option<crate::spatial::GridPosition>,

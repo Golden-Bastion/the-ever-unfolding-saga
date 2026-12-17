@@ -490,6 +490,10 @@ pub struct SpatialAreaBlueprint {
     pub height: u16,
     pub tile_size_mm: u32,
     #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
     pub floor_level_offset_mm: i64,
     #[serde(default)]
     pub entry_position: Option<GridPosition>,
@@ -528,6 +532,10 @@ pub struct SpatialAreaTransform {
     #[serde(default)]
     pub tile_size_mm: u32,
     #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
     pub floor_level_offset_mm: i64,
 }
 
@@ -550,11 +558,17 @@ impl SpatialAreaTransform {
             .checked_sub(i64::from(reference_tile.y))?
             .checked_mul(tile_size_mm)?;
         Some(GlobalSpatialPosition {
-            x_mm: reference_global.x_mm.checked_add(delta_x_mm)?,
+            x_mm: reference_global
+                .x_mm
+                .checked_add(self.horizontal_offset_x_mm)?
+                .checked_add(delta_x_mm)?,
             y_mm: reference_global
                 .y_mm
                 .checked_add(self.floor_level_offset_mm)?,
-            z_mm: reference_global.z_mm.checked_add(delta_z_mm)?,
+            z_mm: reference_global
+                .z_mm
+                .checked_add(self.horizontal_offset_z_mm)?
+                .checked_add(delta_z_mm)?,
         })
     }
 }
@@ -754,6 +768,7 @@ impl SpatialArea {
         let Some(local_x_offset) = position
             .x_mm
             .checked_sub(reference_global.x_mm)
+            .and_then(|delta| delta.checked_sub(self.transform.horizontal_offset_x_mm))
             .and_then(|delta| delta.checked_add(tile_size_mm / 2))
         else {
             return false;
@@ -761,6 +776,7 @@ impl SpatialArea {
         let Some(local_y_offset) = position
             .z_mm
             .checked_sub(reference_global.z_mm)
+            .and_then(|delta| delta.checked_sub(self.transform.horizontal_offset_z_mm))
             .and_then(|delta| delta.checked_add(tile_size_mm / 2))
         else {
             return false;

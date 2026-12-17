@@ -852,6 +852,11 @@ impl World {
         let ruleset = self.geography_ruleset_version;
         let cave_model = self.cave_elevation_model_version;
         let geography = &self.location_geography;
+        let area_blueprints = self
+            .spatial_area_blueprints
+            .iter()
+            .map(|blueprint| (blueprint.id.clone(), blueprint.clone()))
+            .collect::<BTreeMap<_, _>>();
         let location_metadata = self
             .locations
             .iter()
@@ -868,10 +873,15 @@ impl World {
                     .strip_prefix("location.")
                     .and_then(|value| value.parse::<u64>().ok())
             });
-            let (layout_hint, environment_hint) = owner_location_id
-                .and_then(|location_id| location_metadata.get(&location_id))
-                .map(|(layout, environment)| (layout.as_deref(), *environment))
-                .unwrap_or((None, None));
+            let blueprint = area_blueprints.get(&area.id);
+            let (layout_hint, environment_hint) = blueprint
+                .map(|blueprint| (blueprint.layout_id.as_deref(), Some(blueprint.environment)))
+                .unwrap_or_else(|| {
+                    owner_location_id
+                        .and_then(|location_id| location_metadata.get(&location_id))
+                        .map(|(layout, environment)| (layout.as_deref(), *environment))
+                        .unwrap_or((None, None))
+                });
             let anchor = owner_location_id.and_then(|location_id| {
                 geography
                     .iter()
@@ -886,6 +896,14 @@ impl World {
                 layout_hint,
                 environment_hint,
             );
+            if let Some(blueprint) = blueprint {
+                area.transform.reference_tile =
+                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
         // A persistent actor may belong to only one area. Legacy copies can
@@ -943,9 +961,17 @@ impl World {
                 });
             }
         }
-        let (layout_hint, environment_hint) = owner_location_id
-            .and_then(|location_id| self.location_by_id(location_id))
-            .map(|location| (location.spatial_layout.clone(), location.spatial_environment))
+        let blueprint = self.spatial_area_blueprint_by_id(&area_id).cloned();
+        let (layout_hint, environment_hint) = blueprint
+            .as_ref()
+            .map(|blueprint| (blueprint.layout_id.clone(), Some(blueprint.environment)))
+            .or_else(|| {
+                owner_location_id
+                    .and_then(|location_id| self.location_by_id(location_id))
+                    .map(|location| {
+                        (location.spatial_layout.clone(), location.spatial_environment)
+                    })
+            })
             .unwrap_or((None, None));
         let anchor = owner_location_id.and_then(|location_id| {
             self.location_geography
@@ -980,6 +1006,14 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
+            if let Some(blueprint) = blueprint.as_ref() {
+                existing.transform.reference_tile =
+                    Some(blueprint.entry_position.unwrap_or(existing.geometry.entry));
+                existing.transform.tile_size_mm = blueprint.tile_size_mm;
+                existing.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                existing.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                existing.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
         } else {
             let mut area = SpatialArea::from_local_map_with_id(area_id, map);
             area.normalize_metadata(
@@ -990,6 +1024,14 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
+            if let Some(blueprint) = blueprint.as_ref() {
+                area.transform.reference_tile =
+                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));

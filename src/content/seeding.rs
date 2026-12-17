@@ -88,6 +88,8 @@ impl CampaignContent {
                     width: area.width,
                     height: area.height,
                     tile_size_mm: area.tile_size_mm,
+                    horizontal_offset_x_mm: area.horizontal_offset_x_mm,
+                    horizontal_offset_z_mm: area.horizontal_offset_z_mm,
                     floor_level_offset_mm: area.floor_level_offset_mm,
                     entry_position: area.entry_position,
                 });
