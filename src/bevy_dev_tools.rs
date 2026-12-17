@@ -2893,7 +2893,6 @@ fn execute_benchmark_workload(
     Ok(())
 }
 
-
 fn benchmark_authored_area_residency(
     scale: u8,
     anchor: GlobalSpatialPosition,
