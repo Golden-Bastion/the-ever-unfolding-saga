@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.86.**
+**Repository version at this roadmap revision: 0.53.87.**
+
+**Added in v0.53.87:** extended the authored-area residency Benchmark Lab workload beyond descriptor planning: it now constructs production local-surface projections for each unique selected active area during a multi-position traversal sequence. This measures CPU-side macro-geography, climate, shoreline, and river projection at the existing area-size profiles. Persistence I/O, Bevy scene creation, Rapier rebuilds, GPU uploads, and representative desktop/Android budgets remain unmeasured.
 
 **Added in v0.53.86:** extended the outdoor chunk-residency Benchmark Lab workload to measure deterministic authored-area descriptor construction and bounded planner selection for 64, 256, and 1,024 synthetic persisted areas at several player positions. This is a CPU scaling baseline for descriptor/planner work only; saved-map loading, active surface projection, collision rebuilds, GPU uploads, and representative desktop/Android budgets remain outstanding.
 
