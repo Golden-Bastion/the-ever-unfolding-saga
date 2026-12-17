@@ -338,10 +338,12 @@ struct SurfaceTerrainMeshCacheKey {
     surface_height: u16,
     map_width: u16,
     map_height: u16,
+    origin_x_mm: i64,
+    origin_z_mm: i64,
 }
 
 impl SurfaceTerrainMeshCacheKey {
-    fn new(surface: &LocalSurfaceMap, map: &LocalMap) -> Self {
+    fn new(surface: &LocalSurfaceMap, map: &LocalMap, origin: SpatialOrigin) -> Self {
         let anchor = surface.anchor();
         let (surface_width, surface_height) = surface.dimensions();
         Self {
@@ -354,6 +356,8 @@ impl SurfaceTerrainMeshCacheKey {
             surface_height,
             map_width: map.width,
             map_height: map.height,
+            origin_x_mm: origin.global_position().x_mm,
+            origin_z_mm: origin.global_position().z_mm,
         }
     }
 }
@@ -7142,6 +7146,55 @@ fn map_to_world(position: Vec2, map: Option<&LocalMap>) -> Vec2 {
 
 fn surface_height_screen_offset(elevation_mm: i64) -> f32 {
     (elevation_mm as f64 / 1_000.0 * f64::from(SURFACE_HEIGHT_SCREEN_SCALE)) as f32
+}
+
+fn project_global_surface_position(
+    position: GlobalSpatialPosition,
+    origin: SpatialOrigin,
+) -> Option<Vec2> {
+    let local = origin.to_local(position)?;
+    let x_tiles = local.x_mm as f64 / LOCAL_SURFACE_TILE_SIZE_MM as f64;
+    let z_tiles = local.z_mm as f64 / LOCAL_SURFACE_TILE_SIZE_MM as f64;
+    let x = ((x_tiles - z_tiles) * f64::from(TILE_HALF_WIDTH)) as f32;
+    let y = ((-x_tiles - z_tiles) * f64::from(TILE_HALF_HEIGHT)) as f32
+        + surface_height_screen_offset(local.y_mm);
+    (x.is_finite() && y.is_finite()).then_some(Vec2::new(x, y))
+}
+
+fn map_to_world_rebased(
+    position: Vec2,
+    map: &LocalMap,
+    surface: Option<&LocalSurfaceMap>,
+    origin: Option<SpatialOrigin>,
+    sampler: Option<&mut GlobalSurfaceSampler>,
+) -> Vec2 {
+    if let (Some(surface), Some(origin)) = (surface, origin) {
+        if let (Some(offset_x), Some(offset_z)) = (
+            local_surface_offset_mm(position.x),
+            local_surface_offset_mm(position.y),
+        ) {
+            if let Some((x_mm, z_mm)) =
+                surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x, offset_z)
+            {
+                let elevation = sampler
+                    .and_then(|sampler| sampler.sample_at_global_position(x_mm, z_mm))
+                    .and_then(|sample| sample.height_above_sea_level_mm())
+                    .or_else(|| {
+                        surface
+                            .global_position_at_map_offset_mm(offset_x, offset_z)
+                            .map(|global| global.y_mm)
+                    })
+                    .unwrap_or_default();
+                if let Some(projected) = project_global_surface_position(
+                    GlobalSpatialPosition::from_millimetres(x_mm, elevation, z_mm),
+                    origin,
+                ) {
+                    return projected;
+                }
+            }
+        }
+    }
+    map_to_world_on_surface(position, map, surface)
 }
 
 fn map_to_world_with_surface_sample(
