@@ -297,6 +297,17 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
+        let resident_maps = state
+            .maps
+            .iter()
+            .filter(|(id, _)| *id != &location_id)
+            .filter_map(|(id, map)| {
+                state
+                    .area_surfaces
+                    .get(id)
+                    .map(|surface| (map.clone(), surface.clone()))
+            })
+            .collect::<Vec<_>>();
         let collider = if outdoor {
             match (state.surface.clone(), center_chunk) {
                 (Some(surface), Some(chunk)) => build_outdoor_collider(
@@ -305,17 +316,7 @@ pub(super) fn prepare_physics_world(
                     &surface,
                     chunk,
                     origin,
-                    &state
-                        .maps
-                        .iter()
-                        .filter(|(id, _)| *id != &location_id)
-                        .filter_map(|(id, map)| {
-                            state
-                                .area_surfaces
-                                .get(id)
-                                .map(|surface| (map.clone(), surface.clone()))
-                        })
-                        .collect::<Vec<_>>(),
+                    &resident_maps,
                     modifications,
                     global_player
                         .map(|position| position.y_mm)
