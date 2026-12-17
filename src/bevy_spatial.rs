@@ -2434,28 +2434,31 @@ fn refresh_spatial_area_residency(
     }
     *area_streaming_center = Some(center);
     let (world_seed, ruleset_version) = world_surface_context(game);
+    let generic_outdoor_locations = game
+        .world
+        .locations
+        .iter()
+        .filter(|location| location.spatial_layout.is_none())
+        .map(|location| location.id)
+        .collect::<HashSet<_>>();
+    let geography_by_location = game
+        .world
+        .location_geography
+        .iter()
+        .map(|record| (record.location_id, record.anchor))
+        .collect::<HashMap<_, _>>();
     let mut descriptors = Vec::new();
     for map in &game.world.local_maps {
         let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
-        if map.layout_id.is_some()
-            || game
-                .world
-                .location_by_id(location_id)
-                .is_none_or(|location| location.spatial_layout.is_some())
-        {
+        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
             continue;
         }
-        let Some(geography) = game
-            .world
-            .location_geography
-            .iter()
-            .find(|record| record.location_id == location_id)
+        let Some(anchor) = geography_by_location
+            .get(&location_id)
+            .and_then(|anchor| anchor.surface_reference_position())
         else {
-            continue;
-        };
-        let Some(anchor) = geography.anchor.surface_reference_position() else {
             continue;
         };
         let Some(width_mm) = i64::from(map.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
@@ -2531,28 +2534,18 @@ fn refresh_spatial_area_residency(
         let Some(location_id) = spatial_location_entity_id(id) else {
             continue;
         };
-        if map.layout_id.is_some()
-            || game
-                .world
-                .location_by_id(location_id)
-                .is_none_or(|location| location.spatial_layout.is_some())
-        {
+        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
             continue;
         }
         maps.entry(id.to_owned()).or_insert_with(|| map.clone());
         if request.tier == SpatialAreaLoadTier::Active {
-            let Some(geography) = game
-                .world
-                .location_geography
-                .iter()
-                .find(|record| record.location_id == location_id)
-            else {
+            let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                 continue;
             };
             let Some(surface) = LocalSurfaceMap::sample_location(
                 world_seed,
                 ruleset_version,
-                geography.anchor,
+                anchor,
                 map.width,
                 map.height,
             ) else {
