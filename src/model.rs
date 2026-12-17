@@ -856,34 +856,31 @@ impl World {
                     .strip_prefix("location.")
                     .and_then(|value| value.parse::<u64>().ok())
             });
-            if area.geometry.layout_id.is_none() {
-                area.geometry.layout_id = owner_location_id
-                    .and_then(|location_id| location_layouts.get(&location_id).cloned());
-            }
+            let layout_hint = owner_location_id
+                .and_then(|location_id| location_layouts.get(&location_id))
+                .map(String::as_str);
             let anchor = owner_location_id.and_then(|location_id| {
                 geography
                     .iter()
                     .find(|record| record.location_id == location_id)
                     .map(|record| record.anchor)
             });
-            area.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+            area.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
     }
 
     /// Insert or update the one current spatial area for a legacy location key.
     /// Its persistent area metadata survives geometry synchronization.
-    pub fn upsert_spatial_area(&mut self, mut map: LocalMap) {
+    pub fn upsert_spatial_area(&mut self, map: LocalMap) {
         let owner_location_id = map
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
-        if map.layout_id.is_none() {
-            map.layout_id = owner_location_id.and_then(|location_id| {
-                self.location_by_id(location_id)
-                    .and_then(|location| location.spatial_layout.clone())
-            });
-        }
+        let layout_hint = owner_location_id.and_then(|location_id| {
+            self.location_by_id(location_id)
+                .and_then(|location| location.spatial_layout.clone())
+        });
         let anchor = owner_location_id.and_then(|location_id| {
             self.location_geography
                 .iter()
@@ -902,10 +899,10 @@ impl World {
             .find(|area| area.location_id == map.location_id)
         {
             existing.geometry = map;
-            existing.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+            existing.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint.as_deref());
         } else {
             let mut area = SpatialArea::from(map);
-            area.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+            area.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint.as_deref());
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));

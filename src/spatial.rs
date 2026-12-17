@@ -522,6 +522,7 @@ impl SpatialArea {
         geography_ruleset_version: u32,
         cave_elevation_model_version: u32,
         anchor: Option<crate::geography::MacroCoordinate>,
+        location_layout: Option<&str>,
     ) {
         if self.id.trim().is_empty() {
             self.id = format!("spatial-area.{}", self.geometry.location_id);
@@ -534,19 +535,18 @@ impl SpatialArea {
                 .and_then(|value| value.parse::<u64>().ok());
         }
 
+        let layout_id = self.geometry.layout_id.as_deref().or(location_layout);
         if self.environment == SpatialEnvironment::Uncalibrated {
             self.environment = match anchor {
                 Some(anchor) if anchor.stratum < 0 => SpatialEnvironment::Underground,
-                Some(_) if self.geometry.layout_id.as_deref() == Some("shrine_chamber") => {
-                    SpatialEnvironment::Interior
-                }
+                Some(_) if layout_id == Some("shrine_chamber") => SpatialEnvironment::Interior,
                 Some(_) => SpatialEnvironment::Surface,
                 None => SpatialEnvironment::Uncalibrated,
             };
         }
 
         let default_tile_size_mm = match self.environment {
-            SpatialEnvironment::Surface if self.geometry.layout_id.is_none() => {
+            SpatialEnvironment::Surface if layout_id.is_none() => {
                 u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
             }
             SpatialEnvironment::Surface
@@ -568,9 +568,7 @@ impl SpatialArea {
             if anchor.stratum != 0 {
                 return None;
             }
-            if self.environment == SpatialEnvironment::Surface
-                && self.geometry.layout_id.is_none()
-            {
+            if self.environment == SpatialEnvironment::Surface && layout_id.is_none() {
                 return LocalSurfaceMap::sample_location(
                     seed,
                     geography_ruleset_version,
