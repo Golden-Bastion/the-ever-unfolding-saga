@@ -1081,7 +1081,10 @@ fn location_entry_spatial_origin(
         .world
         .spatial_areas
         .iter()
-        .find(|area| area.owner_location_id == Some(location_id))
+        .find(|area| {
+            area.owner_location_id == Some(location_id)
+                && area.environment != SpatialEnvironment::Uncalibrated
+        })
     {
         if let Some(mut global_position) = area.transform.reference_global_position {
             global_position.y_mm = global_position
@@ -1108,20 +1111,44 @@ fn location_entry_spatial_origin(
         .iter()
         .find(|record| record.location_id == location_id)?
         .anchor;
-    let global_position = if anchor.stratum == 0 {
-        let surface = crate::geography::terrain::sample_surface(
-            seed,
-            world.geography_ruleset_version,
-            anchor,
-        )?;
-        anchor.surface_position_at_elevation(surface.elevation_q16())?
+    let environment = if anchor.stratum < 0 {
+        SpatialEnvironment::Underground
     } else {
-        crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
-            seed,
-            world.geography_ruleset_version,
-            world.cave_elevation_model_version,
-            anchor,
-        )?
+        location.spatial_environment.unwrap_or_else(|| {
+            match location.spatial_layout.as_deref() {
+                Some("shrine_chamber") => SpatialEnvironment::Interior,
+                Some(_) => SpatialEnvironment::Uncalibrated,
+                None => SpatialEnvironment::Surface,
+            }
+        })
+    };
+    let global_position = match environment {
+        SpatialEnvironment::Underground if anchor.stratum < 0 => {
+            crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
+                seed,
+                world.geography_ruleset_version,
+                world.cave_elevation_model_version,
+                anchor,
+            )?
+        }
+        SpatialEnvironment::Surface | SpatialEnvironment::Interior
+            if anchor.stratum == 0 =>
+        {
+            let surface = crate::geography::terrain::sample_surface(
+                seed,
+                world.geography_ruleset_version,
+                anchor,
+            )?;
+            anchor.surface_position_at_elevation(surface.elevation_q16())?
+        }
+        SpatialEnvironment::Uncalibrated | SpatialEnvironment::Underground => return None,
+    };
+    let tile_size_mm = if environment == SpatialEnvironment::Surface
+        && location.spatial_layout.is_none()
+    {
+        u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).ok()?
+    } else {
+        1_000
     };
     Some(LocalSpatialAreaOrigin {
         global_position,
@@ -1129,7 +1156,7 @@ fn location_entry_spatial_origin(
             f32::from(entry_tile.x) + 0.5,
             f32::from(entry_tile.y) + 0.5,
         ),
-        tile_size_mm: 1_000,
+        tile_size_mm,
     })
 }
 
@@ -1399,7 +1426,10 @@ pub(crate) fn enter(
         .world
         .spatial_areas
         .iter()
-        .find(|area| area.owner_location_id == Some(location.id))
+        .find(|area| {
+            area.owner_location_id == Some(location.id)
+                && area.environment != SpatialEnvironment::Uncalibrated
+        })
         .map(|area| area.transform.clone())
         .or_else(|| {
             location_entry_spatial_origin(game, location.id, map.entry).map(|origin| {
@@ -1570,7 +1600,9 @@ fn sync_map_interactable_placements(
 
     if let Some(surface) = surface {
         reconcile_surface_spatial_entity_placements(map, &entities, surface);
-    } else if let Some(transform) = area_transform {
+    } else if let Some(transform) = area_transform.filter(|transform| {
+        transform.tile_size_mm > 0 && transform.reference_global_position.is_some()
+    }) {
         reconcile_spatial_area_entity_placements(map, &entities, transform);
     } else {
         let legacy_entities = entities
@@ -3001,7 +3033,10 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
                 .world
                 .spatial_areas
                 .iter()
-                .find(|area| area.owner_location_id == Some(location_id))
+                .find(|area| {
+                    area.owner_location_id == Some(location_id)
+                        && area.environment != SpatialEnvironment::Uncalibrated
+                })
                 .map(project_spatial_area_entity_global_positions)
                 .unwrap_or_default()
         };

@@ -651,6 +651,13 @@ impl SpatialArea {
         if self.transform.tile_size_mm == 0 {
             self.transform.tile_size_mm = default_tile_size_mm;
         }
+        if self.environment == SpatialEnvironment::Uncalibrated {
+            // Do not retain an inferred transform from an earlier, overly broad
+            // layout classification. It would imply physical semantics that
+            // the authored area has not declared.
+            self.transform.reference_global_position = None;
+            self.transform.tile_size_mm = 0;
+        }
     }
 
     pub fn from_local_map(geometry: LocalMap) -> Self {
