@@ -2473,6 +2473,8 @@ fn refresh_spatial_area_residency(
             descriptors.push(area);
         }
     }
+    descriptors.sort_by(|left, right| left.id.cmp(&right.id));
+    descriptors.dedup_by(|left, right| left.id == right.id);
     let config = SpatialAreaStreamingConfig {
         active_radius_mm: SPATIAL_AREA_ACTIVE_RADIUS_MM,
         prefetch_radius_mm: SPATIAL_AREA_PREFETCH_RADIUS_MM,
