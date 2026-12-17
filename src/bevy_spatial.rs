@@ -1340,7 +1340,7 @@ pub(crate) fn enter(
             if let (Some(surface), Some(sampler)) =
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
-                is_outdoor_position_walkable(map, surface, sampler, *position)
+                is_outdoor_position_walkable(map, surface, sampler, *position, None)
             } else {
                 position.x >= 0.0
                     && position.y >= 0.0
@@ -7843,14 +7843,14 @@ fn advance_outdoor_position(
 
     for _ in 0..steps {
         let candidate_x = Vec2::new(result.x + step.x, result.y);
-        if is_outdoor_position_walkable(map, surface, sampler, candidate_x)
+        if is_outdoor_position_walkable(map, surface, sampler, candidate_x, None)
             && can_cross_outdoor_position_edge(map, result, candidate_x)
         {
             result.x = candidate_x.x;
         }
 
         let candidate_y = Vec2::new(result.x, result.y + step.y);
-        if is_outdoor_position_walkable(map, surface, sampler, candidate_y)
+        if is_outdoor_position_walkable(map, surface, sampler, candidate_y, None)
             && can_cross_outdoor_position_edge(map, result, candidate_y)
         {
             result.y = candidate_y.y;
