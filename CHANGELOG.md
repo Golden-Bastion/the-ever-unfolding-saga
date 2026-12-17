@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.87: Resident-area surface projection benchmark
+
+- Extended the authored-area residency benchmark to construct production local-surface projections for each unique selected active area across a multi-position traversal sequence.
+- Covers CPU-side macro-geography, climate, shoreline, and river projection at the existing Standard, Stress, and Scaling area dimensions.
+- Clarified that persistence I/O, Bevy scene creation, Rapier rebuilds, GPU uploads, and representative device budgets remain outside this benchmark.
+
 ### v0.53.86: Authored-area streaming benchmark coverage
 
 - Extended the outdoor residency Benchmark Lab workload to measure deterministic authored-area descriptor construction and bounded selection across 64, 256, and 1,024 candidates at multiple player positions.
