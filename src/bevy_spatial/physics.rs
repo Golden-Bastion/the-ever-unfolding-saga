@@ -267,11 +267,23 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
+        let resident_maps = state
+            .maps
+            .iter()
+            .filter(|(id, _)| *id != &location_id)
+            .filter_map(|(id, map)| {
+                state
+                    .area_surfaces
+                    .get(id)
+                    .map(|surface| (map.clone(), surface.clone()))
+            })
+            .collect::<Vec<_>>();
         collision_signature(
             map,
             outdoor,
             center_chunk,
             state.surface.as_ref(),
+            &resident_maps,
             modification_revision,
         )
     };
@@ -293,6 +305,17 @@ pub(super) fn prepare_physics_world(
                     &surface,
                     chunk,
                     origin,
+                    &state
+                        .maps
+                        .iter()
+                        .filter(|(id, _)| *id != &location_id)
+                        .filter_map(|(id, map)| {
+                            state
+                                .area_surfaces
+                                .get(id)
+                                .map(|surface| (map.clone(), surface.clone()))
+                        })
+                        .collect::<Vec<_>>(),
                     modifications,
                     global_player
                         .map(|position| position.y_mm)
@@ -665,6 +688,7 @@ fn collision_signature(
     outdoor: bool,
     chunk: Option<SurfaceChunkCoordinate>,
     surface: Option<&LocalSurfaceMap>,
+    resident_maps: &[(LocalMap, LocalSurfaceMap)],
     modification_revision: u64,
 ) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -689,6 +713,31 @@ fn collision_signature(
             encounter.id.hash(&mut hasher);
             encounter.position.hash(&mut hasher);
         }
+    }
+    for (resident_map, resident_surface) in resident_maps {
+        resident_map.location_id.hash(&mut hasher);
+        resident_map.width.hash(&mut hasher);
+        resident_map.height.hash(&mut hasher);
+        for terrain in &resident_map.terrain {
+            std::mem::discriminant(terrain).hash(&mut hasher);
+        }
+        for prop in &resident_map.props {
+            prop.id.hash(&mut hasher);
+            std::mem::discriminant(&prop.kind).hash(&mut hasher);
+            prop.position.hash(&mut hasher);
+        }
+        for door in &resident_map.doors {
+            door.id.hash(&mut hasher);
+            door.edge.hash(&mut hasher);
+            std::mem::discriminant(&door.state).hash(&mut hasher);
+        }
+        for encounter in &resident_map.encounters {
+            if encounter.status == SpatialEncounterStatus::Active {
+                encounter.id.hash(&mut hasher);
+                encounter.position.hash(&mut hasher);
+            }
+        }
+        resident_surface.anchor().hash(&mut hasher);
     }
     outdoor.hash(&mut hasher);
     chunk.hash(&mut hasher);
@@ -804,6 +853,7 @@ fn build_outdoor_collider(
     surface: &LocalSurfaceMap,
     center: SurfaceChunkCoordinate,
     origin: SpatialOrigin,
+    resident_maps: &[(LocalMap, LocalSurfaceMap)],
     modifications: &[SurfaceVertexModification],
     fallback_ground_y_mm: i64,
 ) -> Option<Vec<Collider>> {
@@ -983,6 +1033,16 @@ fn build_outdoor_collider(
         origin,
         fallback_ground_y_mm,
     );
+    for (resident_map, resident_surface) in resident_maps {
+        add_outdoor_map_obstacles(
+            &mut builder,
+            resident_map,
+            resident_surface,
+            state,
+            origin,
+            fallback_ground_y_mm,
+        );
+    }
     builder.finish()
 }
 
