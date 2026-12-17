@@ -1323,9 +1323,7 @@ impl World {
             .spatial_area_by_id(area_id)
             .filter(|area| area.owner_location_id == Some(owner_location_id))
         {
-            return position.x < area.geometry.width
-                && position.y < area.geometry.height
-                && area.geometry.is_walkable(position);
+            return area.geometry.area_connection_position_is_valid(position);
         }
         if let Some(blueprint) = self
             .spatial_area_blueprint_by_id(area_id)
