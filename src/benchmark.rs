@@ -40,7 +40,7 @@ impl BenchmarkWorkload {
             Self::LocalMapGeneration => "Procedural local-map generation",
             Self::WorldGraphGeneration => "World-graph generation",
             Self::SurfaceChunkReconstruction => "Outdoor surface chunk reconstruction",
-            Self::SurfaceChunkResidency => "Outdoor global chunk residency",
+            Self::SurfaceChunkResidency => "Outdoor chunk and authored-area residency",
             Self::SpatialSceneRendering => "Spatial-scene rendering",
             Self::AssetPreparation => "Asset loading and preparation",
         }
@@ -61,7 +61,7 @@ impl BenchmarkWorkload {
                 "Reconstructs deterministic one-metre heightfields from the production macro-geography projection at increasing chunk counts."
             }
             Self::SurfaceChunkResidency => {
-                "Reconstructs chunks through the production global surface sampler while moving the bounded residency window across and beyond the legacy local-map edge; the largest scale also rebuilds a 17x17 active window entirely outside that rectangle."
+                "Reconstructs chunks through the production global surface sampler and moves the bounded window beyond legacy map edges. It also measures deterministic authored-area descriptor selection at 64, 256, and 1,024 candidates; this planner-only pass does not load maps or render areas."
             }
             Self::SpatialSceneRendering => {
                 "Builds a texture-backed spatial scene from a production-generated map and measures rendered frame pacing."
