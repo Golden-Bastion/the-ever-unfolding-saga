@@ -26,7 +26,7 @@ use crate::game_paths::GamePaths;
 use crate::geography::routes::{RouteHeading, RouteProfile};
 use crate::geography::{
     local_surface::{GlobalSurfaceSampler, LocalSurfaceMap, LOCAL_SURFACE_TILE_SIZE_MM},
-    MacroCoordinate, GEOGRAPHY_RULESET_VERSION,
+    MacroCoordinate, MacroSpatialAddress, GEOGRAPHY_RULESET_VERSION,
 };
 use crate::input::InputEvent;
 use crate::model::{GameState, RouteDirection, ThreatState, WorldGenerationMetadata, WorldRoute};
@@ -2948,6 +2948,7 @@ fn benchmark_authored_area_residency(
         areas.push(descriptor);
     }
 
+    let mut projected_areas = HashSet::new();
     let config = SpatialAreaStreamingConfig {
         active_radius_mm: 512_000,
         prefetch_radius_mm: 1_024_000,
@@ -2971,6 +2972,40 @@ fn benchmark_authored_area_residency(
         let position = GlobalSpatialPosition::from_millimetres(x_mm, anchor.y_mm, z_mm);
         let plan = SpatialAreaStreamingPlan::around(position, &areas, config)
             .ok_or_else(|| "Unable to create benchmark authored-area plan.".to_string())?;
+        for id in plan.active_ids() {
+            if !projected_areas.insert(id.to_owned()) {
+                continue;
+            }
+            let area = areas
+                .iter()
+                .find(|area| area.id == id)
+                .ok_or_else(|| "Benchmark plan referenced an unknown area.".to_string())?;
+            let center_x_mm = i64::try_from(
+                (i128::from(area.min_x_mm) + i128::from(area.max_x_mm)) / 2,
+            )
+            .map_err(|_| "Benchmark area center X overflowed.".to_string())?;
+            let center_z_mm = i64::try_from(
+                (i128::from(area.min_z_mm) + i128::from(area.max_z_mm)) / 2,
+            )
+            .map_err(|_| "Benchmark area center Z overflowed.".to_string())?;
+            let macro_anchor = MacroSpatialAddress::from_surface_position(
+                GlobalSpatialPosition::from_millimetres(
+                    center_x_mm,
+                    anchor.y_mm,
+                    center_z_mm,
+                ),
+            )
+            .sample;
+            let surface = LocalSurfaceMap::sample_location(
+                seed,
+                GEOGRAPHY_RULESET_VERSION,
+                macro_anchor,
+                map_width,
+                map_height,
+            )
+            .ok_or_else(|| "Unable to project benchmark resident area surface.".to_string())?;
+            std::hint::black_box(surface);
+        }
         std::hint::black_box(plan);
     }
     Ok(())
