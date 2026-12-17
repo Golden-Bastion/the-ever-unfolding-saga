@@ -1092,7 +1092,7 @@ fn location_entry_spatial_origin(
                     f32::from(reference_tile.x) + 0.5,
                     f32::from(reference_tile.y) + 0.5,
                 ),
-                tile_size_mm: area.transform.tile_size_mm.max(1_000),
+                tile_size_mm: area.transform.tile_size_mm.max(1),
             });
         }
     }
@@ -1449,11 +1449,19 @@ pub(crate) fn enter(
     state.position = position;
     state.position_valid_for_area = local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
+    let area_tile_size_mm = game
+        .world
+        .spatial_areas
+        .iter()
+        .find(|area| area.owner_location_id == Some(location.id))
+        .map(|area| area.transform.tile_size_mm)
+        .filter(|tile_size_mm| *tile_size_mm > 0)
+        .unwrap_or(1_000);
     let local_origin = saved_absolute_position
         .map(|global_position| LocalSpatialAreaOrigin {
             global_position,
             local_position: position,
-            tile_size_mm: 1_000,
+            tile_size_mm: area_tile_size_mm,
         })
         .or_else(|| location_entry_spatial_origin(game, location.id, map.entry));
     let local_floor_position = local_origin
