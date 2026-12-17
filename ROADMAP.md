@@ -12,7 +12,7 @@ The CI/CD workflow supports artifact-only publication of an existing tag to GitH
 
 Authored visual asset production is deliberately separate from functional development. Missing final artwork does not block gameplay systems, architecture, integration, or release readiness. Systems must establish and validate their contracts using flat-colour, labelled, geometric, procedural, or generic placeholders. See [the visual asset production backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) for deferred environmental, character, equipment, condition, and aftermath artwork. Replace placeholders incrementally when assets are ready; do not make their completion a prerequisite for a functional milestone.
 
-## Current development line — v0.53.x: world topology and spatial-world expansion
+## Completed development line — v0.53.x: world topology and spatial-world expansion
 
 **Repository version at this roadmap revision: 0.53.84.**
 
@@ -190,7 +190,13 @@ The initial world-topology compatibility audit is complete in [world-topology co
 
 The compatibility audit, persistent route-identity layer, coordinate contract, continuous surface and underground geography fields, deterministic legacy embedding, location anchors/footprints, environmental placement archetypes, terrain-aware route paths, crossing profiles, route-aligned local-map passages, on-demand frontier materialization, local river channel geometry, and exact route-bank intersections are implemented. The first geography-to-local-terrain presentation pass now includes open land, impassable ocean/lake/river water, sandy coast/desert ground, rocky highlands, and per-tile biome shading. The v0.53.83 globally sampled outdoor continuation now supports multi-minute movement beyond a saved local map, but the player remains within the originating named location and authored multi-area content is not streamed. Full multi-area locations and streamed large-scale authored content remain explicit design constraints rather than completed features. Authored per-connection local-map passage placement now supports normalized Q16 edge anchors in addition to legacy side-only preferences. Fine shoreline/elevation composition, dedicated ferry presentation, vegetation, dedicated regional terrain art, larger underground geological formation silhouettes, and route/cave artwork tracked under [#561](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) remain presentation work. Infrastructure record semantics and route availability enforcement are implemented. Its remaining gameplay lifecycle—construction/material costs, maintenance/repair, ownership transfer, and permission resolution—is deferred to v0.55.x and must reuse the shared livelihood/resource and social/authority foundations. Design references: [world topology and hybrid travel](docs/design/world-topology-and-travel.md), [macro-geography system](docs/systems/macro-geography.md), [spatial gameplay](docs/design/spatial-gameplay.md), [audio system](docs/design/audio-system.md), and [pixel-art direction](docs/design/pixel-art-direction.md).
 
-## Following milestone — v0.54.x: world content, simulation, character lives, and action combat
+## Current development line — v0.54.x: global spatial origin and authored-area streaming
+
+**Repository version at this roadmap revision: 0.54.0.**
+
+**Added in v0.54.0:** removed the location-anchor movement/presentation cap by rebasing the 2D terrain, authored map content, player sprite, camera, and interaction-wheel presentation around the player's current global 16 m chunk. Global signed-millimetre position remains authoritative, and the existing 8 km local-float guard remains enforced at the physics/presentation boundary. Added deterministic, bounded residency for already-persisted generic outdoor maps, with an eight-area working set that pins the active area and excludes interiors, underground spaces, and unmaterialized locations. Resident maps contribute authored blockers and crossing platforms to the active Rapier collision window. Entering another resident area's walkable footprint switches the active map/session frame without changing the global position; actor placements are reconciled from persistent world records on activation. Residency is runtime-only and does not generate neighbouring content or migrate ownership. Cross-area NPC simulation, global actor AI, full region-scale materialization, interior/underground calibration, and specialised traversal abilities remain open.
+
+## Following milestone — v0.55.x: world content, simulation, character lives, and action combat
 
 **Goal:** make the expanded world more coherent and reactive, and let individual character lives create lasting, comprehensible consequences.
 
