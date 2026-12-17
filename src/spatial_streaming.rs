@@ -12,7 +12,9 @@ use crate::geography::local_surface::{
 };
 use crate::geography::rivers::RiverWidthClass;
 use crate::model::SurfaceVertexModification;
-use crate::spatial::{GridPosition, SpatialArea, SpatialEnvironment};
+use crate::spatial::{
+    GridPosition, SpatialArea, SpatialAreaBlueprint, SpatialEnvironment,
+};
 use crate::spatial_chunks::{
     GlobalSpatialPosition, SpatialChunkCoordinate, MILLIMETRES_PER_WORLD_UNIT,
     SPATIAL_CHUNK_EDGE_MM,
@@ -768,6 +770,63 @@ impl SpatialAreaDescriptor {
             min_z_mm: anchor.z_mm.checked_sub(half_depth)?,
             max_z_mm: anchor.z_mm.checked_add(depth_mm - half_depth)?,
             vertical_range_mm: None,
+        })
+    }
+
+    /// Build physical bounds for an authored area that has not been generated
+    /// yet. The supplied position is the calibrated centre of its entry tile.
+    pub fn from_blueprint(
+        blueprint: &SpatialAreaBlueprint,
+        entry_global_position: GlobalSpatialPosition,
+    ) -> Option<Self> {
+        if blueprint.environment == SpatialEnvironment::Uncalibrated
+            || blueprint.width == 0
+            || blueprint.height == 0
+            || blueprint.tile_size_mm == 0
+        {
+            return None;
+        }
+        let tile_size_mm = i64::from(blueprint.tile_size_mm);
+        let entry = blueprint.entry_position.unwrap_or(GridPosition {
+            x: 1,
+            y: blueprint.height / 2,
+        });
+        if entry.x >= blueprint.width || entry.y >= blueprint.height {
+            return None;
+        }
+        let entry_delta_x = i64::from(entry.x).checked_mul(tile_size_mm)?;
+        let entry_delta_z = i64::from(entry.y).checked_mul(tile_size_mm)?;
+        let half_tile = tile_size_mm / 2;
+        let min_x_mm = entry_global_position
+            .x_mm
+            .checked_sub(entry_delta_x)?
+            .checked_sub(half_tile)?;
+        let min_z_mm = entry_global_position
+            .z_mm
+            .checked_sub(entry_delta_z)?
+            .checked_sub(half_tile)?;
+        let width_mm = i64::from(blueprint.width).checked_mul(tile_size_mm)?;
+        let depth_mm = i64::from(blueprint.height).checked_mul(tile_size_mm)?;
+        let max_x_mm = min_x_mm.checked_add(width_mm)?;
+        let max_z_mm = min_z_mm.checked_add(depth_mm)?;
+        let is_continuous_surface = blueprint.environment == SpatialEnvironment::Surface
+            && blueprint.layout_id.is_none()
+            && blueprint.tile_size_mm == 4_000;
+        let vertical_range_mm = if is_continuous_surface {
+            None
+        } else {
+            Some((
+                entry_global_position.y_mm.checked_sub(half_tile)?,
+                entry_global_position.y_mm.checked_add(half_tile)?,
+            ))
+        };
+        Some(Self {
+            id: blueprint.id.clone(),
+            min_x_mm,
+            max_x_mm,
+            min_z_mm,
+            max_z_mm,
+            vertical_range_mm,
         })
     }
 
