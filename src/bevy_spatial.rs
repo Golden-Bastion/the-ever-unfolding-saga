@@ -1457,7 +1457,12 @@ pub(crate) fn enter(
             crate::geography::caves::connection_targets_for_location(&game.world, location.id);
         configure_map_cave_connections(&mut map, &cave_targets, &map_routes);
     }
-    configure_map_area_connections(&mut map, &game.world, &area_id, location.id);
+    configure_map_area_connections(
+        &mut map,
+        &game.world.spatial_area_connections,
+        &area_id,
+        location.id,
+    );
     if !location.dangerous {
         let prototype_poi_id = format!("{location_id}.poi.initial_discovery");
         map.points_of_interest

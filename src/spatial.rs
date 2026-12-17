@@ -3177,11 +3177,13 @@ pub fn reconcile_spatial_area_entity_placements(
             let offset_x = global_position
                 .x_mm
                 .checked_sub(reference_global.x_mm)
+                .and_then(|delta| delta.checked_sub(transform.horizontal_offset_x_mm))
                 .and_then(|delta| delta.checked_add(tile_size_mm / 2))
                 .map(|delta| delta.div_euclid(tile_size_mm));
             let offset_y = global_position
                 .z_mm
                 .checked_sub(reference_global.z_mm)
+                .and_then(|delta| delta.checked_sub(transform.horizontal_offset_z_mm))
                 .and_then(|delta| delta.checked_add(tile_size_mm / 2))
                 .map(|delta| delta.div_euclid(tile_size_mm));
             offset_x
