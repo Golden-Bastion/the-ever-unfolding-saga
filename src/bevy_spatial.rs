@@ -7477,7 +7477,7 @@ fn generate_prefetched_blueprint_map(
         .flatten();
 
     if game.world.primary_spatial_area_id(location.id) == blueprint.id {
-        let routes = game
+        let mut routes = game
             .world
             .routes_from(location.id)
             .map(|(route, target_location_id)| {
@@ -7485,22 +7485,38 @@ fn generate_prefetched_blueprint_map(
                 let profile = geography
                     .map(|geography| geography.profile)
                     .filter(|profile| *profile != RouteProfile::Unavailable);
-                let preferred_side = geography
-                    .and_then(|geography| {
-                        geography.heading_from(route.location_a_id == location.id)
-                    })
-                    .map(|heading| match heading {
-                        RouteHeading::North => crate::spatial::MapExitSide::North,
-                        RouteHeading::East => crate::spatial::MapExitSide::East,
-                        RouteHeading::South => crate::spatial::MapExitSide::South,
-                        RouteHeading::West => crate::spatial::MapExitSide::West,
-                    });
+                let authored_preference = game.campaign_content.as_ref().and_then(|content| {
+                    let source = content
+                        .world
+                        .locations
+                        .iter()
+                        .find(|entry| entry.name == location.name)?;
+                    let target_name = game.world.location_by_id(target_location_id)?.name.as_str();
+                    let target = content
+                        .world
+                        .locations
+                        .iter()
+                        .find(|entry| entry.name == target_name)?;
+                    source.exit_preference(&target.id)
+                });
+                let preferred_side = authored_preference.map(|(side, _)| side).or_else(|| {
+                    geography
+                        .and_then(|geography| {
+                            geography.heading_from(route.location_a_id == location.id)
+                        })
+                        .map(|heading| match heading {
+                            RouteHeading::North => crate::spatial::MapExitSide::North,
+                            RouteHeading::East => crate::spatial::MapExitSide::East,
+                            RouteHeading::South => crate::spatial::MapExitSide::South,
+                            RouteHeading::West => crate::spatial::MapExitSide::West,
+                        })
+                });
                 MapRouteDestination {
                     route_id: route.id.clone(),
                     target_location_id,
                     profile,
                     preferred_side,
-                    preferred_edge_offset_q16: None,
+                    preferred_edge_offset_q16: authored_preference.and_then(|(_, offset)| offset),
                     frontier_id: route
                         .id
                         .strip_prefix("route.")
@@ -7509,6 +7525,59 @@ fn generate_prefetched_blueprint_map(
                 }
             })
             .collect::<Vec<_>>();
+        if let Some(surface) = surface.as_ref() {
+            for route in &mut routes {
+                let authored_preference = game.campaign_content.as_ref().and_then(|content| {
+                    let source = content
+                        .world
+                        .locations
+                        .iter()
+                        .find(|entry| entry.name == location.name)?;
+                    let target_name = game
+                        .world
+                        .location_by_id(route.target_location_id)?
+                        .name
+                        .as_str();
+                    let target = content
+                        .world
+                        .locations
+                        .iter()
+                        .find(|entry| entry.name == target_name)?;
+                    source.exit_preference(&target.id)
+                });
+                if authored_preference.is_some() {
+                    continue;
+                }
+                let Some((geography, from_a)) = game
+                    .world
+                    .route_by_id(&route.route_id)
+                    .and_then(|route_record| {
+                        route_record.geography.as_ref().map(|geography| {
+                            (geography, route_record.location_a_id == location.id)
+                        })
+                    })
+                else {
+                    continue;
+                };
+                if let Some(edge) = surface.route_edge(&geography.path, from_a) {
+                    route.preferred_side = Some(match edge.side {
+                        crate::geography::local_surface::LocalSurfaceEdgeSide::North => {
+                            crate::spatial::MapExitSide::North
+                        }
+                        crate::geography::local_surface::LocalSurfaceEdgeSide::East => {
+                            crate::spatial::MapExitSide::East
+                        }
+                        crate::geography::local_surface::LocalSurfaceEdgeSide::South => {
+                            crate::spatial::MapExitSide::South
+                        }
+                        crate::geography::local_surface::LocalSurfaceEdgeSide::West => {
+                            crate::spatial::MapExitSide::West
+                        }
+                    });
+                    route.preferred_edge_offset_q16 = Some(edge.offset_q16);
+                }
+            }
+        }
         configure_map_routes(&mut map, &routes);
         let frontiers = frontier::frontier_targets_for_location(&game.world, location.id);
         configure_map_frontiers(&mut map, &frontiers);
