@@ -2494,7 +2494,11 @@ fn refresh_spatial_area_residency(
         }
     }
     if area_streaming_plan.as_ref() == Some(&plan)
-        && plan.resident_ids().all(|id| maps.contains_key(id) && area_surfaces.contains_key(id))
+        && plan.requests.iter().all(|request| {
+            maps.contains_key(&request.id)
+                && (request.tier == SpatialAreaLoadTier::Prefetch
+                    || area_surfaces.contains_key(&request.id))
+        })
     {
         return;
     }
