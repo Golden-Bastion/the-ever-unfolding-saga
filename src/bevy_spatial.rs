@@ -2523,12 +2523,15 @@ fn refresh_spatial_area_residency(
     }
     let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
     residency.maps.retain(|id, _| resident_ids.contains(id));
-    residency.area_surfaces.retain(|id, _| active_ids.contains(id));
+    residency
+        .area_surfaces
+        .retain(|id, _| active_ids.contains(id));
 
     for request in &plan.requests {
         let id = request.id.as_str();
         if residency.maps.contains_key(id)
-            && (request.tier == SpatialAreaLoadTier::Prefetch || residency.area_surfaces.contains_key(id))
+            && (request.tier == SpatialAreaLoadTier::Prefetch
+                || residency.area_surfaces.contains_key(id))
         {
             continue;
         }
@@ -2547,7 +2550,10 @@ fn refresh_spatial_area_residency(
         if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
             continue;
         }
-        residency.maps.entry(id.to_owned()).or_insert_with(|| map.clone());
+        residency
+            .maps
+            .entry(id.to_owned())
+            .or_insert_with(|| map.clone());
         if request.tier == SpatialAreaLoadTier::Active {
             let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                 continue;
