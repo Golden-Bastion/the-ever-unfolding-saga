@@ -3820,6 +3820,18 @@ fn update_spatial_world(
             .map(|(material, _)| geological_wall_face_tint(material, discovered))
             .unwrap_or_else(|| terrain_tint(Terrain::Wall, discovered, state.biome));
     }
+    let presentation_position = state
+        .physics_global_position
+        .zip(state.presentation_origin)
+        .and_then(|(global, origin)| {
+            let local = origin.to_local(global)?;
+            Some(Vec2::new(
+                local.x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+                local.z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+            ))
+        })
+        .unwrap_or(position);
+    let camera_rebase_pending = state.camera_rebase_pending;
     for (mut transform, mut sprite) in &mut player {
         let player_sprite_size = if sprite.texture_atlas.is_some() {
             Vec2::new(
@@ -3831,7 +3843,7 @@ fn update_spatial_world(
         };
         transform.translation.x = target.x;
         transform.translation.y = target.y + player_sprite_size.y * 0.5;
-        transform.translation.z = depth_for_position(position) + PLAYER_DEPTH_OFFSET;
+        transform.translation.z = depth_for_position(presentation_position) + PLAYER_DEPTH_OFFSET;
         if let Some(atlas) = sprite.texture_atlas.as_mut() {
             atlas.index = player_frame;
         }
@@ -3841,17 +3853,24 @@ fn update_spatial_world(
             .logical_viewport_size()
             .unwrap_or(Vec2::ZERO);
         let current = transform.translation.truncate();
-        let camera_position = camera_follow_position(
-            target,
-            position,
-            current,
-            viewport,
-            map,
-            state.surface.is_some(),
-            time.delta_secs(),
-        );
+        let camera_position = if camera_rebase_pending {
+            target
+        } else {
+            camera_follow_position(
+                target,
+                presentation_position,
+                current,
+                viewport,
+                map,
+                state.surface.is_some(),
+                time.delta_secs(),
+            )
+        };
         transform.translation.x = camera_position.x;
         transform.translation.y = camera_position.y;
+    }
+    if camera_rebase_pending {
+        state.camera_rebase_pending = false;
     }
 }
 
