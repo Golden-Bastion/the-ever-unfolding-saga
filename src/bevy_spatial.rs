@@ -2622,7 +2622,7 @@ struct SpatialAreaResidencyState<'a> {
 
 fn refresh_spatial_area_residency(
     residency: SpatialAreaResidencyState<'_>,
-    active_location_id: Option<&str>,
+    active_area_id: Option<&str>,
     game: &GameState,
     player: GlobalSpatialPosition,
 ) {
@@ -2636,7 +2636,11 @@ fn refresh_spatial_area_residency(
         .world
         .locations
         .iter()
-        .filter(|location| location.spatial_layout.is_none())
+        .filter(|location| {
+            location.spatial_environment == Some(SpatialEnvironment::Surface)
+                || (location.spatial_environment.is_none()
+                    && location.spatial_layout.is_none())
+        })
         .map(|location| location.id)
         .collect::<HashSet<_>>();
     let geography_by_location = game
@@ -2646,34 +2650,49 @@ fn refresh_spatial_area_residency(
         .map(|record| (record.location_id, record.anchor))
         .collect::<HashMap<_, _>>();
     let mut descriptors = Vec::new();
-    for map in &game.world.spatial_areas {
-        let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
-            continue;
-        };
-        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
+
+    for area in &game.world.spatial_areas {
+        if area.environment != SpatialEnvironment::Surface || area.geometry.layout_id.is_some() {
             continue;
         }
-        let Some(anchor) = geography_by_location
-            .get(&location_id)
-            .and_then(|anchor| anchor.surface_reference_position())
+        let Some(location_id) = area
+            .owner_location_id
+            .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
         else {
             continue;
         };
-        let Some(width_mm) = i64::from(map.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+        if !generic_outdoor_locations.contains(&location_id) {
+            continue;
+        }
+        let anchor = area.transform.reference_global_position.or_else(|| {
+            geography_by_location
+                .get(&location_id)
+                .and_then(|anchor| anchor.surface_reference_position())
+        });
+        let Some(anchor) = anchor else {
             continue;
         };
-        let Some(depth_mm) = i64::from(map.height).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM) else {
+        let tile_size_mm = if area.transform.tile_size_mm > 0 {
+            i64::from(area.transform.tile_size_mm)
+        } else {
+            LOCAL_SURFACE_TILE_SIZE_MM
+        };
+        let Some(width_mm) = i64::from(area.geometry.width).checked_mul(tile_size_mm) else {
             continue;
         };
-        if let Some(area) = SpatialAreaDescriptor::around_anchor(
-            map.location_id.clone(),
+        let Some(depth_mm) = i64::from(area.geometry.height).checked_mul(tile_size_mm) else {
+            continue;
+        };
+        if let Some(descriptor) = SpatialAreaDescriptor::around_anchor(
+            area.id.clone(),
             anchor,
             width_mm,
             depth_mm,
         ) {
-            descriptors.push(area);
+            descriptors.push(descriptor);
         }
     }
+
     descriptors.sort_by(|left, right| left.id.cmp(&right.id));
     descriptors.dedup_by(|left, right| left.id == right.id);
     let config = SpatialAreaStreamingConfig {
@@ -2685,7 +2704,7 @@ fn refresh_spatial_area_residency(
         return;
     };
     if plan.requests.len() >= SPATIAL_AREA_MAX_RESIDENT
-        && active_location_id.is_some_and(|active_id| {
+        && active_area_id.is_some_and(|active_id| {
             !plan
                 .resident_ids()
                 .any(|resident_id| resident_id == active_id)
@@ -2715,7 +2734,7 @@ fn refresh_spatial_area_residency(
         .resident_ids()
         .map(str::to_owned)
         .collect::<HashSet<_>>();
-    if let Some(active_id) = active_location_id {
+    if let Some(active_id) = active_area_id {
         resident_ids.insert(active_id.to_owned());
     }
     let active_ids = plan.active_ids().map(str::to_owned).collect::<HashSet<_>>();
@@ -2732,21 +2751,22 @@ fn refresh_spatial_area_residency(
         {
             continue;
         }
-        let Some(map) = game
-            .world
-            .spatial_areas
-            .iter()
-            .find(|area| area.location_id == id)
-            .map(|area| area.geometry.clone())
+        let Some(area) = game.world.spatial_area_by_id(id) else {
+            continue;
+        };
+        let Some(location_id) = area
+            .owner_location_id
+            .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
         else {
             continue;
         };
-        let Some(location_id) = spatial_location_entity_id(id) else {
-            continue;
-        };
-        if map.layout_id.is_some() || !generic_outdoor_locations.contains(&location_id) {
+        if area.environment != SpatialEnvironment::Surface
+            || area.geometry.layout_id.is_some()
+            || !generic_outdoor_locations.contains(&location_id)
+        {
             continue;
         }
+        let map = area.geometry.clone();
         residency
             .maps
             .entry(id.to_owned())
@@ -2770,7 +2790,6 @@ fn refresh_spatial_area_residency(
     *residency.area_streaming_plan = Some(plan);
     *residency.dirty = true;
 }
-
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
     position.is_finite()
         && position.x >= 0.0
@@ -2784,17 +2803,17 @@ fn transition_to_resident_area(
     game: &GameState,
     global: GlobalSpatialPosition,
 ) -> bool {
-    let Some(current_id) = state
+    let Some(current_area_id) = state
         .session
         .as_ref()
-        .map(|session| session.location_id.clone())
+        .map(|session| session.area_id.clone())
     else {
         return false;
     };
     let current_contains = state.position_valid_for_area
         && state
             .maps
-            .get(&current_id)
+            .get(&current_area_id)
             .is_some_and(|map| local_position_is_inside_map(state.position, map));
     state.position_valid_for_area = current_contains;
     if current_contains {
@@ -2806,17 +2825,17 @@ fn transition_to_resident_area(
         .as_ref()
         .into_iter()
         .flat_map(|plan| plan.active_ids())
-        .filter(|id| *id != current_id.as_str())
+        .filter(|id| *id != current_area_id.as_str())
         .map(str::to_owned)
         .collect::<Vec<_>>();
-    for id in candidates {
+    for area_id in candidates {
         let (Some(mut map), Some(surface)) = (
-            state.maps.get(&id).cloned(),
-            state.area_surfaces.get(&id).cloned(),
+            state.maps.get(&area_id).cloned(),
+            state.area_surfaces.get(&area_id).cloned(),
         ) else {
             continue;
         };
-        let Some(location_id) = spatial_location_entity_id(&id) else {
+        let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
         sync_map_interactable_placements(&mut map, game, location_id, Some(&surface), None);
@@ -2836,26 +2855,23 @@ fn transition_to_resident_area(
             continue;
         }
 
-        state.maps.insert(id.clone(), map);
+        state.maps.insert(area_id.clone(), map.clone());
         state.surface = Some(surface);
         state.position = position;
         state.position_valid_for_area = true;
         state.geology = None;
         state.biome = game
             .world
-            .locations
-            .iter()
-            .find(|location| format!("location.{}", location.id) == id)
+            .location_by_id(location_id)
             .and_then(|location| location_biome(game, location.id));
         if let Some(session) = state.session.as_mut() {
-            session.location_id = id.clone();
+            session.location_id = map.location_id.clone();
+            session.area_id = area_id;
             session.position = tile;
         }
         let location_name = game
             .world
-            .locations
-            .iter()
-            .find(|location| format!("location.{}", location.id) == id)
+            .location_by_id(location_id)
             .map(|location| location.name.as_str())
             .unwrap_or("the surrounding area");
         announce_location(state, location_name);
@@ -2865,7 +2881,6 @@ fn transition_to_resident_area(
     }
     false
 }
-
 fn surface_tile_is_active(
     state: &SpatialExplorationState,
     position: GridPosition,
@@ -6688,7 +6703,7 @@ fn advance_spatial_world_clock(
             && spatial
                 .session
                 .as_ref()
-                .is_some_and(|session| spatial.maps.contains_key(&session.location_id)),
+                .is_some_and(|session| spatial.maps.contains_key(&session.area_id)),
         spatial.sandbox_mode,
         runtime_state.is_paused(),
         gameplay.screen != crate::bevy_gameplay::GameplayMenuScreen::Closed,
