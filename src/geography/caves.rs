@@ -26,8 +26,10 @@ pub struct CaveConnectionTarget {
     pub id: String,
     pub destination_anchor: MacroCoordinate,
     /// Absolute physical position of the source side of this passage.
+    #[serde(default)]
     pub source_position: GlobalSpatialPosition,
     /// Absolute physical position of the destination side of this passage.
+    #[serde(default)]
     pub destination_position: GlobalSpatialPosition,
     /// Existing endpoint when a reverse vertical link leads to an already materialized location.
     #[serde(default)]

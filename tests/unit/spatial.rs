@@ -2005,6 +2005,8 @@ fn cave_transitions_are_reachable_interior_passages_and_reconcile_idempotently()
             y: -64,
             stratum: -1,
         },
+        source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+        destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
         destination_location_id: None,
         kind: CaveConnectionKind::SurfaceEntrance,
     };
@@ -2214,6 +2216,8 @@ fn map_exit_visual_kind_distinguishes_surface_profiles_frontiers_and_cave_links(
                 y: 0,
                 stratum: -1,
             },
+            source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+            destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
             destination_location_id: None,
             kind,
         });

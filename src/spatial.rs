@@ -3032,6 +3032,7 @@ pub fn configure_map_cave_connections(
                 .as_ref()
                 .is_some_and(|value| value.id == target.id)
         }) {
+            existing.cave_target = Some(target.clone());
             if let Some(route) = established {
                 existing.route_id = Some(route.route_id.clone());
                 existing.route_profile = route.profile;

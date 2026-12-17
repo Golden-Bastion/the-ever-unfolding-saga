@@ -675,6 +675,8 @@ fn pending_cave_passages_are_discoverable_without_an_existing_world_route() {
             y: 30,
             stratum: -1,
         },
+        source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+        destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
         destination_location_id: None,
         kind: CaveConnectionKind::SurfaceEntrance,
     };
