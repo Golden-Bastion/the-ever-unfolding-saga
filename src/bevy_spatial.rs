@@ -3736,12 +3736,24 @@ fn update_spatial_world(
             position,
             surface,
             surface_sampler,
+            physics_global_position,
+            presentation_origin,
             ..
         } = &mut *state;
         let Some(map) = maps.get(&location_id) else {
             return;
         };
-        map_to_world_on_global_surface(*position, map, surface.as_ref(), surface_sampler.as_mut())
+        physics_global_position
+            .zip(*presentation_origin)
+            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .unwrap_or_else(|| {
+                map_to_world_on_global_surface(
+                    *position,
+                    map,
+                    surface.as_ref(),
+                    surface_sampler.as_mut(),
+                )
+            })
     };
     let Some(map) = state.maps.get(&location_id) else {
         return;
@@ -3940,6 +3952,8 @@ fn render_spatial_screen(
             position,
             surface,
             surface_sampler,
+            physics_global_position,
+            presentation_origin,
             ..
         } = &mut *state;
         let map = if benchmark_active {
@@ -3958,12 +3972,17 @@ fn render_spatial_screen(
         // read independent from the mutable resource borrow.
         let map = (*map).clone();
         let player_ground_position = *position;
-        let player_position = map_to_world_on_global_surface(
-            player_ground_position,
-            &map,
-            surface.as_ref(),
-            surface_sampler.as_mut(),
-        );
+        let player_position = physics_global_position
+            .zip(*presentation_origin)
+            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .unwrap_or_else(|| {
+                map_to_world_on_global_surface(
+                    player_ground_position,
+                    &map,
+                    surface.as_ref(),
+                    surface_sampler.as_mut(),
+                )
+            });
         (map, player_ground_position, player_position)
     };
     let map = &map;
@@ -4412,6 +4431,7 @@ fn render_spatial_screen(
             animated_image,
             &assets,
             state.surface.as_ref(),
+            state.presentation_origin,
         );
     }
 
