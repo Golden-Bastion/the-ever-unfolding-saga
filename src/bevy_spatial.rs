@@ -2329,7 +2329,12 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let Some(global_position) = state.physics_global_position.or_else(|| {
+    let authoritative_global = if state.benchmark_mode {
+        None
+    } else {
+        state.physics_global_position
+    };
+    let Some(global_position) = authoritative_global.or_else(|| {
         state.surface_sampler.as_mut().and_then(|sampler| {
             global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
         })
@@ -2338,7 +2343,7 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    if let Some(game) = game {
+    if let Some(game) = game.filter(|_| !state.benchmark_mode && !state.sandbox_mode) {
         let active_location_id = state.session.as_ref().map(|session| session.location_id.as_str());
         refresh_spatial_area_residency(
             &mut state.maps,
