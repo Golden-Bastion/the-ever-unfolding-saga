@@ -579,10 +579,10 @@ pub(super) fn commit_character_position(
             .zip(state.physics_global_position)
             .map(|(before, after)| {
                 let delta = Vec2::new(
-                    (after.x_mm - before.x_mm) as f32
-                        / LOCAL_SURFACE_TILE_SIZE_MM as f32,
-                    (after.z_mm - before.z_mm) as f32
-                        / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+                    ((i128::from(after.x_mm) - i128::from(before.x_mm)) as f64
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f64) as f32,
+                    ((i128::from(after.z_mm) - i128::from(before.z_mm)) as f64
+                        / LOCAL_SURFACE_TILE_SIZE_MM as f64) as f32,
                 );
                 projected_screen_delta(delta).length()
             })
