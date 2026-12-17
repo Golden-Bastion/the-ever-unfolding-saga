@@ -1065,6 +1065,7 @@ fn points_of_interest_reveal_when_their_tiles_enter_the_explored_area() {
         maps: HashMap::from([(location_id.clone(), map)]),
         session: Some(ExplorationSession {
             location_id,
+            area_id: crate::spatial::SpatialArea::default_id_for_location_key(&location_id),
             position: entry,
         }),
         position,
@@ -1146,6 +1147,7 @@ fn examining_shared_clues_records_character_knowledge_and_advances_quests() {
         maps: HashMap::from([(location_key.clone(), map)]),
         session: Some(ExplorationSession {
             location_id: location_key,
+            area_id: crate::spatial::SpatialArea::default_id_for_location_key(&location_key),
             position: first_position,
         }),
         position,

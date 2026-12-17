@@ -813,6 +813,7 @@ pub(crate) fn start_sandbox_playtest(
     state.maps.insert(location_id.clone(), map);
     state.position = position;
     state.session = Some(ExplorationSession {
+        area_id: SpatialArea::default_id_for_location_key(&location_id),
         location_id,
         position: GridPosition {
             x: position.x.floor() as u16,
@@ -1547,6 +1548,7 @@ pub(crate) fn enter(
     };
     state.interaction_wheel = None;
     state.session = Some(ExplorationSession {
+        area_id: SpatialArea::default_id_for_location_key(&location_id),
         location_id,
         position: GridPosition {
             x: position

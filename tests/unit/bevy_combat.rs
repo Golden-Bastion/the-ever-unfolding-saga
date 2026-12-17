@@ -140,6 +140,7 @@ fn spatial_encounter_game(enemy_hp: i32) -> crate::model::GameState {
     let encounter_position = map.encounters[0].position;
     game.character.exploration_session = Some(crate::spatial::ExplorationSession {
         location_id: map.location_id.clone(),
+        area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),
         position: encounter_position,
     });
     game.character.exploration_position = Some(crate::model::ExplorationPosition {

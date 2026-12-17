@@ -629,6 +629,7 @@ fn map_and_session_round_trip_through_serde() {
 
     let session = ExplorationSession {
         location_id: map.location_id.clone(),
+        area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),
         position: map.entry,
     };
     let json = serde_json::to_string(&session).expect("session should serialize");
