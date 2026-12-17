@@ -30,6 +30,8 @@ fn seed_world_adds_missing_content_locations_and_repairs_metadata() {
                 exit_sides: Default::default(),
                 exit_placements: Default::default(),
                 spatial_environment: None,
+                spatial_areas: Vec::new(),
+                spatial_area_connections: Vec::new(),
             }],
         },
         factions: vec![],

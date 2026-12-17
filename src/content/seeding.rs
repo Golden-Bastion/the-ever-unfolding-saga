@@ -1,6 +1,7 @@
 use crate::content::definitions::CampaignContent;
 use crate::geography::RegionCoordinate;
 use crate::model::{Location, Region, RouteDirection, World, WorldRoute};
+use crate::spatial::{SpatialArea, SpatialAreaBlueprint, SpatialAreaConnection};
 
 impl CampaignContent {
     pub fn seed_world(&self, world: &mut World) -> usize {
@@ -73,6 +74,44 @@ impl CampaignContent {
                 if location.spatial_environment.is_some() {
                     world_location.spatial_environment = location.spatial_environment;
                 }
+            }
+            let owner_location_key = format!("location.{source_id}");
+            for area in &location.spatial_areas {
+                let area_id =
+                    SpatialArea::id_for_location_and_key(&owner_location_key, &area.id);
+                let _ = world.upsert_spatial_area_blueprint(SpatialAreaBlueprint {
+                    id: area_id,
+                    owner_location_id: source_id,
+                    local_key: area.id.clone(),
+                    environment: area.environment,
+                    layout_id: area.layout_id.clone(),
+                    width: area.width,
+                    height: area.height,
+                    tile_size_mm: area.tile_size_mm,
+                    floor_level_offset_mm: area.floor_level_offset_mm,
+                    entry_position: area.entry_position,
+                });
+            }
+            for connection in &location.spatial_area_connections {
+                let source_area_id = SpatialArea::id_for_location_and_key(
+                    &owner_location_key,
+                    &connection.source_area_id,
+                );
+                let destination_area_id = SpatialArea::id_for_location_and_key(
+                    &owner_location_key,
+                    &connection.destination_area_id,
+                );
+                let _ = world.upsert_spatial_area_connection(SpatialAreaConnection {
+                    id: format!("spatial-area-connection.{source_id}.{}", connection.id),
+                    owner_location_id: source_id,
+                    source_area_id,
+                    source_exit_id: connection.source_exit_id.clone(),
+                    source_position: connection.source_position,
+                    destination_area_id,
+                    destination_exit_id: connection.destination_exit_id.clone(),
+                    destination_position: connection.destination_position,
+                    bidirectional: connection.bidirectional,
+                });
             }
             for exit_id in &location.exits {
                 let Some(target_id) = authored_runtime_ids.get(exit_id.as_str()).copied() else {
