@@ -1246,6 +1246,29 @@ impl LocalMap {
         true
     }
 
+    /// Whether a calibrated cave endpoint can be placed here, optionally ignoring
+    /// the exit being updated in place.
+    fn cave_exit_position_is_available(
+        &self,
+        position: GridPosition,
+        ignored_exit_id: Option<&str>,
+    ) -> bool {
+        self.contains(position)
+            && self.is_walkable(position)
+            && self.reachable_walkable_positions().contains(&position)
+            && position.x > 0
+            && position.x < self.width.saturating_sub(1)
+            && position.y > 0
+            && position.y < self.height.saturating_sub(1)
+            && !self.exits.iter().any(|existing| {
+                Some(existing.id.as_str()) != ignored_exit_id && existing.position == position
+            })
+            && !self.points_of_interest.iter().any(|point| point.position == position)
+            && !self.interactables.iter().any(|actor| actor.position == position)
+            && !self.encounters.iter().any(|encounter| encounter.position == position)
+            && !self.props.iter().any(|prop| prop.footprint_contains(position, self.width))
+    }
+
     /// Place a deterministic cave entrance or shaft on a reachable interior tile.
     /// Unlike overland passages, cave transitions are not forced onto map edges.
     /// This compatibility form chooses a deterministic reachable tile when no
