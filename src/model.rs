@@ -907,8 +907,7 @@ impl World {
                 environment_hint,
             );
             if let Some(blueprint) = blueprint {
-                area.transform.reference_tile =
-                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
+                area.transform.reference_tile = Some(area.geometry.entry);
                 area.transform.tile_size_mm = blueprint.tile_size_mm;
                 area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
                 area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
@@ -1178,8 +1177,7 @@ impl World {
                 environment_hint,
             );
             if let Some(blueprint) = blueprint.as_ref() {
-                existing.transform.reference_tile =
-                    Some(blueprint.entry_position.unwrap_or(existing.geometry.entry));
+                existing.transform.reference_tile = Some(existing.geometry.entry);
                 existing.transform.tile_size_mm = blueprint.tile_size_mm;
                 existing.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
                 existing.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
