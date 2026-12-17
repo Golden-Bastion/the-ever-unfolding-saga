@@ -2864,7 +2864,7 @@ fn execute_benchmark_workload(
                 std::hint::black_box(maximum_residency);
             }
 
-            benchmark_authored_area_residency(scale, anchor)?;
+            benchmark_authored_area_residency(scale, anchor, seed)?;
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
@@ -2896,6 +2896,7 @@ fn execute_benchmark_workload(
 fn benchmark_authored_area_residency(
     scale: u8,
     anchor: GlobalSpatialPosition,
+    seed: u64,
 ) -> Result<(), String> {
     // Keep the candidate counts square so each scale represents a regular,
     // deterministic grid of persisted outdoor areas.
