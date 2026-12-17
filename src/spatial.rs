@@ -3,7 +3,7 @@
 //! This module intentionally contains no Bevy types so map generation and state
 //! can be tested independently from presentation.
 
-use serde::{Deserialize, Serialize};
+use serde::{de::Error as DeError, Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{HashSet, VecDeque};
 
 use crate::geography::caves::CaveConnectionTarget;
@@ -457,6 +457,207 @@ pub struct LocalMap {
     pub encounters: Vec<SpatialEncounter>,
 }
 
+/// Immutable, version-pinned output of one spatial area's deterministic base
+/// generator. The runtime LocalMap is reconstructed from this base plus the
+/// separately persisted mutable SpatialAreaState.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaGeneration {
+    pub location_id: String,
+    pub generator_version: u32,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    pub seed: u64,
+    pub width: u16,
+    pub height: u16,
+    pub terrain: Vec<Terrain>,
+    pub entry: GridPosition,
+    #[serde(default)]
+    pub rooms: Vec<SpatialRoom>,
+}
+
+impl SpatialAreaGeneration {
+    fn from_local_map(map: &LocalMap) -> Self {
+        Self {
+            location_id: map.location_id.clone(),
+            generator_version: map.generator_version,
+            layout_id: map.layout_id.clone(),
+            seed: map.seed,
+            width: map.width,
+            height: map.height,
+            terrain: map.terrain.clone(),
+            entry: map.entry,
+            rooms: map.rooms.clone(),
+        }
+    }
+
+    fn materialize(&self, state: &SpatialAreaState, interactables: Vec<SpatialEntityPlacement>) -> LocalMap {
+        LocalMap {
+            location_id: self.location_id.clone(),
+            generator_version: self.generator_version,
+            layout_id: self.layout_id.clone(),
+            seed: self.seed,
+            width: self.width,
+            height: self.height,
+            terrain: self.terrain.clone(),
+            entry: self.entry,
+            points_of_interest: state.points_of_interest.clone(),
+            rooms: self.rooms.clone(),
+            doors: state.doors.clone(),
+            exits: state.exits.clone(),
+            discovered_tiles: state.discovered_tiles.clone(),
+            terrain_changes: state.terrain_changes.clone(),
+            props: state.props.clone(),
+            interactables,
+            encounters: state.encounters.clone(),
+        }
+    }
+}
+
+/// World-owned mutations and exploration state applied to an area's immutable
+/// generated base whenever its runtime LocalMap is materialized.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaState {
+    #[serde(default)]
+    pub points_of_interest: Vec<PointOfInterest>,
+    #[serde(default)]
+    pub doors: Vec<SpatialDoor>,
+    #[serde(default)]
+    pub exits: Vec<MapExit>,
+    #[serde(default)]
+    pub discovered_tiles: Vec<bool>,
+    #[serde(default)]
+    pub terrain_changes: Vec<TerrainChange>,
+    #[serde(default)]
+    pub props: Vec<SpatialProp>,
+    #[serde(default)]
+    pub encounters: Vec<SpatialEncounter>,
+}
+
+impl SpatialAreaState {
+    fn from_local_map(map: &LocalMap) -> Self {
+        Self {
+            points_of_interest: map.points_of_interest.clone(),
+            doors: map.doors.clone(),
+            exits: map.exits.clone(),
+            discovered_tiles: map.discovered_tiles.clone(),
+            terrain_changes: map.terrain_changes.clone(),
+            props: map.props.clone(),
+            encounters: map.encounters.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct LegacyLocalMap {
+    location_id: Option<String>,
+    generator_version: Option<u32>,
+    layout_id: Option<String>,
+    seed: Option<u64>,
+    width: Option<u16>,
+    height: Option<u16>,
+    terrain: Option<Vec<Terrain>>,
+    entry: Option<GridPosition>,
+    points_of_interest: Option<Vec<PointOfInterest>>,
+    rooms: Option<Vec<SpatialRoom>>,
+    doors: Option<Vec<SpatialDoor>>,
+    exits: Option<Vec<MapExit>>,
+    discovered_tiles: Option<Vec<bool>>,
+    terrain_changes: Option<Vec<TerrainChange>>,
+    props: Option<Vec<SpatialProp>>,
+    interactables: Option<Vec<SpatialEntityPlacement>>,
+    encounters: Option<Vec<SpatialEncounter>>,
+}
+
+impl LegacyLocalMap {
+    fn into_local_map<E: DeError>(self) -> Result<LocalMap, E> {
+        Ok(LocalMap {
+            location_id: self.location_id.ok_or_else(|| E::missing_field("location_id"))?,
+            generator_version: self
+                .generator_version
+                .ok_or_else(|| E::missing_field("generator_version"))?,
+            layout_id: self.layout_id,
+            seed: self.seed.ok_or_else(|| E::missing_field("seed"))?,
+            width: self.width.ok_or_else(|| E::missing_field("width"))?,
+            height: self.height.ok_or_else(|| E::missing_field("height"))?,
+            terrain: self.terrain.ok_or_else(|| E::missing_field("terrain"))?,
+            entry: self.entry.ok_or_else(|| E::missing_field("entry"))?,
+            points_of_interest: self.points_of_interest.unwrap_or_default(),
+            rooms: self.rooms.unwrap_or_default(),
+            doors: self.doors.unwrap_or_default(),
+            exits: self.exits.unwrap_or_default(),
+            discovered_tiles: self.discovered_tiles.unwrap_or_default(),
+            terrain_changes: self.terrain_changes.unwrap_or_default(),
+            props: self.props.unwrap_or_default(),
+            interactables: self.interactables.unwrap_or_default(),
+            encounters: self.encounters.unwrap_or_default(),
+        })
+    }
+}
+
+#[derive(Serialize)]
+struct SerializedSpatialArea {
+    id: String,
+    owner_location_id: Option<u64>,
+    environment: SpatialEnvironment,
+    transform: SpatialAreaTransform,
+    generation: SpatialAreaGeneration,
+    state: SpatialAreaState,
+}
+
+#[derive(Deserialize)]
+struct DeserializedSpatialArea {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    owner_location_id: Option<u64>,
+    #[serde(default)]
+    environment: SpatialEnvironment,
+    #[serde(default)]
+    transform: SpatialAreaTransform,
+    #[serde(default)]
+    generation: Option<SpatialAreaGeneration>,
+    #[serde(default)]
+    state: Option<SpatialAreaState>,
+    #[serde(flatten)]
+    legacy_geometry: LegacyLocalMap,
+}
+
+impl Serialize for SpatialArea {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        SerializedSpatialArea {
+            id: self.id.clone(),
+            owner_location_id: self.owner_location_id,
+            environment: self.environment,
+            transform: self.transform.clone(),
+            generation: SpatialAreaGeneration::from_local_map(&self.geometry),
+            state: SpatialAreaState::from_local_map(&self.geometry),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SpatialArea {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
+        let (geometry, _) = if let Some(generation) = serialized.generation {
+            let state = serialized.state.unwrap_or_default();
+            let geometry = generation.materialize(&state, Vec::new());
+            (geometry, state)
+        } else {
+            let geometry = serialized.legacy_geometry.into_local_map::<D::Error>()?;
+            (geometry.clone(), SpatialAreaState::from_local_map(&geometry))
+        };
+        Ok(Self {
+            id: serialized.id,
+            owner_location_id: serialized.owner_location_id,
+            environment: serialized.environment,
+            transform: serialized.transform,
+            geometry,
+        })
+    }
+}
+
 impl PointOfInterest {
     /// Whether the current character has the evidence and conclusions required by this clue.
     pub fn is_available_to(
@@ -636,20 +837,15 @@ impl SpatialAreaTransform {
     }
 }
 
-/// Persistent spatial ownership record. Geometry and gameplay state are kept
-/// as a renderer-neutral payload, while identity, ownership, environment, and
-/// its global transform belong to the area itself.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Persistent area identity and physical placement. Its runtime LocalMap is
+/// materialized from a versioned immutable base and a separate persistent state
+/// record whenever the world is loaded; it is never serialized as one flat map.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpatialArea {
-    #[serde(default)]
     pub id: String,
-    #[serde(default)]
     pub owner_location_id: Option<u64>,
-    #[serde(default)]
     pub environment: SpatialEnvironment,
-    #[serde(default)]
     pub transform: SpatialAreaTransform,
-    #[serde(flatten)]
     pub geometry: LocalMap,
 }
 
