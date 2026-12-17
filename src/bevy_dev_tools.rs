@@ -43,6 +43,7 @@ use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_fixtures::load_spatial_fixture;
 use crate::spatial_fixtures::{list_spatial_fixtures, save_spatial_fixture, SpatialFixtureEntry};
 use crate::spatial_streaming::{
+    SpatialAreaDescriptor, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
     SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
@@ -2862,6 +2863,8 @@ fn execute_benchmark_workload(
                 maximum_residency.reconcile_global(&mut sampler, &maximum_plan, &[], 0);
                 std::hint::black_box(maximum_residency);
             }
+
+            benchmark_authored_area_residency(scale, anchor)?;
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
@@ -2886,6 +2889,82 @@ fn execute_benchmark_workload(
         BenchmarkWorkload::AssetPreparation => {
             return Err("Asset preparation is executed by the asset-loading harness.".into());
         }
+    }
+    Ok(())
+}
+
+
+fn benchmark_authored_area_residency(
+    scale: u8,
+    anchor: GlobalSpatialPosition,
+) -> Result<(), String> {
+    // Keep the candidate counts square so each scale represents a regular,
+    // deterministic grid of persisted outdoor areas.
+    let side = match scale {
+        1 => 8_i64,
+        2 => 16_i64,
+        _ => 32_i64,
+    };
+    let (map_width, map_height) = benchmark_spatial_dimensions(scale);
+    let area_width_mm = i64::from(map_width)
+        .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)
+        .ok_or_else(|| "Benchmark area width overflowed.".to_string())?;
+    let area_depth_mm = i64::from(map_height)
+        .checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)
+        .ok_or_else(|| "Benchmark area depth overflowed.".to_string())?;
+    let spacing_x_mm = area_width_mm
+        .checked_add(64_000)
+        .ok_or_else(|| "Benchmark area X spacing overflowed.".to_string())?;
+    let spacing_z_mm = area_depth_mm
+        .checked_add(64_000)
+        .ok_or_else(|| "Benchmark area Z spacing overflowed.".to_string())?;
+
+    let area_count = usize::try_from(side * side)
+        .map_err(|_| "Benchmark area count is not representable.".to_string())?;
+    let mut areas = Vec::with_capacity(area_count);
+    for index in 0..area_count {
+        let column = (index % side as usize) as i64;
+        let row = (index / side as usize) as i64;
+        let x_mm = (column - side / 2)
+            .checked_mul(spacing_x_mm)
+            .ok_or_else(|| "Benchmark area X coordinate overflowed.".to_string())?;
+        let z_mm = (row - side / 2)
+            .checked_mul(spacing_z_mm)
+            .ok_or_else(|| "Benchmark area Z coordinate overflowed.".to_string())?;
+        let descriptor = SpatialAreaDescriptor::around_anchor(
+            format!("benchmark.area.{index:04}"),
+            GlobalSpatialPosition::from_millimetres(x_mm, anchor.y_mm, z_mm),
+            area_width_mm,
+            area_depth_mm,
+        )
+        .ok_or_else(|| "Unable to create benchmark area descriptor.".to_string())?;
+        areas.push(descriptor);
+    }
+
+    let config = SpatialAreaStreamingConfig {
+        active_radius_mm: 512_000,
+        prefetch_radius_mm: 1_024_000,
+        max_resident_areas: 8,
+    };
+    for step in -2_i64..=5 {
+        let x_mm = anchor
+            .x_mm
+            .checked_add(
+                step.checked_mul(spacing_x_mm)
+                    .ok_or_else(|| "Benchmark player X shift overflowed.".to_string())?,
+            )
+            .ok_or_else(|| "Benchmark player X position overflowed.".to_string())?;
+        let z_shift = (step.rem_euclid(3) - 1)
+            .checked_mul(spacing_z_mm)
+            .ok_or_else(|| "Benchmark player Z shift overflowed.".to_string())?;
+        let z_mm = anchor
+            .z_mm
+            .checked_add(z_shift)
+            .ok_or_else(|| "Benchmark player Z position overflowed.".to_string())?;
+        let position = GlobalSpatialPosition::from_millimetres(x_mm, anchor.y_mm, z_mm);
+        let plan = SpatialAreaStreamingPlan::around(position, &areas, config)
+            .ok_or_else(|| "Unable to create benchmark authored-area plan.".to_string())?;
+        std::hint::black_box(plan);
     }
     Ok(())
 }
