@@ -6,7 +6,7 @@ use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{
     ExplorationSession, LocalMap, SpatialArea, SpatialAreaBlueprint, SpatialAreaConnection,
-    SpatialEntityKind, SpatialEnvironment,
+    SpatialActorOwnership, SpatialEntityKind, SpatialEnvironment,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
@@ -378,6 +378,9 @@ pub struct World {
     /// Persistent physical passages connecting areas within the same location.
     #[serde(default)]
     pub spatial_area_connections: Vec<SpatialAreaConnection>,
+    /// Authoritative actor-to-area ownership, independent of area residency.
+    #[serde(default)]
+    pub spatial_actor_ownership: Vec<SpatialActorOwnership>,
     /// Authoritative persistent spatial areas. `local_maps` is accepted only as a legacy save alias.
     #[serde(default, alias = "local_maps")]
     pub spatial_areas: Vec<SpatialArea>,
@@ -843,6 +846,13 @@ pub struct GameState {
     pub campaign_content: Option<CampaignContent>,
 }
 
+fn actor_kind_order(kind: SpatialEntityKind) -> u8 {
+    match kind {
+        SpatialEntityKind::Npc => 0,
+        SpatialEntityKind::Corpse => 1,
+    }
+}
+
 impl World {
     /// Normalize persisted area metadata after legacy geography has been embedded.
     pub fn normalize_spatial_areas(&mut self) {
@@ -906,14 +916,173 @@ impl World {
             }
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
-        // A persistent actor may belong to only one area. Legacy copies can
-        // exist after interrupted migrations; retain the first stable area ID.
+        // Legacy copies can exist after interrupted migrations; keep one stable
+        // projection per actor before importing placements into the world registry.
         let mut assigned_actors = HashSet::new();
         for area in &mut self.spatial_areas {
             area.geometry.interactables.retain(|placement| {
                 assigned_actors.insert((placement.entity_id, placement.kind))
             });
         }
+    }
+
+    /// Migrate and normalize actor ownership after area identity and transforms
+    /// are available. Legacy placements seed the registry; later loads rebuild
+    /// each materialized map's projection from this independent world record.
+    pub fn normalize_spatial_actor_ownership(&mut self, npcs: &[Npc], corpses: &[Corpse]) {
+        let live_actors = npcs
+            .iter()
+            .map(|npc| (npc.id, SpatialEntityKind::Npc))
+            .chain(corpses.iter().map(|corpse| (corpse.id, SpatialEntityKind::Corpse)))
+            .collect::<HashSet<_>>();
+        self.spatial_actor_ownership.retain(|ownership| {
+            live_actors.contains(&(ownership.entity_id, ownership.kind))
+                && !ownership.area_id.trim().is_empty()
+        });
+        self.spatial_actor_ownership.sort_by(|left, right| {
+            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
+                right.entity_id,
+                actor_kind_order(right.kind),
+                &right.area_id,
+            ))
+        });
+        self.spatial_actor_ownership.dedup_by(|left, right| {
+            left.entity_id == right.entity_id && left.kind == right.kind
+        });
+
+        let mut legacy_placements = self
+            .spatial_areas
+            .iter()
+            .flat_map(|area| {
+                area.geometry.interactables.iter().map(|placement| {
+                    SpatialActorOwnership {
+                        entity_id: placement.entity_id,
+                        kind: placement.kind,
+                        area_id: area.id.clone(),
+                        position: placement.position,
+                    }
+                })
+            })
+            .filter(|placement| live_actors.contains(&(placement.entity_id, placement.kind)))
+            .collect::<Vec<_>>();
+        legacy_placements.sort_by(|left, right| {
+            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
+                right.entity_id,
+                actor_kind_order(right.kind),
+                &right.area_id,
+            ))
+        });
+        for placement in legacy_placements {
+            if self
+                .spatial_actor_ownership(placement.entity_id, placement.kind)
+                .is_none()
+            {
+                self.upsert_spatial_actor_ownership(placement);
+            }
+        }
+
+        let unassigned_positions = npcs
+            .iter()
+            .filter(|npc| self.spatial_actor_ownership(npc.id, SpatialEntityKind::Npc).is_none())
+            .filter_map(|npc| {
+                npc.global_spatial_position.map(|position| (
+                    npc.id,
+                    SpatialEntityKind::Npc,
+                    npc.location_id,
+                    position,
+                ))
+            })
+            .chain(
+                corpses
+                    .iter()
+                    .filter(|corpse| {
+                        self.spatial_actor_ownership(corpse.id, SpatialEntityKind::Corpse).is_none()
+                    })
+                    .filter_map(|corpse| {
+                        corpse.global_spatial_position.map(|position| (
+                            corpse.id,
+                            SpatialEntityKind::Corpse,
+                            corpse.location_id,
+                            position,
+                        ))
+                    }),
+            )
+            .collect::<Vec<_>>();
+        for (entity_id, kind, legacy_location_id, global_position) in unassigned_positions {
+            let matching_area = self
+                .spatial_areas
+                .iter()
+                .filter_map(|area| {
+                    area.local_tile_at_global_position(global_position)
+                        .map(|tile| (area, tile))
+                })
+                .min_by(|(left, _), (right, _)| {
+                    let left_mismatch = left.owner_location_id != Some(legacy_location_id);
+                    let right_mismatch = right.owner_location_id != Some(legacy_location_id);
+                    left_mismatch
+                        .cmp(&right_mismatch)
+                        .then_with(|| left.id.cmp(&right.id))
+                });
+            if let Some((area, position)) = matching_area {
+                self.upsert_spatial_actor_ownership(SpatialActorOwnership {
+                    entity_id,
+                    kind,
+                    area_id: area.id.clone(),
+                    position,
+                });
+            }
+        }
+
+        // LocalMap.interactables remains a gameplay/rendering projection; the
+        // world registry is the persistence authority for actor ownership.
+        for area in &mut self.spatial_areas {
+            area.geometry.interactables = self
+                .spatial_actor_ownership
+                .iter()
+                .filter(|ownership| ownership.area_id == area.id)
+                .filter(|ownership| {
+                    ownership.position.x < area.geometry.width
+                        && ownership.position.y < area.geometry.height
+                })
+                .map(|ownership| crate::spatial::SpatialEntityPlacement {
+                    entity_id: ownership.entity_id,
+                    kind: ownership.kind,
+                    position: ownership.position,
+                })
+                .collect();
+            area.geometry.interactables.sort_by_key(|placement| {
+                (placement.entity_id, actor_kind_order(placement.kind))
+            });
+        }
+    }
+
+    /// Persist one actor's independent area assignment and local tile.
+    pub fn upsert_spatial_actor_ownership(&mut self, ownership: SpatialActorOwnership) -> bool {
+        if ownership.area_id.trim().is_empty() {
+            return false;
+        }
+        self.spatial_actor_ownership.retain(|existing| {
+            existing.entity_id != ownership.entity_id || existing.kind != ownership.kind
+        });
+        self.spatial_actor_ownership.push(ownership);
+        self.spatial_actor_ownership.sort_by(|left, right| {
+            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
+                right.entity_id,
+                actor_kind_order(right.kind),
+                &right.area_id,
+            ))
+        });
+        true
+    }
+
+    pub fn spatial_actor_ownership(
+        &self,
+        entity_id: EntityId,
+        kind: SpatialEntityKind,
+    ) -> Option<&SpatialActorOwnership> {
+        self.spatial_actor_ownership
+            .iter()
+            .find(|ownership| ownership.entity_id == entity_id && ownership.kind == kind)
     }
 
     /// Insert or update the default area embedded from a legacy location key.
@@ -949,8 +1118,8 @@ impl World {
         {
             return false;
         }
-        let assigned_actors = map
-            .interactables
+        let actor_placements = map.interactables.clone();
+        let assigned_actors = actor_placements
             .iter()
             .map(|placement| (placement.entity_id, placement.kind))
             .collect::<HashSet<_>>();
@@ -1015,7 +1184,7 @@ impl World {
                 existing.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
             }
         } else {
-            let mut area = SpatialArea::from_local_map_with_id(area_id, map);
+            let mut area = SpatialArea::from_local_map_with_id(area_id.clone(), map);
             area.normalize_metadata(
                 world_seed,
                 ruleset,
@@ -1035,6 +1204,14 @@ impl World {
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+        for placement in actor_placements {
+            self.upsert_spatial_actor_ownership(SpatialActorOwnership {
+                entity_id: placement.entity_id,
+                kind: placement.kind,
+                area_id: area_id.clone(),
+                position: placement.position,
+            });
+        }
         true
     }
 
@@ -1204,11 +1381,11 @@ impl World {
             .unwrap_or(default_id)
     }
 
-    /// Resolve an actor's single persistent area assignment.
+    /// Resolve an actor's persistent area assignment.
     ///
-    /// Existing area placements are authoritative. Otherwise a calibrated
-    /// physical position can identify a non-default room/floor; actors without
-    /// either form of placement belong to their location's canonical area.
+    /// The registry wins while its area remains a plausible physical owner.
+    /// A changed global position can move an actor to another calibrated area;
+    /// legacy actors fall back to physical geography and their old location.
     pub fn spatial_area_id_for_actor(
         &self,
         location_id: EntityId,
@@ -1216,39 +1393,34 @@ impl World {
         kind: SpatialEntityKind,
         global_position: Option<GlobalSpatialPosition>,
     ) -> String {
+        if let Some(ownership) = self.spatial_actor_ownership(actor_id, kind) {
+            let remains_in_owned_area = global_position.is_none_or(|position| {
+                self.spatial_area_by_id(&ownership.area_id).is_none_or(|area| {
+                    area.environment == SpatialEnvironment::Uncalibrated
+                        || area.local_tile_at_global_position(position).is_some()
+                })
+            });
+            if remains_in_owned_area {
+                return ownership.area_id.clone();
+            }
+        }
         if let Some(position) = global_position {
-            let matching_areas = self
+            if let Some(area) = self
                 .spatial_areas
                 .iter()
-                .filter(|area| {
-                    area.owner_location_id == Some(location_id)
-                        && area.contains_global_position(position)
+                .filter(|area| area.local_tile_at_global_position(position).is_some())
+                .min_by(|left, right| {
+                    let left_mismatch = left.owner_location_id != Some(location_id);
+                    let right_mismatch = right.owner_location_id != Some(location_id);
+                    left_mismatch
+                        .cmp(&right_mismatch)
+                        .then_with(|| left.id.cmp(&right.id))
                 })
-                .collect::<Vec<_>>();
-            if let Some(area) = matching_areas.iter().find(|area| {
-                area.geometry.interactables.iter().any(|placement| {
-                    placement.entity_id == actor_id && placement.kind == kind
-                })
-            }) {
-                return area.id.clone();
-            }
-            if let Some(area) = matching_areas.first() {
+            {
                 return area.id.clone();
             }
         }
-        if let Some(area) = self
-            .spatial_areas
-            .iter()
-            .filter(|area| area.owner_location_id == Some(location_id))
-            .find(|area| {
-                area.geometry.interactables.iter().any(|placement| {
-                    placement.entity_id == actor_id && placement.kind == kind
-                })
-            })
-        {
-            return area.id.clone();
-        }
-        SpatialArea::default_id_for_location_key(&format!("location.{location_id}"))
+        self.primary_spatial_area_id(location_id)
     }
 
     pub fn new(name: &str, mode: WorldMode) -> Self {
@@ -1281,6 +1453,7 @@ impl World {
             event_cooldowns: Vec::new(),
             spatial_area_blueprints: Vec::new(),
             spatial_area_connections: Vec::new(),
+            spatial_actor_ownership: Vec::new(),
             spatial_areas: Vec::new(),
         }
     }
