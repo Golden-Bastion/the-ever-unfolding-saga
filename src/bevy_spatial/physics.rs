@@ -495,8 +495,10 @@ pub(super) fn commit_character_position(
         ) {
             if super::transition_to_resident_area(&mut state, game, global) {
                 next = state.position;
-            } else if let Some(location_id) =
-                state.session.as_ref().map(|session| session.location_id.clone())
+            } else if let Some(location_id) = state
+                .session
+                .as_ref()
+                .map(|session| session.location_id.clone())
             {
                 state.position_valid_for_area = state
                     .maps
@@ -563,9 +565,7 @@ pub(super) fn commit_character_position(
     let moving = if physics.outdoor {
         previous_global
             .zip(state.physics_global_position)
-            .is_some_and(|(before, after)| {
-                before.x_mm != after.x_mm || before.z_mm != after.z_mm
-            })
+            .is_some_and(|(before, after)| before.x_mm != after.x_mm || before.z_mm != after.z_mm)
     } else {
         next.distance_squared(previous) > 0.000_001
     };
@@ -997,14 +997,16 @@ fn build_outdoor_collider(
             ];
             for (blocked, global_x, global_z, vertical_x, first_y, second_y) in boundaries {
                 let authored_crossing = authored_water_crossing(surface, map, global_x, global_z)
-                    || resident_maps.iter().any(|(resident_map, resident_surface)| {
-                        authored_water_crossing(
-                            resident_surface,
-                            resident_map,
-                            global_x,
-                            global_z,
-                        )
-                    });
+                    || resident_maps
+                        .iter()
+                        .any(|(resident_map, resident_surface)| {
+                            authored_water_crossing(
+                                resident_surface,
+                                resident_map,
+                                global_x,
+                                global_z,
+                            )
+                        });
                 if !blocked || authored_crossing {
                     continue;
                 }

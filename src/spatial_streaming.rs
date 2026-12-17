@@ -730,7 +730,6 @@ impl ChunkStreamingPlan {
     }
 }
 
-
 /// Stable physical bounds for one persistent authored outdoor area.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpatialAreaDescriptor {
@@ -813,8 +812,7 @@ pub struct SpatialAreaStreamingConfig {
 
 impl SpatialAreaStreamingConfig {
     pub fn validate(self) -> Option<Self> {
-        (self.active_radius_mm <= self.prefetch_radius_mm
-            && self.max_resident_areas > 0)
+        (self.active_radius_mm <= self.prefetch_radius_mm && self.max_resident_areas > 0)
             .then_some(self)
     }
 }
@@ -834,16 +832,14 @@ impl SpatialAreaStreamingPlan {
         config: SpatialAreaStreamingConfig,
     ) -> Option<Self> {
         let config = config.validate()?;
-        let active_radius_squared = u128::from(config.active_radius_mm)
-            .saturating_mul(u128::from(config.active_radius_mm));
+        let active_radius_squared =
+            u128::from(config.active_radius_mm).saturating_mul(u128::from(config.active_radius_mm));
         let prefetch_radius_squared = u128::from(config.prefetch_radius_mm)
             .saturating_mul(u128::from(config.prefetch_radius_mm));
         let mut requests = Vec::new();
 
         for area in areas {
-            if area.id.is_empty()
-                || area.min_x_mm > area.max_x_mm
-                || area.min_z_mm > area.max_z_mm
+            if area.id.is_empty() || area.min_x_mm > area.max_x_mm || area.min_z_mm > area.max_z_mm
             {
                 continue;
             }
