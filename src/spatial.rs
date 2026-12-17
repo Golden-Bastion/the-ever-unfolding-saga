@@ -113,7 +113,7 @@ pub enum EncounterAwareness {
 }
 
 /// The kind of persistent world actor occupying a local-map interaction point.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpatialEntityKind {
     Npc,

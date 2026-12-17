@@ -908,6 +908,18 @@ impl World {
         if area_id.trim().is_empty() {
             return false;
         }
+        let assigned_actors = map
+            .interactables
+            .iter()
+            .map(|placement| (placement.entity_id, placement.kind))
+            .collect::<HashSet<_>>();
+        for previous_area in &mut self.spatial_areas {
+            if previous_area.id != area_id {
+                previous_area.geometry.interactables.retain(|placement| {
+                    !assigned_actors.contains(&(placement.entity_id, placement.kind))
+                });
+            }
+        }
         let owner_location_id = map
             .location_id
             .strip_prefix("location.")
@@ -985,6 +997,26 @@ impl World {
         kind: SpatialEntityKind,
         global_position: Option<GlobalSpatialPosition>,
     ) -> String {
+        if let Some(position) = global_position {
+            let matching_areas = self
+                .spatial_areas
+                .iter()
+                .filter(|area| {
+                    area.owner_location_id == Some(location_id)
+                        && area.contains_global_position(position)
+                })
+                .collect::<Vec<_>>();
+            if let Some(area) = matching_areas.iter().find(|area| {
+                area.geometry.interactables.iter().any(|placement| {
+                    placement.entity_id == actor_id && placement.kind == kind
+                })
+            }) {
+                return area.id.clone();
+            }
+            if let Some(area) = matching_areas.first() {
+                return area.id.clone();
+            }
+        }
         if let Some(area) = self
             .spatial_areas
             .iter()
@@ -996,16 +1028,6 @@ impl World {
             })
         {
             return area.id.clone();
-        }
-        if let Some(position) = global_position {
-            if let Some(area) = self
-                .spatial_areas
-                .iter()
-                .filter(|area| area.owner_location_id == Some(location_id))
-                .find(|area| area.contains_global_position(position))
-            {
-                return area.id.clone();
-            }
         }
         SpatialArea::default_id_for_location_key(&format!("location.{location_id}"))
     }
