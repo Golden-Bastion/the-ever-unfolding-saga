@@ -4005,6 +4005,17 @@ fn render_spatial_screen(
         (map, player_ground_position, player_position)
     };
     let map = &map;
+    let player_depth_position = state
+        .physics_global_position
+        .zip(state.presentation_origin)
+        .and_then(|(global, origin)| {
+            let local = origin.to_local(global)?;
+            Some(Vec2::new(
+                local.x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+                local.z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
+            ))
+        })
+        .unwrap_or(player_ground_position);
     let time_points = world_time.map(|(_, points, _)| points);
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
@@ -4526,7 +4537,7 @@ fn render_spatial_screen(
             Transform::from_xyz(
                 player_position.x,
                 player_position.y + player_sprite_size.y * 0.5,
-                depth_for_position(player_ground_position) + PLAYER_DEPTH_OFFSET,
+                depth_for_position(player_depth_position) + PLAYER_DEPTH_OFFSET,
             ),
         ));
     }
@@ -7284,18 +7295,6 @@ fn map_to_world_rebased(
     map_to_world_on_surface(position, map, surface)
 }
 
-fn map_to_world_with_surface_sample(
-    position: Vec2,
-    map: &LocalMap,
-    sample: Option<LocalSurfaceSample>,
-) -> Vec2 {
-    let mut projected = map_to_world(position, Some(map));
-    if let Some(elevation_mm) = sample.and_then(LocalSurfaceSample::height_above_sea_level_mm) {
-        projected.y += surface_height_screen_offset(elevation_mm);
-    }
-    projected
-}
-
 fn map_to_world_on_surface(
     position: Vec2,
     map: &LocalMap,
@@ -7333,7 +7332,6 @@ fn map_to_world_on_global_surface(
 /// the renderer-neutral heightfield. Shared global vertices remain coincident.
 fn surface_heightfield_mesh(
     surface: &LocalSurfaceMap,
-    map: &LocalMap,
     chunk: &SurfaceHeightfieldChunk,
     origin: SpatialOrigin,
 ) -> Option<Mesh> {
@@ -7415,7 +7413,7 @@ fn update_surface_terrain_mesh_cache(
         let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
-        if let Some(mesh) = surface_heightfield_mesh(surface, map, chunk, origin) {
+        if let Some(mesh) = surface_heightfield_mesh(surface, chunk, origin) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
             cache.modification_signatures.insert(coordinate, signature);
         }
