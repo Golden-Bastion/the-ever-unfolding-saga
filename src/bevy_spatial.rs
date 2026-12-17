@@ -1332,7 +1332,13 @@ pub(crate) fn enter(
             if let (Some(surface), Some(sampler)) =
                 (state.surface.as_ref(), state.surface_sampler.as_mut())
             {
-                is_outdoor_position_walkable(map, surface, sampler, *position)
+                is_outdoor_position_walkable(
+                    map,
+                    surface,
+                    sampler,
+                    *position,
+                    matching_session.and(game.character.global_spatial_position),
+                )
             } else {
                 false
             }
@@ -7901,6 +7907,7 @@ fn is_outdoor_position_walkable(
     surface: &LocalSurfaceMap,
     sampler: &mut GlobalSurfaceSampler,
     position: Vec2,
+    global_position: Option<GlobalSpatialPosition>,
 ) -> bool {
     if !position.is_finite() {
         return false;
@@ -7940,8 +7947,24 @@ fn is_outdoor_position_walkable(
                 });
         }
 
-        global_surface_sample_at_local_position(surface, sampler, sample_position)
-            .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
+        let sample = if let Some(global) = global_position {
+            let Some(delta_x_mm) = local_surface_offset_mm(offset.x) else {
+                return false;
+            };
+            let Some(delta_z_mm) = local_surface_offset_mm(offset.y) else {
+                return false;
+            };
+            let Some(x_mm) = global.x_mm.checked_add(delta_x_mm) else {
+                return false;
+            };
+            let Some(z_mm) = global.z_mm.checked_add(delta_z_mm) else {
+                return false;
+            };
+            sampler.sample_at_global_position(x_mm, z_mm)
+        } else {
+            global_surface_sample_at_local_position(surface, sampler, sample_position)
+        };
+        sample.is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
     })
 }
 
