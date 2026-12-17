@@ -338,12 +338,10 @@ struct SurfaceTerrainMeshCacheKey {
     surface_height: u16,
     map_width: u16,
     map_height: u16,
-    origin_x_mm: i64,
-    origin_z_mm: i64,
 }
 
 impl SurfaceTerrainMeshCacheKey {
-    fn new(surface: &LocalSurfaceMap, map: &LocalMap, origin: SpatialOrigin) -> Self {
+    fn new(surface: &LocalSurfaceMap, map: &LocalMap) -> Self {
         let anchor = surface.anchor();
         let (surface_width, surface_height) = surface.dimensions();
         Self {
@@ -356,8 +354,6 @@ impl SurfaceTerrainMeshCacheKey {
             surface_height,
             map_width: map.width,
             map_height: map.height,
-            origin_x_mm: origin.global_position().x_mm,
-            origin_z_mm: origin.global_position().z_mm,
         }
     }
 }
@@ -7425,11 +7421,13 @@ fn map_to_world_on_global_surface(
 
 /// Build one projected surface mesh from the same authoritative samples used by
 /// the renderer-neutral heightfield. Shared global vertices remain coincident.
-fn surface_heightfield_mesh(
-    chunk: &SurfaceHeightfieldChunk,
-    origin: SpatialOrigin,
-) -> Option<Mesh> {
+fn surface_heightfield_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
     let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
+    let chunk_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        origin_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    ));
     let mut positions = Vec::with_capacity(chunk.vertices.len());
     let mut uvs = Vec::with_capacity(chunk.vertices.len());
 
@@ -7439,7 +7437,7 @@ fn surface_heightfield_mesh(
         let elevation = vertex.elevation_mm.unwrap_or_default();
         let projected = project_global_surface_position(
             GlobalSpatialPosition::from_millimetres(global_x_mm, elevation, global_z_mm),
-            origin,
+            chunk_origin,
         )?;
         positions.push([projected.x, projected.y, 0.0]);
         uvs.push([
@@ -7472,11 +7470,10 @@ fn update_surface_terrain_mesh_cache(
     surface: &LocalSurfaceMap,
     map: &LocalMap,
     residency: &SurfaceChunkResidency,
-    origin: SpatialOrigin,
     cache: &mut SurfaceTerrainMeshCache,
     meshes: &mut Assets<Mesh>,
 ) {
-    let key = SurfaceTerrainMeshCacheKey::new(surface, map, origin);
+    let key = SurfaceTerrainMeshCacheKey::new(surface, map);
     if cache.key != Some(key) {
         clear_surface_terrain_mesh_cache(cache);
         cache.key = Some(key);
@@ -7507,7 +7504,7 @@ fn update_surface_terrain_mesh_cache(
         let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
-        if let Some(mesh) = surface_heightfield_mesh(chunk, origin) {
+        if let Some(mesh) = surface_heightfield_mesh(chunk) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
             cache.modification_signatures.insert(coordinate, signature);
         }
