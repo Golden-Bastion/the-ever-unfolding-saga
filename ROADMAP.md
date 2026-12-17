@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.85.**
+**Repository version at this roadmap revision: 0.53.86.**
+
+**Added in v0.53.86:** extended the outdoor chunk-residency Benchmark Lab workload to measure deterministic authored-area descriptor construction and bounded planner selection for 64, 256, and 1,024 synthetic persisted areas at several player positions. This is a CPU scaling baseline for descriptor/planner work only; saved-map loading, active surface projection, collision rebuilds, GPU uploads, and representative desktop/Android budgets remain outstanding.
 
 **Added in v0.53.85:** removed the location-anchor movement/presentation cap by rebasing terrain relief, authored map content, actors, player, camera, and interaction-wheel presentation around the player's current global 16 m chunk. Global signed-millimetre position remains authoritative. Added deterministic bounded residency for already-persisted generic outdoor maps, with an eight-area working set that pins the active area and excludes interiors, underground spaces, and unmaterialized locations. Resident areas contribute authored blockers and ford/bridge platforms to the Rapier collision window; entering another resident area's walkable footprint switches the active map/session frame without changing global position and reconciles actor placements from persistent world records. Residency remains runtime-only and does not generate neighbouring content or migrate actor ownership.
 
