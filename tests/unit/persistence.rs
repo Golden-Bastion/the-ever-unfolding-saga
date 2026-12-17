@@ -37,7 +37,7 @@ fn compressed_save_round_trips() {
     map.points_of_interest[0].discovered = true;
     map.points_of_interest[0].interacted = true;
     map.set_terrain(map.entry, crate::spatial::Terrain::Rubble);
-    state.world.local_maps.push(map.clone());
+    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map.clone()));
     state.world.discovered_route_ids = state
         .world
         .routes
@@ -96,9 +96,9 @@ fn compressed_save_round_trips() {
         loaded.world.surveyed_region_ids,
         state.world.surveyed_region_ids
     );
-    assert_eq!(loaded.world.local_maps, vec![map.clone()]);
-    assert!(loaded.world.local_maps[0].points_of_interest[0].interacted);
-    assert!(loaded.world.local_maps[0].is_tile_discovered(map.entry));
+    assert_eq!(loaded.world.spatial_areas[0].geometry, map.clone());
+    assert!(loaded.world.spatial_areas[0].points_of_interest[0].interacted);
+    assert!(loaded.world.spatial_areas[0].is_tile_discovered(map.entry));
     assert_eq!(
         loaded.character.exploration_session,
         state.character.exploration_session
@@ -168,12 +168,12 @@ fn legacy_cartography_migration_preserves_known_travel_between_visited_locations
     state.world.migrate_legacy_exits();
     state
         .world
-        .local_maps
+        .spatial_areas
         .push(crate::spatial::generate_local_map(
             7,
             format!("location.{source_id}"),
             crate::spatial::LocalMapConfig::default(),
-        ));
+        )));
     let route_id = format!(
         "route.compat.legacy.{}.{}",
         source_id.min(destination_id),
@@ -314,7 +314,7 @@ fn older_save_without_spatial_fields_loads_with_defaults() {
     let world = json["game"]["world"]
         .as_object_mut()
         .expect("world should be an object");
-    world.remove("local_maps");
+    world.remove("spatial_areas");
     let character = json["game"]["character"]
         .as_object_mut()
         .expect("character should be an object");
@@ -327,7 +327,7 @@ fn older_save_without_spatial_fields_loads_with_defaults() {
     .expect("legacy save should be written");
 
     let loaded = load_game(&path).expect("older save should remain loadable");
-    assert!(loaded.world.local_maps.is_empty());
+    assert!(loaded.world.spatial_areas.is_empty());
     assert!(loaded.character.exploration_session.is_none());
     assert!(loaded.character.exploration_position.is_none());
     fs::remove_dir_all(&dir).expect("temporary directory should be removed");
@@ -348,7 +348,7 @@ fn version_three_save_loads_maps_without_room_and_door_fields() {
         "location.legacy_shrine",
         crate::spatial::LocalMapConfig::default(),
     );
-    state.world.local_maps.push(map.clone());
+    state.world.spatial_areas.push(map.clone());
 
     let payload = SaveFile {
         save_file_version: 3,
@@ -358,6 +358,11 @@ fn version_three_save_loads_maps_without_room_and_door_fields() {
     };
     let mut json: serde_json::Value =
         serde_json::to_value(payload).expect("version-three save should serialize");
+    let world = json["game"]["world"]
+        .as_object_mut()
+        .expect("world should be an object");
+    let legacy_areas = world.remove("spatial_areas").expect("spatial areas should exist");
+    world.insert("local_maps".into(), legacy_areas);
     let legacy_map = json["game"]["world"]["local_maps"][0]
         .as_object_mut()
         .expect("legacy local map should be an object");
@@ -370,8 +375,8 @@ fn version_three_save_loads_maps_without_room_and_door_fields() {
     .expect("version-three save should be written");
 
     let loaded = load_game(&path).expect("version-three save should remain loadable");
-    assert_eq!(loaded.world.local_maps.len(), 1);
-    let restored = &loaded.world.local_maps[0];
+    assert_eq!(loaded.world.spatial_areas.len(), 1);
+    let restored = &loaded.world.spatial_areas[0];
     assert!(restored.rooms.is_empty());
     assert!(restored.doors.is_empty());
     assert_eq!(restored.terrain, map.terrain);
@@ -580,7 +585,7 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
         },
         target_location_id: destination_id,
     });
-    state.world.local_maps.push(map.clone());
+    state.world.spatial_areas.push(map.clone());
     state
         .world
         .record_history(7, "A legacy route was travelled.");
@@ -598,6 +603,8 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
     let world = json["game"]["world"]
         .as_object_mut()
         .expect("world should be an object");
+    let legacy_areas = world.remove("spatial_areas").expect("spatial areas should exist");
+    world.insert("local_maps".into(), legacy_areas);
     world.remove("routes");
     let locations = world
         .get_mut("locations")
@@ -617,7 +624,7 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
         .position(|location| location.id == destination_id)
         .unwrap();
     locations[target_index]["exits"] = serde_json::json!([]);
-    let legacy_exit = &mut world["local_maps"][0]["exits"][0];
+    let legacy_exit = &mut world["spatial_areas"][0]["exits"][0];
     legacy_exit
         .as_object_mut()
         .expect("legacy map passage should be an object")
@@ -645,13 +652,13 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
     );
     assert!(route.allows_travel(source_id, destination_id));
     assert!(!route.allows_travel(destination_id, source_id));
-    assert_eq!(loaded.world.local_maps[0].exits[0].id, map.exits[0].id);
+    assert_eq!(loaded.world.spatial_areas[0].exits[0].id, map.exits[0].id);
     assert_eq!(
-        loaded.world.local_maps[0].exits[0].position,
+        loaded.world.spatial_areas[0].exits[0].position,
         map.exits[0].position
     );
     assert_eq!(
-        loaded.world.local_maps[0].exits[0].route_id.as_deref(),
+        loaded.world.spatial_areas[0].exits[0].route_id.as_deref(),
         Some(route.id.as_str())
     );
 
