@@ -57,6 +57,7 @@ fn travel_requires_reciprocal_world_graph_connections() {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     game.world
         .location_by_id_mut(source_id)
@@ -231,6 +232,7 @@ fn fast_travel_fixture(
             vec![destination_id]
         },
         spatial_layout: None,
+        spatial_environment: None,
     });
     game.world.locations.push(Location {
         id: destination_id,
@@ -241,6 +243,7 @@ fn fast_travel_fixture(
         corpse_ids: Vec::new(),
         exits: vec![middle_id],
         spatial_layout: None,
+        spatial_environment: None,
     });
     game.world
         .location_by_id_mut(source_id)
