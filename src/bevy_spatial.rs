@@ -807,13 +807,14 @@ pub(crate) fn start_sandbox_playtest(
         return false;
     };
     let location_id = map.location_id.clone();
+    let area_id = format!("sandbox-area.{location_id}");
     let position = Vec2::new(f32::from(map.entry.x) + 0.5, f32::from(map.entry.y) + 0.5);
 
     state.maps.clear();
-    state.maps.insert(location_id.clone(), map);
+    state.maps.insert(area_id.clone(), map);
     state.position = position;
     state.session = Some(ExplorationSession {
-        area_id: SpatialArea::default_id_for_location_key(&location_id),
+        area_id,
         location_id,
         position: GridPosition {
             x: position.x.floor() as u16,
@@ -854,20 +855,18 @@ fn refresh_spatial_scene_on_reentry(
     mut state: ResMut<SpatialExplorationState>,
 ) {
     if should_refresh_spatial_scene(state.last_navigation_screen, navigation.current_screen) {
-        let location_id = state
+        let area_id = state
             .session
             .as_ref()
-            .map(|session| session.location_id.clone());
-        if let (Some(location_id), Some(game_session)) = (location_id, lifecycle.session.as_ref()) {
+            .map(|session| session.area_id.clone());
+        if let (Some(area_id), Some(game_session)) = (area_id, lifecycle.session.as_ref()) {
             let saved_map = game_session
                 .state
                 .world
-                .spatial_areas
-                .iter()
-                .find(|area| area.location_id == location_id)
+                .spatial_area_by_id(&area_id)
                 .map(|area| area.geometry.clone());
             if let Some(saved_map) = saved_map {
-                state.maps.insert(location_id, saved_map);
+                state.maps.insert(area_id, saved_map);
             }
         }
         state.dirty = true;
@@ -1076,16 +1075,12 @@ pub(crate) fn install(app: &mut App) {
 fn location_entry_spatial_origin(
     game: &GameState,
     location_id: EntityId,
+    area_id: &str,
     entry_tile: GridPosition,
 ) -> Option<LocalSpatialAreaOrigin> {
-    if let Some(area) = game
-        .world
-        .spatial_areas
-        .iter()
-        .find(|area| {
-            area.owner_location_id == Some(location_id)
-                && area.environment != SpatialEnvironment::Uncalibrated
-        })
+    if let Some(area) = game.world.spatial_area_by_id(area_id)
+        .filter(|area| area.owner_location_id == Some(location_id)
+            && area.environment != SpatialEnvironment::Uncalibrated)
     {
         if let Some(mut global_position) = area.transform.reference_global_position {
             global_position.y_mm = global_position
@@ -1104,6 +1099,7 @@ fn location_entry_spatial_origin(
     }
 
     let world = &game.world;
+    let location = world.location_by_id(location_id)?;
     let seed = world
         .geography_seed
         .or_else(|| world.generation.as_ref().map(|generation| generation.seed))?;
@@ -1242,15 +1238,32 @@ pub(crate) fn enter(
         .map(|generation| generation.seed)
         .unwrap_or(game.world.id);
 
-    let existing_map = game
-        .world
-        .spatial_areas
-        .iter()
-        .find(|map| map.location_id == location_id);
-    let map_config = existing_map
-        .map(|map| LocalMapConfig {
-            width: map.width,
-            height: map.height,
+    let default_area_id = SpatialArea::default_id_for_location_key(&location_id);
+    let requested_area_id = game
+        .character
+        .exploration_session
+        .as_ref()
+        .filter(|session| session.location_id == location_id)
+        .map(|session| session.area_id.clone())
+        .filter(|area_id| {
+            game.world
+                .spatial_area_by_id(area_id)
+                .is_some_and(|area| area.owner_location_id == Some(location.id))
+        });
+    let area_id = requested_area_id
+        .or_else(|| game.world.spatial_area_by_id(&default_area_id)
+            .filter(|area| area.owner_location_id == Some(location.id))
+            .map(|area| area.id.clone()))
+        .or_else(|| game.world.spatial_areas.iter()
+            .filter(|area| area.owner_location_id == Some(location.id))
+            .map(|area| area.id.clone()).min())
+        .unwrap_or(default_area_id);
+    let existing_area = game.world.spatial_area_by_id(&area_id)
+        .filter(|area| area.owner_location_id == Some(location.id));
+    let map_config = existing_area
+        .map(|area| LocalMapConfig {
+            width: area.geometry.width,
+            height: area.geometry.height,
         })
         .unwrap_or_else(|| local_map_config_for_layout(location.spatial_layout.as_deref()));
     let generic_outdoor = match location.spatial_environment {
@@ -1262,7 +1275,7 @@ pub(crate) fn enter(
         ) => false,
         None => {
             location.spatial_layout.is_none()
-                && existing_map.is_none_or(|map| map.layout_id.is_none())
+                && existing_area.is_none_or(|area| area.geometry.layout_id.is_none())
         }
     };
     let surface = if generic_outdoor {
@@ -1328,7 +1341,7 @@ pub(crate) fn enter(
             }
         }
     }
-    let mut map = if let Some(existing) = existing_map {
+    let mut map = if let Some(existing) = existing_area {
         existing.geometry.clone()
     } else {
         let mut generated = if let Some(surface) = surface.as_ref() {
@@ -1423,17 +1436,11 @@ pub(crate) fn enter(
         &mut map,
         avoid_position,
     );
-    let placement_transform = game
-        .world
-        .spatial_areas
-        .iter()
-        .find(|area| {
-            area.owner_location_id == Some(location.id)
-                && area.environment != SpatialEnvironment::Uncalibrated
-        })
+    let placement_transform = existing_area
+        .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
         .map(|area| area.transform.clone())
         .or_else(|| {
-            location_entry_spatial_origin(game, location.id, map.entry).map(|origin| {
+            location_entry_spatial_origin(game, location.id, &area_id, map.entry).map(|origin| {
                 SpatialAreaTransform {
                     version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
                     reference_tile: Some(map.entry),
@@ -1450,13 +1457,13 @@ pub(crate) fn enter(
         state.surface.as_ref(),
         placement_transform.as_ref(),
     );
-    state.maps.insert(location_id.clone(), map);
-    let map = state.maps.get(&location_id).expect("map was just inserted");
+    state.maps.insert(area_id.clone(), map);
+    let map = state.maps.get(&area_id).expect("map was just inserted");
     let matching_session = game
         .character
         .exploration_session
         .as_ref()
-        .filter(|session| session.location_id == location_id);
+        .filter(|session| session.location_id == location_id && session.area_id == area_id);
     let saved_global_position = matching_session
         .and(game.character.global_spatial_position)
         .and_then(|global_position| {
@@ -1519,12 +1526,10 @@ pub(crate) fn enter(
     state.position = position;
     state.position_valid_for_area = local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
-    let area_tile_size_mm = game
-        .world
-        .spatial_areas
-        .iter()
-        .find(|area| area.owner_location_id == Some(location.id))
+    let area_tile_size_mm = existing_area
         .map(|area| area.transform.tile_size_mm)
+        .filter(|tile_size_mm| *tile_size_mm > 0)
+        .or_else(|| placement_transform.as_ref().map(|transform| transform.tile_size_mm))
         .filter(|tile_size_mm| *tile_size_mm > 0)
         .unwrap_or(1_000);
     let local_origin = saved_absolute_position
@@ -1533,7 +1538,7 @@ pub(crate) fn enter(
             local_position: position,
             tile_size_mm: area_tile_size_mm,
         })
-        .or_else(|| location_entry_spatial_origin(game, location.id, map.entry));
+        .or_else(|| location_entry_spatial_origin(game, location.id, &area_id, map.entry));
     let local_floor_position = local_origin
         .and_then(|origin| global_position_from_local_area(origin, position));
     state.physics_global_position = if state.surface.is_some() {
@@ -1548,7 +1553,7 @@ pub(crate) fn enter(
     };
     state.interaction_wheel = None;
     state.session = Some(ExplorationSession {
-        area_id: SpatialArea::default_id_for_location_key(&location_id),
+        area_id,
         location_id,
         position: GridPosition {
             x: position
@@ -2234,7 +2239,7 @@ fn spatial_input(
                 let encounter_id = state
                     .session
                     .as_ref()
-                    .and_then(|session| state.maps.get(&session.location_id))
+                    .and_then(|session| state.maps.get(&session.area_id))
                     .zip(lifecycle.session.as_ref())
                     .and_then(|(map, game_session)| {
                         available_interactions(map, &game_session.state, state.position)
@@ -2527,7 +2532,7 @@ fn refresh_surface_chunk_residency(
         let active_location_id = state
             .session
             .as_ref()
-            .map(|session| session.location_id.as_str());
+            .map(|session| session.area_id.as_str());
         refresh_spatial_area_residency(
             SpatialAreaResidencyState {
                 maps: &mut state.maps,
@@ -2949,10 +2954,10 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
     else {
         return;
     };
-    let Some(map) = state.maps.get(&session.location_id) else {
+    let Some(map) = state.maps.get(&session.area_id) else {
         return;
     };
-    game_session.state.world.upsert_spatial_area(map.clone());
+    game_session.state.world.upsert_spatial_area_with_id(session.area_id.clone(), map.clone());
     if let Some(location_id) = map
         .location_id
         .strip_prefix("location.")
@@ -3035,10 +3040,8 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
                 .world
                 .spatial_areas
                 .iter()
-                .find(|area| {
-                    area.owner_location_id == Some(location_id)
-                        && area.environment != SpatialEnvironment::Uncalibrated
-                })
+                .find(|area| area.id == session.area_id
+                    && area.environment != SpatialEnvironment::Uncalibrated)
                 .map(project_spatial_area_entity_global_positions)
                 .unwrap_or_default()
         };
@@ -3076,7 +3079,7 @@ fn map_mark_discovered(state: &mut SpatialExplorationState, position: Vec2) -> V
     let Some(session) = state.session.as_ref() else {
         return Vec::new();
     };
-    let Some(map) = state.maps.get_mut(&session.location_id) else {
+    let Some(map) = state.maps.get_mut(&session.area_id) else {
         return Vec::new();
     };
 
@@ -3120,11 +3123,11 @@ fn interact_with_poi(
     let Some(session) = state.session.as_ref() else {
         return;
     };
-    let location_id = session.location_id.clone();
+    let area_id = session.area_id.clone();
     let position = session_position(state);
     let Some(poi) = state
         .maps
-        .get(&location_id)
+        .get(&area_id)
         .and_then(|map| map.points_of_interest.iter().find(|poi| poi.id == poi_id))
         .cloned()
     else {
@@ -3132,7 +3135,7 @@ fn interact_with_poi(
         state.dirty = true;
         return;
     };
-    let Some(map) = state.maps.get(&location_id) else {
+    let Some(map) = state.maps.get(&area_id) else {
         return;
     };
     if !poi_interaction_available_for(map, position, &poi) {
@@ -3164,7 +3167,7 @@ fn interact_with_poi(
         return;
     }
 
-    if let Some(map) = state.maps.get_mut(&location_id) {
+    if let Some(map) = state.maps.get_mut(&area_id) {
         if let Some(current_poi) = map.point_of_interest_mut(poi_id) {
             // This flag records that the physical site has been examined by
             // someone. It does not grant knowledge to later characters.
@@ -3203,7 +3206,7 @@ fn open_interaction_wheel(state: &mut SpatialExplorationState, lifecycle: &Lifec
     let entries = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get(&session.location_id))
+        .and_then(|session| state.maps.get(&session.area_id))
         .and_then(|map| {
             lifecycle.session.as_ref().map(|game_session| {
                 available_interactions(map, &game_session.state, state.position)
@@ -3285,7 +3288,7 @@ fn set_spatial_door_state(
     let changed = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get_mut(&session.location_id))
+        .and_then(|session| state.maps.get_mut(&session.area_id))
         .is_some_and(|map| map.set_door_state(id, next));
     state.message = Some(if changed {
         match next {
@@ -3310,7 +3313,7 @@ fn execute_available_interaction(
     let still_available = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get(&session.location_id))
+        .and_then(|session| state.maps.get(&session.area_id))
         .zip(lifecycle.session.as_ref())
         .is_some_and(|(map, game_session)| {
             available_interactions(map, &game_session.state, state.position)
@@ -3457,7 +3460,7 @@ fn use_map_exit(
     let selected_passage = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get(&session.location_id))
+        .and_then(|session| state.maps.get(&session.area_id))
         .and_then(|map| {
             map.exits
                 .iter()
@@ -3498,7 +3501,8 @@ fn use_map_exit(
                 state.dirty = true;
                 return;
             };
-            let Some(map) = state.maps.get_mut(&expected_map_id) else {
+            let Some(area_id) = state.session.as_ref().map(|session| session.area_id.clone()) else { return; };
+            let Some(map) = state.maps.get_mut(&area_id) else {
                 state.message = Some("The current local map is unavailable.".to_string());
                 state.dirty = true;
                 return;
@@ -3568,8 +3572,9 @@ fn use_map_exit(
                 RouteHeading::South => crate::spatial::MapExitSide::South,
                 RouteHeading::West => crate::spatial::MapExitSide::West,
             });
-        if let Some(map) = state.maps.get_mut(&expected_map_id) {
-            configure_map_routes(
+        if let Some(area_id) = state.session.as_ref().map(|session| session.area_id.clone()) {
+            if let Some(map) = state.maps.get_mut(&area_id) {
+                configure_map_routes(
                 map,
                 &[MapRouteDestination {
                     route_id: route.id.clone(),
@@ -3579,7 +3584,8 @@ fn use_map_exit(
                     preferred_edge_offset_q16: None,
                     frontier_id: Some(frontier_target.id.clone()),
                 }],
-            );
+                );
+            }
         }
         sync_spatial_to_game(state, lifecycle);
         if let Err(message) = travel_to_location(
@@ -3806,7 +3812,7 @@ pub(crate) fn fast_travel_to_known_location(
                 .world
                 .spatial_areas
                 .iter_mut()
-                .find(|area| area.location_id == destination_map_id)
+                .find(|area| area.id == destination_area_id)
             {
                 area.transform.version = crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION;
                 area.transform.reference_tile = Some(GridPosition {
@@ -3833,6 +3839,7 @@ fn travel_to_location(
 ) -> Result<(), &'static str> {
     sync_spatial_to_game(state, lifecycle);
     let destination_map_id = format!("location.{target_location_id}");
+    let destination_area_id = SpatialArea::default_id_for_location_key(&destination_map_id);
     let Some((old_turn, source_location_id, destination_map_existed)) =
         lifecycle.session.as_ref().map(|session| {
             (
@@ -3843,7 +3850,7 @@ fn travel_to_location(
                     .world
                     .spatial_areas
                     .iter()
-                    .any(|map| map.location_id == destination_map_id),
+                    .any(|area| area.id == destination_area_id),
             )
         })
     else {
@@ -3944,7 +3951,7 @@ fn travel_to_location(
             }
         });
         let preferred_offset = preferred_edge.map(|edge| edge.offset_q16);
-        let arrival = state.maps.get_mut(&destination_map_id).and_then(|map| {
+        let arrival = state.maps.get_mut(&destination_area_id).and_then(|map| {
             if destination_map_existed {
                 map.route_arrival_position(
                     route_id,
@@ -3969,7 +3976,7 @@ fn travel_to_location(
     if let Some(global_position) = arrival_global_position {
         state.physics_global_position = Some(global_position);
         state.local_spatial_origin = if state.surface.is_none() {
-            state.maps.get(&destination_map_id).and_then(|map| {
+            state.maps.get(&destination_area_id).and_then(|map| {
                 map.exits
                     .iter()
                     .find(|exit| {
@@ -4017,7 +4024,7 @@ fn exit_spatial(state: &mut SpatialExplorationState, navigation: &mut Navigation
     state.dirty = true;
     if state.sandbox_mode {
         if let Some(session) = state.session.take() {
-            if let Some(map) = state.maps.remove(&session.location_id) {
+            if let Some(map) = state.maps.remove(&session.area_id) {
                 state.sandbox_map = Some(map);
             }
         }
@@ -4327,7 +4334,7 @@ fn render_spatial_screen(
         } else {
             session
                 .as_ref()
-                .and_then(|session| maps.get(&session.location_id))
+                .and_then(|session| maps.get(&session.area_id))
         };
         let Some(map) = map else {
             clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
@@ -5180,7 +5187,7 @@ fn render_spatial_screen(
         && state
             .session
             .as_ref()
-            .and_then(|session| state.maps.get(&session.location_id))
+            .and_then(|session| state.maps.get(&session.area_id))
             .zip(lifecycle.session.as_ref())
             .is_some_and(|(map, game_session)| {
                 spatial_investigation_available(&game_session.state, Some(map), state.position)
@@ -6057,7 +6064,7 @@ fn sync_spatial_interaction_wheel(
     let Some(session) = state.session.as_ref() else {
         return;
     };
-    let Some(map) = state.maps.get(&session.location_id) else {
+    let Some(map) = state.maps.get(&session.area_id) else {
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) = spatial_player_screen_position(
@@ -6094,7 +6101,7 @@ fn update_spatial_wheel_anchor(
     let Some(session) = state.session.as_ref() else {
         return;
     };
-    let Some(map) = state.maps.get(&session.location_id) else {
+    let Some(map) = state.maps.get(&session.area_id) else {
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) = spatial_player_screen_position(
@@ -6644,16 +6651,14 @@ fn advance_spatial_clock(
     crate::game::state_effects::advance_world_minutes(game, elapsed_minutes);
     let current_world_minute = crate::game::interactions::absolute_world_minute(&game.world);
 
-    let location_id = spatial
-        .session
-        .as_ref()
-        .map(|session| session.location_id.clone());
-    if let Some(location_id) = location_id {
+    let active_area = spatial.session.as_ref()
+        .map(|session| (session.location_id.clone(), session.area_id.clone()));
+    if let Some((location_id, area_id)) = active_area {
         let player_position = GridPosition {
             x: spatial.position.x.floor().max(0.0) as u16,
             y: spatial.position.y.floor().max(0.0) as u16,
         };
-        if let Some(map) = spatial.maps.get_mut(&location_id) {
+        if let Some(map) = spatial.maps.get_mut(&area_id) {
             if current_world_minute > previous_world_minute {
                 for minute in (previous_world_minute + 1)..=current_world_minute {
                     crate::game::interactions::advance_npc_knowledge_exchange(game, map, minute);
@@ -6661,7 +6666,7 @@ fn advance_spatial_clock(
             }
             if crate::game::encounters::advance_local_encounters(game, map, player_position) {
                 let updated_map = map.clone();
-                game.world.upsert_spatial_area(updated_map);
+                game.world.upsert_spatial_area_with_id(area_id.clone(), updated_map);
             }
         }
     }
@@ -6818,7 +6823,7 @@ fn refresh_spatial_investigation_control(
     let available = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get(&session.location_id))
+        .and_then(|session| state.maps.get(&session.area_id))
         .zip(lifecycle.session.as_ref())
         .is_some_and(|(map, session)| {
             spatial_investigation_available(&session.state, Some(map), state.position)
@@ -6845,7 +6850,7 @@ fn update_spatial_context_prompt(
     let current_map = state
         .session
         .as_ref()
-        .and_then(|session| state.maps.get(&session.location_id));
+        .and_then(|session| state.maps.get(&session.area_id));
     let game = lifecycle.session.as_ref().map(|session| &session.state);
     let interactions = current_map
         .zip(game)
