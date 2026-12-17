@@ -409,14 +409,16 @@ enum SpatialAction {
 struct LocalSpatialAreaOrigin {
     global_position: GlobalSpatialPosition,
     local_position: Vec2,
+    tile_size_mm: u32,
 }
 
 fn global_position_from_local_area(
     origin: LocalSpatialAreaOrigin,
     local_position: Vec2,
 ) -> Option<GlobalSpatialPosition> {
-    let delta_x_mm = f64::from(local_position.x - origin.local_position.x) * 1_000.0;
-    let delta_z_mm = f64::from(local_position.y - origin.local_position.y) * 1_000.0;
+    let tile_size_mm = f64::from(origin.tile_size_mm);
+    let delta_x_mm = f64::from(local_position.x - origin.local_position.x) * tile_size_mm;
+    let delta_z_mm = f64::from(local_position.y - origin.local_position.y) * tile_size_mm;
     if !delta_x_mm.is_finite()
         || !delta_z_mm.is_finite()
         || delta_x_mm.abs() > i64::MAX as f64
@@ -1068,10 +1070,33 @@ pub(crate) fn install(app: &mut App) {
     app.add_systems(Update, update_virtual_joystick.before(spatial_input));
 }
 
-fn location_entry_global_position(
+fn location_entry_spatial_origin(
     game: &GameState,
     location_id: EntityId,
-) -> Option<GlobalSpatialPosition> {
+    entry_tile: GridPosition,
+) -> Option<LocalSpatialAreaOrigin> {
+    if let Some(area) = game
+        .world
+        .spatial_areas
+        .iter()
+        .find(|area| area.owner_location_id == Some(location_id))
+    {
+        if let Some(mut global_position) = area.transform.reference_global_position {
+            global_position.y_mm = global_position
+                .y_mm
+                .checked_add(area.transform.floor_level_offset_mm)?;
+            let reference_tile = area.transform.reference_tile.unwrap_or(entry_tile);
+            return Some(LocalSpatialAreaOrigin {
+                global_position,
+                local_position: Vec2::new(
+                    f32::from(reference_tile.x) + 0.5,
+                    f32::from(reference_tile.y) + 0.5,
+                ),
+                tile_size_mm: area.transform.tile_size_mm.max(1_000),
+            });
+        }
+    }
+
     let world = &game.world;
     let seed = world
         .geography_seed
@@ -1081,21 +1106,29 @@ fn location_entry_global_position(
         .iter()
         .find(|record| record.location_id == location_id)?
         .anchor;
-    if anchor.stratum == 0 {
+    let global_position = if anchor.stratum == 0 {
         let surface = crate::geography::terrain::sample_surface(
             seed,
             world.geography_ruleset_version,
             anchor,
         )?;
-        anchor.surface_position_at_elevation(surface.elevation_q16())
+        anchor.surface_position_at_elevation(surface.elevation_q16())?
     } else {
         crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
             seed,
             world.geography_ruleset_version,
             world.cave_elevation_model_version,
             anchor,
-        )
-    }
+        )?
+    };
+    Some(LocalSpatialAreaOrigin {
+        global_position,
+        local_position: Vec2::new(
+            f32::from(entry_tile.x) + 0.5,
+            f32::from(entry_tile.y) + 0.5,
+        ),
+        tile_size_mm: 1_000,
+    })
 }
 
 pub(crate) fn enter(
@@ -1416,18 +1449,22 @@ pub(crate) fn enter(
     state.position = position;
     state.position_valid_for_area = local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
-    let local_floor_position =
-        saved_absolute_position.or_else(|| location_entry_global_position(game, location.id));
+    let local_origin = saved_absolute_position
+        .map(|global_position| LocalSpatialAreaOrigin {
+            global_position,
+            local_position: position,
+            tile_size_mm: 1_000,
+        })
+        .or_else(|| location_entry_spatial_origin(game, location.id, map.entry));
+    let local_floor_position = local_origin
+        .and_then(|origin| global_position_from_local_area(origin, position));
     state.physics_global_position = if state.surface.is_some() {
         saved_global_position.and(saved_absolute_position)
     } else {
         local_floor_position
     };
     state.local_spatial_origin = if state.surface.is_none() {
-        local_floor_position.map(|global_position| LocalSpatialAreaOrigin {
-            global_position,
-            local_position: position,
-        })
+        local_origin
     } else {
         None
     };
@@ -3831,6 +3868,7 @@ fn travel_to_location(
                             f32::from(exit.position.x) + 0.5,
                             f32::from(exit.position.y) + 0.5,
                         ),
+                        tile_size_mm: 1_000,
                     })
             })
         } else {
