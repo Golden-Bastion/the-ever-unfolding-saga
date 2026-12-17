@@ -491,7 +491,33 @@ impl SpatialAreaGeneration {
         }
     }
 
+    fn matches_structure(&self, map: &LocalMap) -> bool {
+        self.location_id == map.location_id
+            && self.generator_version == map.generator_version
+            && self.layout_id == map.layout_id
+            && self.seed == map.seed
+            && self.width == map.width
+            && self.height == map.height
+            && self.entry == map.entry
+            && self.rooms == map.rooms
+            && self.terrain.len() == map.terrain.len()
+    }
+
     fn materialize(&self, state: &SpatialAreaState, interactables: Vec<SpatialEntityPlacement>) -> LocalMap {
+        let mut terrain = self.terrain.clone();
+        for change in &state.terrain_changes {
+            let Some(index) = usize::from(change.position.y)
+                .checked_mul(usize::from(self.width))
+                .and_then(|row| row.checked_add(usize::from(change.position.x)))
+            else {
+                continue;
+            };
+            if change.position.x < self.width && change.position.y < self.height {
+                if let Some(cell) = terrain.get_mut(index) {
+                    *cell = change.terrain;
+                }
+            }
+        }
         LocalMap {
             location_id: self.location_id.clone(),
             generator_version: self.generator_version,
@@ -499,7 +525,7 @@ impl SpatialAreaGeneration {
             seed: self.seed,
             width: self.width,
             height: self.height,
-            terrain: self.terrain.clone(),
+            terrain,
             entry: self.entry,
             points_of_interest: state.points_of_interest.clone(),
             rooms: self.rooms.clone(),
@@ -631,7 +657,7 @@ impl Serialize for SpatialArea {
             owner_location_id: self.owner_location_id,
             environment: self.environment,
             transform: self.transform.clone(),
-            generation: SpatialAreaGeneration::from_local_map(&self.geometry),
+            generation: self.generation.clone(),
             state: SpatialAreaState::from_local_map(&self.geometry),
         }
         .serialize(serializer)
@@ -641,19 +667,21 @@ impl Serialize for SpatialArea {
 impl<'de> Deserialize<'de> for SpatialArea {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
-        let (geometry, _) = if let Some(generation) = serialized.generation {
+        let (generation, geometry) = if let Some(generation) = serialized.generation {
             let state = serialized.state.unwrap_or_default();
             let geometry = generation.materialize(&state, Vec::new());
-            (geometry, state)
+            (generation, geometry)
         } else {
             let geometry = serialized.legacy_geometry.into_local_map::<D::Error>()?;
-            (geometry.clone(), SpatialAreaState::from_local_map(&geometry))
+            let generation = SpatialAreaGeneration::from_local_map(&geometry);
+            (generation, geometry)
         };
         Ok(Self {
             id: serialized.id,
             owner_location_id: serialized.owner_location_id,
             environment: serialized.environment,
             transform: serialized.transform,
+            generation,
             geometry,
         })
     }
@@ -847,10 +875,22 @@ pub struct SpatialArea {
     pub owner_location_id: Option<u64>,
     pub environment: SpatialEnvironment,
     pub transform: SpatialAreaTransform,
+    /// Immutable generated-base snapshot. It is updated only when the area's
+    /// generator identity or structural geometry changes.
+    pub generation: SpatialAreaGeneration,
+    /// Runtime materialization of generation plus world-owned mutable state.
     pub geometry: LocalMap,
 }
 
 impl SpatialArea {
+    /// Refresh the frozen base only when the map's generator identity or structural
+    /// geometry changes. Ordinary terrain edits remain mutable state deltas.
+    pub fn refresh_generation_if_structure_changed(&mut self, map: &LocalMap) {
+        if !self.generation.matches_structure(map) {
+            self.generation = SpatialAreaGeneration::from_local_map(map);
+        }
+    }
+
     /// Stable identity used by the first spatial area embedded from a legacy location.
     pub fn default_id_for_location_key(location_key: &str) -> String {
         format!("spatial-area.{location_key}")
@@ -994,11 +1034,13 @@ impl SpatialArea {
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
+        let generation = SpatialAreaGeneration::from_local_map(&geometry);
         Self {
             id,
             owner_location_id,
             environment: SpatialEnvironment::Uncalibrated,
             transform: SpatialAreaTransform::default(),
+            generation,
             geometry,
         }
     }
