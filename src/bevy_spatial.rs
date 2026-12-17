@@ -405,6 +405,32 @@ enum SpatialAction {
     CloseWheel,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct LocalSpatialAreaOrigin {
+    global_position: GlobalSpatialPosition,
+    local_position: Vec2,
+}
+
+fn global_position_from_local_area(
+    origin: LocalSpatialAreaOrigin,
+    local_position: Vec2,
+) -> Option<GlobalSpatialPosition> {
+    let delta_x_mm = f64::from(local_position.x - origin.local_position.x) * 1_000.0;
+    let delta_z_mm = f64::from(local_position.y - origin.local_position.y) * 1_000.0;
+    if !delta_x_mm.is_finite()
+        || !delta_z_mm.is_finite()
+        || delta_x_mm.abs() > i64::MAX as f64
+        || delta_z_mm.abs() > i64::MAX as f64
+    {
+        return None;
+    }
+    Some(GlobalSpatialPosition {
+        x_mm: origin.global_position.x_mm.checked_add(delta_x_mm.round() as i64)?,
+        y_mm: origin.global_position.y_mm,
+        z_mm: origin.global_position.z_mm.checked_add(delta_z_mm.round() as i64)?,
+    })
+}
+
 #[derive(Resource, Default)]
 pub(crate) struct SpatialExplorationState {
     /// Runtime copies of persistent authored maps selected by the area streamer.
@@ -418,6 +444,8 @@ pub(crate) struct SpatialExplorationState {
     position: Vec2,
     position_valid_for_area: bool,
     physics_global_position: Option<GlobalSpatialPosition>,
+    /// Runtime transform for flat local interiors/caves with a calibrated floor datum.
+    local_spatial_origin: Option<LocalSpatialAreaOrigin>,
     /// Chunk-centred presentation frame, independent of the current named area.
     presentation_origin: Option<SpatialOrigin>,
     camera_rebase_pending: bool,
@@ -1054,6 +1082,7 @@ pub(crate) fn enter(
     state.camera_rebase_pending = false;
     state.position_valid_for_area = false;
     state.physics_global_position = None;
+    state.local_spatial_origin = None;
     state.surface_sampler = None;
     state.sandbox_mode = false;
     state.route_transit = None;
@@ -2808,6 +2837,10 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         game_session.state.character.exploration_position = Some(position);
     }
 
+    if let Some(origin) = state.local_spatial_origin {
+        state.physics_global_position =
+            global_position_from_local_area(origin, state.position);
+    }
     let global_position = state.physics_global_position.or_else(|| {
         if let (Some(surface), Some(sampler)) =
             (state.surface.as_ref(), state.surface_sampler.as_mut())
@@ -3755,6 +3788,25 @@ fn travel_to_location(
     }
     if let Some(global_position) = arrival_global_position {
         state.physics_global_position = Some(global_position);
+        state.local_spatial_origin = if state.surface.is_none() {
+            state.maps.get(&destination_map_id).and_then(|map| {
+                map.exits
+                    .iter()
+                    .find(|exit| {
+                        exit.route_id.as_deref() == Some(selected_route_id.as_str())
+                            && exit.target_location_id == source_location_id
+                    })
+                    .map(|exit| LocalSpatialAreaOrigin {
+                        global_position,
+                        local_position: Vec2::new(
+                            f32::from(exit.position.x) + 0.5,
+                            f32::from(exit.position.y) + 0.5,
+                        ),
+                    })
+            })
+        } else {
+            None
+        };
         state.position_valid_for_area = false;
         state.dirty = true;
     }
@@ -3843,6 +3895,10 @@ fn update_spatial_world(
         return;
     };
     let player_frame = state.player_animation.advance(time.delta_secs());
+    if let Some(origin) = state.local_spatial_origin {
+        state.physics_global_position =
+            global_position_from_local_area(origin, state.position);
+    }
     let target = {
         let SpatialExplorationState {
             maps,
