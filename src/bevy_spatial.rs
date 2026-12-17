@@ -56,7 +56,7 @@ use crate::spatial::{
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
 use crate::spatial_chunks::{
-    GlobalSpatialPosition, SpatialOrigin, MAX_F32_LOCAL_OFFSET_MM, SPATIAL_CHUNK_EDGE_MM,
+    GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM,
 };
 use crate::spatial_streaming::{
     SpatialAreaDescriptor, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
@@ -135,13 +135,6 @@ const SPATIAL_AREA_ACTIVE_RADIUS_MM: u64 =
 const SPATIAL_AREA_PREFETCH_RADIUS_MM: u64 =
     (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 2) * SPATIAL_CHUNK_EDGE_MM as u64;
 const SPATIAL_AREA_MAX_RESIDENT: usize = 8;
-/// Temporary safety bound retained until presentation coordinates are rebased
-/// independently of the active area's local tile frame.
-const MAX_OUTDOOR_PLAYER_OFFSET_MM: u64 = MAX_F32_LOCAL_OFFSET_MM
-    - (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
-const SPATIAL_RENDER_WINDOW_HALF_TILES: f32 =
-    (SurfaceChunkStreamingConfig::MAX_RADIUS as f32 + 0.5)
-        * (SPATIAL_CHUNK_EDGE_MM as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32);
 pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
     + 1)
     * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
@@ -2223,19 +2216,7 @@ fn global_surface_horizontal_position_at_local_position(
 ) -> Option<(i64, i64)> {
     let offset_x_mm = local_surface_offset_mm(position.x)?;
     let offset_z_mm = local_surface_offset_mm(position.y)?;
-    let (width_mm, height_mm) = surface.physical_extent_mm();
-    let (anchor_x_mm, anchor_z_mm) =
-        surface.global_horizontal_position_at_map_offset_mm(width_mm / 2, height_mm / 2)?;
-    let (x_mm, z_mm) =
-        surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)?;
-
-    if x_mm.abs_diff(anchor_x_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-        || z_mm.abs_diff(anchor_z_mm) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-    {
-        return None;
-    }
-
-    Some((x_mm, z_mm))
+    surface.unbounded_global_horizontal_position_at_map_offset_mm(offset_x_mm, offset_z_mm)
 }
 
 fn global_surface_sample_at_local_position(
@@ -2328,8 +2309,10 @@ fn refresh_surface_chunk_residency(
         state.surface_chunk_residency.clear();
         return changed;
     };
-    let Some(global_position) = state.surface_sampler.as_mut().and_then(|sampler| {
-        global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+    let Some(global_position) = state.physics_global_position.or_else(|| {
+        state.surface_sampler.as_mut().and_then(|sampler| {
+            global_surface_position_at_local_position_unbounded(surface, sampler, state.position)
+        })
     }) else {
         let changed = state.surface_chunk_residency.resident_count() > 0;
         state.surface_chunk_residency.clear();
