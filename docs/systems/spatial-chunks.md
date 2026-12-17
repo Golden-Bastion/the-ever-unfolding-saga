@@ -104,3 +104,9 @@ The unit tests cover metric constants, 3D chunk addressing, positive and negativ
 ## Authored-area planner benchmark
 
 The Benchmark Lab's outdoor chunk-residency workload also measures deterministic authored-area selection. It constructs synthetic persisted-area descriptors at 64, 256, and 1,024 candidates (Standard, Stress, and Scaling profiles) and resolves bounded eight-area plans at several player positions. This covers descriptor construction and planner selection, sorting, and omission accounting only. It does not load saved local maps, sample active local-surface projections, rebuild Rapier collision, instantiate Bevy entities, upload meshes, or establish production memory/frame-time budgets. Treat these results as a CPU scaling baseline for the area planner, not an end-to-end streaming measurement.
+
+## Authored-area residency benchmark
+
+The Benchmark Lab's outdoor chunk-residency workload measures deterministic authored-area descriptor construction and bounded selection at 64, 256, and 1,024 candidates. Across a sequence of player positions, it builds the production `LocalSurfaceMap::sample_location` projection for each unique selected active area once. This covers candidate planning and CPU-side macro-geography, climate, shoreline, and river projection for representative 64×48, 80×56, and 96×64 area dimensions.
+
+The benchmark does not load serialized save files, measure persistence I/O, instantiate Bevy scene entities, rebuild Rapier collision, upload GPU meshes, or establish production memory/frame-time budgets. It is a repeatable CPU workload for area selection and surface projection, not an end-to-end streaming or device-budget result. Representative desktop and Android runs remain necessary.
