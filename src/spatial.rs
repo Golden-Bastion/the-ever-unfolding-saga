@@ -4716,7 +4716,7 @@ fn carve_generated_floor(map: &mut LocalMap, position: GridPosition) {
     }
 }
 
-fn local_map_seed(world_seed: u64, location_id: &str) -> u64 {
+pub(crate) fn local_map_seed(world_seed: u64, location_id: &str) -> u64 {
     // FNV-1a over the stable location ID, mixed with the campaign seed. This
     // avoids dependence on process-randomized hashers or display names.
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
