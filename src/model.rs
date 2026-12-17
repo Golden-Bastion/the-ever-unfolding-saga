@@ -1039,12 +1039,25 @@ impl World {
     }
 
     pub fn upsert_spatial_area_blueprint(&mut self, blueprint: SpatialAreaBlueprint) -> bool {
+        let owner_key = format!("location.{}", blueprint.owner_location_id);
+        let expected_id =
+            SpatialArea::id_for_location_and_key(&owner_key, &blueprint.local_key);
         if blueprint.id.trim().is_empty()
             || blueprint.local_key.trim().is_empty()
+            || blueprint.id != expected_id
             || blueprint.width == 0
             || blueprint.height == 0
             || blueprint.tile_size_mm == 0
+            || blueprint.environment == SpatialEnvironment::Uncalibrated
+            || blueprint.entry_position.is_some_and(|entry| {
+                entry.x >= blueprint.width || entry.y >= blueprint.height
+            })
             || self.location_by_id(blueprint.owner_location_id).is_none()
+            || self.spatial_area_blueprints.iter().any(|existing| {
+                existing.id != blueprint.id
+                    && existing.owner_location_id == blueprint.owner_location_id
+                    && existing.local_key == blueprint.local_key
+            })
         {
             return false;
         }
@@ -1092,6 +1105,16 @@ impl World {
                 &connection.destination_area_id,
                 connection.owner_location_id,
             )
+            || !self.spatial_area_endpoint_is_valid(
+                &connection.source_area_id,
+                connection.owner_location_id,
+                connection.source_position,
+            )
+            || !self.spatial_area_endpoint_is_valid(
+                &connection.destination_area_id,
+                connection.owner_location_id,
+                connection.destination_position,
+            )
         {
             return false;
         }
@@ -1109,6 +1132,30 @@ impl World {
         }
         self.spatial_area_connections.sort_by(|a, b| a.id.cmp(&b.id));
         true
+    }
+
+    fn spatial_area_endpoint_is_valid(
+        &self,
+        area_id: &str,
+        owner_location_id: EntityId,
+        position: crate::spatial::GridPosition,
+    ) -> bool {
+        if let Some(area) = self
+            .spatial_area_by_id(area_id)
+            .filter(|area| area.owner_location_id == Some(owner_location_id))
+        {
+            return position.x < area.geometry.width
+                && position.y < area.geometry.height
+                && area.geometry.is_walkable(position);
+        }
+        if let Some(blueprint) = self
+            .spatial_area_blueprint_by_id(area_id)
+            .filter(|area| area.owner_location_id == owner_location_id)
+        {
+            return position.x < blueprint.width && position.y < blueprint.height;
+        }
+        area_id
+            == SpatialArea::default_id_for_location_key(&format!("location.{owner_location_id}"))
     }
 
     pub fn spatial_area_blueprint_by_id(&self, area_id: &str) -> Option<&SpatialAreaBlueprint> {

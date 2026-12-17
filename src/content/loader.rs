@@ -106,6 +106,26 @@ fn merge_world_locations(base: &mut Vec<LocationContent>, incoming: Vec<Location
                 |discovery| discovery.id.clone(),
             );
             location.spatial_discoveries = discoveries;
+            let mut spatial_areas = existing.spatial_areas.clone();
+            merge_vec_by_key(
+                &mut spatial_areas,
+                std::mem::take(&mut location.spatial_areas),
+                |area| area.id.clone(),
+            );
+            location.spatial_areas = spatial_areas;
+            let mut area_connections = existing.spatial_area_connections.clone();
+            merge_vec_by_key(
+                &mut area_connections,
+                std::mem::take(&mut location.spatial_area_connections),
+                |connection| connection.id.clone(),
+            );
+            location.spatial_area_connections = area_connections;
+            if location.spatial_environment.is_none() {
+                location.spatial_environment = existing.spatial_environment;
+            }
+            if location.spatial_layout.is_none() {
+                location.spatial_layout = existing.spatial_layout.clone();
+            }
             if location.geography.is_none() {
                 location.geography = existing.geography.clone();
             }
