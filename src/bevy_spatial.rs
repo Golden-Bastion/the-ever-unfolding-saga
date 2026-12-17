@@ -2831,23 +2831,7 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
     let Some(map) = state.maps.get(&session.location_id) else {
         return;
     };
-    if let Some(existing) = game_session
-        .state
-        .world
-        .spatial_areas
-        .iter_mut()
-        .find(|existing| existing.location_id == map.location_id)
-    {
-        if existing.geometry != *map {
-            existing.geometry = map.clone();
-        }
-    } else {
-        game_session
-            .state
-            .world
-            .spatial_areas
-            .push(crate::spatial::SpatialArea::from(map.clone()));
-    }
+    game_session.state.world.upsert_spatial_area(map.clone());
     if let Some(location_id) = map
         .location_id
         .strip_prefix("location.")
@@ -6525,18 +6509,7 @@ fn advance_spatial_clock(
             }
             if crate::game::encounters::advance_local_encounters(game, map, player_position) {
                 let updated_map = map.clone();
-                if let Some(saved_map) = game
-                    .world
-                    .spatial_areas
-                    .iter_mut()
-                    .find(|saved| saved.location_id == updated_map.location_id)
-                {
-                    saved_map.geometry = updated_map;
-                } else {
-                    game.world
-                        .spatial_areas
-                        .push(crate::spatial::SpatialArea::from(updated_map));
-                }
+                game.world.upsert_spatial_area(updated_map);
             }
         }
     }
