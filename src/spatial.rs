@@ -314,6 +314,7 @@ pub enum MapExitVisualKind {
     MixedRoute,
     UncertainRoute,
     UnclassifiedRoute,
+    AreaPassage,
     CaveEntrance,
     VerticalShaft,
     CavePassage,
@@ -362,6 +363,9 @@ impl MapExit {
         }
         if self.frontier.is_some() {
             return MapExitVisualKind::Frontier;
+        }
+        if self.id.starts_with("spatial-area-connection.") {
+            return MapExitVisualKind::AreaPassage;
         }
         match self.route_profile.unwrap_or(RouteProfile::Unavailable) {
             RouteProfile::Trail => MapExitVisualKind::Trail,
@@ -598,7 +602,11 @@ impl SpatialArea {
 
     /// Build a stable independent identity for an authored local area key.
     pub fn id_for_location_and_key(location_key: &str, local_key: &str) -> String {
-        format!("spatial-area.{location_key}.area.{local_key}")
+        if local_key == "default" {
+            Self::default_id_for_location_key(location_key)
+        } else {
+            format!("spatial-area.{location_key}.area.{local_key}")
+        }
     }
 
     /// Fill missing stable identity, environment, and physical transform data.
@@ -3390,6 +3398,72 @@ fn edge_positions_near_offset(
         (coordinate.abs_diff(target), coordinate)
     });
     positions
+}
+
+/// Build a stable map-exit ID for one direction of an authored area passage.
+pub fn spatial_area_connection_exit_id(
+    connection_id: &str,
+    reverse: bool,
+    endpoint_exit_id: &str,
+) -> String {
+    format!(
+        "spatial-area-connection.{connection_id}.{}.{}",
+        if reverse { "reverse" } else { "forward" },
+        endpoint_exit_id
+    )
+}
+
+/// Reconcile persistent area connections into one area's geometry. Invalid or
+/// blocked authored endpoints remain absent rather than becoming unreachable exits.
+pub fn configure_map_area_connections(
+    map: &mut LocalMap,
+    connections: &[SpatialAreaConnection],
+    area_id: &str,
+    owner_location_id: u64,
+) {
+    map.exits
+        .retain(|exit| !exit.id.starts_with("spatial-area-connection."));
+    let mut applicable = connections
+        .iter()
+        .filter(|connection| connection.owner_location_id == owner_location_id)
+        .filter_map(|connection| {
+            if connection.source_area_id == area_id {
+                Some((connection, false))
+            } else if connection.bidirectional && connection.destination_area_id == area_id {
+                Some((connection, true))
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    applicable.sort_by(|(left, left_reverse), (right, right_reverse)| {
+        left.id.cmp(&right.id).then(left_reverse.cmp(right_reverse))
+    });
+
+    for (connection, reverse) in applicable {
+        let (position, endpoint_exit_id) = if reverse {
+            (connection.destination_position, connection.destination_exit_id.as_str())
+        } else {
+            (connection.source_position, connection.source_exit_id.as_str())
+        };
+        if position.x >= map.width
+            || position.y >= map.height
+            || !map.is_walkable(position)
+        {
+            continue;
+        }
+        let exit = MapExit {
+            id: spatial_area_connection_exit_id(&connection.id, reverse, endpoint_exit_id),
+            route_id: None,
+            route_profile: None,
+            frontier: None,
+            cave_target: None,
+            position,
+            target_location_id: owner_location_id,
+        };
+        map.exits.push(exit);
+    }
+    map.exits.sort_by(|left, right| left.id.cmp(&right.id));
 }
 
 /// Add pending physical passages for deterministic adjacent frontiers.

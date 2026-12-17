@@ -1064,23 +1064,34 @@ impl World {
         true
     }
 
+    pub fn spatial_area_id_is_owned_by(
+        &self,
+        area_id: &str,
+        owner_location_id: EntityId,
+    ) -> bool {
+        self.spatial_area_by_id(area_id)
+            .is_some_and(|area| area.owner_location_id == Some(owner_location_id))
+            || self
+                .spatial_area_blueprint_by_id(area_id)
+                .is_some_and(|area| area.owner_location_id == owner_location_id)
+            || area_id
+                == SpatialArea::default_id_for_location_key(&format!("location.{owner_location_id}"))
+    }
+
     pub fn upsert_spatial_area_connection(&mut self, connection: SpatialAreaConnection) -> bool {
         if connection.id.trim().is_empty()
             || connection.source_exit_id.trim().is_empty()
             || connection.destination_exit_id.trim().is_empty()
             || connection.source_area_id == connection.destination_area_id
-            || connection.owner_location_id
-                != self.spatial_area_blueprints
-                    .iter()
-                    .find(|area| area.id == connection.source_area_id)
-                    .map(|area| area.owner_location_id)
-                    .unwrap_or_default()
-            || connection.owner_location_id
-                != self.spatial_area_blueprints
-                    .iter()
-                    .find(|area| area.id == connection.destination_area_id)
-                    .map(|area| area.owner_location_id)
-                    .unwrap_or_default()
+            || self.location_by_id(connection.owner_location_id).is_none()
+            || !self.spatial_area_id_is_owned_by(
+                &connection.source_area_id,
+                connection.owner_location_id,
+            )
+            || !self.spatial_area_id_is_owned_by(
+                &connection.destination_area_id,
+                connection.owner_location_id,
+            )
         {
             return false;
         }
@@ -1129,16 +1140,19 @@ impl World {
     pub fn primary_spatial_area_id(&self, location_id: EntityId) -> String {
         let default_id =
             SpatialArea::default_id_for_location_key(&format!("location.{location_id}"));
-        if self
-            .spatial_area_by_id(&default_id)
-            .is_some_and(|area| area.owner_location_id == Some(location_id))
-        {
+        if self.spatial_area_id_is_owned_by(&default_id, location_id) {
             return default_id;
         }
         self.spatial_areas
             .iter()
             .filter(|area| area.owner_location_id == Some(location_id))
             .map(|area| area.id.clone())
+            .chain(
+                self.spatial_area_blueprints
+                    .iter()
+                    .filter(|area| area.owner_location_id == location_id)
+                    .map(|area| area.id.clone()),
+            )
             .min()
             .unwrap_or(default_id)
     }

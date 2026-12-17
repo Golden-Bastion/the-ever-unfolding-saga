@@ -48,8 +48,9 @@ use crate::model::{
     Condition, EntityId, ExplorationPosition, GameState, SurfaceVertexModification,
 };
 use crate::spatial::{
-    apply_authored_spatial_discoveries, configure_map_cave_connections, configure_map_frontiers,
-    configure_map_routes, ensure_spatial_entity_placements, generate_local_map_with_layout,
+    apply_authored_spatial_discoveries, configure_map_area_connections,
+    configure_map_cave_connections, configure_map_frontiers, configure_map_routes,
+    ensure_spatial_entity_placements, generate_local_map_with_layout,
     generate_local_map_with_surface_and_crossings, project_spatial_area_entity_global_positions,
     project_spatial_entity_global_positions, reconcile_spatial_area_entity_placements,
     reconcile_surface_spatial_entity_placements, ExplorationSession, GridPosition, LocalMap,
@@ -1491,12 +1492,26 @@ pub(crate) fn enter(
         .map(|area| area.transform.clone())
         .or_else(|| {
             location_entry_spatial_origin(game, location.id, &area_id, map.entry).map(|origin| {
+                let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
+                let reference_global_position = crate::spatial_chunks::GlobalSpatialPosition {
+                    x_mm: origin.global_position.x_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
+                    )?,
+                    y_mm: origin.global_position.y_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.floor_level_offset_mm),
+                    )?,
+                    z_mm: origin.global_position.z_mm.checked_sub(
+                        blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
+                    )?,
+                };
                 SpatialAreaTransform {
                     version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
                     reference_tile: Some(map.entry),
-                    reference_global_position: Some(origin.global_position),
+                    reference_global_position: Some(reference_global_position),
                     tile_size_mm: origin.tile_size_mm,
-                    floor_level_offset_mm: 0,
+                    horizontal_offset_x_mm: blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
+                    horizontal_offset_z_mm: blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
+                    floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
                 }
             })
         });
@@ -3569,6 +3584,108 @@ fn use_map_exit(
         return;
     }
 
+    let active_area_id = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.clone())
+        .unwrap_or_default();
+    if exit_id.starts_with("spatial-area-connection.") {
+        let area_connection = lifecycle.session.as_ref().and_then(|session| {
+            session
+                .state
+                .world
+                .spatial_area_connections_from(&active_area_id)
+                .find(|(connection, reverse)| {
+                    let endpoint_exit_id = if *reverse {
+                        connection.destination_exit_id.as_str()
+                    } else {
+                        connection.source_exit_id.as_str()
+                    };
+                    crate::spatial::spatial_area_connection_exit_id(
+                        &connection.id,
+                        *reverse,
+                        endpoint_exit_id,
+                    ) == exit_id
+                })
+                .map(|(connection, reverse)| (connection.clone(), reverse))
+        });
+        let Some((connection, reverse)) = area_connection else {
+            state.message = Some("That local passage is no longer connected.".to_string());
+            state.dirty = true;
+            return;
+        };
+        if connection.owner_location_id != source_location_id
+            || target_location_id != source_location_id
+        {
+            state.message = Some("That local passage has an invalid destination.".to_string());
+            state.dirty = true;
+            return;
+        }
+        let (destination_area_id, destination_position) = if reverse {
+            (connection.source_area_id.clone(), connection.source_position)
+        } else {
+            (connection.destination_area_id.clone(), connection.destination_position)
+        };
+        let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
+            state.message = Some("The current world session is unavailable.".to_string());
+            state.dirty = true;
+            return;
+        };
+        if !game_state
+            .world
+            .spatial_area_id_is_owned_by(&destination_area_id, source_location_id)
+        {
+            state.message = Some("That local passage leads to an unavailable area.".to_string());
+            state.dirty = true;
+            return;
+        }
+        sync_spatial_to_game(state, lifecycle);
+        let destination_global_position = lifecycle.session.as_ref().and_then(|session| {
+            session
+                .state
+                .world
+                .spatial_area_by_id(&destination_area_id)
+                .and_then(|area| area.transform.global_position_at_tile_center(destination_position))
+                .or_else(|| {
+                    location_entry_spatial_origin(
+                        &session.state,
+                        source_location_id,
+                        &destination_area_id,
+                        destination_position,
+                    )
+                    .map(|origin| origin.global_position)
+                })
+        });
+        if let Some(session) = lifecycle.session.as_mut() {
+            session.state.character.exploration_session = Some(ExplorationSession {
+                location_id: format!("location.{source_location_id}"),
+                area_id: destination_area_id,
+                position: destination_position,
+            });
+            session.state.character.exploration_position = Some(ExplorationPosition {
+                x: f32::from(destination_position.x) + 0.5,
+                y: f32::from(destination_position.y) + 0.5,
+            });
+            session
+                .state
+                .character
+                .set_global_spatial_position(destination_global_position);
+        } else {
+            state.message = Some("The current world session is unavailable.".to_string());
+            state.dirty = true;
+            return;
+        }
+        let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
+            state.message = Some("The current world session is unavailable.".to_string());
+            state.dirty = true;
+            return;
+        };
+        enter(state, game_state, navigation);
+        lifecycle.mark_dirty();
+        sync_spatial_to_game(state, lifecycle);
+        return;
+    }
+
     if target_location_id == 0 {
         if let Some(cave_target) = cave_target {
             sync_spatial_to_game(state, lifecycle);
@@ -4708,6 +4825,7 @@ fn render_spatial_screen(
                     MapExitVisualKind::MixedRoute => Color::srgb(0.67, 0.61, 0.48),
                     MapExitVisualKind::UncertainRoute => Color::srgb(0.60, 0.60, 0.58),
                     MapExitVisualKind::UnclassifiedRoute => Color::WHITE,
+                    MapExitVisualKind::AreaPassage => Color::srgb(0.72, 0.68, 0.58),
                     MapExitVisualKind::CaveEntrance => Color::srgb(0.62, 0.48, 0.34),
                     MapExitVisualKind::VerticalShaft => Color::srgb(0.55, 0.58, 0.62),
                     MapExitVisualKind::CavePassage => Color::srgb(0.68, 0.62, 0.50),
