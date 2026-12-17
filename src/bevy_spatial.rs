@@ -3713,6 +3713,28 @@ pub(crate) fn fast_travel_to_known_location(
     }
     lifecycle.mark_dirty();
     sync_spatial_to_game(state, lifecycle);
+    if let (Some(global_position), None) = (arrival_global_position, state.surface.as_ref()) {
+        if let (Some(origin), Some(game_session)) =
+            (state.local_spatial_origin, lifecycle.session.as_mut())
+        {
+            if let Some(area) = game_session
+                .state
+                .world
+                .spatial_areas
+                .iter_mut()
+                .find(|area| area.location_id == destination_map_id)
+            {
+                area.transform.version = crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION;
+                area.transform.reference_tile = Some(GridPosition {
+                    x: origin.local_position.x.floor().max(0.0) as u16,
+                    y: origin.local_position.y.floor().max(0.0) as u16,
+                });
+                area.transform.reference_global_position = Some(global_position);
+                area.transform.tile_size_mm = origin.tile_size_mm;
+                area.transform.floor_level_offset_mm = 0;
+            }
+        }
+    }
     Ok(())
 }
 
