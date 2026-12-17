@@ -1304,11 +1304,24 @@ pub(crate) fn enter(
         })
         .unwrap_or_else(|| local_map_config_for_layout(area_layout_id));
     let area_is_primary = game.world.primary_spatial_area_id(location.id) == area_id;
-    let generic_outdoor = area_environment == SpatialEnvironment::Surface
+    let area_tile_size_mm = blueprint
+        .map(|blueprint| blueprint.tile_size_mm)
+        .or_else(|| existing_area.map(|area| area.transform.tile_size_mm))
+        .unwrap_or_else(|| {
+            if area_layout_id.is_none() {
+                LOCAL_SURFACE_TILE_SIZE_MM as u32
+            } else {
+                1_000
+            }
+        });
+    let generic_outdoor = (area_environment == SpatialEnvironment::Surface
+        && area_layout_id.is_none()
+        && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32)
         || (location.spatial_environment.is_none()
             && blueprint.is_none()
             && location.spatial_layout.is_none()
-            && existing_area.is_none_or(|area| area.geometry.layout_id.is_none()));
+            && existing_area.is_none_or(|area| area.geometry.layout_id.is_none())
+            && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32);
     let surface = if generic_outdoor {
         location_surface(game, location.id, map_config)
     } else {
@@ -7374,7 +7387,7 @@ fn generate_prefetched_blueprint_map(
         .layout_id
         .as_deref()
         .or(location.spatial_layout.as_deref());
-    let surface = if blueprint.environment == SpatialEnvironment::Surface {
+    let surface = if blueprint_requires_surface_projection(blueprint) {
         location_surface(game, location.id, map_config)
     } else {
         None
