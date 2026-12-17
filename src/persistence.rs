@@ -7,7 +7,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-const SAVE_FILE_VERSION: u32 = 7;
+const SAVE_FILE_VERSION: u32 = 8;
 pub const SAVE_BASE_NAME: &str = "ever_unfolding_saga_save";
 const SAVE_EXTENSION: &str = "json.gz";
 const LEGACY_SAVE_FILE_NAME: &str = "ever_unfolding_saga_save.json";
@@ -293,6 +293,8 @@ fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameSta
     // runtime entity IDs or changes World.next_id.
     game.world.migrate_legacy_exits();
     game.world.normalize_spatial_areas();
+    game.world
+        .normalize_spatial_actor_ownership(&game.npcs, &game.corpses);
 
     // Older maps exposed every route adjacent to a visited location.
     // Preserve that frontier visibility once, then use explicit passage discovery going forward.
