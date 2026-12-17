@@ -3520,31 +3520,29 @@ pub fn project_spatial_area_entity_global_positions(
     positions
 }
 
-/// Reconcile actor placements against a flat interior or underground area's
-/// persisted local-to-global transform. The reference global position denotes
-/// the centre of the reference tile; sub-tile actor offsets are preserved when
-/// resolving a position back to its containing tile.
+/// Reconcile actor placements against a calibrated local-to-global area transform.
+/// Interior/underground areas constrain the physical floor datum; continuous
+/// surface areas can disable that constraint while retaining authored offsets.
 pub fn reconcile_spatial_area_entity_placements(
     map: &mut LocalMap,
     entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
     transform: &SpatialAreaTransform,
 ) {
-    let Some(reference_tile) = transform.reference_tile else {
-        return;
-    };
-    let Some(reference_global) = transform.reference_global_position else {
-        return;
-    };
-    let tile_size_mm = i64::from(transform.tile_size_mm);
-    if tile_size_mm <= 0 {
+    reconcile_spatial_area_entity_placements_with_floor_constraint(map, entities, transform, true);
+}
+
+pub fn reconcile_spatial_area_entity_placements_with_floor_constraint(
+    map: &mut LocalMap,
+    entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
+    transform: &SpatialAreaTransform,
+    constrain_floor: bool,
+) {
+    if transform.tile_size_mm == 0
+        || transform.reference_tile.is_none()
+        || transform.reference_global_position.is_none()
+    {
         return;
     }
-    let Some(floor_y_mm) = reference_global
-        .y_mm
-        .checked_add(transform.floor_level_offset_mm)
-    else {
-        return;
-    };
 
     let mut entities = entities.to_vec();
     entities.sort_by_key(|(entity_id, kind, _)| {
@@ -3558,32 +3556,12 @@ pub fn reconcile_spatial_area_entity_placements(
             continue;
         };
 
-        let position = if global_position.y_mm == floor_y_mm {
-            let offset_x = global_position
-                .x_mm
-                .checked_sub(reference_global.x_mm)
-                .and_then(|delta| delta.checked_sub(transform.horizontal_offset_x_mm))
-                .and_then(|delta| delta.checked_add(tile_size_mm / 2))
-                .map(|delta| delta.div_euclid(tile_size_mm));
-            let offset_y = global_position
-                .z_mm
-                .checked_sub(reference_global.z_mm)
-                .and_then(|delta| delta.checked_sub(transform.horizontal_offset_z_mm))
-                .and_then(|delta| delta.checked_add(tile_size_mm / 2))
-                .map(|delta| delta.div_euclid(tile_size_mm));
-            offset_x
-                .zip(offset_y)
-                .and_then(|(x, y)| {
-                    let x = i64::from(reference_tile.x).checked_add(x)?;
-                    let y = i64::from(reference_tile.y).checked_add(y)?;
-                    Some(GridPosition {
-                        x: u16::try_from(x).ok()?,
-                        y: u16::try_from(y).ok()?,
-                    })
-                })
-        } else {
-            None
-        };
+        let position = transform.local_tile_at_global_position(
+            global_position,
+            map.width,
+            map.height,
+            constrain_floor,
+        );
         let valid = position
             .is_some_and(|position| map.interactable_placement_is_valid(position, Some(entity_id)));
 
