@@ -14,9 +14,9 @@ This change is documentation-only. It adds no coordinates, route entities, gener
 ## Current implementation update — unified spatial-world migration
 
 - `World.spatial_areas` is now the authoritative persistent area collection. Each `SpatialArea` has a stable area ID, optional owning location, environment classification, and a versioned local-to-global transform; its flattened renderer-neutral geometry payload preserves the existing terrain, rooms, props, discoveries, encounters, and passages.
-- Save format v7 writes `spatial_areas`. The loader accepts the old `local_maps` field as an alias, embeds legacy geometry into `SpatialArea`, derives owner/environment/transform metadata from deterministic location geography, and never serializes a second `local_maps` collection.
+- Save format v9 writes `spatial_areas` as versioned `SpatialAreaGeneration` and `SpatialAreaState` records. The loader accepts old `local_maps` collections and flattened area payloads only as migration input, preserves their existing geometry, derives owner/environment/transform metadata from deterministic location geography, and writes no parallel legacy map collection.
 - Surface areas use the existing 4 m surface projection; authored local layouts use 1 m tiles. Single-floor interiors are anchored to the calibrated surface elevation at their location entry. Underground areas use the independent, per-world cave-elevation model; cave strata remain topology identifiers rather than fixed physical depths.
-- The active character's cave/interior position is persisted in signed global millimetres and reconstructed from the area's local transform. Cave NPC/corpse positions, full 3D cave-floor geometry/collision, authored multi-level offsets, one-to-many area splitting, and removal of the legacy location key from the geometry payload remain outstanding.
+- The active character's cave/interior position is persisted in signed global millimetres and reconstructed from the area's local transform. NPC/corpse area ownership and local tile placement are independently persisted in the world actor registry; calibrated actor positions are synchronized through the active area's transform, including after area reload. Spatial area identity and authored blueprints support multiple areas per narrative location. Full 3D cave-floor geometry/collision, authored multi-level floor offsets, deterministic regeneration from pinned generator provenance, unmaterialized-blueprint prefetch, and removal of the narrative location key from the generation payload remain outstanding.
 
 ## Historical implementation baseline (at original audit time)
 
@@ -88,7 +88,7 @@ The local-map generator has its own `LOCAL_MAP_GENERATOR_VERSION` and stores the
 
 The current outer save format is version 4 (`persistence.rs::SAVE_FILE_VERSION`). The loader deserializes the stored `GameState`, then calls `normalize_loaded_game`; that explicit normalization currently adjusts a small set of legacy character/time defaults for save versions below 2. It does not migrate world topology or infer geographic metadata.
 
-Several topology-related fields are optional/defaulted for older saves, including optional world-generation metadata, the spatial-area collection (which accepts the old `local_maps` key as a deserialization alias), optional location spatial-layout metadata, and area transforms. Save format v7 writes only `spatial_areas`; loading and saving an older world therefore migrates its map records into area records without retaining a second authoritative collection.
+Several topology-related fields are optional/defaulted for older saves, including optional world-generation metadata, the spatial-area collection (which accepts the old `local_maps` key as a deserialization alias), optional location spatial-layout metadata, and area transforms. Save format v9 writes each area as a generation base and mutable state; loading an older world converts flattened map payloads without rerolling them and subsequent saves write only `spatial_areas`, with no second authoritative map collection.
 
 A topology migration must preserve at least:
 
@@ -199,7 +199,7 @@ The first coordinate-contract stage is implemented on the v0.53.x development li
 - Added stable coordinate-derived sample seeds keyed by world seed, geography ruleset version, and global sample coordinate. Sampling order and runtime entity allocation do not affect the result.
 - New generated worlds persist distinct coordinates for their initial regions. Direct authored seeding into an otherwise empty world anchors its first region at the origin.
 - Added optional region coordinates and a geography ruleset marker to persistent world data. Pre-geography saves deserialize with unassigned coordinates and ruleset version zero; the deterministic legacy-world embedding remains a separate migration stage.
-- Subsequent v0.53.x work added the continuous surface/underground geography fields, deterministic legacy embedding, persistent location anchors/footprints, bounded terrain-aware route paths, crossing profiles, route-aligned local-map passages, and idempotent on-demand frontier materialization. Vertical cave entrances/inter-stratum routes and richer local connection-point placement remain outstanding.
+- Subsequent v0.53.x work added the continuous surface/underground geography fields, deterministic legacy embedding, persistent location anchors/footprints, bounded terrain-aware route paths, crossing profiles, route-aligned local-map passages, and idempotent on-demand frontier materialization. Vertical cave entrances/inter-stratum routes now carry physical endpoints; cave source endpoints are mapped through the calibrated area transform to reachable local tiles, and invalid endpoints are omitted instead of being relocated. Full cave-floor geometry/collision remains outstanding.
 
 
 ## Implementation follow-up — location geography and corridor assessment (v0.53.14)
