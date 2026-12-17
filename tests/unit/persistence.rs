@@ -348,7 +348,7 @@ fn version_three_save_loads_maps_without_room_and_door_fields() {
         "location.legacy_shrine",
         crate::spatial::LocalMapConfig::default(),
     );
-    state.world.spatial_areas.push(map.clone());
+    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map.clone()));
 
     let payload = SaveFile {
         save_file_version: 3,
@@ -585,7 +585,7 @@ fn version_four_save_migrates_legacy_edges_and_passages_without_allocating_ids()
         },
         target_location_id: destination_id,
     });
-    state.world.spatial_areas.push(map.clone());
+    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map.clone()));
     state
         .world
         .record_history(7, "A legacy route was travelled.");
