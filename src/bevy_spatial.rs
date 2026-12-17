@@ -1068,6 +1068,36 @@ pub(crate) fn install(app: &mut App) {
     app.add_systems(Update, update_virtual_joystick.before(spatial_input));
 }
 
+fn location_entry_global_position(
+    game: &GameState,
+    location_id: EntityId,
+) -> Option<GlobalSpatialPosition> {
+    let world = &game.world;
+    let seed = world
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|generation| generation.seed))?;
+    let anchor = world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location_id)?
+        .anchor;
+    if anchor.stratum == 0 {
+        let surface = crate::geography::terrain::sample_surface(
+            seed,
+            world.geography_ruleset_version,
+            anchor,
+        )?;
+        anchor.surface_position_at_elevation(surface.elevation_q16())
+    } else {
+        crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
+            seed,
+            world.geography_ruleset_version,
+            world.cave_elevation_model_version,
+            anchor,
+        )
+    }
+}
+
 pub(crate) fn enter(
     state: &mut SpatialExplorationState,
     game: &GameState,
@@ -1386,13 +1416,15 @@ pub(crate) fn enter(
     state.position = position;
     state.position_valid_for_area = local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
+    let local_floor_position =
+        saved_absolute_position.or_else(|| location_entry_global_position(game, location.id));
     state.physics_global_position = if state.surface.is_some() {
         saved_global_position.and(saved_absolute_position)
     } else {
-        saved_absolute_position
+        local_floor_position
     };
     state.local_spatial_origin = if state.surface.is_none() {
-        saved_absolute_position.map(|global_position| LocalSpatialAreaOrigin {
+        local_floor_position.map(|global_position| LocalSpatialAreaOrigin {
             global_position,
             local_position: position,
         })
