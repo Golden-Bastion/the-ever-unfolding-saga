@@ -7370,6 +7370,10 @@ fn generate_prefetched_blueprint_map(
         width: blueprint.width,
         height: blueprint.height,
     };
+    let area_layout_id = blueprint
+        .layout_id
+        .as_deref()
+        .or(location.spatial_layout.as_deref());
     let surface = if blueprint.environment == SpatialEnvironment::Surface {
         location_surface(game, location.id, map_config)
     } else {
@@ -7402,7 +7406,7 @@ fn generate_prefetched_blueprint_map(
             world_seed,
             generation_key,
             map_config,
-            blueprint.layout_id.as_deref(),
+            area_layout_id,
         )
     };
     map.location_id = location_key;
