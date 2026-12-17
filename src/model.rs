@@ -1383,9 +1383,9 @@ impl World {
 
     /// Resolve an actor's persistent area assignment.
     ///
-    /// The registry wins while its area remains a plausible physical owner.
-    /// A changed global position can move an actor to another calibrated area;
-    /// legacy actors fall back to physical geography and their old location.
+    /// The registry remains authoritative until a calibrated physical position
+    /// identifies a different area. If no destination area covers that position,
+    /// keep the last owner instead of silently returning the actor to its location.
     pub fn spatial_area_id_for_actor(
         &self,
         location_id: EntityId,
@@ -1394,15 +1394,23 @@ impl World {
         global_position: Option<GlobalSpatialPosition>,
     ) -> String {
         if let Some(ownership) = self.spatial_actor_ownership(actor_id, kind) {
-            let remains_in_owned_area = global_position.is_none_or(|position| {
-                self.spatial_area_by_id(&ownership.area_id).is_none_or(|area| {
-                    area.environment == SpatialEnvironment::Uncalibrated
-                        || area.local_tile_at_global_position(position).is_some()
-                })
-            });
-            if remains_in_owned_area {
-                return ownership.area_id.clone();
+            if let Some(position) = global_position {
+                if let Some(area) = self
+                    .spatial_areas
+                    .iter()
+                    .filter(|area| area.local_tile_at_global_position(position).is_some())
+                    .min_by(|left, right| {
+                        let left_mismatch = left.owner_location_id != Some(location_id);
+                        let right_mismatch = right.owner_location_id != Some(location_id);
+                        left_mismatch
+                            .cmp(&right_mismatch)
+                            .then_with(|| left.id.cmp(&right.id))
+                    })
+                {
+                    return area.id.clone();
+                }
             }
+            return ownership.area_id.clone();
         }
         if let Some(position) = global_position {
             if let Some(area) = self
