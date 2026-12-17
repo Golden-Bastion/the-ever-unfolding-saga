@@ -1418,7 +1418,7 @@ pub(crate) fn enter(
         .character
         .exploration_session
         .as_ref()
-        .filter(|session| session.location_id == location_id)
+        .filter(|session| session.location_id == location_id && session.area_id == area_id)
         .and(game.character.exploration_position)
         .map(|position| GridPosition {
             x: position
@@ -4090,10 +4090,10 @@ fn update_spatial_world(
     if runtime_state.is_paused() || state.route_transit.is_some() {
         return;
     }
-    let Some(location_id) = state
+    let Some(area_id) = state
         .session
         .as_ref()
-        .map(|session| session.location_id.clone())
+        .map(|session| session.area_id.clone())
     else {
         return;
     };
@@ -4112,7 +4112,7 @@ fn update_spatial_world(
             presentation_origin,
             ..
         } = &mut *state;
-        let Some(map) = maps.get(&location_id) else {
+        let Some(map) = maps.get(&area_id) else {
             return;
         };
         let global_player = (*physics_global_position).or_else(|| {
@@ -4135,7 +4135,7 @@ fn update_spatial_world(
                 )
             })
     };
-    let Some(map) = state.maps.get(&location_id) else {
+    let Some(map) = state.maps.get(&area_id) else {
         return;
     };
     let position = session_position(&state);
