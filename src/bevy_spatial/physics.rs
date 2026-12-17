@@ -62,8 +62,6 @@ pub(super) struct SpatialPhysicsRuntime {
     outdoor: bool,
     chunk: Option<SurfaceChunkCoordinate>,
     collider_signature: Option<u64>,
-    anchor_x_mm: Option<i64>,
-    anchor_z_mm: Option<i64>,
     vertical_velocity: f32,
     ready: bool,
 }
@@ -143,8 +141,6 @@ pub(super) fn prepare_physics_world(
 
     let mut global_player = None;
     let mut center_chunk = None;
-    let mut anchor_x_mm = None;
-    let mut anchor_z_mm = None;
     let origin = if outdoor {
         let global = if let Some(global) = state.physics_global_position {
             Some(global)
@@ -191,15 +187,8 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
-        let (surface_width_mm, surface_height_mm) = surface.physical_extent_mm();
-        let anchor = surface.global_horizontal_position_at_map_offset_mm(
-            surface_width_mm / 2,
-            surface_height_mm / 2,
-        );
         global_player = Some(global);
         center_chunk = Some(chunk);
-        anchor_x_mm = anchor.map(|position| position.0);
-        anchor_z_mm = anchor.map(|position| position.1);
         // Sea level is a fixed vertical datum. Following player elevation here
         // would rebase the entire physics world on every uphill/downhill movement.
         SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
@@ -397,8 +386,6 @@ pub(super) fn prepare_physics_world(
     physics.space_key = Some(space_key);
     physics.outdoor = outdoor;
     physics.chunk = center_chunk;
-    physics.anchor_x_mm = anchor_x_mm;
-    physics.anchor_z_mm = anchor_z_mm;
     physics.ready = physics.player.is_some() && !physics.colliders.is_empty();
 }
 
@@ -441,26 +428,6 @@ pub(super) fn apply_character_input(
     let world_direction = screen_direction_to_world(input.direction);
     let tile_size = physics_tile_size(physics.outdoor);
     let mut horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
-    if physics.outdoor {
-        if let (Some(origin), Some(anchor_x), Some(anchor_z)) =
-            (physics.origin, physics.anchor_x_mm, physics.anchor_z_mm)
-        {
-            let current_x = world_units_to_mm(transform.translation.x)
-                .and_then(|offset| offset.checked_add(origin.global_position().x_mm));
-            let current_z = world_units_to_mm(transform.translation.z)
-                .and_then(|offset| offset.checked_add(origin.global_position().z_mm));
-            if let (Some(current_x), Some(current_z)) = (current_x, current_z) {
-                let next_x = current_x.saturating_add((horizontal.x * 1_000.0).round() as i64);
-                let next_z = current_z.saturating_add((horizontal.y * 1_000.0).round() as i64);
-                if next_x.abs_diff(anchor_x) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-                    || next_z.abs_diff(anchor_z) > MAX_OUTDOOR_PLAYER_OFFSET_MM
-                {
-                    horizontal = Vec2::ZERO;
-                }
-            }
-        }
-    }
-
     controller.translation = Some(Vec3::new(
         horizontal.x,
         physics.vertical_velocity * delta,
