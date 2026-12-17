@@ -908,6 +908,20 @@ impl World {
         if area_id.trim().is_empty() {
             return false;
         }
+        let owner_location_id = map
+            .location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<u64>().ok());
+        // Validate identity ownership before mutating any existing placements.
+        if self
+            .spatial_areas
+            .iter()
+            .find(|area| area.id == area_id)
+            .and_then(|existing| existing.owner_location_id.zip(owner_location_id))
+            .is_some_and(|(existing_owner, next_owner)| existing_owner != next_owner)
+        {
+            return false;
+        }
         let assigned_actors = map
             .interactables
             .iter()
@@ -920,10 +934,6 @@ impl World {
                 });
             }
         }
-        let owner_location_id = map
-            .location_id
-            .strip_prefix("location.")
-            .and_then(|value| value.parse::<u64>().ok());
         let (layout_hint, environment_hint) = owner_location_id
             .and_then(|location_id| self.location_by_id(location_id))
             .map(|location| (location.spatial_layout.clone(), location.spatial_environment))
