@@ -1067,6 +1067,13 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.maps.clear();
+    state.area_surfaces.clear();
+    state.area_streaming_plan = None;
+    state.area_streaming_center = None;
+    state.presentation_origin = None;
+    state.camera_rebase_pending = false;
+    state.position_valid_for_area = false;
     state.physics_global_position = None;
     state.surface_sampler = None;
     state.sandbox_mode = false;
