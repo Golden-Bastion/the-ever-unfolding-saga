@@ -2972,10 +2972,14 @@ fn refresh_spatial_area_residency(
 
 fn area_requires_surface_projection(area: &crate::spatial::SpatialArea) -> bool {
     area.environment == SpatialEnvironment::Surface
+        && area.geometry.layout_id.is_none()
+        && area.transform.tile_size_mm == 4_000
 }
 
 fn blueprint_requires_surface_projection(blueprint: &SpatialAreaBlueprint) -> bool {
     blueprint.environment == SpatialEnvironment::Surface
+        && blueprint.layout_id.is_none()
+        && blueprint.tile_size_mm == 4_000
 }
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
     position.is_finite()
