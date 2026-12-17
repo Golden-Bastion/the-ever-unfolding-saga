@@ -55,7 +55,9 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
+use crate::spatial_chunks::{
+    GlobalSpatialPosition, SpatialOrigin, MAX_F32_LOCAL_OFFSET_MM, SPATIAL_CHUNK_EDGE_MM,
+};
 use crate::spatial_streaming::{
     SpatialAreaDescriptor, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
@@ -133,6 +135,10 @@ const SPATIAL_AREA_ACTIVE_RADIUS_MM: u64 =
 const SPATIAL_AREA_PREFETCH_RADIUS_MM: u64 =
     (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 2) * SPATIAL_CHUNK_EDGE_MM as u64;
 const SPATIAL_AREA_MAX_RESIDENT: usize = 8;
+/// Temporary safety bound retained until presentation coordinates are rebased
+/// independently of the active area's local tile frame.
+const MAX_OUTDOOR_PLAYER_OFFSET_MM: u64 = MAX_F32_LOCAL_OFFSET_MM
+    - (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
 const SPATIAL_RENDER_WINDOW_HALF_TILES: f32 =
     (SurfaceChunkStreamingConfig::MAX_RADIUS as f32 + 0.5)
         * (SPATIAL_CHUNK_EDGE_MM as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32);
