@@ -2563,7 +2563,7 @@ fn transition_to_resident_area(
         .area_streaming_plan
         .as_ref()
         .into_iter()
-        .flat_map(SpatialAreaStreamingPlan::active_ids)
+        .flat_map(|plan| plan.active_ids())
         .filter(|id| *id != current_id.as_str())
         .map(str::to_owned)
         .collect::<Vec<_>>();
@@ -2609,7 +2609,7 @@ fn transition_to_resident_area(
             .world
             .locations
             .iter()
-            .find(|location| location.id.to_string() == id)
+            .find(|location| format!("location.{}", location.id) == id)
             .map(|location| location.name.as_str())
             .unwrap_or("the surrounding area");
         announce_location(state, location_name);
