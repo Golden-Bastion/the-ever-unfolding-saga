@@ -101,10 +101,6 @@ The reconstruction and residency workloads measure CPU-side geometry creation an
 
 The unit tests cover metric constants, 3D chunk addressing, positive and negative half-open boundaries, global-position round-trips, invalid offsets, checked chunk origins/neighbors, exact local rebasing, origin changes without identity changes, overflow rejection, guarded f32 conversion, serde round-trips, local-surface metric extents and continuous sub-tile transforms, shared heightfield seams, source-map bounds, deterministic 3D and horizontal active/prefetch ordering, capacity validation, bounded prefetch truncation, residency overlap reuse, promotion/demotion, eviction, partial map-edge coverage, sparse modification serialization and normalization, shared-boundary deformation, chunk eviction/reconstruction, per-chunk invalidation, active scene culling, and global actor-position precedence.
 
-## Authored-area planner benchmark
-
-The Benchmark Lab's outdoor chunk-residency workload also measures deterministic authored-area selection. It constructs synthetic persisted-area descriptors at 64, 256, and 1,024 candidates (Standard, Stress, and Scaling profiles) and resolves bounded eight-area plans at several player positions. This covers descriptor construction and planner selection, sorting, and omission accounting only. It does not load saved local maps, sample active local-surface projections, rebuild Rapier collision, instantiate Bevy entities, upload meshes, or establish production memory/frame-time budgets. Treat these results as a CPU scaling baseline for the area planner, not an end-to-end streaming measurement.
-
 ## Authored-area residency benchmark
 
 The Benchmark Lab's outdoor chunk-residency workload measures deterministic authored-area descriptor construction and bounded selection at 64, 256, and 1,024 candidates. Across a sequence of player positions, it builds the production `LocalSurfaceMap::sample_location` projection for each unique selected active area once. This covers candidate planning and CPU-side macro-geography, climate, shoreline, and river projection for representative 64×48, 80×56, and 96×64 area dimensions.
