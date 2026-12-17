@@ -684,6 +684,62 @@ impl SpatialArea {
             geometry,
         }
     }
+
+    /// Whether an absolute position falls within this area's horizontal bounds
+    /// and, for flat non-surface areas, its authored floor datum.
+    pub fn contains_global_position(&self, position: GlobalSpatialPosition) -> bool {
+        if self.environment == SpatialEnvironment::Uncalibrated
+            || self.transform.tile_size_mm == 0
+        {
+            return false;
+        }
+        let (Some(reference_tile), Some(reference_global)) = (
+            self.transform.reference_tile,
+            self.transform.reference_global_position,
+        ) else {
+            return false;
+        };
+        if self.environment != SpatialEnvironment::Surface {
+            let Some(floor_y_mm) = reference_global
+                .y_mm
+                .checked_add(self.transform.floor_level_offset_mm)
+            else {
+                return false;
+            };
+            if position.y_mm != floor_y_mm {
+                return false;
+            }
+        }
+        let tile_size_mm = i64::from(self.transform.tile_size_mm);
+        let Some(local_x_offset) = position
+            .x_mm
+            .checked_sub(reference_global.x_mm)
+            .and_then(|delta| delta.checked_add(tile_size_mm / 2))
+        else {
+            return false;
+        };
+        let Some(local_y_offset) = position
+            .z_mm
+            .checked_sub(reference_global.z_mm)
+            .and_then(|delta| delta.checked_add(tile_size_mm / 2))
+        else {
+            return false;
+        };
+        let Some(local_x) = i64::from(reference_tile.x)
+            .checked_add(local_x_offset.div_euclid(tile_size_mm))
+        else {
+            return false;
+        };
+        let Some(local_y) = i64::from(reference_tile.y)
+            .checked_add(local_y_offset.div_euclid(tile_size_mm))
+        else {
+            return false;
+        };
+        local_x >= 0
+            && local_y >= 0
+            && local_x < i64::from(self.geometry.width)
+            && local_y < i64::from(self.geometry.height)
+    }
 }
 
 impl From<LocalMap> for SpatialArea {

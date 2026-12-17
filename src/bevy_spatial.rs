@@ -1454,6 +1454,7 @@ pub(crate) fn enter(
         &mut map,
         game,
         location.id,
+        &area_id,
         state.surface.as_ref(),
         placement_transform.as_ref(),
     );
@@ -1580,18 +1581,35 @@ fn sync_map_interactable_placements(
     map: &mut LocalMap,
     game: &GameState,
     location_id: EntityId,
+    area_id: &str,
     surface: Option<&LocalSurfaceMap>,
     area_transform: Option<&SpatialAreaTransform>,
 ) {
     let mut entities = game
         .npcs
         .iter()
-        .filter(|npc| npc.location_id == location_id)
+        .filter(|npc| {
+            npc.location_id == location_id
+                && game.world.spatial_area_id_for_actor(
+                    location_id,
+                    npc.id,
+                    SpatialEntityKind::Npc,
+                    npc.global_spatial_position,
+                ) == area_id
+        })
         .map(|npc| (npc.id, SpatialEntityKind::Npc, npc.global_spatial_position))
         .chain(
             game.corpses
                 .iter()
-                .filter(|corpse| corpse.location_id == location_id)
+                .filter(|corpse| {
+                    corpse.location_id == location_id
+                        && game.world.spatial_area_id_for_actor(
+                            location_id,
+                            corpse.id,
+                            SpatialEntityKind::Corpse,
+                            corpse.global_spatial_position,
+                        ) == area_id
+                })
                 .map(|corpse| {
                     (
                         corpse.id,
@@ -2838,7 +2856,7 @@ fn transition_to_resident_area(
         let Some(location_id) = spatial_location_entity_id(&map.location_id) else {
             continue;
         };
-        sync_map_interactable_placements(&mut map, game, location_id, Some(&surface), None);
+        sync_map_interactable_placements(&mut map, game, location_id, &area_id, Some(&surface), None);
         let Some(position) = state.surface_sampler.as_mut().and_then(|sampler| {
             local_exploration_position_at_global_surface_position(&map, &surface, sampler, global)
         }) else {

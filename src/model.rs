@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, LocalMap, SpatialArea, SpatialEnvironment};
+use crate::spatial::{ExplorationSession, LocalMap, SpatialArea, SpatialEntityKind, SpatialEnvironment};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -879,6 +879,14 @@ impl World {
             );
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+        // A persistent actor may belong to only one area. Legacy copies can
+        // exist after interrupted migrations; retain the first stable area ID.
+        let mut assigned_actors = HashSet::new();
+        for area in &mut self.spatial_areas {
+            area.geometry.interactables.retain(|placement| {
+                assigned_actors.insert((placement.entity_id, placement.kind))
+            });
+        }
     }
 
     /// Insert or update the default area embedded from a legacy location key.
@@ -963,6 +971,43 @@ impl World {
 
     pub fn spatial_area_by_id_mut(&mut self, area_id: &str) -> Option<&mut SpatialArea> {
         self.spatial_areas.iter_mut().find(|area| area.id == area_id)
+    }
+
+    /// Resolve an actor's single persistent area assignment.
+    ///
+    /// Existing area placements are authoritative. Otherwise a calibrated
+    /// physical position can identify a non-default room/floor; actors without
+    /// either form of placement belong to their location's canonical area.
+    pub fn spatial_area_id_for_actor(
+        &self,
+        location_id: EntityId,
+        actor_id: EntityId,
+        kind: SpatialEntityKind,
+        global_position: Option<GlobalSpatialPosition>,
+    ) -> String {
+        if let Some(area) = self
+            .spatial_areas
+            .iter()
+            .filter(|area| area.owner_location_id == Some(location_id))
+            .find(|area| {
+                area.geometry.interactables.iter().any(|placement| {
+                    placement.entity_id == actor_id && placement.kind == kind
+                })
+            })
+        {
+            return area.id.clone();
+        }
+        if let Some(position) = global_position {
+            if let Some(area) = self
+                .spatial_areas
+                .iter()
+                .filter(|area| area.owner_location_id == Some(location_id))
+                .find(|area| area.contains_global_position(position))
+            {
+                return area.id.clone();
+            }
+        }
+        SpatialArea::default_id_for_location_key(&format!("location.{location_id}"))
     }
 
     pub fn new(name: &str, mode: WorldMode) -> Self {
