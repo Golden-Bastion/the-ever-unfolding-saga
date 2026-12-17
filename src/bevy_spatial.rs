@@ -5733,7 +5733,14 @@ fn update_spatial_wheel_anchor(
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
+        spatial_player_screen_position(
+            state.position,
+            map,
+            state.surface.as_ref(),
+            state.physics_global_position,
+            state.presentation_origin,
+            &cameras,
+        )
     else {
         return;
     };
