@@ -1078,20 +1078,20 @@ fn location_entry_spatial_origin(
     area_id: &str,
     entry_tile: GridPosition,
 ) -> Option<LocalSpatialAreaOrigin> {
-    if let Some(area) = game.world.spatial_area_by_id(area_id)
-        .filter(|area| area.owner_location_id == Some(location_id)
-            && area.environment != SpatialEnvironment::Uncalibrated)
+    if let Some(area) = game
+        .world
+        .spatial_area_by_id(area_id)
+        .filter(|area| {
+            area.owner_location_id == Some(location_id)
+                && area.environment != SpatialEnvironment::Uncalibrated
+        })
     {
-        if let Some(mut global_position) = area.transform.reference_global_position {
-            global_position.y_mm = global_position
-                .y_mm
-                .checked_add(area.transform.floor_level_offset_mm)?;
-            let reference_tile = area.transform.reference_tile.unwrap_or(entry_tile);
+        if let Some(global_position) = area.transform.global_position_at_tile_center(entry_tile) {
             return Some(LocalSpatialAreaOrigin {
                 global_position,
                 local_position: Vec2::new(
-                    f32::from(reference_tile.x) + 0.5,
-                    f32::from(reference_tile.y) + 0.5,
+                    f32::from(entry_tile.x) + 0.5,
+                    f32::from(entry_tile.y) + 0.5,
                 ),
                 tile_size_mm: area.transform.tile_size_mm.max(1),
             });
@@ -1108,16 +1108,18 @@ fn location_entry_spatial_origin(
         .iter()
         .find(|record| record.location_id == location_id)?
         .anchor;
+    let blueprint = world.spatial_area_blueprint_by_id(area_id);
     let environment = if anchor.stratum < 0 {
         SpatialEnvironment::Underground
     } else {
-        location.spatial_environment.unwrap_or_else(|| {
-            match location.spatial_layout.as_deref() {
+        blueprint
+            .map(|blueprint| blueprint.environment)
+            .or(location.spatial_environment)
+            .unwrap_or_else(|| match location.spatial_layout.as_deref() {
                 Some("shrine_chamber") => SpatialEnvironment::Interior,
                 Some(_) => SpatialEnvironment::Uncalibrated,
                 None => SpatialEnvironment::Surface,
-            }
-        })
+            })
     };
     let global_position = match environment {
         SpatialEnvironment::Underground if anchor.stratum < 0 => {
@@ -1140,13 +1142,24 @@ fn location_entry_spatial_origin(
         }
         SpatialEnvironment::Uncalibrated | SpatialEnvironment::Underground => return None,
     };
-    let tile_size_mm = if environment == SpatialEnvironment::Surface
-        && location.spatial_layout.is_none()
-    {
-        u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).ok()?
-    } else {
-        1_000
+    let horizontal_offset_x_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_x_mm);
+    let horizontal_offset_z_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_z_mm);
+    let floor_level_offset_mm = blueprint.map_or(0, |blueprint| blueprint.floor_level_offset_mm);
+    let global_position = crate::spatial_chunks::GlobalSpatialPosition {
+        x_mm: global_position.x_mm.checked_add(horizontal_offset_x_mm)?,
+        y_mm: global_position.y_mm.checked_add(floor_level_offset_mm)?,
+        z_mm: global_position.z_mm.checked_add(horizontal_offset_z_mm)?,
     };
+    let tile_size_mm = blueprint.map_or_else(
+        || {
+            if environment == SpatialEnvironment::Surface && location.spatial_layout.is_none() {
+                u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).ok()
+            } else {
+                Some(1_000)
+            }
+        },
+        |blueprint| Some(blueprint.tile_size_mm),
+    )?;
     Some(LocalSpatialAreaOrigin {
         global_position,
         local_position: Vec2::new(
@@ -1238,7 +1251,6 @@ pub(crate) fn enter(
         .map(|generation| generation.seed)
         .unwrap_or(game.world.id);
 
-    let default_area_id = SpatialArea::default_id_for_location_key(&location_id);
     let requested_area_id = game
         .character
         .exploration_session
@@ -1249,29 +1261,49 @@ pub(crate) fn enter(
             game.world
                 .spatial_area_by_id(area_id)
                 .is_some_and(|area| area.owner_location_id == Some(location.id))
+                || game
+                    .world
+                    .spatial_area_blueprint_by_id(area_id)
+                    .is_some_and(|blueprint| blueprint.owner_location_id == location.id)
         });
     let area_id = requested_area_id
         .unwrap_or_else(|| game.world.primary_spatial_area_id(location.id));
-    let existing_area = game.world.spatial_area_by_id(&area_id)
+    let existing_area = game
+        .world
+        .spatial_area_by_id(&area_id)
         .filter(|area| area.owner_location_id == Some(location.id));
-    let map_config = existing_area
-        .map(|area| LocalMapConfig {
-            width: area.geometry.width,
-            height: area.geometry.height,
+    let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
+    let area_environment = blueprint
+        .map(|blueprint| blueprint.environment)
+        .or_else(|| existing_area.map(|area| area.environment))
+        .or(location.spatial_environment)
+        .unwrap_or_else(|| match location.spatial_layout.as_deref() {
+            Some("shrine_chamber") => SpatialEnvironment::Interior,
+            Some(_) => SpatialEnvironment::Uncalibrated,
+            None => SpatialEnvironment::Surface,
+        });
+    let area_layout_id = blueprint
+        .and_then(|blueprint| blueprint.layout_id.as_deref())
+        .or_else(|| existing_area.and_then(|area| area.geometry.layout_id.as_deref()))
+        .or(location.spatial_layout.as_deref());
+    let map_config = blueprint
+        .map(|blueprint| LocalMapConfig {
+            width: blueprint.width,
+            height: blueprint.height,
         })
-        .unwrap_or_else(|| local_map_config_for_layout(location.spatial_layout.as_deref()));
-    let generic_outdoor = match location.spatial_environment {
-        Some(SpatialEnvironment::Surface) => true,
-        Some(
-            SpatialEnvironment::Interior
-            | SpatialEnvironment::Underground
-            | SpatialEnvironment::Uncalibrated,
-        ) => false,
-        None => {
-            location.spatial_layout.is_none()
-                && existing_area.is_none_or(|area| area.geometry.layout_id.is_none())
-        }
-    };
+        .or_else(|| {
+            existing_area.map(|area| LocalMapConfig {
+                width: area.geometry.width,
+                height: area.geometry.height,
+            })
+        })
+        .unwrap_or_else(|| local_map_config_for_layout(area_layout_id));
+    let area_is_primary = game.world.primary_spatial_area_id(location.id) == area_id;
+    let generic_outdoor = area_environment == SpatialEnvironment::Surface
+        || (location.spatial_environment.is_none()
+            && blueprint.is_none()
+            && location.spatial_layout.is_none()
+            && existing_area.is_none_or(|area| area.geometry.layout_id.is_none()));
     let surface = if generic_outdoor {
         location_surface(game, location.id, map_config)
     } else {
@@ -1338,10 +1370,14 @@ pub(crate) fn enter(
     let mut map = if let Some(existing) = existing_area {
         existing.geometry.clone()
     } else {
+        let generation_key = blueprint.map_or_else(
+            || location_id.clone(),
+            |blueprint| format!("{location_id}#area:{}", blueprint.local_key),
+        );
         let mut generated = if let Some(surface) = surface.as_ref() {
             generate_local_map_with_surface_and_crossings(
                 world_seed,
-                location_id.clone(),
+                generation_key,
                 map_config,
                 surface,
                 &preferred_river_crossings,
@@ -1349,12 +1385,23 @@ pub(crate) fn enter(
         } else {
             generate_local_map_with_layout(
                 world_seed,
-                location_id.clone(),
+                generation_key,
                 map_config,
-                location.spatial_layout.as_deref(),
+                area_layout_id,
             )
         };
-        configure_map_routes(&mut generated, &map_routes);
+        generated.location_id = location_id.clone();
+        if let Some(entry) = blueprint.and_then(|blueprint| blueprint.entry_position) {
+            if entry.x < generated.width
+                && entry.y < generated.height
+                && generated.is_walkable(entry)
+            {
+                generated.entry = entry;
+            }
+        }
+        if area_is_primary {
+            configure_map_routes(&mut generated, &map_routes);
+        }
 
         let discoveries = game
             .campaign_content
@@ -1385,8 +1432,8 @@ pub(crate) fn enter(
         generated
     };
     state.biome = if matches!(
-        location.spatial_environment,
-        Some(SpatialEnvironment::Interior | SpatialEnvironment::Underground)
+        area_environment,
+        SpatialEnvironment::Interior | SpatialEnvironment::Underground | SpatialEnvironment::Uncalibrated
     ) || map.layout_id.as_deref() == Some("shrine_chamber")
     {
         None
@@ -1395,14 +1442,21 @@ pub(crate) fn enter(
     };
     state.surface = surface;
     state.surface_sampler = state.surface.as_ref().map(|_| world_surface_sampler(game));
-    state.geology = location_geology(game, location.id);
+    state.geology = if area_environment == SpatialEnvironment::Underground {
+        None
+    } else {
+        location_geology(game, location.id)
+    };
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.
-    configure_map_routes(&mut map, &map_routes);
-    configure_map_frontiers(&mut map, &map_frontiers);
-    let cave_targets =
-        crate::geography::caves::connection_targets_for_location(&game.world, location.id);
-    configure_map_cave_connections(&mut map, &cave_targets, &map_routes);
+    if area_is_primary {
+        configure_map_routes(&mut map, &map_routes);
+        configure_map_frontiers(&mut map, &map_frontiers);
+        let cave_targets =
+            crate::geography::caves::connection_targets_for_location(&game.world, location.id);
+        configure_map_cave_connections(&mut map, &cave_targets, &map_routes);
+    }
+    configure_map_area_connections(&mut map, &game.world, &area_id, location.id);
     if !location.dangerous {
         let prototype_poi_id = format!("{location_id}.poi.initial_discovery");
         map.points_of_interest
@@ -1424,12 +1478,14 @@ pub(crate) fn enter(
                 .floor()
                 .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         });
-    crate::game::encounters::ensure_spatial_encounter_on_entry(
-        game,
-        location,
-        &mut map,
-        avoid_position,
-    );
+    if area_is_primary {
+        crate::game::encounters::ensure_spatial_encounter_on_entry(
+            game,
+            location,
+            &mut map,
+            avoid_position,
+        );
+    }
     let placement_transform = existing_area
         .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
         .map(|area| area.transform.clone())
