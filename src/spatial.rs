@@ -955,6 +955,15 @@ impl SpatialArea {
         }
     }
 
+    /// Capture terrain writes that bypassed LocalMap::set_terrain into the
+    /// mutable delta record before replacing the runtime geometry snapshot.
+    pub(crate) fn reconcile_terrain_state(&self, map: &mut LocalMap) {
+        let mut state = SpatialAreaState::from_local_map(map);
+        self.generation
+            .reconcile_untracked_terrain_changes(map, &mut state);
+        map.terrain_changes = state.terrain_changes;
+    }
+
     /// Stable identity used by the first spatial area embedded from a legacy location.
     pub fn default_id_for_location_key(location_key: &str) -> String {
         format!("spatial-area.{location_key}")
