@@ -823,6 +823,7 @@ impl SpatialAreaStreamingConfig {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpatialAreaStreamingPlan {
     pub requests: Vec<SpatialAreaLoadRequest>,
+    pub omitted_active_areas: usize,
     pub omitted_prefetch_areas: usize,
 }
 
@@ -867,12 +868,20 @@ impl SpatialAreaStreamingPlan {
                 .then_with(|| left.distance_squared_mm.cmp(&right.distance_squared_mm))
                 .then_with(|| left.id.cmp(&right.id))
         });
-        let omitted_prefetch_areas =
-            requests.len().saturating_sub(config.max_resident_areas);
+        requests.dedup_by(|left, right| left.id == right.id);
+        let omitted = requests.iter().skip(config.max_resident_areas);
+        let omitted_active_areas = omitted
+            .clone()
+            .filter(|request| request.tier == SpatialAreaLoadTier::Active)
+            .count();
+        let omitted_prefetch_areas = omitted
+            .filter(|request| request.tier == SpatialAreaLoadTier::Prefetch)
+            .count();
         requests.truncate(config.max_resident_areas);
 
         Some(Self {
             requests,
+            omitted_active_areas,
             omitted_prefetch_areas,
         })
     }
