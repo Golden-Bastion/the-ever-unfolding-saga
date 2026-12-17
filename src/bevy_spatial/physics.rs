@@ -472,7 +472,7 @@ pub(super) fn commit_character_position(
     };
 
     let previous = state.position;
-    let next = if physics.outdoor {
+    let mut next = if physics.outdoor {
         let Some(global) = global_position_from_transform(origin, transform.translation) else {
             return;
         };
@@ -494,6 +494,23 @@ pub(super) fn commit_character_position(
     };
     if !next.is_finite() {
         return;
+    }
+    if physics.outdoor {
+        if let (Some(global), Some(game)) = (
+            state.physics_global_position,
+            lifecycle.session.as_ref().map(|session| &session.state),
+        ) {
+            if super::transition_to_resident_area(&mut state, game, global) {
+                next = state.position;
+            } else if let Some(location_id) =
+                state.session.as_ref().map(|session| session.location_id.clone())
+            {
+                state.position_valid_for_area = state
+                    .maps
+                    .get(&location_id)
+                    .is_some_and(|map| super::local_position_is_inside_map(next, map));
+            }
+        }
     }
     let Some(location_id) = state
         .session
