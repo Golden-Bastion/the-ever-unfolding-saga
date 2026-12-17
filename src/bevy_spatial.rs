@@ -7525,10 +7525,6 @@ fn camera_follow_position(
     outdoor: bool,
     delta_secs: f32,
 ) -> Vec2 {
-    let outside_local_map = player_grid_position.x < 0.0
-        || player_grid_position.y < 0.0
-        || player_grid_position.x >= f32::from(map.width)
-        || player_grid_position.y >= f32::from(map.height);
     let unbounded_outdoor = outdoor;
     let dead_zone_target = camera_target_with_dead_zone(player, camera, viewport);
 
