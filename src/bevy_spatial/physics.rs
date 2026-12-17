@@ -1026,7 +1026,16 @@ fn build_outdoor_collider(
                 ),
             ];
             for (blocked, global_x, global_z, vertical_x, first_y, second_y) in boundaries {
-                if !blocked || authored_water_crossing(surface, map, global_x, global_z) {
+                let authored_crossing = authored_water_crossing(surface, map, global_x, global_z)
+                    || resident_maps.iter().any(|(resident_map, resident_surface)| {
+                        authored_water_crossing(
+                            resident_surface,
+                            resident_map,
+                            global_x,
+                            global_z,
+                        )
+                    });
+                if !blocked || authored_crossing {
                     continue;
                 }
                 let Some(ground_y) = first_y.zip(second_y).map(|(a, b)| (a + b) / 2) else {
