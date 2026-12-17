@@ -2957,7 +2957,7 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
 /// Project persistent area placements into global millimetre coordinates.
 pub fn project_spatial_area_entity_global_positions(
     area: &SpatialArea,
-) -> Vec<(EntityId, SpatialEntityKind, GlobalSpatialPosition)> {
+) -> Vec<(u64, SpatialEntityKind, GlobalSpatialPosition)> {
     area.geometry
         .interactables
         .iter()
