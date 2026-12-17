@@ -128,6 +128,16 @@ pub struct SpatialEntityPlacement {
     pub position: GridPosition,
 }
 
+/// Persistent ownership and local placement for an actor, independent of its
+/// narrative location and whether its area is currently materialized.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialActorOwnership {
+    pub entity_id: u64,
+    pub kind: SpatialEntityKind,
+    pub area_id: String,
+    pub position: GridPosition,
+}
+
 /// Lifecycle of a world-persistent spatial encounter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -437,8 +447,8 @@ pub struct LocalMap {
     /// Persistent static props and their collision footprints.
     #[serde(default)]
     pub props: Vec<SpatialProp>,
-    /// Persistent positions of world-owned NPCs and searchable remains.
-    /// Placements are added deterministically on entry when absent.
+    /// Runtime projection of world-owned NPCs and searchable remains.
+    /// Authoritative area ownership and local tile data live in World.spatial_actor_ownership.
     #[serde(default)]
     pub interactables: Vec<SpatialEntityPlacement>,
     /// Persistent location encounters, including health and defeat state.
@@ -747,62 +757,55 @@ impl SpatialArea {
         }
     }
 
+    /// Resolve an absolute position to a local tile when it belongs to this area.
+    /// Flat interiors and underground areas also require their authored floor datum.
+    pub fn local_tile_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+    ) -> Option<GridPosition> {
+        if self.environment == SpatialEnvironment::Uncalibrated || self.transform.tile_size_mm == 0 {
+            return None;
+        }
+        let reference_tile = self.transform.reference_tile?;
+        let reference_global = self.transform.reference_global_position?;
+        if self.environment != SpatialEnvironment::Surface
+            && position.y_mm
+                != reference_global.y_mm.checked_add(self.transform.floor_level_offset_mm)?
+        {
+            return None;
+        }
+        let tile_size_mm = i64::from(self.transform.tile_size_mm);
+        let local_x_offset = position
+            .x_mm
+            .checked_sub(reference_global.x_mm)?
+            .checked_sub(self.transform.horizontal_offset_x_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_y_offset = position
+            .z_mm
+            .checked_sub(reference_global.z_mm)?
+            .checked_sub(self.transform.horizontal_offset_z_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_x = i64::from(reference_tile.x)
+            .checked_add(local_x_offset.div_euclid(tile_size_mm))?;
+        let local_y = i64::from(reference_tile.y)
+            .checked_add(local_y_offset.div_euclid(tile_size_mm))?;
+        if local_x < 0
+            || local_y < 0
+            || local_x >= i64::from(self.geometry.width)
+            || local_y >= i64::from(self.geometry.height)
+        {
+            return None;
+        }
+        Some(GridPosition {
+            x: u16::try_from(local_x).ok()?,
+            y: u16::try_from(local_y).ok()?,
+        })
+    }
+
     /// Whether an absolute position falls within this area's horizontal bounds
     /// and, for flat non-surface areas, its authored floor datum.
     pub fn contains_global_position(&self, position: GlobalSpatialPosition) -> bool {
-        if self.environment == SpatialEnvironment::Uncalibrated
-            || self.transform.tile_size_mm == 0
-        {
-            return false;
-        }
-        let (Some(reference_tile), Some(reference_global)) = (
-            self.transform.reference_tile,
-            self.transform.reference_global_position,
-        ) else {
-            return false;
-        };
-        if self.environment != SpatialEnvironment::Surface {
-            let Some(floor_y_mm) = reference_global
-                .y_mm
-                .checked_add(self.transform.floor_level_offset_mm)
-            else {
-                return false;
-            };
-            if position.y_mm != floor_y_mm {
-                return false;
-            }
-        }
-        let tile_size_mm = i64::from(self.transform.tile_size_mm);
-        let Some(local_x_offset) = position
-            .x_mm
-            .checked_sub(reference_global.x_mm)
-            .and_then(|delta| delta.checked_sub(self.transform.horizontal_offset_x_mm))
-            .and_then(|delta| delta.checked_add(tile_size_mm / 2))
-        else {
-            return false;
-        };
-        let Some(local_y_offset) = position
-            .z_mm
-            .checked_sub(reference_global.z_mm)
-            .and_then(|delta| delta.checked_sub(self.transform.horizontal_offset_z_mm))
-            .and_then(|delta| delta.checked_add(tile_size_mm / 2))
-        else {
-            return false;
-        };
-        let Some(local_x) = i64::from(reference_tile.x)
-            .checked_add(local_x_offset.div_euclid(tile_size_mm))
-        else {
-            return false;
-        };
-        let Some(local_y) = i64::from(reference_tile.y)
-            .checked_add(local_y_offset.div_euclid(tile_size_mm))
-        else {
-            return false;
-        };
-        local_x >= 0
-            && local_y >= 0
-            && local_x < i64::from(self.geometry.width)
-            && local_y < i64::from(self.geometry.height)
+        self.local_tile_at_global_position(position).is_some()
     }
 }
 
