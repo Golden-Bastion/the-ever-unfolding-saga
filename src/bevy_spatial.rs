@@ -4109,24 +4109,29 @@ fn render_spatial_screen(
 
     let surface_streaming_enabled = state.surface.is_some();
     if let Some(surface) = state.surface.as_ref() {
+        update_surface_terrain_mesh_cache(
+            surface,
+            map,
+            &state.surface_chunk_residency,
+            &mut terrain_mesh_cache,
+            &mut meshes,
+        );
         if let Some(origin) = state.presentation_origin {
-            update_surface_terrain_mesh_cache(
-                surface,
-                map,
-                &state.surface_chunk_residency,
-                origin,
-                &mut terrain_mesh_cache,
-                &mut meshes,
-            );
-        }
-        for coordinate in state.surface_chunk_residency.active_coordinates() {
-            if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
-                commands.spawn((
-                    SpatialWorldEntity,
-                    Mesh2d(mesh),
-                    MeshMaterial2d(assets.terrain_material.clone()),
-                    Transform::from_xyz(0.0, 0.0, GROUND_TERRAIN_DEPTH + 0.01),
-                ));
+            for coordinate in state.surface_chunk_residency.active_coordinates() {
+                if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
+                    let offset =
+                        surface_chunk_presentation_offset(coordinate, origin).unwrap_or(Vec2::ZERO);
+                    commands.spawn((
+                        SpatialWorldEntity,
+                        Mesh2d(mesh),
+                        MeshMaterial2d(assets.terrain_material.clone()),
+                        Transform::from_xyz(
+                            offset.x,
+                            offset.y,
+                            GROUND_TERRAIN_DEPTH + 0.01,
+                        ),
+                    ));
+                }
             }
         }
     } else {
@@ -7348,6 +7353,19 @@ fn project_global_surface_position(
     let y = ((-x_tiles - z_tiles) * f64::from(TILE_HALF_HEIGHT)) as f32
         + surface_height_screen_offset(local.y_mm);
     (x.is_finite() && y.is_finite()).then_some(Vec2::new(x, y))
+}
+
+fn surface_chunk_presentation_offset(
+    coordinate: SurfaceChunkCoordinate,
+    origin: SpatialOrigin,
+) -> Option<Vec2> {
+    let (chunk_x_mm, chunk_z_mm) = coordinate.origin_xz_mm()?;
+    let center = GlobalSpatialPosition::from_millimetres(
+        chunk_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        chunk_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    );
+    project_global_surface_position(center, origin)
 }
 
 fn map_to_world_rebased(
