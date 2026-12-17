@@ -2324,7 +2324,16 @@ fn refresh_surface_chunk_residency(
         return changed;
     };
     if let Some(game) = game {
-        refresh_spatial_area_residency(state, game, global_position);
+        let active_location_id = state.session.as_ref().map(|session| session.location_id.as_str());
+        refresh_spatial_area_residency(
+            &mut state.maps,
+            &mut state.area_surfaces,
+            &mut state.area_streaming_plan,
+            &mut state.dirty,
+            active_location_id,
+            game,
+            global_position,
+        );
     }
     let chunk = SurfaceChunkCoordinate::from_global_position(global_position);
     let Some((chunk_x_mm, chunk_z_mm)) = chunk.origin_xz_mm() else {
@@ -2390,7 +2399,11 @@ fn refresh_surface_chunk_residency(
 /// player position. Only maps already persisted in the world are eligible; this
 /// path never generates or mutates neighbouring location content.
 fn refresh_spatial_area_residency(
-    state: &mut SpatialExplorationState,
+    maps: &mut HashMap<String, LocalMap>,
+    area_surfaces: &mut HashMap<String, LocalSurfaceMap>,
+    area_streaming_plan: &mut Option<SpatialAreaStreamingPlan>,
+    dirty: &mut bool,
+    active_location_id: Option<&str>,
     game: &GameState,
     player: GlobalSpatialPosition,
 ) {
@@ -2431,23 +2444,21 @@ fn refresh_spatial_area_residency(
     let Some(plan) = SpatialAreaStreamingPlan::around(player, &descriptors, config) else {
         return;
     };
-    if state.area_streaming_plan.as_ref() == Some(&plan)
-        && plan.resident_ids().all(|id| {
-            state.maps.contains_key(id) && state.area_surfaces.contains_key(id)
-        })
+    if area_streaming_plan.as_ref() == Some(&plan)
+        && plan.resident_ids().all(|id| maps.contains_key(id) && area_surfaces.contains_key(id))
     {
         return;
     }
 
     let mut resident_ids = plan.resident_ids().map(str::to_owned).collect::<HashSet<_>>();
-    if let Some(active_id) = state.session.as_ref().map(|session| session.location_id.clone()) {
-        resident_ids.insert(active_id);
+    if let Some(active_id) = active_location_id {
+        resident_ids.insert(active_id.to_owned());
     }
-    state.maps.retain(|id, _| resident_ids.contains(id));
-    state.area_surfaces.retain(|id, _| resident_ids.contains(id));
+    maps.retain(|id, _| resident_ids.contains(id));
+    area_surfaces.retain(|id, _| resident_ids.contains(id));
 
     for id in plan.resident_ids() {
-        if state.maps.contains_key(id) && state.area_surfaces.contains_key(id) {
+        if maps.contains_key(id) && area_surfaces.contains_key(id) {
             continue;
         }
         let Some(map) = game
@@ -2479,11 +2490,11 @@ fn refresh_spatial_area_residency(
         ) else {
             continue;
         };
-        state.maps.entry(id.to_owned()).or_insert(map);
-        state.area_surfaces.insert(id.to_owned(), surface);
+        maps.entry(id.to_owned()).or_insert(map);
+        area_surfaces.insert(id.to_owned(), surface);
     }
-    state.area_streaming_plan = Some(plan);
-    state.dirty = true;
+    *area_streaming_plan = Some(plan);
+    *dirty = true;
 }
 
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
