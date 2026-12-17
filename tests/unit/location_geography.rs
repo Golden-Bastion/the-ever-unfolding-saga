@@ -88,7 +88,7 @@ fn legacy_embedding_is_deterministic_and_preserves_world_identity() {
     let mut first = legacy_world();
     let mut second = legacy_world();
     let original_history = first.history.clone();
-    let original_maps = first.local_maps.clone();
+    let original_maps = first.spatial_areas.clone();
     let original_region_ids = first
         .regions
         .iter()
@@ -129,21 +129,21 @@ fn legacy_embedding_is_deterministic_and_preserves_world_identity() {
     assert_eq!(first.history[0].id, original_history[0].id);
     assert_eq!(first.history[0].turn, original_history[0].turn);
     assert_eq!(first.history[0].text, original_history[0].text);
-    assert_eq!(first.local_maps, original_maps);
+    assert_eq!(first.spatial_areas, original_maps);
     assert_eq!(
-        first.local_maps[0].terrain_at(first.local_maps[0].entry),
+        first.spatial_areas[0].terrain_at(first.spatial_areas[0].entry),
         Some(crate::spatial::Terrain::Rubble)
     );
-    assert!(first.local_maps[0].is_tile_discovered(first.local_maps[0].entry));
-    assert!(first.local_maps[0]
+    assert!(first.spatial_areas[0].is_tile_discovered(first.spatial_areas[0].entry));
+    assert!(first.spatial_areas[0]
         .points_of_interest
         .iter()
         .any(|poi| poi.discovered && poi.interacted));
-    assert!(first.local_maps[0]
+    assert!(first.spatial_areas[0]
         .props
         .iter()
         .any(|prop| prop.id == "prop.legacy.pillar"));
-    assert_eq!(first.local_maps[0].exits[0].id, "location.10.exit.11");
+    assert_eq!(first.spatial_areas[0].exits[0].id, "location.10.exit.11");
     assert_eq!(
         first
             .regions
