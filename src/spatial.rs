@@ -462,6 +462,91 @@ impl PointOfInterest {
     }
 }
 
+/// Physical environment represented by one persistent spatial area.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpatialEnvironment {
+    Surface,
+    Interior,
+    Underground,
+    #[default]
+    Uncalibrated,
+}
+
+/// Persisted transform from local area tiles to the global millimetre lattice.
+///
+/// The reference tile is normally the area's entry/threshold tile. Its global
+/// position is the floor datum; other local tiles are offset by tile_size_mm.
+/// floor_level_offset_mm is reserved for explicitly authored storeys and
+/// defaults to zero so migration never invents additional floors.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaTransform {
+    #[serde(default)]
+    pub version: u32,
+    #[serde(default)]
+    pub reference_tile: Option<GridPosition>,
+    #[serde(default)]
+    pub reference_global_position: Option<GlobalSpatialPosition>,
+    #[serde(default)]
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+}
+
+/// Persistent spatial ownership record. Geometry and gameplay state are kept
+/// as a renderer-neutral payload, while identity, ownership, environment, and
+/// its global transform belong to the area itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialArea {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub owner_location_id: Option<u64>,
+    #[serde(default)]
+    pub environment: SpatialEnvironment,
+    #[serde(default)]
+    pub transform: SpatialAreaTransform,
+    #[serde(flatten)]
+    pub geometry: LocalMap,
+}
+
+impl SpatialArea {
+    pub fn from_local_map(geometry: LocalMap) -> Self {
+        let owner_location_id = geometry
+            .location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<u64>().ok());
+        let id = format!("spatial-area.{}", geometry.location_id);
+        Self {
+            id,
+            owner_location_id,
+            environment: SpatialEnvironment::Uncalibrated,
+            transform: SpatialAreaTransform::default(),
+            geometry,
+        }
+    }
+}
+
+impl From<LocalMap> for SpatialArea {
+    fn from(geometry: LocalMap) -> Self {
+        Self::from_local_map(geometry)
+    }
+}
+
+impl std::ops::Deref for SpatialArea {
+    type Target = LocalMap;
+
+    fn deref(&self) -> &Self::Target {
+        &self.geometry
+    }
+}
+
+impl std::ops::DerefMut for SpatialArea {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.geometry
+    }
+}
+
 impl LocalMap {
     pub fn contains(&self, position: GridPosition) -> bool {
         position.x < self.width && position.y < self.height

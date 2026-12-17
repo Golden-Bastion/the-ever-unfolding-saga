@@ -89,7 +89,7 @@ pub(crate) fn has_visited_location(state: &GameState, location_id: EntityId) -> 
     let stable_id = format!("location.{location_id}");
     if state
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .any(|map| map.location_id == stable_id)
     {

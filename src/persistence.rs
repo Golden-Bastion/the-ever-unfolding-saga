@@ -310,7 +310,7 @@ fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameSta
         game.world.cartography_version = 1;
     }
 
-    let local_maps = game.world.local_maps.clone();
+    let local_maps = game.world.spatial_areas.clone();
     for map in local_maps {
         let location_id = map
             .location_id

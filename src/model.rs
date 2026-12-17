@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, LocalMap};
+use crate::spatial::{ExplorationSession, SpatialArea};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -369,9 +369,9 @@ pub struct World {
     pub completed_quest_ids: Vec<String>,
     #[serde(default)]
     pub event_cooldowns: Vec<EventCooldown>,
-    /// World-persistent local maps and their lasting discoveries/changes.
-    #[serde(default)]
-    pub local_maps: Vec<LocalMap>,
+    /// Authoritative persistent spatial areas. `local_maps` is accepted only as a legacy save alias.
+    #[serde(default, alias = "local_maps")]
+    pub spatial_areas: Vec<SpatialArea>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -860,7 +860,7 @@ impl World {
             day: 1,
             completed_quest_ids: Vec::new(),
             event_cooldowns: Vec::new(),
-            local_maps: Vec::new(),
+            spatial_areas: Vec::new(),
         }
     }
 
@@ -1092,7 +1092,7 @@ impl World {
         self.discovered_route_ids
             .iter()
             .any(|known| known == route_id)
-            || self.local_maps.iter().any(|map| {
+            || self.spatial_areas.iter().any(|map| {
                 map.exits.iter().any(|exit| {
                     exit.route_id.as_deref() == Some(route_id)
                         && map.is_tile_discovered(exit.position)

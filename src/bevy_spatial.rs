@@ -857,10 +857,10 @@ fn refresh_spatial_scene_on_reentry(
             let saved_map = game_session
                 .state
                 .world
-                .local_maps
+                .spatial_areas
                 .iter()
-                .find(|map| map.location_id == location_id)
-                .cloned();
+                .find(|area| area.location_id == location_id)
+                .map(|area| area.geometry.clone());
             if let Some(saved_map) = saved_map {
                 state.maps.insert(location_id, saved_map);
             }
@@ -1181,7 +1181,7 @@ pub(crate) fn enter(
 
     let existing_map = game
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .find(|map| map.location_id == location_id);
     let map_config = existing_map
@@ -1256,7 +1256,7 @@ pub(crate) fn enter(
         }
     }
     let mut map = if let Some(existing) = existing_map {
-        existing.clone()
+        existing.geometry.clone()
     } else {
         let mut generated = if let Some(surface) = surface.as_ref() {
             generate_local_map_with_surface_and_crossings(
@@ -2610,8 +2610,8 @@ fn refresh_spatial_area_residency(
             .world
             .local_maps
             .iter()
-            .find(|map| map.location_id == id)
-            .cloned()
+            .find(|area| area.location_id == id)
+            .map(|area| area.geometry.clone())
         else {
             continue;
         };
