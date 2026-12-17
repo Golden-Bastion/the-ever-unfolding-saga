@@ -3679,7 +3679,7 @@ fn configure_map_cave_connections_inner(
                 target.source_position,
                 map.width,
                 map.height,
-                environment != SpatialEnvironment::Surface,
+                environment == SpatialEnvironment::Interior,
             )
         });
         let target_location_id = established
