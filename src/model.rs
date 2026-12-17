@@ -843,14 +843,14 @@ impl World {
         let ruleset = self.geography_ruleset_version;
         let cave_model = self.cave_elevation_model_version;
         let geography = &self.location_geography;
-        let location_layouts = self
+        let location_metadata = self
             .locations
             .iter()
-            .filter_map(|location| {
-                location
-                    .spatial_layout
-                    .as_ref()
-                    .map(|layout| (location.id, layout.clone()))
+            .map(|location| {
+                (
+                    location.id,
+                    (location.spatial_layout.clone(), location.spatial_environment),
+                )
             })
             .collect::<BTreeMap<_, _>>();
         for area in &mut self.spatial_areas {
@@ -859,16 +859,24 @@ impl World {
                     .strip_prefix("location.")
                     .and_then(|value| value.parse::<u64>().ok())
             });
-            let layout_hint = owner_location_id
-                .and_then(|location_id| location_layouts.get(&location_id))
-                .map(String::as_str);
+            let (layout_hint, environment_hint) = owner_location_id
+                .and_then(|location_id| location_metadata.get(&location_id))
+                .map(|(layout, environment)| (layout.as_deref(), *environment))
+                .unwrap_or((None, None));
             let anchor = owner_location_id.and_then(|location_id| {
                 geography
                     .iter()
                     .find(|record| record.location_id == location_id)
                     .map(|record| record.anchor)
             });
-            area.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint);
+            area.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint,
+                environment_hint,
+            );
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
     }
@@ -880,10 +888,10 @@ impl World {
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
-        let layout_hint = owner_location_id.and_then(|location_id| {
-            self.location_by_id(location_id)
-                .and_then(|location| location.spatial_layout.clone())
-        });
+        let (layout_hint, environment_hint) = owner_location_id
+            .and_then(|location_id| self.location_by_id(location_id))
+            .map(|location| (location.spatial_layout.clone(), location.spatial_environment))
+            .unwrap_or((None, None));
         let anchor = owner_location_id.and_then(|location_id| {
             self.location_geography
                 .iter()
@@ -902,10 +910,24 @@ impl World {
             .find(|area| area.location_id == map.location_id)
         {
             existing.geometry = map;
-            existing.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint.as_deref());
+            existing.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint.as_deref(),
+                environment_hint,
+            );
         } else {
             let mut area = SpatialArea::from(map);
-            area.normalize_metadata(world_seed, ruleset, cave_model, anchor, layout_hint.as_deref());
+            area.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint.as_deref(),
+                environment_hint,
+            );
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));

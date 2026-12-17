@@ -44,6 +44,7 @@ impl CampaignContent {
                     corpse_ids: Vec::new(),
                     exits: Vec::new(),
                     spatial_layout: location.spatial_layout.clone(),
+                    spatial_environment: location.spatial_environment,
                 });
                 added += 1;
             }
@@ -69,6 +70,9 @@ impl CampaignContent {
                 world_location.description = location.description.clone();
                 world_location.dangerous = location.dangerous;
                 world_location.spatial_layout = location.spatial_layout.clone();
+                if location.spatial_environment.is_some() {
+                    world_location.spatial_environment = location.spatial_environment;
+                }
             }
             for exit_id in &location.exits {
                 let Some(target_id) = authored_runtime_ids.get(exit_id.as_str()).copied() else {
