@@ -56,7 +56,8 @@ use crate::spatial::{
     project_spatial_entity_global_positions, reconcile_spatial_area_entity_placements,
     reconcile_surface_spatial_entity_placements, ExplorationSession, GridPosition, LocalMap,
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialAreaTransform,
-    SpatialDiscoveryDefinition, SpatialEncounterStatus, SpatialEntityKind, SpatialEnvironment,
+    SpatialAreaBlueprint, SpatialDiscoveryDefinition, SpatialEncounterStatus,
+    SpatialEntityKind, SpatialEnvironment,
     SpatialPropKind, Terrain,
 };
 use crate::spatial_chunks::{
@@ -1180,7 +1181,7 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
-    state.maps.clear();
+    let previous_maps = std::mem::take(&mut state.maps);
     state.area_surfaces.clear();
     state.area_streaming_plan = None;
     state.area_streaming_center = None;
@@ -1371,13 +1372,33 @@ pub(crate) fn enter(
             }
         }
     }
+    let generation_key = blueprint.map_or_else(
+        || location_id.clone(),
+        |blueprint| format!("{location_id}#area:{}", blueprint.local_key),
+    );
+    let expected_generation_seed = crate::spatial::local_map_seed(world_seed, &generation_key);
+    let expected_layout_id = if surface.is_some() {
+        None
+    } else {
+        area_layout_id
+    };
     let mut map = if let Some(existing) = existing_area {
         existing.geometry.clone()
+    } else if blueprint.is_some()
+        && previous_maps.get(&area_id).is_some_and(|prefetched| {
+            prefetched.location_id == location_id
+                && prefetched.seed == expected_generation_seed
+                && prefetched.width == map_config.width
+                && prefetched.height == map_config.height
+                && prefetched.generator_version == crate::spatial::LOCAL_MAP_GENERATOR_VERSION
+                && prefetched.layout_id.as_deref() == expected_layout_id
+        })
+    {
+        previous_maps
+            .get(&area_id)
+            .expect("prefetched geometry was validated")
+            .clone()
     } else {
-        let generation_key = blueprint.map_or_else(
-            || location_id.clone(),
-            |blueprint| format!("{location_id}#area:{}", blueprint.local_key),
-        );
         let mut generated = if let Some(surface) = surface.as_ref() {
             generate_local_map_with_surface_and_crossings(
                 world_seed,
@@ -7248,6 +7269,176 @@ fn location_surface(
         map_config.width,
         map_config.height,
     )
+}
+
+fn generate_prefetched_blueprint_map(
+    game: &GameState,
+    blueprint: &SpatialAreaBlueprint,
+) -> Option<(LocalMap, Option<LocalSurfaceMap>)> {
+    let location = game.world.location_by_id(blueprint.owner_location_id)?;
+    if blueprint.environment == SpatialEnvironment::Uncalibrated
+        || blueprint.width == 0
+        || blueprint.height == 0
+        || blueprint.tile_size_mm == 0
+    {
+        return None;
+    }
+    let map_config = LocalMapConfig {
+        width: blueprint.width,
+        height: blueprint.height,
+    };
+    let surface = if blueprint.environment == SpatialEnvironment::Surface {
+        location_surface(game, location.id, map_config)
+    } else {
+        None
+    };
+    if blueprint.environment == SpatialEnvironment::Surface && surface.is_none() {
+        return None;
+    }
+    let preferred_river_crossings = surface
+        .as_ref()
+        .map(|surface| route_local_river_crossing_targets(game, location.id, surface))
+        .unwrap_or_default();
+    let world_seed = game
+        .world
+        .generation
+        .map(|generation| generation.seed)
+        .unwrap_or(game.world.id);
+    let location_key = format!("location.{}", location.id);
+    let generation_key = format!("{location_key}#area:{}", blueprint.local_key);
+    let mut map = if let Some(surface) = surface.as_ref() {
+        generate_local_map_with_surface_and_crossings(
+            world_seed,
+            generation_key,
+            map_config,
+            surface,
+            &preferred_river_crossings,
+        )
+    } else {
+        generate_local_map_with_layout(
+            world_seed,
+            generation_key,
+            map_config,
+            blueprint.layout_id.as_deref(),
+        )
+    };
+    map.location_id = location_key;
+
+    if let Some(entry) = blueprint.entry_position {
+        if map.contains(entry) && map.is_walkable(entry) {
+            map.entry = entry;
+        }
+    }
+
+    let discoveries = game
+        .campaign_content
+        .as_ref()
+        .and_then(|content| {
+            content
+                .world
+                .locations
+                .iter()
+                .find(|content_location| content_location.name == location.name)
+        })
+        .map(|content_location| {
+            content_location
+                .spatial_discoveries
+                .iter()
+                .map(|discovery| SpatialDiscoveryDefinition {
+                    id: discovery.id.clone(),
+                    title: discovery.title.clone(),
+                    description: discovery.description.clone(),
+                    prerequisites: discovery.requires_evidence.clone(),
+                    any_prerequisites: discovery.requires_any_evidence.clone(),
+                    conclusion_prerequisites: discovery.requires_conclusions.clone(),
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    apply_authored_spatial_discoveries(&mut map, &discoveries);
+
+    let transform = location_entry_spatial_origin(game, location.id, &blueprint.id, map.entry)
+        .map(|origin| {
+            let reference_global_position = GlobalSpatialPosition {
+                x_mm: origin.global_position.x_mm.checked_sub(blueprint.horizontal_offset_x_mm)?,
+                y_mm: origin.global_position.y_mm.checked_sub(blueprint.floor_level_offset_mm)?,
+                z_mm: origin.global_position.z_mm.checked_sub(blueprint.horizontal_offset_z_mm)?,
+            };
+            Some(SpatialAreaTransform {
+                version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                reference_tile: Some(map.entry),
+                reference_global_position: Some(reference_global_position),
+                tile_size_mm: origin.tile_size_mm,
+                horizontal_offset_x_mm: blueprint.horizontal_offset_x_mm,
+                horizontal_offset_z_mm: blueprint.horizontal_offset_z_mm,
+                floor_level_offset_mm: blueprint.floor_level_offset_mm,
+            })
+        })
+        .flatten();
+
+    if game.world.primary_spatial_area_id(location.id) == blueprint.id {
+        let routes = game
+            .world
+            .routes_from(location.id)
+            .map(|(route, target_location_id)| {
+                let geography = route.geography.as_ref();
+                let profile = geography
+                    .map(|geography| geography.profile)
+                    .filter(|profile| *profile != RouteProfile::Unavailable);
+                let preferred_side = geography
+                    .and_then(|geography| {
+                        geography.heading_from(route.location_a_id == location.id)
+                    })
+                    .map(|heading| match heading {
+                        RouteHeading::North => crate::spatial::MapExitSide::North,
+                        RouteHeading::East => crate::spatial::MapExitSide::East,
+                        RouteHeading::South => crate::spatial::MapExitSide::South,
+                        RouteHeading::West => crate::spatial::MapExitSide::West,
+                    });
+                MapRouteDestination {
+                    route_id: route.id.clone(),
+                    target_location_id,
+                    profile,
+                    preferred_side,
+                    preferred_edge_offset_q16: None,
+                    frontier_id: route
+                        .id
+                        .strip_prefix("route.")
+                        .filter(|id| id.starts_with("frontier."))
+                        .map(str::to_owned),
+                }
+            })
+            .collect::<Vec<_>>();
+        configure_map_routes(&mut map, &routes);
+        let frontiers = frontier::frontier_targets_for_location(&game.world, location.id);
+        configure_map_frontiers(&mut map, &frontiers);
+        let cave_targets =
+            crate::geography::caves::connection_targets_for_location(&game.world, location.id);
+        if let Some(transform) = transform.as_ref() {
+            configure_map_cave_connections_with_transform(
+                &mut map,
+                &cave_targets,
+                &routes,
+                transform,
+                blueprint.environment,
+            );
+        }
+    }
+    configure_map_area_connections(
+        &mut map,
+        &game.world.spatial_area_connections,
+        &blueprint.id,
+        location.id,
+    );
+    sync_map_interactable_placements(
+        &mut map,
+        game,
+        location.id,
+        &blueprint.id,
+        surface.as_ref(),
+        transform.as_ref(),
+    );
+    Some((map, surface))
 }
 
 fn route_local_river_crossing_targets(
