@@ -1271,6 +1271,7 @@ impl World {
     }
 
     pub fn upsert_spatial_area_connection(&mut self, connection: SpatialAreaConnection) -> bool {
+        let ignored_exit_prefix = format!("spatial-area-connection.{}.", connection.id);
         if connection.id.trim().is_empty()
             || connection.source_exit_id.trim().is_empty()
             || connection.destination_exit_id.trim().is_empty()
@@ -1288,23 +1289,13 @@ impl World {
                 &connection.source_area_id,
                 connection.owner_location_id,
                 connection.source_position,
-                Some(&crate::spatial::spatial_area_connection_exit_id(
-                    &connection.id,
-                    false,
-                    &connection.source_exit_id,
-                )),
+                Some(&ignored_exit_prefix),
             )
             || !self.spatial_area_endpoint_is_valid(
                 &connection.destination_area_id,
                 connection.owner_location_id,
                 connection.destination_position,
-                connection.bidirectional.then(|| {
-                    crate::spatial::spatial_area_connection_exit_id(
-                        &connection.id,
-                        true,
-                        &connection.destination_exit_id,
-                    )
-                }).as_deref(),
+                Some(&ignored_exit_prefix),
             )
         {
             return false;
