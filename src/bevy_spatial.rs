@@ -2451,7 +2451,7 @@ fn refresh_spatial_area_residency(
         return;
     }
 
-    let resident_ids = plan.resident_ids().map(str::to_owned).collect::<HashSet<_>>();
+    let mut resident_ids = plan.resident_ids().map(str::to_owned).collect::<HashSet<_>>();
     if let Some(active_id) = state.session.as_ref().map(|session| session.location_id.clone()) {
         resident_ids.insert(active_id);
     }
@@ -2496,6 +2496,92 @@ fn refresh_spatial_area_residency(
     }
     state.area_streaming_plan = Some(plan);
     state.dirty = true;
+}
+
+fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
+    position.is_finite()
+        && position.x >= 0.0
+        && position.y >= 0.0
+        && position.x < f32::from(map.width)
+        && position.y < f32::from(map.height)
+}
+
+fn transition_to_resident_area(
+    state: &mut SpatialExplorationState,
+    game: &GameState,
+    global: GlobalSpatialPosition,
+) -> bool {
+    let Some(current_id) = state.session.as_ref().map(|session| session.location_id.clone()) else {
+        return false;
+    };
+    let current_contains = state
+        .maps
+        .get(&current_id)
+        .is_some_and(|map| local_position_is_inside_map(state.position, map));
+    state.position_valid_for_area = current_contains;
+    if current_contains {
+        return false;
+    }
+
+    let candidates = state
+        .area_streaming_plan
+        .as_ref()
+        .into_iter()
+        .flat_map(SpatialAreaStreamingPlan::active_ids)
+        .filter(|id| *id != current_id)
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for id in candidates {
+        let (Some(map), Some(surface)) =
+            (state.maps.get(&id).cloned(), state.area_surfaces.get(&id).cloned())
+        else {
+            continue;
+        };
+        let Some(position) = state.surface_sampler.as_mut().and_then(|sampler| {
+            local_exploration_position_at_global_surface_position(
+                &map, &surface, sampler, global,
+            )
+        }) else {
+            continue;
+        };
+        if !local_position_is_inside_map(position, &map) {
+            continue;
+        }
+        let tile = GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        };
+        if !map.is_walkable(tile) || !is_position_walkable(&map, position) {
+            continue;
+        }
+
+        state.surface = Some(surface);
+        state.position = position;
+        state.position_valid_for_area = true;
+        state.geology = None;
+        state.biome = game
+            .world
+            .locations
+            .iter()
+            .find(|location| location.id.to_string() == id)
+            .and_then(|location| location_biome(game, location.id));
+        if let Some(session) = state.session.as_mut() {
+            session.location_id = id.clone();
+            session.position = tile;
+        }
+        let location_name = game
+            .world
+            .locations
+            .iter()
+            .find(|location| location.id.to_string() == id)
+            .map(|location| location.name.as_str())
+            .unwrap_or("the surrounding area");
+        announce_location(state, location_name);
+        map_mark_discovered(state, position);
+        state.dirty = true;
+        return true;
+    }
+    false
 }
 
 fn surface_tile_is_active(
