@@ -1228,6 +1228,12 @@ impl World {
             || blueprint.height == 0
             || blueprint.tile_size_mm == 0
             || blueprint.environment == SpatialEnvironment::Uncalibrated
+            || (blueprint.environment == SpatialEnvironment::Surface
+                && blueprint.layout_id.is_none()
+                && blueprint.tile_size_mm == 4_000
+                && (blueprint.horizontal_offset_x_mm != 0
+                    || blueprint.horizontal_offset_z_mm != 0
+                    || blueprint.floor_level_offset_mm != 0))
             || blueprint.entry_position.is_some_and(|entry| {
                 entry.x >= blueprint.width || entry.y >= blueprint.height
             })
