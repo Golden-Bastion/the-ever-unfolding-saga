@@ -5618,9 +5618,14 @@ fn spatial_player_screen_position(
     position: Vec2,
     map: &LocalMap,
     surface: Option<&LocalSurfaceMap>,
+    global_position: Option<GlobalSpatialPosition>,
+    origin: Option<SpatialOrigin>,
     cameras: &Query<(&Camera, &GlobalTransform), With<SpatialWorldCamera>>,
 ) -> Option<(Vec2, Vec2, Vec2, f32)> {
-    let projected = map_to_world_on_surface(position, map, surface);
+    let projected = global_position
+        .zip(origin)
+        .and_then(|(global, origin)| project_global_surface_position(global, origin))
+        .unwrap_or_else(|| map_to_world_on_surface(position, map, surface));
     let player_world = Vec3::new(projected.x, projected.y + PLAYER_SPRITE_HEIGHT * 0.5, 0.0);
     cameras.iter().find_map(|(camera, camera_transform)| {
         let screen_position = camera
@@ -5689,7 +5694,14 @@ fn sync_spatial_interaction_wheel(
         return;
     };
     let Some((anchor, map_viewport, target_size, viewport_top)) =
-        spatial_player_screen_position(state.position, map, state.surface.as_ref(), &cameras)
+        spatial_player_screen_position(
+            state.position,
+            map,
+            state.surface.as_ref(),
+            state.physics_global_position,
+            state.presentation_origin,
+            &cameras,
+        )
     else {
         return;
     };
