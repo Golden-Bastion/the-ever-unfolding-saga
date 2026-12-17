@@ -525,9 +525,9 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
         "Ash Walker".to_string(),
     );
 
-    assert_eq!(inherited.world.local_maps, vec![map.clone()]);
-    assert!(inherited.world.local_maps[0].is_tile_discovered(map.entry));
-    assert!(inherited.world.local_maps[0].points_of_interest[0].interacted);
+    assert_eq!(inherited.world.spatial_areas[0].geometry, map.clone());
+    assert!(inherited.world.spatial_areas[0].is_tile_discovered(map.entry));
+    assert!(inherited.world.spatial_areas[0].points_of_interest[0].interacted);
     assert!(
         inherited.character.known_evidence_ids.is_empty(),
         "new characters must not inherit the previous life’s individual knowledge"
@@ -535,7 +535,7 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
     assert!(inherited.character.known_conclusion_ids.is_empty());
     assert_eq!(inherited.character.tracked_quest_id, None);
     assert_eq!(
-        inherited.world.local_maps[0].terrain_at(map.entry),
+        inherited.world.spatial_areas[0].terrain_at(map.entry),
         Some(crate::spatial::Terrain::Rubble)
     );
     assert!(inherited.character.exploration_session.is_none());
