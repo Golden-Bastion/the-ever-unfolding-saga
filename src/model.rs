@@ -1167,6 +1167,11 @@ impl World {
                 return false;
             }
             existing.refresh_generation_if_structure_changed(&map);
+            let mut state = SpatialAreaState::from_local_map(&map);
+            existing
+                .generation
+                .reconcile_untracked_terrain_changes(&map, &mut state);
+            map.terrain_changes = state.terrain_changes;
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
