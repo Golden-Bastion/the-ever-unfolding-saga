@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.86: Authored-area streaming benchmark coverage
+
+- Extended the outdoor residency Benchmark Lab workload to measure deterministic authored-area descriptor construction and bounded selection across 64, 256, and 1,024 candidates at multiple player positions.
+- Kept the measurement explicitly planner-scoped; saved-map loading, active surface projection, Rapier collision rebuilds, Bevy entity work, GPU uploads, and representative device budgets remain unmeasured.
+- Updated spatial streaming documentation and the roadmap. No gameplay behavior or save format changed.
+
 ### v0.53.85: Global-origin presentation and authored-area streaming
 
 - Rebased outdoor terrain relief meshes, authored map tiles and objects, actor sprites, the player sprite, camera, and interaction-wheel anchoring around the player's current global 16 m chunk.
