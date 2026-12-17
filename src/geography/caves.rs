@@ -477,6 +477,11 @@ pub fn materialize_connection(
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: Some(if anchor.stratum < 0 {
+                crate::spatial::SpatialEnvironment::Underground
+            } else {
+                crate::spatial::SpatialEnvironment::Surface
+            }),
         });
         world
             .regions

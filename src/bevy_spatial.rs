@@ -54,7 +54,8 @@ use crate::spatial::{
     project_spatial_entity_global_positions, reconcile_spatial_area_entity_placements,
     reconcile_surface_spatial_entity_placements, ExplorationSession, GridPosition, LocalMap,
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialAreaTransform,
-    SpatialDiscoveryDefinition, SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
+    SpatialDiscoveryDefinition, SpatialEncounterStatus, SpatialEntityKind, SpatialEnvironment,
+    SpatialPropKind, Terrain,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
@@ -1224,8 +1225,18 @@ pub(crate) fn enter(
             height: map.height,
         })
         .unwrap_or_else(|| local_map_config_for_layout(location.spatial_layout.as_deref()));
-    let generic_outdoor =
-        location.spatial_layout.is_none() && existing_map.is_none_or(|map| map.layout_id.is_none());
+    let generic_outdoor = match location.spatial_environment {
+        Some(SpatialEnvironment::Surface) => true,
+        Some(
+            SpatialEnvironment::Interior
+            | SpatialEnvironment::Underground
+            | SpatialEnvironment::Uncalibrated,
+        ) => false,
+        None => {
+            location.spatial_layout.is_none()
+                && existing_map.is_none_or(|map| map.layout_id.is_none())
+        }
+    };
     let surface = if generic_outdoor {
         location_surface(game, location.id, map_config)
     } else {
@@ -1338,7 +1349,11 @@ pub(crate) fn enter(
         apply_authored_spatial_discoveries(&mut generated, &discoveries);
         generated
     };
-    state.biome = if map.layout_id.as_deref() == Some("shrine_chamber") {
+    state.biome = if matches!(
+        location.spatial_environment,
+        Some(SpatialEnvironment::Interior | SpatialEnvironment::Underground)
+    ) || map.layout_id.as_deref() == Some("shrine_chamber")
+    {
         None
     } else {
         location_biome(game, location.id)
@@ -2765,7 +2780,7 @@ fn transition_to_resident_area(
         let Some(location_id) = spatial_location_entity_id(&id) else {
             continue;
         };
-        sync_map_interactable_placements(&mut map, game, location_id, Some(&surface));
+        sync_map_interactable_placements(&mut map, game, location_id, Some(&surface), None);
         let Some(position) = state.surface_sampler.as_mut().and_then(|sampler| {
             local_exploration_position_at_global_surface_position(&map, &surface, sampler, global)
         }) else {

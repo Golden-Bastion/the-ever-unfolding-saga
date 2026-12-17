@@ -391,6 +391,7 @@ pub fn materialize_frontier(
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         });
         world
             .regions
