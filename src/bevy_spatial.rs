@@ -4077,7 +4077,12 @@ fn render_spatial_screen(
         // read independent from the mutable resource borrow.
         let map = (*map).clone();
         let player_ground_position = *position;
-        let global_player = (*physics_global_position).or_else(|| {
+        let global_player = if benchmark_active {
+            None
+        } else {
+            *physics_global_position
+        }
+        .or_else(|| {
             match (surface.as_ref(), surface_sampler.as_mut()) {
                 (Some(surface), Some(sampler)) => {
                     global_surface_position_at_local_position_unbounded(
