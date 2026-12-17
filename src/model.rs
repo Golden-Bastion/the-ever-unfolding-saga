@@ -1393,9 +1393,11 @@ impl World {
 
     /// Resolve an actor's persistent area assignment.
     ///
-    /// The registry remains authoritative until a calibrated physical position
-    /// identifies a different area. If no destination area covers that position,
-    /// keep the last owner instead of silently returning the actor to its location.
+    /// The registered area remains authoritative while it contains the actor's
+    /// physical position. When the actor leaves that area, global coordinates
+    /// choose the new materialized area; narrative location never ranks spatial
+    /// candidates. Location ownership is only the legacy fallback when no
+    /// persisted placement or calibrated physical match exists.
     pub fn spatial_area_id_for_actor(
         &self,
         location_id: EntityId,
@@ -1403,19 +1405,20 @@ impl World {
         kind: SpatialEntityKind,
         global_position: Option<GlobalSpatialPosition>,
     ) -> String {
-        if let Some(ownership) = self.spatial_actor_ownership(actor_id, kind) {
+        let ownership = self.spatial_actor_ownership(actor_id, kind);
+        if let Some(ownership) = ownership {
             if let Some(position) = global_position {
+                if self
+                    .spatial_area_by_id(&ownership.area_id)
+                    .is_some_and(|area| area.local_tile_at_global_position(position).is_some())
+                {
+                    return ownership.area_id.clone();
+                }
                 if let Some(area) = self
                     .spatial_areas
                     .iter()
                     .filter(|area| area.local_tile_at_global_position(position).is_some())
-                    .min_by(|left, right| {
-                        let left_mismatch = left.owner_location_id != Some(location_id);
-                        let right_mismatch = right.owner_location_id != Some(location_id);
-                        left_mismatch
-                            .cmp(&right_mismatch)
-                            .then_with(|| left.id.cmp(&right.id))
-                    })
+                    .min_by(|left, right| left.id.cmp(&right.id))
                 {
                     return area.id.clone();
                 }
@@ -1427,13 +1430,7 @@ impl World {
                 .spatial_areas
                 .iter()
                 .filter(|area| area.local_tile_at_global_position(position).is_some())
-                .min_by(|left, right| {
-                    let left_mismatch = left.owner_location_id != Some(location_id);
-                    let right_mismatch = right.owner_location_id != Some(location_id);
-                    left_mismatch
-                        .cmp(&right_mismatch)
-                        .then_with(|| left.id.cmp(&right.id))
-                })
+                .min_by(|left, right| left.id.cmp(&right.id))
             {
                 return area.id.clone();
             }
