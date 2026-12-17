@@ -58,7 +58,9 @@ use crate::spatial::{
     SpatialDiscoveryDefinition, SpatialEncounterStatus, SpatialEntityKind, SpatialEnvironment,
     SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
+use crate::spatial_chunks::{
+    GlobalSpatialPosition, SpatialChunkCoordinate, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM,
+};
 use crate::spatial_streaming::{
     SpatialAreaDescriptor, SpatialAreaLoadTier, SpatialAreaStreamingConfig,
     SpatialAreaStreamingPlan, SurfaceChunkCoordinate, SurfaceChunkResidency,
@@ -443,7 +445,7 @@ pub(crate) struct SpatialExplorationState {
     /// Calibrated global surface projections for active resident outdoor areas.
     area_surfaces: HashMap<String, LocalSurfaceMap>,
     area_streaming_plan: Option<SpatialAreaStreamingPlan>,
-    area_streaming_center: Option<SurfaceChunkCoordinate>,
+    area_streaming_center: Option<SpatialChunkCoordinate>,
     session: Option<ExplorationSession>,
     /// Current-area-relative coordinates for legacy map systems; never authoritative globally.
     position: Vec2,
@@ -2737,7 +2739,7 @@ struct SpatialAreaResidencyState<'a> {
     maps: &'a mut HashMap<String, LocalMap>,
     area_surfaces: &'a mut HashMap<String, LocalSurfaceMap>,
     area_streaming_plan: &'a mut Option<SpatialAreaStreamingPlan>,
-    area_streaming_center: &'a mut Option<SurfaceChunkCoordinate>,
+    area_streaming_center: &'a mut Option<SpatialChunkCoordinate>,
     dirty: &'a mut bool,
 }
 
@@ -2747,23 +2749,15 @@ fn refresh_spatial_area_residency(
     game: &GameState,
     player: GlobalSpatialPosition,
 ) {
-    let center = SurfaceChunkCoordinate::from_global_position(player);
+    // Include vertical chunk coordinates so movement between physical floors
+    // refreshes the plan even when X/Z remain unchanged.
+    let center = SpatialChunkCoordinate::from_world_position(player);
     if *residency.area_streaming_center == Some(center) {
         return;
     }
     *residency.area_streaming_center = Some(center);
+
     let (world_seed, ruleset_version) = world_surface_context(game);
-    let generic_outdoor_locations = game
-        .world
-        .locations
-        .iter()
-        .filter(|location| {
-            location.spatial_environment == Some(SpatialEnvironment::Surface)
-                || (location.spatial_environment.is_none()
-                    && location.spatial_layout.is_none())
-        })
-        .map(|location| location.id)
-        .collect::<HashSet<_>>();
     let geography_by_location = game
         .world
         .location_geography
@@ -2773,43 +2767,17 @@ fn refresh_spatial_area_residency(
     let mut descriptors = Vec::new();
 
     for area in &game.world.spatial_areas {
-        if area.environment != SpatialEnvironment::Surface || area.geometry.layout_id.is_some() {
-            continue;
+        if area_requires_surface_projection(area) {
+            let location_id = area
+                .owner_location_id
+                .or_else(|| spatial_location_entity_id(&area.geometry.location_id));
+            // Generic outdoor terrain needs its persisted macro anchor to
+            // reconstruct the same deterministic surface projection.
+            if !location_id.is_some_and(|id| geography_by_location.contains_key(&id)) {
+                continue;
+            }
         }
-        let Some(location_id) = area
-            .owner_location_id
-            .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
-        else {
-            continue;
-        };
-        if !generic_outdoor_locations.contains(&location_id) {
-            continue;
-        }
-        let anchor = area.transform.reference_global_position.or_else(|| {
-            geography_by_location
-                .get(&location_id)
-                .and_then(|anchor| anchor.surface_reference_position())
-        });
-        let Some(anchor) = anchor else {
-            continue;
-        };
-        let tile_size_mm = if area.transform.tile_size_mm > 0 {
-            i64::from(area.transform.tile_size_mm)
-        } else {
-            LOCAL_SURFACE_TILE_SIZE_MM
-        };
-        let Some(width_mm) = i64::from(area.geometry.width).checked_mul(tile_size_mm) else {
-            continue;
-        };
-        let Some(depth_mm) = i64::from(area.geometry.height).checked_mul(tile_size_mm) else {
-            continue;
-        };
-        if let Some(descriptor) = SpatialAreaDescriptor::around_anchor(
-            area.id.clone(),
-            anchor,
-            width_mm,
-            depth_mm,
-        ) {
+        if let Some(descriptor) = SpatialAreaDescriptor::from_spatial_area(area) {
             descriptors.push(descriptor);
         }
     }
@@ -2841,13 +2809,17 @@ fn refresh_spatial_area_residency(
             plan = pinned_plan;
         }
     }
-    if residency.area_streaming_plan.as_ref() == Some(&plan)
-        && plan.requests.iter().all(|request| {
-            residency.maps.contains_key(&request.id)
-                && (request.tier == SpatialAreaLoadTier::Prefetch
-                    || residency.area_surfaces.contains_key(&request.id))
-        })
-    {
+
+    let plan_is_resident = plan.requests.iter().all(|request| {
+        let Some(area) = game.world.spatial_area_by_id(&request.id) else {
+            return false;
+        };
+        residency.maps.contains_key(&request.id)
+            && (request.tier == SpatialAreaLoadTier::Prefetch
+                || !area_requires_surface_projection(area)
+                || residency.area_surfaces.contains_key(&request.id))
+    });
+    if residency.area_streaming_plan.as_ref() == Some(&plan) && plan_is_resident {
         return;
     }
 
@@ -2866,33 +2838,32 @@ fn refresh_spatial_area_residency(
 
     for request in &plan.requests {
         let id = request.id.as_str();
+        let Some(area) = game.world.spatial_area_by_id(id) else {
+            continue;
+        };
         if residency.maps.contains_key(id)
             && (request.tier == SpatialAreaLoadTier::Prefetch
+                || !area_requires_surface_projection(area)
                 || residency.area_surfaces.contains_key(id))
         {
             continue;
         }
-        let Some(area) = game.world.spatial_area_by_id(id) else {
-            continue;
-        };
-        let Some(location_id) = area
-            .owner_location_id
-            .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
-        else {
-            continue;
-        };
-        if area.environment != SpatialEnvironment::Surface
-            || area.geometry.layout_id.is_some()
-            || !generic_outdoor_locations.contains(&location_id)
-        {
-            continue;
-        }
+
         let map = area.geometry.clone();
         residency
             .maps
             .entry(id.to_owned())
             .or_insert_with(|| map.clone());
-        if request.tier == SpatialAreaLoadTier::Active {
+
+        // Surface heightfields are generated only for generic outdoor maps.
+        // Interior and underground maps remain calibrated flat-floor areas.
+        if request.tier == SpatialAreaLoadTier::Active && area_requires_surface_projection(area) {
+            let Some(location_id) = area
+                .owner_location_id
+                .or_else(|| spatial_location_entity_id(&area.geometry.location_id))
+            else {
+                continue;
+            };
             let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                 continue;
             };
@@ -2910,6 +2881,12 @@ fn refresh_spatial_area_residency(
     }
     *residency.area_streaming_plan = Some(plan);
     *residency.dirty = true;
+}
+
+fn area_requires_surface_projection(area: &crate::spatial::SpatialArea) -> bool {
+    area.environment == SpatialEnvironment::Surface
+        && area.geometry.layout_id.is_none()
+        && area.transform.tile_size_mm == 4_000
 }
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
     position.is_finite()
