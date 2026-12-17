@@ -50,10 +50,11 @@ use crate::model::{
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_cave_connections, configure_map_frontiers,
     configure_map_routes, ensure_spatial_entity_placements, generate_local_map_with_layout,
-    generate_local_map_with_surface_and_crossings, project_spatial_entity_global_positions,
+    generate_local_map_with_surface_and_crossings, project_spatial_area_entity_global_positions,
+    project_spatial_entity_global_positions, reconcile_spatial_area_entity_placements,
     reconcile_surface_spatial_entity_placements, ExplorationSession, GridPosition, LocalMap,
-    LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
-    SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
+    LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialAreaTransform,
+    SpatialDiscoveryDefinition, SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
@@ -1379,7 +1380,30 @@ pub(crate) fn enter(
         &mut map,
         avoid_position,
     );
-    sync_map_interactable_placements(&mut map, game, location.id, state.surface.as_ref());
+    let placement_transform = game
+        .world
+        .spatial_areas
+        .iter()
+        .find(|area| area.owner_location_id == Some(location.id))
+        .map(|area| area.transform.clone())
+        .or_else(|| {
+            location_entry_spatial_origin(game, location.id, map.entry).map(|origin| {
+                SpatialAreaTransform {
+                    version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                    reference_tile: Some(map.entry),
+                    reference_global_position: Some(origin.global_position),
+                    tile_size_mm: origin.tile_size_mm,
+                    floor_level_offset_mm: 0,
+                }
+            })
+        });
+    sync_map_interactable_placements(
+        &mut map,
+        game,
+        location.id,
+        state.surface.as_ref(),
+        placement_transform.as_ref(),
+    );
     state.maps.insert(location_id.clone(), map);
     let map = state.maps.get(&location_id).expect("map was just inserted");
     let matching_session = game
@@ -1505,6 +1529,7 @@ fn sync_map_interactable_placements(
     game: &GameState,
     location_id: EntityId,
     surface: Option<&LocalSurfaceMap>,
+    area_transform: Option<&SpatialAreaTransform>,
 ) {
     let mut entities = game
         .npcs
@@ -1530,6 +1555,8 @@ fn sync_map_interactable_placements(
 
     if let Some(surface) = surface {
         reconcile_surface_spatial_entity_placements(map, &entities, surface);
+    } else if let Some(transform) = area_transform {
+        reconcile_spatial_area_entity_placements(map, &entities, transform);
     } else {
         let legacy_entities = entities
             .into_iter()
@@ -2943,18 +2970,27 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         .character
         .set_global_spatial_position(global_position);
 
-    // The first authoritative global position for a world actor is migrated
-    // from its stable local placement only when this location has a calibrated
-    // outdoor surface. Existing global positions remain authoritative.
-    if let (Some(surface), Some(location_id)) = (
-        state.surface.as_ref(),
-        map.location_id
-            .strip_prefix("location.")
-            .and_then(|value| value.parse::<EntityId>().ok()),
-    ) {
-        for (entity_id, kind, global_position) in
+    // Local placements are the active spatial representation of actors owned
+    // by this location. Project them back into world coordinates for every
+    // calibrated environment, not only outdoor heightfields.
+    if let Some(location_id) = map
+        .location_id
+        .strip_prefix("location.")
+        .and_then(|value| value.parse::<EntityId>().ok())
+    {
+        let actor_positions = if let Some(surface) = state.surface.as_ref() {
             project_spatial_entity_global_positions(map, surface)
-        {
+        } else {
+            game_session
+                .state
+                .world
+                .spatial_areas
+                .iter()
+                .find(|area| area.owner_location_id == Some(location_id))
+                .map(project_spatial_area_entity_global_positions)
+                .unwrap_or_default()
+        };
+        for (entity_id, kind, global_position) in actor_positions {
             match kind {
                 SpatialEntityKind::Npc => {
                     if let Some(npc) = game_session
@@ -2963,9 +2999,7 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
                         .iter_mut()
                         .find(|npc| npc.id == entity_id && npc.location_id == location_id)
                     {
-                        if npc.global_spatial_position.is_none() {
-                            npc.set_global_spatial_position(Some(global_position));
-                        }
+                        npc.set_global_spatial_position(Some(global_position));
                     }
                 }
                 SpatialEntityKind::Corpse => {
@@ -2974,9 +3008,7 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
                             corpse.id == entity_id && corpse.location_id == location_id
                         })
                     {
-                        if corpse.global_spatial_position.is_none() {
-                            corpse.set_global_spatial_position(Some(global_position));
-                        }
+                        corpse.set_global_spatial_position(Some(global_position));
                     }
                 }
             }

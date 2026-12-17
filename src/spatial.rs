@@ -2958,7 +2958,8 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
 pub fn project_spatial_area_entity_global_positions(
     area: &SpatialArea,
 ) -> Vec<(u64, SpatialEntityKind, GlobalSpatialPosition)> {
-    area.geometry
+    let mut positions = area
+        .geometry
         .interactables
         .iter()
         .filter_map(|placement| {
@@ -2966,7 +2967,99 @@ pub fn project_spatial_area_entity_global_positions(
                 .global_position_at_tile_center(placement.position)
                 .map(|position| (placement.entity_id, placement.kind, position))
         })
-        .collect()
+        .collect::<Vec<_>>();
+    positions.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+    positions
+}
+
+/// Reconcile actor placements against a flat interior or underground area's
+/// persisted local-to-global transform. The reference global position denotes
+/// the centre of the reference tile; sub-tile actor offsets are preserved when
+/// resolving a position back to its containing tile.
+pub fn reconcile_spatial_area_entity_placements(
+    map: &mut LocalMap,
+    entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
+    transform: &SpatialAreaTransform,
+) {
+    let Some(reference_tile) = transform.reference_tile else {
+        return;
+    };
+    let Some(reference_global) = transform.reference_global_position else {
+        return;
+    };
+    let tile_size_mm = i64::from(transform.tile_size_mm);
+    if tile_size_mm <= 0 {
+        return;
+    }
+    let Some(floor_y_mm) = reference_global
+        .y_mm
+        .checked_add(transform.floor_level_offset_mm)
+    else {
+        return;
+    };
+
+    let mut entities = entities.to_vec();
+    entities.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+
+    let mut legacy_entities = Vec::new();
+    for (entity_id, kind, global_position) in entities {
+        let Some(global_position) = global_position else {
+            legacy_entities.push((entity_id, kind));
+            continue;
+        };
+
+        let position = if global_position.y_mm == floor_y_mm {
+            let offset_x = global_position
+                .x_mm
+                .checked_sub(reference_global.x_mm)
+                .and_then(|delta| delta.checked_add(tile_size_mm / 2))
+                .map(|delta| delta.div_euclid(tile_size_mm));
+            let offset_y = global_position
+                .z_mm
+                .checked_sub(reference_global.z_mm)
+                .and_then(|delta| delta.checked_add(tile_size_mm / 2))
+                .map(|delta| delta.div_euclid(tile_size_mm));
+            offset_x
+                .zip(offset_y)
+                .and_then(|(x, y)| {
+                    let x = i64::from(reference_tile.x).checked_add(x)?;
+                    let y = i64::from(reference_tile.y).checked_add(y)?;
+                    Some(GridPosition {
+                        x: u16::try_from(x).ok()?,
+                        y: u16::try_from(y).ok()?,
+                    })
+                })
+        } else {
+            None
+        };
+        let valid = position
+            .is_some_and(|position| map.interactable_placement_is_valid(position, Some(entity_id)));
+
+        if let Some(position) = position.filter(|_| valid) {
+            if let Some(existing) = map
+                .interactables
+                .iter_mut()
+                .find(|existing| existing.entity_id == entity_id && existing.kind == kind)
+            {
+                existing.position = position;
+            } else {
+                map.interactables.push(SpatialEntityPlacement {
+                    entity_id,
+                    kind,
+                    position,
+                });
+            }
+        } else {
+            map.interactables
+                .retain(|existing| !(existing.entity_id == entity_id && existing.kind == kind));
+        }
+    }
+
+    ensure_spatial_entity_placements(map, &legacy_entities);
 }
 
 pub fn project_spatial_entity_global_positions(
