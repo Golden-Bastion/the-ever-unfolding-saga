@@ -881,9 +881,25 @@ impl World {
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
     }
 
-    /// Insert or update the one current spatial area for a legacy location key.
-    /// Its persistent area metadata survives geometry synchronization.
+    /// Insert or update the default area embedded from a legacy location key.
+    /// Its persistent metadata survives geometry synchronization.
     pub fn upsert_spatial_area(&mut self, map: LocalMap) {
+        let area_id = SpatialArea::default_id_for_location_key(&map.location_id);
+        let _ = self.upsert_spatial_area_with_id(area_id, map);
+    }
+
+    /// Insert or update one independently identified spatial area.
+    ///
+    /// Multiple areas may share an owner location. Reusing an area ID for a
+    /// different known owner is rejected rather than silently transferring it.
+    pub fn upsert_spatial_area_with_id(
+        &mut self,
+        area_id: String,
+        map: LocalMap,
+    ) -> bool {
+        if area_id.trim().is_empty() {
+            return false;
+        }
         let owner_location_id = map
             .location_id
             .strip_prefix("location.")
@@ -907,8 +923,15 @@ impl World {
         if let Some(existing) = self
             .spatial_areas
             .iter_mut()
-            .find(|area| area.location_id == map.location_id)
+            .find(|area| area.id == area_id)
         {
+            if existing
+                .owner_location_id
+                .zip(owner_location_id)
+                .is_some_and(|(existing_owner, next_owner)| existing_owner != next_owner)
+            {
+                return false;
+            }
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
@@ -919,7 +942,7 @@ impl World {
                 environment_hint,
             );
         } else {
-            let mut area = SpatialArea::from(map);
+            let mut area = SpatialArea::from_local_map_with_id(area_id, map);
             area.normalize_metadata(
                 world_seed,
                 ruleset,
@@ -931,6 +954,15 @@ impl World {
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+        true
+    }
+
+    pub fn spatial_area_by_id(&self, area_id: &str) -> Option<&SpatialArea> {
+        self.spatial_areas.iter().find(|area| area.id == area_id)
+    }
+
+    pub fn spatial_area_by_id_mut(&mut self, area_id: &str) -> Option<&mut SpatialArea> {
+        self.spatial_areas.iter_mut().find(|area| area.id == area_id)
     }
 
     pub fn new(name: &str, mode: WorldMode) -> Self {

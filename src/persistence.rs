@@ -260,6 +260,12 @@ fn read_save_file(path: &Path) -> io::Result<LoadedSaveFile> {
 }
 
 fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameState {
+    if let Some(session) = game.character.exploration_session.as_mut() {
+        if session.area_id.trim().is_empty() {
+            session.area_id =
+                crate::spatial::SpatialArea::default_id_for_location_key(&session.location_id);
+        }
+    }
     game.world.minutes_into_time_point = game.world.minutes_into_time_point.min(119);
     game.world.normalize_surface_vertex_modifications();
     if game.world.cave_elevation_model_version == 0 {

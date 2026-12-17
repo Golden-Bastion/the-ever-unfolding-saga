@@ -542,6 +542,11 @@ pub struct SpatialArea {
 }
 
 impl SpatialArea {
+    /// Stable identity used by the first spatial area embedded from a legacy location.
+    pub fn default_id_for_location_key(location_key: &str) -> String {
+        format!("spatial-area.{location_key}")
+    }
+
     /// Fill missing stable identity, environment, and physical transform data.
     /// Existing authored or previously migrated values are preserved.
     pub fn normalize_metadata(
@@ -661,11 +666,16 @@ impl SpatialArea {
     }
 
     pub fn from_local_map(geometry: LocalMap) -> Self {
+        let id = Self::default_id_for_location_key(&geometry.location_id);
+        Self::from_local_map_with_id(id, geometry)
+    }
+
+    /// Build an area with an identity independent from its owning location.
+    pub fn from_local_map_with_id(id: String, geometry: LocalMap) -> Self {
         let owner_location_id = geometry
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
-        let id = format!("spatial-area.{}", geometry.location_id);
         Self {
             id,
             owner_location_id,
@@ -1679,7 +1689,11 @@ impl LocalMap {
 /// This is deliberately separate from LocalMap, which belongs to the world.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExplorationSession {
+    /// Owning narrative/world location, retained for gameplay context.
     pub location_id: String,
+    /// Stable spatial-area identity; one location may own several areas.
+    #[serde(default)]
+    pub area_id: String,
     pub position: GridPosition,
 }
 
