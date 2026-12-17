@@ -984,12 +984,9 @@ impl World {
             .iter()
             .filter(|npc| self.spatial_actor_ownership(npc.id, SpatialEntityKind::Npc).is_none())
             .filter_map(|npc| {
-                npc.global_spatial_position.map(|position| (
-                    npc.id,
-                    SpatialEntityKind::Npc,
-                    npc.location_id,
-                    position,
-                ))
+                npc.global_spatial_position.map(|position| {
+                    (npc.id, SpatialEntityKind::Npc, position)
+                })
             })
             .chain(
                 corpses
@@ -998,16 +995,13 @@ impl World {
                         self.spatial_actor_ownership(corpse.id, SpatialEntityKind::Corpse).is_none()
                     })
                     .filter_map(|corpse| {
-                        corpse.global_spatial_position.map(|position| (
-                            corpse.id,
-                            SpatialEntityKind::Corpse,
-                            corpse.location_id,
-                            position,
-                        ))
+                        corpse.global_spatial_position.map(|position| {
+                            (corpse.id, SpatialEntityKind::Corpse, position)
+                        })
                     }),
             )
             .collect::<Vec<_>>();
-        for (entity_id, kind, legacy_location_id, global_position) in unassigned_positions {
+        for (entity_id, kind, global_position) in unassigned_positions {
             let matching_area = self
                 .spatial_areas
                 .iter()
@@ -1015,13 +1009,7 @@ impl World {
                     area.local_tile_at_global_position(global_position)
                         .map(|tile| (area, tile))
                 })
-                .min_by(|(left, _), (right, _)| {
-                    let left_mismatch = left.owner_location_id != Some(legacy_location_id);
-                    let right_mismatch = right.owner_location_id != Some(legacy_location_id);
-                    left_mismatch
-                        .cmp(&right_mismatch)
-                        .then_with(|| left.id.cmp(&right.id))
-                });
+                .min_by(|(left, _), (right, _)| left.id.cmp(&right.id));
             if let Some((area, position)) = matching_area {
                 self.upsert_spatial_actor_ownership(SpatialActorOwnership {
                     entity_id,
