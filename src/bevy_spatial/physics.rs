@@ -256,7 +256,7 @@ pub(super) fn prepare_physics_world(
             physics.ready = false;
             return;
         };
-        let resident_maps = state
+        let mut resident_maps = state
             .maps
             .iter()
             .filter(|(id, _)| *id != &location_id)
@@ -267,6 +267,7 @@ pub(super) fn prepare_physics_world(
                     .map(|surface| (map.clone(), surface.clone()))
             })
             .collect::<Vec<_>>();
+        resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
         collision_signature(
             map,
             outdoor,
