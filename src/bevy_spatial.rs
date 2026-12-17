@@ -982,6 +982,7 @@ fn update_route_transit(
             &mut navigation,
             transit.target_location_id,
             Some(&transit.route_id),
+            None,
             "The route crossing could not be completed.",
         ) {
             state.message = Some(message.to_string());
@@ -3325,6 +3326,7 @@ fn use_map_exit(
                 navigation,
                 materialized.location_id,
                 Some(&materialized.route_id),
+                Some(cave_target.destination_position),
                 "The cave connection could not be entered.",
             ) {
                 state.message = Some(message.to_string());
@@ -3395,6 +3397,7 @@ fn use_map_exit(
             navigation,
             materialized.location_id,
             Some(&materialized.route_id),
+            None,
             "The new frontier route could not be entered.",
         ) {
             state.message = Some(message.to_string());
@@ -3528,6 +3531,7 @@ fn use_map_exit(
         navigation,
         target_location_id,
         route_id.as_deref(),
+        cave_target.as_ref().map(|target| target.destination_position),
         "That passage no longer leads to a connected location.",
     ) {
         state.message = Some(message.to_string());
@@ -3611,6 +3615,7 @@ fn travel_to_location(
     navigation: &mut NavigationState,
     target_location_id: EntityId,
     route_id: Option<&str>,
+    arrival_global_position: Option<crate::spatial_chunks::GlobalSpatialPosition>,
     invalid_route_message: &'static str,
 ) -> Result<(), &'static str> {
     sync_spatial_to_game(state, lifecycle);
@@ -3747,6 +3752,11 @@ fn travel_to_location(
             state.position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
             state.dirty = true;
         }
+    }
+    if let Some(global_position) = arrival_global_position {
+        state.physics_global_position = Some(global_position);
+        state.position_valid_for_area = false;
+        state.dirty = true;
     }
     if let Some(outcome) = arrival_outcome {
         state.message = Some(outcome);
