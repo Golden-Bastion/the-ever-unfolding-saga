@@ -1689,14 +1689,15 @@ impl LocalMap {
     pub fn area_connection_position_is_valid(
         &self,
         position: GridPosition,
-        ignored_exit_id: Option<&str>,
+        ignored_exit_id_prefix: Option<&str>,
     ) -> bool {
         self.contains(position)
             && position != self.entry
             && self.is_walkable(position)
             && self.reachable_walkable_positions().contains(&position)
             && !self.exits.iter().any(|exit| {
-                Some(exit.id.as_str()) != ignored_exit_id && exit.position == position
+                ignored_exit_id_prefix.is_none_or(|prefix| !exit.id.starts_with(prefix))
+                    && exit.position == position
             })
             && !self.points_of_interest.iter().any(|point| point.position == position)
             && !self.interactables.iter().any(|actor| actor.position == position)
