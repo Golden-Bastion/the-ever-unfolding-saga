@@ -61,7 +61,7 @@ impl BenchmarkWorkload {
                 "Reconstructs deterministic one-metre heightfields from the production macro-geography projection at increasing chunk counts."
             }
             Self::SurfaceChunkResidency => {
-                "Reconstructs chunks through the production global surface sampler and moves the bounded window beyond legacy map edges. It also measures deterministic authored-area descriptor selection at 64, 256, and 1,024 candidates; this planner-only pass does not load maps or render areas."
+                "Reconstructs chunks through the production global surface sampler and moves the bounded window beyond legacy map edges. It also selects authored areas from 64, 256, and 1,024 candidates, then builds each unique selected area's production local-surface projection once during the traversal sequence."
             }
             Self::SpatialSceneRendering => {
                 "Builds a texture-backed spatial scene from a production-generated map and measures rendered frame pacing."
