@@ -8009,6 +8009,7 @@ fn footstep_surface_for_outdoor_position(
     biome: Option<Biome>,
     underground: bool,
     position: Vec2,
+    global_position: Option<GlobalSpatialPosition>,
 ) -> FootstepSurface {
     let inside_local_map = position.x >= 0.0
         && position.y >= 0.0
@@ -8018,7 +8019,10 @@ fn footstep_surface_for_outdoor_position(
         return footstep_surface_for_position(map, Some(surface), biome, underground, position);
     }
 
-    let Some(sample) = global_surface_sample_at_local_position(surface, sampler, position) else {
+    let sample = global_position
+        .and_then(|global| sampler.sample_at_global_position(global.x_mm, global.z_mm))
+        .or_else(|| global_surface_sample_at_local_position(surface, sampler, position));
+    let Some(sample) = sample else {
         return FootstepSurface::Stone;
     };
     let terrain = if sample.water() == SurfaceWaterFeature::Land {
