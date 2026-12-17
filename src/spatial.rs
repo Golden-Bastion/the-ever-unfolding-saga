@@ -728,13 +728,18 @@ struct DeserializedSpatialArea {
 
 impl Serialize for SpatialArea {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let generation = if self.generation.matches_structure(&self.geometry) {
+            self.generation.clone()
+        } else {
+            SpatialAreaGeneration::from_local_map(&self.geometry)
+        };
         SerializedSpatialArea {
             id: self.id.clone(),
             owner_location_id: self.owner_location_id,
             environment: self.environment,
             transform: self.transform.clone(),
-            generation: self.generation.clone(),
-            state: self.generation.state_from_local_map(&self.geometry),
+            state: generation.state_from_local_map(&self.geometry),
+            generation,
         }
         .serialize(serializer)
     }
