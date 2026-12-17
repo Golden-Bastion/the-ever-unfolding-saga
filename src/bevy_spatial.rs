@@ -1687,6 +1687,26 @@ fn sync_map_interactable_placements(
     surface: Option<&LocalSurfaceMap>,
     area_transform: Option<&SpatialAreaTransform>,
 ) {
+    let global_position_matches_area = |position: Option<GlobalSpatialPosition>| {
+        let Some(position) = position else {
+            return false;
+        };
+        if let Some(surface) = surface {
+            return surface
+                .tile_for_position(position)
+                .is_some_and(|tile| map.contains(tile));
+        }
+        area_transform.is_some_and(|transform| {
+            transform
+                .local_tile_at_global_position(
+                    position,
+                    map.width,
+                    map.height,
+                    true,
+                )
+                .is_some()
+        })
+    };
     let mut entities = game
         .npcs
         .iter()
@@ -1696,7 +1716,7 @@ fn sync_map_interactable_placements(
                 npc.id,
                 SpatialEntityKind::Npc,
                 npc.global_spatial_position,
-            ) == area_id
+            ) == area_id || global_position_matches_area(npc.global_spatial_position)
         })
         .map(|npc| (npc.id, SpatialEntityKind::Npc, npc.global_spatial_position))
         .chain(
@@ -1708,7 +1728,7 @@ fn sync_map_interactable_placements(
                         corpse.id,
                         SpatialEntityKind::Corpse,
                         corpse.global_spatial_position,
-                    ) == area_id
+                    ) == area_id || global_position_matches_area(corpse.global_spatial_position)
                 })
                 .map(|corpse| {
                     (
