@@ -7346,7 +7346,6 @@ fn map_to_world_on_global_surface(
 /// Build one projected surface mesh from the same authoritative samples used by
 /// the renderer-neutral heightfield. Shared global vertices remain coincident.
 fn surface_heightfield_mesh(
-    surface: &LocalSurfaceMap,
     chunk: &SurfaceHeightfieldChunk,
     origin: SpatialOrigin,
 ) -> Option<Mesh> {
@@ -7428,7 +7427,7 @@ fn update_surface_terrain_mesh_cache(
         let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
-        if let Some(mesh) = surface_heightfield_mesh(surface, chunk, origin) {
+        if let Some(mesh) = surface_heightfield_mesh(chunk, origin) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
             cache.modification_signatures.insert(coordinate, signature);
         }
