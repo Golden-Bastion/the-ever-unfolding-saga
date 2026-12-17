@@ -6,6 +6,7 @@
 //! network cell and never scans or mutates world state.
 
 use super::{coordinate_seed, terrain, underground, MacroCoordinate};
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 /// Maximum half-width of the deterministic candidate grid around a cave cell.
 const CANDIDATE_RADIUS: i64 = 12;
@@ -31,6 +32,10 @@ pub struct VerticalConnection {
     /// Lower endpoint, exactly one stratum below `upper`.
     pub lower: MacroCoordinate,
     pub kind: VerticalConnectionKind,
+    /// Absolute millimetre position of the upper opening.
+    pub upper_position: GlobalSpatialPosition,
+    /// Absolute millimetre position of the lower opening.
+    pub lower_position: GlobalSpatialPosition,
 }
 
 /// Find the deterministic vertical opening associated with one underground
@@ -104,12 +109,20 @@ pub fn connection_for_cell(
 
     let (_, lower) = best?;
     let upper = MacroCoordinate::in_stratum(lower.x, lower.y, upper_stratum);
+    let upper_position = super::cave_elevation::position_for_macro_coordinate(
+        world_seed, ruleset_version, upper,
+    )?;
+    let lower_position = super::cave_elevation::position_for_macro_coordinate(
+        world_seed, ruleset_version, lower,
+    )?;
     let id = coordinate_seed(world_seed, ruleset_version ^ 0x5348_4146, upper);
     Some(VerticalConnection {
         id,
         upper,
         lower,
         kind,
+        upper_position,
+        lower_position,
     })
 }
 
