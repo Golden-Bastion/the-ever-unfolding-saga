@@ -496,6 +496,34 @@ pub struct SpatialAreaTransform {
     pub floor_level_offset_mm: i64,
 }
 
+impl SpatialAreaTransform {
+    /// Resolve a local tile centre into the area's absolute global position.
+    pub fn global_position_at_tile_center(
+        &self,
+        tile: GridPosition,
+    ) -> Option<GlobalSpatialPosition> {
+        let reference_tile = self.reference_tile?;
+        let reference_global = self.reference_global_position?;
+        let tile_size_mm = i64::from(self.tile_size_mm);
+        if tile_size_mm == 0 {
+            return None;
+        }
+        let delta_x_mm = i64::from(tile.x)
+            .checked_sub(i64::from(reference_tile.x))?
+            .checked_mul(tile_size_mm)?;
+        let delta_z_mm = i64::from(tile.y)
+            .checked_sub(i64::from(reference_tile.y))?
+            .checked_mul(tile_size_mm)?;
+        Some(GlobalSpatialPosition {
+            x_mm: reference_global.x_mm.checked_add(delta_x_mm)?,
+            y_mm: reference_global
+                .y_mm
+                .checked_add(self.floor_level_offset_mm)?,
+            z_mm: reference_global.z_mm.checked_add(delta_z_mm)?,
+        })
+    }
+}
+
 /// Persistent spatial ownership record. Geometry and gameplay state are kept
 /// as a renderer-neutral payload, while identity, ownership, environment, and
 /// its global transform belong to the area itself.
@@ -2926,6 +2954,21 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
 /// Project the map's persistent world-owned actor placements into global surface
 /// coordinates. The caller is responsible for invoking this only for generic
 /// outdoor maps with a calibrated surface projection.
+/// Project persistent area placements into global millimetre coordinates.
+pub fn project_spatial_area_entity_global_positions(
+    area: &SpatialArea,
+) -> Vec<(EntityId, SpatialEntityKind, GlobalSpatialPosition)> {
+    area.geometry
+        .interactables
+        .iter()
+        .filter_map(|placement| {
+            area.transform
+                .global_position_at_tile_center(placement.position)
+                .map(|position| (placement.entity_id, placement.kind, position))
+        })
+        .collect()
+}
+
 pub fn project_spatial_entity_global_positions(
     map: &LocalMap,
     surface: &LocalSurfaceMap,
