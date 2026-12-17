@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, SpatialArea};
+use crate::spatial::{ExplorationSession, LocalMap, SpatialArea};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -832,6 +832,60 @@ pub struct GameState {
 }
 
 impl World {
+    /// Normalize persisted area metadata after legacy geography has been embedded.
+    pub fn normalize_spatial_areas(&mut self) {
+        let world_seed = self
+            .geography_seed
+            .or_else(|| self.generation.as_ref().map(|generation| generation.seed));
+        let ruleset = self.geography_ruleset_version;
+        let cave_model = self.cave_elevation_model_version;
+        let geography = &self.location_geography;
+        for area in &mut self.spatial_areas {
+            let anchor = area.owner_location_id.and_then(|location_id| {
+                geography
+                    .iter()
+                    .find(|record| record.location_id == location_id)
+                    .map(|record| record.anchor)
+            });
+            area.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+        }
+        self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+    }
+
+    /// Insert or update the one current spatial area for a legacy location key.
+    /// Its persistent area metadata survives geometry synchronization.
+    pub fn upsert_spatial_area(&mut self, map: LocalMap) {
+        let owner_location_id = map
+            .location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<u64>().ok());
+        let anchor = owner_location_id.and_then(|location_id| {
+            self.location_geography
+                .iter()
+                .find(|record| record.location_id == location_id)
+                .map(|record| record.anchor)
+        });
+        let world_seed = self
+            .geography_seed
+            .or_else(|| self.generation.as_ref().map(|generation| generation.seed));
+        let ruleset = self.geography_ruleset_version;
+        let cave_model = self.cave_elevation_model_version;
+
+        if let Some(existing) = self
+            .spatial_areas
+            .iter_mut()
+            .find(|area| area.location_id == map.location_id)
+        {
+            existing.geometry = map;
+            existing.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+        } else {
+            let mut area = SpatialArea::from(map);
+            area.normalize_metadata(world_seed, ruleset, cave_model, anchor);
+            self.spatial_areas.push(area);
+        }
+        self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+    }
+
     pub fn new(name: &str, mode: WorldMode) -> Self {
         Self {
             id: 1,

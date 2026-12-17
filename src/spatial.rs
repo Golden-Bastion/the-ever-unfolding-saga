@@ -8,7 +8,9 @@ use std::collections::{HashSet, VecDeque};
 
 use crate::geography::caves::CaveConnectionTarget;
 use crate::geography::frontier::{FrontierDirection, FrontierTarget};
-use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
+use crate::geography::local_surface::{
+    LocalSurfaceMap, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
+};
 use crate::geography::rivers::RiverWidthClass;
 use crate::geography::routes::RouteProfile;
 use crate::rng::DeterministicRng;
@@ -511,6 +513,99 @@ pub struct SpatialArea {
 }
 
 impl SpatialArea {
+    /// Fill missing stable identity, environment, and physical transform data.
+    /// Existing authored or previously migrated values are preserved.
+    pub fn normalize_metadata(
+        &mut self,
+        world_seed: Option<u64>,
+        geography_ruleset_version: u32,
+        cave_elevation_model_version: u32,
+        anchor: Option<crate::geography::MacroCoordinate>,
+    ) {
+        if self.id.trim().is_empty() {
+            self.id = format!("spatial-area.{}", self.geometry.location_id);
+        }
+        if self.owner_location_id.is_none() {
+            self.owner_location_id = self
+                .geometry
+                .location_id
+                .strip_prefix("location.")
+                .and_then(|value| value.parse::<u64>().ok());
+        }
+
+        if self.environment == SpatialEnvironment::Uncalibrated {
+            self.environment = match anchor {
+                Some(anchor) if anchor.stratum < 0 => SpatialEnvironment::Underground,
+                Some(_) if self.geometry.layout_id.as_deref() == Some("shrine_chamber") => {
+                    SpatialEnvironment::Interior
+                }
+                Some(_) => SpatialEnvironment::Surface,
+                None => SpatialEnvironment::Uncalibrated,
+            };
+        }
+
+        let default_tile_size_mm = match self.environment {
+            SpatialEnvironment::Surface if self.geometry.layout_id.is_none() => {
+                u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            }
+            SpatialEnvironment::Surface
+            | SpatialEnvironment::Interior
+            | SpatialEnvironment::Underground => 1_000,
+            SpatialEnvironment::Uncalibrated => 0,
+        };
+
+        let generated_reference = world_seed.and_then(|seed| {
+            let anchor = anchor?;
+            if anchor.stratum < 0 {
+                return crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
+                    seed,
+                    geography_ruleset_version,
+                    cave_elevation_model_version,
+                    anchor,
+                );
+            }
+            if anchor.stratum != 0 {
+                return None;
+            }
+            if self.environment == SpatialEnvironment::Surface
+                && self.geometry.layout_id.is_none()
+            {
+                return LocalSurfaceMap::sample_location(
+                    seed,
+                    geography_ruleset_version,
+                    anchor,
+                    self.geometry.width,
+                    self.geometry.height,
+                )
+                .and_then(|surface| {
+                    surface.global_position_at_tile_center(
+                        self.geometry.entry.x,
+                        self.geometry.entry.y,
+                    )
+                });
+            }
+            let surface = crate::geography::terrain::sample_surface(
+                seed,
+                geography_ruleset_version,
+                anchor,
+            )?;
+            anchor.surface_position_at_elevation(surface.elevation_q16())
+        });
+
+        if self.transform.version == 0 {
+            self.transform.version = 1;
+        }
+        if self.transform.reference_tile.is_none() {
+            self.transform.reference_tile = Some(self.geometry.entry);
+        }
+        if self.transform.reference_global_position.is_none() {
+            self.transform.reference_global_position = generated_reference;
+        }
+        if self.transform.tile_size_mm == 0 {
+            self.transform.tile_size_mm = default_tile_size_mm;
+        }
+    }
+
     pub fn from_local_map(geometry: LocalMap) -> Self {
         let owner_location_id = geometry
             .location_id
