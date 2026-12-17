@@ -3771,7 +3771,19 @@ fn update_spatial_world(
         let Some(map) = maps.get(&location_id) else {
             return;
         };
-        physics_global_position
+        let global_player = (*physics_global_position).or_else(|| {
+            match (surface.as_ref(), surface_sampler.as_mut()) {
+                (Some(surface), Some(sampler)) => {
+                    global_surface_position_at_local_position_unbounded(
+                        surface,
+                        sampler,
+                        *position,
+                    )
+                }
+                _ => None,
+            }
+        });
+        global_player
             .zip(*presentation_origin)
             .and_then(|(global, origin)| project_global_surface_position(global, origin))
             .unwrap_or_else(|| {
@@ -4008,7 +4020,19 @@ fn render_spatial_screen(
         // read independent from the mutable resource borrow.
         let map = (*map).clone();
         let player_ground_position = *position;
-        let player_position = physics_global_position
+        let global_player = (*physics_global_position).or_else(|| {
+            match (surface.as_ref(), surface_sampler.as_mut()) {
+                (Some(surface), Some(sampler)) => {
+                    global_surface_position_at_local_position_unbounded(
+                        surface,
+                        sampler,
+                        player_ground_position,
+                    )
+                }
+                _ => None,
+            }
+        });
+        let player_position = global_player
             .zip(*presentation_origin)
             .and_then(|(global, origin)| project_global_surface_position(global, origin))
             .unwrap_or_else(|| {
