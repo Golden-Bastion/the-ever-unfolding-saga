@@ -202,6 +202,7 @@ pub fn load_game_with_metadata(path: &Path) -> io::Result<LoadedSave> {
     game.campaign_content = Some(content);
     if let Some(content) = game.campaign_content.as_ref() {
         crate::geography::locations::ensure_location_geography(&mut game.world, Some(content));
+        game.world.normalize_spatial_areas();
     }
     Ok(LoadedSave {
         game,
@@ -285,11 +286,6 @@ fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameSta
     // deterministic migration uses string identities and never consumes
     // runtime entity IDs or changes World.next_id.
     game.world.migrate_legacy_exits();
-    let campaign_content = game.campaign_content.as_ref();
-    crate::geography::locations::ensure_location_geography(
-        &mut game.world,
-        campaign_content,
-    );
     game.world.normalize_spatial_areas();
 
     // Older maps exposed every route adjacent to a visited location.
