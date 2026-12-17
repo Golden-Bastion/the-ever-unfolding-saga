@@ -55,10 +55,9 @@ use crate::spatial::{
     LocalMapConfig, MapExit, MapExitVisualKind, MapRouteDestination, SpatialDiscoveryDefinition,
     SpatialEncounterStatus, SpatialEntityKind, SpatialPropKind, Terrain,
 };
-use crate::spatial_chunks::{
-    GlobalSpatialPosition, MAX_F32_LOCAL_OFFSET_MM, SPATIAL_CHUNK_EDGE_MM,
-};
+use crate::spatial_chunks::{GlobalSpatialPosition, SpatialOrigin, SPATIAL_CHUNK_EDGE_MM};
 use crate::spatial_streaming::{
+    SpatialAreaDescriptor, SpatialAreaStreamingConfig, SpatialAreaStreamingPlan,
     SurfaceChunkCoordinate, SurfaceChunkResidency, SurfaceChunkStreamingConfig,
     SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
@@ -127,10 +126,16 @@ const SURFACE_HEIGHT_SCREEN_SCALE: f32 = 0.08;
 const SURFACE_CHUNK_ACTIVE_RADIUS: u8 = 3;
 const SURFACE_CHUNK_PREFETCH_RADIUS: u8 = 4;
 const SURFACE_CHUNK_MAX_RESIDENT: usize = 81;
-/// Leave one chunk beyond the maximum camera-derived radius inside the f32
-/// precision boundary so every vertex in the active window remains representable.
-const MAX_OUTDOOR_PLAYER_OFFSET_MM: u64 = MAX_F32_LOCAL_OFFSET_MM
-    - (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
+/// Persistent authored areas are loaded around the active world window. The old
+/// location anchor is not a movement or presentation boundary.
+const SPATIAL_AREA_ACTIVE_RADIUS_MM: u64 =
+    (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 1) * SPATIAL_CHUNK_EDGE_MM as u64;
+const SPATIAL_AREA_PREFETCH_RADIUS_MM: u64 =
+    (SurfaceChunkStreamingConfig::MAX_RADIUS as u64 + 2) * SPATIAL_CHUNK_EDGE_MM as u64;
+const SPATIAL_AREA_MAX_RESIDENT: usize = 8;
+const SPATIAL_RENDER_WINDOW_HALF_TILES: f32 =
+    (SurfaceChunkStreamingConfig::MAX_RADIUS as f32 + 0.5)
+        * (SPATIAL_CHUNK_EDGE_MM as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32);
 pub(crate) const SURFACE_CHUNK_ACTIVE_TILE_SPAN: u16 = ((SURFACE_CHUNK_ACTIVE_RADIUS as u16) * 2
     + 1)
     * (SPATIAL_CHUNK_EDGE_MM / LOCAL_SURFACE_TILE_SIZE_MM) as u16
@@ -421,10 +426,19 @@ enum SpatialAction {
 
 #[derive(Resource, Default)]
 pub(crate) struct SpatialExplorationState {
+    /// Runtime copies of persistent authored maps selected by the area streamer.
     maps: HashMap<String, LocalMap>,
+    /// Calibrated global surface projection for each resident outdoor area.
+    area_surfaces: HashMap<String, LocalSurfaceMap>,
+    area_streaming_plan: Option<SpatialAreaStreamingPlan>,
     session: Option<ExplorationSession>,
+    /// Current-area tile coordinates. Never used as the authoritative world position.
     position: Vec2,
+    position_valid_for_area: bool,
     physics_global_position: Option<GlobalSpatialPosition>,
+    /// Chunk-centred presentation frame, independent of the current named area.
+    presentation_origin: Option<SpatialOrigin>,
+    camera_rebase_pending: bool,
     message: Option<String>,
     location_notice: Option<String>,
     location_notice_remaining_seconds: f32,
@@ -460,7 +474,7 @@ impl SpatialExplorationState {
     }
 
     pub(crate) fn outdoor_ambience_active(&self) -> bool {
-        self.surface.is_some()
+        self.surface_sampler.is_some()
             && !self.sandbox_mode
             && !self.benchmark_mode
             && self.route_transit.is_none()
