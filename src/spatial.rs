@@ -1686,12 +1686,18 @@ impl LocalMap {
 
     /// Validate an authored area-passage tile against the map's reachable walkable
     /// space and all existing gameplay occupancy.
-    pub fn area_connection_position_is_valid(&self, position: GridPosition) -> bool {
+    pub fn area_connection_position_is_valid(
+        &self,
+        position: GridPosition,
+        ignored_exit_id: Option<&str>,
+    ) -> bool {
         self.contains(position)
             && position != self.entry
             && self.is_walkable(position)
             && self.reachable_walkable_positions().contains(&position)
-            && !self.exits.iter().any(|exit| exit.position == position)
+            && !self.exits.iter().any(|exit| {
+                Some(exit.id.as_str()) != ignored_exit_id && exit.position == position
+            })
             && !self.points_of_interest.iter().any(|point| point.position == position)
             && !self.interactables.iter().any(|actor| actor.position == position)
             && !self.encounters.iter().any(|encounter| encounter.position == position)
@@ -3825,7 +3831,7 @@ pub fn configure_map_area_connections(
         } else {
             (connection.source_position, connection.source_exit_id.as_str())
         };
-        if !map.area_connection_position_is_valid(position) {
+        if !map.area_connection_position_is_valid(position, None) {
             continue;
         }
         let exit = MapExit {
