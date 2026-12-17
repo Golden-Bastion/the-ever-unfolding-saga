@@ -428,7 +428,7 @@ pub(super) fn apply_character_input(
 
     let world_direction = screen_direction_to_world(input.direction);
     let tile_size = physics_tile_size(physics.outdoor);
-    let mut horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
+    let horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
     controller.translation = Some(Vec3::new(
         horizontal.x,
         physics.vertical_velocity * delta,
