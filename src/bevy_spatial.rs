@@ -5709,6 +5709,9 @@ fn spatial_player_screen_position(
     origin: Option<SpatialOrigin>,
     cameras: &Query<(&Camera, &GlobalTransform), With<SpatialWorldCamera>>,
 ) -> Option<(Vec2, Vec2, Vec2, f32)> {
+    let global_position = global_position.or_else(|| {
+        surface.and_then(|surface| global_surface_position_at_local_position(surface, position))
+    });
     let projected = global_position
         .zip(origin)
         .and_then(|(global, origin)| project_global_surface_position(global, origin))
