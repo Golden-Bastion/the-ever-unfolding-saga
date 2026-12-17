@@ -503,6 +503,70 @@ impl SpatialAreaGeneration {
             && self.terrain.len() == map.terrain.len()
     }
 
+    /// Preserve terrain changes made by legacy mutation paths that edited the
+    /// runtime terrain grid directly instead of recording a TerrainChange.
+    fn reconcile_untracked_terrain_changes(
+        &self,
+        map: &LocalMap,
+        state: &mut SpatialAreaState,
+    ) {
+        if map.width != self.width
+            || map.height != self.height
+            || map.terrain.len() != self.terrain.len()
+        {
+            return;
+        }
+        let mut expected = self.terrain.clone();
+        for change in &state.terrain_changes {
+            if change.position.x >= self.width || change.position.y >= self.height {
+                continue;
+            }
+            let index = usize::from(change.position.y) * usize::from(self.width)
+                + usize::from(change.position.x);
+            if let Some(cell) = expected.get_mut(index) {
+                *cell = change.terrain;
+            }
+        }
+
+        let mut recorded = state
+            .terrain_changes
+            .iter()
+            .map(|change| change.position)
+            .collect::<HashSet<_>>();
+        for (index, (&expected_terrain, &actual_terrain)) in
+            expected.iter().zip(&map.terrain).enumerate()
+        {
+            if expected_terrain == actual_terrain {
+                continue;
+            }
+            let position = GridPosition {
+                x: (index % usize::from(self.width)) as u16,
+                y: (index / usize::from(self.width)) as u16,
+            };
+            if recorded.insert(position) {
+                state.terrain_changes.push(TerrainChange {
+                    position,
+                    terrain: actual_terrain,
+                });
+            } else if let Some(change) = state
+                .terrain_changes
+                .iter_mut()
+                .find(|change| change.position == position)
+            {
+                change.terrain = actual_terrain;
+            }
+        }
+        state
+            .terrain_changes
+            .sort_by_key(|change| (change.position.y, change.position.x));
+    }
+
+    fn state_from_local_map(&self, map: &LocalMap) -> SpatialAreaState {
+        let mut state = SpatialAreaState::from_local_map(map);
+        self.reconcile_untracked_terrain_changes(map, &mut state);
+        state
+    }
+
     fn materialize(&self, state: &SpatialAreaState, interactables: Vec<SpatialEntityPlacement>) -> LocalMap {
         let mut terrain = self.terrain.clone();
         for change in &state.terrain_changes {
@@ -658,7 +722,7 @@ impl Serialize for SpatialArea {
             environment: self.environment,
             transform: self.transform.clone(),
             generation: self.generation.clone(),
-            state: SpatialAreaState::from_local_map(&self.geometry),
+            state: self.generation.state_from_local_map(&self.geometry),
         }
         .serialize(serializer)
     }
@@ -4618,11 +4682,11 @@ fn carve_generated_floor(map: &mut LocalMap, position: GridPosition) {
     let map_width = map.width;
     map.props
         .retain(|prop| !prop.footprint_contains(position, map_width));
-    let index = usize::from(position.y) * usize::from(map.width) + usize::from(position.x);
-    if let Some(terrain) = map.terrain.get_mut(index) {
-        if *terrain != Terrain::Water && !matches!(*terrain, Terrain::Ford | Terrain::Bridge) {
-            *terrain = Terrain::Floor;
-        }
+    let terrain = map.terrain_at(position);
+    if terrain.is_some_and(|terrain| {
+        terrain != Terrain::Water && !matches!(terrain, Terrain::Ford | Terrain::Bridge)
+    }) {
+        map.set_terrain(position, Terrain::Floor);
     }
 }
 
