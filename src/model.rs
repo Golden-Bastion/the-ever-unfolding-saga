@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, LocalMap, SpatialArea};
+use crate::spatial::{ExplorationSession, LocalMap, SpatialArea, SpatialEnvironment};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -410,6 +410,9 @@ pub struct Location {
     /// Existing maps remain authoritative after creation.
     #[serde(default)]
     pub spatial_layout: Option<String>,
+    /// Authored or migrated physical environment classification for spatial areas.
+    #[serde(default)]
+    pub spatial_environment: Option<SpatialEnvironment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

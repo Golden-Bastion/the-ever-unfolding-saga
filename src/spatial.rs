@@ -551,6 +551,7 @@ impl SpatialArea {
         cave_elevation_model_version: u32,
         anchor: Option<crate::geography::MacroCoordinate>,
         location_layout: Option<&str>,
+        location_environment: Option<SpatialEnvironment>,
     ) {
         if self.id.trim().is_empty() {
             self.id = format!("spatial-area.{}", self.geometry.location_id);
@@ -564,12 +565,28 @@ impl SpatialArea {
         }
 
         let layout_id = self.geometry.layout_id.as_deref().or(location_layout);
-        if self.environment == SpatialEnvironment::Uncalibrated {
-            self.environment = match anchor {
-                Some(anchor) if anchor.stratum < 0 => SpatialEnvironment::Underground,
-                Some(_) if layout_id == Some("shrine_chamber") => SpatialEnvironment::Interior,
-                Some(_) => SpatialEnvironment::Surface,
-                None => SpatialEnvironment::Uncalibrated,
+        if anchor.is_some_and(|anchor| anchor.stratum < 0) {
+            // A negative topology stratum is authoritative: it cannot be an
+            // interior or surface area regardless of authored fallback data.
+            self.environment = SpatialEnvironment::Underground;
+        } else if let Some(environment) = location_environment {
+            self.environment = environment;
+        } else if layout_id.is_some() {
+            // The built-in shrine layout is known to be an interior. Unknown
+            // custom layouts remain uncalibrated until their author declares
+            // an environment; treating them as surface would invent physics.
+            if layout_id == Some("shrine_chamber") {
+                self.environment = SpatialEnvironment::Interior;
+            } else if self.environment == SpatialEnvironment::Surface
+                || self.environment == SpatialEnvironment::Uncalibrated
+            {
+                self.environment = SpatialEnvironment::Uncalibrated;
+            }
+        } else if self.environment == SpatialEnvironment::Uncalibrated {
+            self.environment = if anchor.is_some() {
+                SpatialEnvironment::Surface
+            } else {
+                SpatialEnvironment::Uncalibrated
             };
         }
 
@@ -584,6 +601,9 @@ impl SpatialArea {
         };
 
         let generated_reference = world_seed.and_then(|seed| {
+            if self.environment == SpatialEnvironment::Uncalibrated {
+                return None;
+            }
             let anchor = anchor?;
             if anchor.stratum < 0 {
                 return crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
