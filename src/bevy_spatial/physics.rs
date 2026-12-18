@@ -500,9 +500,12 @@ pub(super) fn commit_character_position(
             map_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         )
     } else if let Some(local_origin) = state.local_spatial_origin {
-        let Some(global) = global_position_from_transform(origin, transform.translation) else {
+        let Some(mut global) = global_position_from_transform(origin, transform.translation) else {
             return;
         };
+        // Interior and cave movement is constrained to the authored floor plane.
+        // Preserve its exact global datum instead of persisting contact-skin drift.
+        global.y_mm = local_origin.global_position.y_mm;
         let tile_size_m = local_origin.tile_size_mm as f32 / 1_000.0;
         if !tile_size_m.is_finite() || tile_size_m <= 0.0 {
             return;
@@ -1365,7 +1368,10 @@ fn within_physics_window(origin: SpatialOrigin, global_x_mm: i64, global_z_mm: i
         && global_z_mm.abs_diff(origin.global_position().z_mm) <= PHYSICS_WINDOW_HALF_MM as u64
 }
 
-fn build_indoor_collider(map: &LocalMap, local_origin: Option<super::LocalSpatialAreaOrigin>) -> Option<Vec<Collider>> {
+fn build_indoor_collider(
+    map: &LocalMap,
+    local_origin: Option<super::LocalSpatialAreaOrigin>,
+) -> Option<Vec<Collider>> {
     let mut builder = PhysicsMeshBuilder::default();
     let tile_size_mm = local_origin
         .map(|origin| i64::from(origin.tile_size_mm))
