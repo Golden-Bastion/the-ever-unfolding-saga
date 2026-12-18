@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.92: Authored cross-area encounter travel
+
+- Roaming encounters that witness the player crossing an authored same-location area passage now retain the destination area and endpoint as their last-known target.
+- Encounters pathfind to the connecting passage, transfer their persistent record to the destination area, and arrive on the nearest valid tile beside its endpoint.
+- Preserved encounter identity, health, profile snapshot, action schedule, and original home area across transfers. Searching encounters return through available directed connections when possible.
+- Added deterministic shortest-path routing across already-materialized areas, within the existing eight-area and 32-actor world-time budgets.
+- Kept unmaterialized blueprints, general NPC/corpse movement, and cross-location/region-scale actor travel outside this encounter-specific system.
+
 ### v0.53.91: Unified spatial-world migration
 
 - Replaced persisted generated-terrain snapshots with compact `SpatialAreaGeneration` provenance. Area loads regenerate base terrain and room topology from the current pinned generator, then reapply mutable gameplay state and sparse terrain changes.
@@ -23,7 +31,7 @@ This file records completed work in the current unreleased development line. Old
 - Continued persistent roaming encounter AI in materialized unloaded areas while the world clock advances.
 - Added a deterministic rotating budget of eight inactive areas per world minute and 32 due actor decisions per area update, with stable actor ordering and no catch-up bursts.
 - Unloaded actors cannot perceive the player; persisted pursuit transitions to searching and return-home behavior using the existing local pathfinding and leash rules.
-- Kept actor movement and awareness in existing persistent area geometry; cross-area actor travel and general NPC AI remain deferred.
+- At that milestone, encounter movement and awareness remained local to each persistent area; cross-area travel and general NPC AI were deferred.
 
 ### v0.53.88: Calibrated cave and interior floor geometry
 
