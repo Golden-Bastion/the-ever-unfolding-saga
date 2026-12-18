@@ -2202,6 +2202,10 @@ impl LocalMap {
                     || !self.can_cross_edge(position, next)
                     || !visited.insert(next)
                     || !self.encounter_movement_destination_is_valid(next, None)
+                    || self
+                        .props
+                        .iter()
+                        .any(|prop| prop.footprint_contains(next, self.width))
                 {
                     continue;
                 }
