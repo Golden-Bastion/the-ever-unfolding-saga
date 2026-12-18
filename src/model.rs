@@ -1203,24 +1203,26 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
-            if generation_changed || !existing.generation.has_surface_generation() {
-                let surface_generation = Self::spatial_surface_generation(
-                    self.id,
-                    self.geography_seed,
-                    self.generation,
-                    self.geography_ruleset_version,
-                    &self.routes,
-                    anchor,
-                    existing,
-                );
-                existing.generation.set_surface_generation(surface_generation);
-            }
             if let Some(blueprint) = blueprint.as_ref() {
                 existing.transform.reference_tile = Some(existing.geometry.entry);
                 existing.transform.tile_size_mm = blueprint.tile_size_mm;
                 existing.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
                 existing.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
                 existing.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
+            let surface_generation = Self::spatial_surface_generation(
+                self.id,
+                self.geography_seed,
+                self.generation,
+                self.geography_ruleset_version,
+                &self.routes,
+                anchor,
+                existing,
+            );
+            if generation_changed
+                || existing.generation.has_surface_generation() != surface_generation.is_some()
+            {
+                existing.generation.set_surface_generation(surface_generation);
             }
         } else {
             let mut area = SpatialArea::from_local_map_with_id(area_id.clone(), map);
@@ -1232,6 +1234,14 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
+            if let Some(blueprint) = blueprint.as_ref() {
+                area.transform.reference_tile =
+                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
             let surface_generation = Self::spatial_surface_generation(
                 self.id,
                 self.geography_seed,
@@ -1242,14 +1252,6 @@ impl World {
                 &area,
             );
             area.generation.set_surface_generation(surface_generation);
-            if let Some(blueprint) = blueprint.as_ref() {
-                area.transform.reference_tile =
-                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
-                area.transform.tile_size_mm = blueprint.tile_size_mm;
-                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
-                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
-                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
-            }
             self.spatial_areas.push(area);
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
