@@ -2737,6 +2737,16 @@ fn execute_benchmark_workload(
     scale: u8,
     seed: u64,
 ) -> Result<(), String> {
+    let mut peak_memory_bytes = None;
+    execute_benchmark_workload_with_peak_memory(workload, scale, seed, &mut peak_memory_bytes)
+}
+
+fn execute_benchmark_workload_with_peak_memory(
+    workload: BenchmarkWorkload,
+    scale: u8,
+    seed: u64,
+    peak_memory_bytes: &mut Option<u64>,
+) -> Result<(), String> {
     match workload {
         BenchmarkWorkload::CharacterComposition => {
             const SLOTS: [&str; 12] = [
@@ -2864,7 +2874,7 @@ fn execute_benchmark_workload(
                 std::hint::black_box(maximum_residency);
             }
 
-            benchmark_authored_area_residency(scale, anchor, seed)?;
+            benchmark_authored_area_residency(scale, anchor, seed, peak_memory_bytes)?;
         }
         BenchmarkWorkload::WorldGraphGeneration => {
             let (region_count, location_count, extra_edges) = match scale {
@@ -2897,6 +2907,7 @@ fn benchmark_authored_area_residency(
     scale: u8,
     anchor: GlobalSpatialPosition,
     seed: u64,
+    peak_memory_bytes: &mut Option<u64>,
 ) -> Result<(), String> {
     // Keep the candidate counts square so each scale represents a regular,
     // deterministic grid of persisted outdoor areas.
@@ -2949,7 +2960,7 @@ fn benchmark_authored_area_residency(
         areas.push(descriptor);
     }
 
-    let mut projected_areas = HashSet::new();
+    let mut resident_areas: Vec<(String, LocalMap, LocalSurfaceMap)> = Vec::new();
     let config = SpatialAreaStreamingConfig {
         active_radius_mm: 512_000,
         prefetch_radius_mm: 1_024_000,
@@ -2973,13 +2984,15 @@ fn benchmark_authored_area_residency(
         let position = GlobalSpatialPosition::from_millimetres(x_mm, anchor.y_mm, z_mm);
         let plan = SpatialAreaStreamingPlan::around(position, &areas, config)
             .ok_or_else(|| "Unable to create benchmark authored-area plan.".to_string())?;
-        for id in plan.active_ids() {
-            if !projected_areas.insert(id.to_owned()) {
+        let active_ids = plan.active_ids().map(str::to_owned).collect::<Vec<_>>();
+        resident_areas.retain(|(id, _, _)| active_ids.iter().any(|active| active == id));
+        for id in active_ids {
+            if resident_areas.iter().any(|(resident, _, _)| resident == &id) {
                 continue;
             }
             let area = areas
                 .iter()
-                .find(|area| area.id.as_str() == id)
+                .find(|area| area.id == id)
                 .ok_or_else(|| "Benchmark plan referenced an unknown area.".to_string())?;
             let center_x_mm =
                 i64::try_from((i128::from(area.min_x_mm) + i128::from(area.max_x_mm)) / 2)
@@ -2999,8 +3012,22 @@ fn benchmark_authored_area_residency(
                 map_height,
             )
             .ok_or_else(|| "Unable to project benchmark resident area surface.".to_string())?;
-            std::hint::black_box(surface);
+            let map = generate_local_map_with_surface_and_crossings(
+                seed,
+                format!("benchmark.location.{id}"),
+                LocalMapConfig {
+                    width: map_width,
+                    height: map_height,
+                },
+                &surface,
+                &[],
+            );
+            resident_areas.push((id, map, surface));
         }
+        if let Some(memory_bytes) = crate::benchmark_platform::process_resident_bytes() {
+            *peak_memory_bytes = Some(peak_memory_bytes.unwrap_or(0).max(memory_bytes));
+        }
+        std::hint::black_box(&resident_areas);
         std::hint::black_box(plan);
     }
     Ok(())
@@ -3228,6 +3255,10 @@ fn advance_benchmark(
     run.iteration = run.iteration.wrapping_add(1);
     let scale = run.stages[run.stage_index].scale;
     let started = Instant::now();
+    if let Some(memory_bytes) = crate::benchmark_platform::process_resident_bytes() {
+        run.memory_baseline_bytes.get_or_insert(memory_bytes);
+        run.memory_peak_bytes = Some(run.memory_peak_bytes.unwrap_or(memory_bytes).max(memory_bytes));
+    }
     let outcome = if run.workload == BenchmarkWorkload::SpatialSceneRendering {
         if run.scene_setup_ns.is_none() {
             let (width, height) = benchmark_spatial_dimensions(scale);
@@ -3263,7 +3294,12 @@ fn advance_benchmark(
     } else if run.workload == BenchmarkWorkload::AssetPreparation {
         execute_asset_preparation_workload(scale, &mut images)
     } else {
-        execute_benchmark_workload(run.workload, scale, seed)
+        execute_benchmark_workload_with_peak_memory(
+            run.workload,
+            scale,
+            seed,
+            &mut run.memory_peak_bytes,
+        )
     };
     let workload_ns = if run.workload == BenchmarkWorkload::SpatialSceneRendering {
         run.scene_setup_ns.unwrap_or(0)
@@ -3273,7 +3309,7 @@ fn advance_benchmark(
     let frame_ns = time.delta().as_nanos().min(u128::from(u64::MAX)) as u64;
     if let Some(memory_bytes) = crate::benchmark_platform::process_resident_bytes() {
         run.memory_baseline_bytes.get_or_insert(memory_bytes);
-        run.memory_peak_bytes = Some(run.memory_peak_bytes.unwrap_or(0).max(memory_bytes));
+        run.memory_peak_bytes = Some(run.memory_peak_bytes.unwrap_or(memory_bytes).max(memory_bytes));
         run.memory_final_bytes = Some(memory_bytes);
     }
 
