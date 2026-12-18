@@ -81,6 +81,7 @@ use crate::spatial_character::{
 
 mod physics;
 
+const MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE: usize = 8;
 const TILE_HALF_WIDTH: f32 = 24.0;
 const TILE_HALF_HEIGHT: f32 = 12.0;
 const WALL_HEIGHT: f32 = 24.0;
@@ -7012,6 +7013,54 @@ fn advance_spatial_clock(
                 let updated_map = map.clone();
                 game.world.upsert_spatial_area_with_id(area_id.clone(), updated_map);
             }
+        }
+    }
+
+    // Unloaded areas continue local roaming/pursuit at coarse world-time
+    // cadence. A rotating, stable-ID-ordered budget avoids scanning every
+    // materialized area each minute; each selected area has its own actor cap.
+    let active_area_id = spatial.session.as_ref().map(|session| session.area_id.as_str());
+    advance_inactive_spatial_areas(game, active_area_id, current_world_minute);
+}
+
+fn advance_inactive_spatial_areas(
+    game: &mut GameState,
+    active_area_id: Option<&str>,
+    world_minute: u64,
+) {
+    let mut area_ids = game
+        .world
+        .spatial_areas
+        .iter()
+        .filter(|area| Some(area.id.as_str()) != active_area_id)
+        .map(|area| area.id.clone())
+        .collect::<Vec<_>>();
+    area_ids.sort_unstable();
+    if area_ids.is_empty() {
+        return;
+    }
+
+    let count = area_ids.len().min(MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE);
+    let start = (world_minute as usize)
+        .wrapping_mul(MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE)
+        % area_ids.len();
+    for offset in 0..count {
+        let area_id = area_ids[(start + offset) % area_ids.len()].clone();
+        let Some(mut map) = game
+            .world
+            .spatial_area_by_id(&area_id)
+            .map(|area| area.geometry.clone())
+        else {
+            continue;
+        };
+        // An unloaded area cannot currently see the player. Retaining the last
+        // known tile lets pursuit resolve into searching and then return-home.
+        let absent_player = GridPosition {
+            x: u16::MAX,
+            y: u16::MAX,
+        };
+        if crate::game::encounters::advance_local_encounters(game, &mut map, absent_player) {
+            game.world.upsert_spatial_area_with_id(area_id, map);
         }
     }
 }
