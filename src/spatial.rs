@@ -171,12 +171,13 @@ pub struct SpatialEncounter {
     pub home_area_id: Option<String>,
     #[serde(default)]
     pub awareness: EncounterAwareness,
+    /// Last known player tile within `last_known_player_area_id`.
     #[serde(default)]
     pub last_known_player_position: Option<GridPosition>,
     /// Area containing the last position where the player was perceived.
     #[serde(default)]
     pub last_known_player_area_id: Option<String>,
-    /// Absolute world minute when this actor may next make one local decision.
+    /// Absolute world minute when this actor may next make one local or area-travel decision.
     #[serde(default)]
     pub next_action_at_minute: u64,
     pub position: GridPosition,
@@ -3597,9 +3598,9 @@ pub fn ensure_spatial_encounter_avoiding(
         status: SpatialEncounterStatus::Active,
         behaviour: EncounterBehaviour::default(),
         home_position: Some(position),
+        home_area_id: None,
         awareness: EncounterAwareness::Unaware,
         last_known_player_position: None,
-        home_area_id: None,
         last_known_player_area_id: None,
         next_action_at_minute: 0,
     })
