@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.89: Coarse simulation for inactive areas
+
+- Continued persistent roaming encounter AI in materialized unloaded areas while the world clock advances.
+- Added a deterministic rotating budget of eight inactive areas per world minute and 32 due actor decisions per area update, with stable actor ordering and no catch-up bursts.
+- Unloaded actors cannot perceive the player; persisted pursuit transitions to searching and return-home behavior using the existing local pathfinding and leash rules.
+- Kept actor movement and awareness in existing persistent area geometry; cross-area actor travel and general NPC AI remain deferred.
+
 ### v0.53.88: Calibrated cave and interior floor geometry
 
 - Replaced the origin-zero indoor/cave physics frame with an area-relative frame anchored at the calibrated global floor datum and entry tile.
