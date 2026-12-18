@@ -129,10 +129,16 @@ pub fn connection_for_cell_with_model_version(
     let (_, lower) = best?;
     let upper = MacroCoordinate::in_stratum(lower.x, lower.y, upper_stratum);
     let upper_position = super::cave_elevation::position_for_macro_coordinate_with_version(
-        world_seed, ruleset_version, cave_elevation_model_version, upper,
+        world_seed,
+        ruleset_version,
+        cave_elevation_model_version,
+        upper,
     )?;
     let lower_position = super::cave_elevation::position_for_macro_coordinate_with_version(
-        world_seed, ruleset_version, cave_elevation_model_version, lower,
+        world_seed,
+        ruleset_version,
+        cave_elevation_model_version,
+        lower,
     )?;
     let id = coordinate_seed(world_seed, ruleset_version ^ 0x5348_4146, upper);
     Some(VerticalConnection {

@@ -12,9 +12,7 @@ use crate::geography::local_surface::{
 };
 use crate::geography::rivers::RiverWidthClass;
 use crate::model::SurfaceVertexModification;
-use crate::spatial::{
-    GridPosition, SpatialArea, SpatialAreaBlueprint, SpatialEnvironment,
-};
+use crate::spatial::{GridPosition, SpatialArea, SpatialAreaBlueprint, SpatialEnvironment};
 use crate::spatial_chunks::{
     GlobalSpatialPosition, SpatialChunkCoordinate, MILLIMETRES_PER_WORLD_UNIT,
     SPATIAL_CHUNK_EDGE_MM,

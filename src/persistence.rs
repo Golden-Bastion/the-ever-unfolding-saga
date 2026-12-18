@@ -252,7 +252,12 @@ fn read_save_file(path: &Path) -> io::Result<LoadedSaveFile> {
         .get("save_file_version")
         .and_then(serde_json::Value::as_u64)
         .and_then(|version| u32::try_from(version).ok())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "save file version is missing or invalid"))?;
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "save file version is missing or invalid",
+            )
+        })?;
     if save_file_version != SAVE_FILE_VERSION {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,

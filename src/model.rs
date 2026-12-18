@@ -7,8 +7,8 @@ use crate::geography::local_surface::LocalSurfaceMap;
 use crate::geography::routes::RouteCrossingKind;
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{
-    ExplorationSession, GridPosition, LocalMap, SpatialArea, SpatialAreaBlueprint,
-    SpatialAreaConnection, SpatialActorOwnership, SpatialEntityKind, SpatialEnvironment,
+    ExplorationSession, GridPosition, LocalMap, SpatialActorOwnership, SpatialArea,
+    SpatialAreaBlueprint, SpatialAreaConnection, SpatialEntityKind, SpatialEnvironment,
     SpatialSurfaceGeneration,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
@@ -873,7 +873,10 @@ impl World {
             .map(|location| {
                 (
                     location.id,
-                    (location.spatial_layout.clone(), location.spatial_environment),
+                    (
+                        location.spatial_layout.clone(),
+                        location.spatial_environment,
+                    ),
                 )
             })
             .collect::<BTreeMap<_, _>>();
@@ -914,13 +917,14 @@ impl World {
                 area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
             }
         }
-        self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+        self.spatial_areas
+            .sort_by(|left, right| left.id.cmp(&right.id));
         // Keep one stable runtime projection per actor in the materialized areas.
         let mut assigned_actors = HashSet::new();
         for area in &mut self.spatial_areas {
-            area.geometry.interactables.retain(|placement| {
-                assigned_actors.insert((placement.entity_id, placement.kind))
-            });
+            area.geometry
+                .interactables
+                .retain(|placement| assigned_actors.insert((placement.entity_id, placement.kind)));
         }
     }
 
@@ -930,7 +934,11 @@ impl World {
         let live_actors = npcs
             .iter()
             .map(|npc| (npc.id, SpatialEntityKind::Npc))
-            .chain(corpses.iter().map(|corpse| (corpse.id, SpatialEntityKind::Corpse)))
+            .chain(
+                corpses
+                    .iter()
+                    .map(|corpse| (corpse.id, SpatialEntityKind::Corpse)),
+            )
             .collect::<HashSet<_>>();
         self.spatial_actor_ownership.retain(|ownership| {
             live_actors.contains(&(ownership.entity_id, ownership.kind))
@@ -943,28 +951,30 @@ impl World {
                 &right.area_id,
             ))
         });
-        self.spatial_actor_ownership.dedup_by(|left, right| {
-            left.entity_id == right.entity_id && left.kind == right.kind
-        });
+        self.spatial_actor_ownership
+            .dedup_by(|left, right| left.entity_id == right.entity_id && left.kind == right.kind);
 
         let unassigned_positions = npcs
             .iter()
-            .filter(|npc| self.spatial_actor_ownership(npc.id, SpatialEntityKind::Npc).is_none())
+            .filter(|npc| {
+                self.spatial_actor_ownership(npc.id, SpatialEntityKind::Npc)
+                    .is_none()
+            })
             .filter_map(|npc| {
-                npc.global_spatial_position.map(|position| {
-                    (npc.id, SpatialEntityKind::Npc, position)
-                })
+                npc.global_spatial_position
+                    .map(|position| (npc.id, SpatialEntityKind::Npc, position))
             })
             .chain(
                 corpses
                     .iter()
                     .filter(|corpse| {
-                        self.spatial_actor_ownership(corpse.id, SpatialEntityKind::Corpse).is_none()
+                        self.spatial_actor_ownership(corpse.id, SpatialEntityKind::Corpse)
+                            .is_none()
                     })
                     .filter_map(|corpse| {
-                        corpse.global_spatial_position.map(|position| {
-                            (corpse.id, SpatialEntityKind::Corpse, position)
-                        })
+                        corpse
+                            .global_spatial_position
+                            .map(|position| (corpse.id, SpatialEntityKind::Corpse, position))
                     }),
             )
             .collect::<Vec<_>>();
@@ -1004,9 +1014,9 @@ impl World {
                     position: ownership.position,
                 })
                 .collect();
-            area.geometry.interactables.sort_by_key(|placement| {
-                (placement.entity_id, actor_kind_order(placement.kind))
-            });
+            area.geometry
+                .interactables
+                .sort_by_key(|placement| (placement.entity_id, actor_kind_order(placement.kind)));
         }
     }
 
@@ -1120,11 +1130,7 @@ impl World {
     ///
     /// Multiple areas may share an owner location. Reusing an area ID for a
     /// different known owner is rejected rather than silently transferring it.
-    pub fn upsert_spatial_area_with_id(
-        &mut self,
-        area_id: String,
-        map: LocalMap,
-    ) -> bool {
+    pub fn upsert_spatial_area_with_id(&mut self, area_id: String, map: LocalMap) -> bool {
         if area_id.trim().is_empty() {
             return false;
         }
@@ -1166,7 +1172,10 @@ impl World {
                 owner_location_id
                     .and_then(|location_id| self.location_by_id(location_id))
                     .map(|location| {
-                        (location.spatial_layout.clone(), location.spatial_environment)
+                        (
+                            location.spatial_layout.clone(),
+                            location.spatial_environment,
+                        )
                     })
             })
             .unwrap_or((None, None));
@@ -1195,7 +1204,9 @@ impl World {
                 return false;
             }
             let generation_changed = existing.refresh_generation_from_map(&map);
-            existing.generation.set_generation_key(generation_key.clone());
+            existing
+                .generation
+                .set_generation_key(generation_key.clone());
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
@@ -1224,7 +1235,9 @@ impl World {
             if generation_changed
                 || existing.generation.has_surface_generation() != surface_generation.is_some()
             {
-                existing.generation.set_surface_generation(surface_generation);
+                existing
+                    .generation
+                    .set_surface_generation(surface_generation);
             }
         } else {
             let mut area = SpatialArea::from_local_map_with_id(area_id.clone(), map);
@@ -1257,7 +1270,8 @@ impl World {
             area.generation.set_surface_generation(surface_generation);
             self.spatial_areas.push(area);
         }
-        self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
+        self.spatial_areas
+            .sort_by(|left, right| left.id.cmp(&right.id));
         for placement in actor_placements {
             self.upsert_spatial_actor_ownership(SpatialActorOwnership {
                 entity_id: placement.entity_id,
@@ -1271,8 +1285,7 @@ impl World {
 
     pub fn upsert_spatial_area_blueprint(&mut self, blueprint: SpatialAreaBlueprint) -> bool {
         let owner_key = format!("location.{}", blueprint.owner_location_id);
-        let expected_id =
-            SpatialArea::id_for_location_and_key(&owner_key, &blueprint.local_key);
+        let expected_id = SpatialArea::id_for_location_and_key(&owner_key, &blueprint.local_key);
         if blueprint.id.trim().is_empty()
             || blueprint.local_key.trim().is_empty()
             || blueprint.id != expected_id
@@ -1286,9 +1299,9 @@ impl World {
                 && (blueprint.horizontal_offset_x_mm != 0
                     || blueprint.horizontal_offset_z_mm != 0
                     || blueprint.floor_level_offset_mm != 0))
-            || blueprint.entry_position.is_some_and(|entry| {
-                entry.x >= blueprint.width || entry.y >= blueprint.height
-            })
+            || blueprint
+                .entry_position
+                .is_some_and(|entry| entry.x >= blueprint.width || entry.y >= blueprint.height)
             || self.location_by_id(blueprint.owner_location_id).is_none()
             || self.spatial_area_blueprints.iter().any(|existing| {
                 existing.id != blueprint.id
@@ -1314,18 +1327,16 @@ impl World {
         true
     }
 
-    pub fn spatial_area_id_is_owned_by(
-        &self,
-        area_id: &str,
-        owner_location_id: EntityId,
-    ) -> bool {
+    pub fn spatial_area_id_is_owned_by(&self, area_id: &str, owner_location_id: EntityId) -> bool {
         self.spatial_area_by_id(area_id)
             .is_some_and(|area| area.owner_location_id == Some(owner_location_id))
             || self
                 .spatial_area_blueprint_by_id(area_id)
                 .is_some_and(|area| area.owner_location_id == owner_location_id)
             || area_id
-                == SpatialArea::default_id_for_location_key(&format!("location.{owner_location_id}"))
+                == SpatialArea::default_id_for_location_key(&format!(
+                    "location.{owner_location_id}"
+                ))
     }
 
     pub fn upsert_spatial_area_connection(&mut self, connection: SpatialAreaConnection) -> bool {
@@ -1370,7 +1381,8 @@ impl World {
         } else {
             self.spatial_area_connections.push(connection);
         }
-        self.spatial_area_connections.sort_by(|a, b| a.id.cmp(&b.id));
+        self.spatial_area_connections
+            .sort_by(|a, b| a.id.cmp(&b.id));
         true
     }
 
@@ -1400,19 +1412,26 @@ impl World {
     }
 
     pub fn spatial_area_blueprint_by_id(&self, area_id: &str) -> Option<&SpatialAreaBlueprint> {
-        self.spatial_area_blueprints.iter().find(|area| area.id == area_id)
+        self.spatial_area_blueprints
+            .iter()
+            .find(|area| area.id == area_id)
     }
 
-    pub fn spatial_area_connections_from(&self, area_id: &str) -> impl Iterator<Item = (&SpatialAreaConnection, bool)> {
-        self.spatial_area_connections.iter().filter_map(move |connection| {
-            if connection.source_area_id == area_id {
-                Some((connection, false))
-            } else if connection.bidirectional && connection.destination_area_id == area_id {
-                Some((connection, true))
-            } else {
-                None
-            }
-        })
+    pub fn spatial_area_connections_from(
+        &self,
+        area_id: &str,
+    ) -> impl Iterator<Item = (&SpatialAreaConnection, bool)> {
+        self.spatial_area_connections
+            .iter()
+            .filter_map(move |connection| {
+                if connection.source_area_id == area_id {
+                    Some((connection, false))
+                } else if connection.bidirectional && connection.destination_area_id == area_id {
+                    Some((connection, true))
+                } else {
+                    None
+                }
+            })
     }
 
     pub fn spatial_area_by_id(&self, area_id: &str) -> Option<&SpatialArea> {
@@ -1420,7 +1439,9 @@ impl World {
     }
 
     pub fn spatial_area_by_id_mut(&mut self, area_id: &str) -> Option<&mut SpatialArea> {
-        self.spatial_areas.iter_mut().find(|area| area.id == area_id)
+        self.spatial_areas
+            .iter_mut()
+            .find(|area| area.id == area_id)
     }
 
     /// Return the canonical entry area for a location. The default area wins;
@@ -1501,7 +1522,8 @@ impl World {
             generation: None,
             geography_seed: None,
             geography_ruleset_version: 0,
-            cave_elevation_model_version: crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
+            cave_elevation_model_version:
+                crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
             geography_embedding_version: 0,
             location_geography: Vec::new(),
             regions: Vec::new(),

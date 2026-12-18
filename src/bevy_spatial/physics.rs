@@ -1482,14 +1482,10 @@ fn build_indoor_collider(
         if door.state == DoorState::Open {
             continue;
         }
-        let a_x = local_tile_edge_mm(door.edge.a.x, reference_x, tile_size_mm)?
-            + tile_size_mm / 2;
-        let a_z = local_tile_edge_mm(door.edge.a.y, reference_z, tile_size_mm)?
-            + tile_size_mm / 2;
-        let b_x = local_tile_edge_mm(door.edge.b.x, reference_x, tile_size_mm)?
-            + tile_size_mm / 2;
-        let b_z = local_tile_edge_mm(door.edge.b.y, reference_z, tile_size_mm)?
-            + tile_size_mm / 2;
+        let a_x = local_tile_edge_mm(door.edge.a.x, reference_x, tile_size_mm)? + tile_size_mm / 2;
+        let a_z = local_tile_edge_mm(door.edge.a.y, reference_z, tile_size_mm)? + tile_size_mm / 2;
+        let b_x = local_tile_edge_mm(door.edge.b.x, reference_x, tile_size_mm)? + tile_size_mm / 2;
+        let b_z = local_tile_edge_mm(door.edge.b.y, reference_z, tile_size_mm)? + tile_size_mm / 2;
         let half = if door.edge.a.x != door.edge.b.x {
             [
                 PHYSICS_DOOR_THICKNESS_MM / 2,
@@ -1523,4 +1519,3 @@ fn local_tile_edge_mm(tile: u16, reference_center: f32, tile_size_mm: i64) -> Op
     }
     Some(offset_mm.round() as i64)
 }
-

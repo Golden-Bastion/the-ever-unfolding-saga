@@ -510,7 +510,10 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
     state.character.record_conclusion("deduction.previous_life");
     state.character.tracked_quest_id = Some(701);
     map.set_terrain(map.entry, crate::spatial::Terrain::Rubble);
-    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map.clone()));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map.clone()));
     state.character.exploration_session = Some(crate::spatial::ExplorationSession {
         location_id: map.location_id.clone(),
         area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),

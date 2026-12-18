@@ -555,7 +555,10 @@ impl CampaignContent {
             area_ids.insert("default".to_string());
             for area in &location.spatial_areas {
                 if area.id.trim().is_empty() {
-                    issues.push(format!("location {} has a spatial area with an empty id", location.id));
+                    issues.push(format!(
+                        "location {} has a spatial area with an empty id",
+                        location.id
+                    ));
                 } else if !area_ids.insert(area.id.clone()) {
                     issues.push(format!(
                         "location {} declares spatial area id {} more than once",
@@ -586,15 +589,20 @@ impl CampaignContent {
                         area.id, location.id
                     ));
                 }
-                if area.entry_position.is_some_and(|entry| {
-                    entry.x >= area.width || entry.y >= area.height
-                }) {
+                if area
+                    .entry_position
+                    .is_some_and(|entry| entry.x >= area.width || entry.y >= area.height)
+                {
                     issues.push(format!(
                         "spatial area {} in location {} has an entry position outside its bounds",
                         area.id, location.id
                     ));
                 }
-                if area.layout_id.as_ref().is_some_and(|layout| layout.trim().is_empty()) {
+                if area
+                    .layout_id
+                    .as_ref()
+                    .is_some_and(|layout| layout.trim().is_empty())
+                {
                     issues.push(format!(
                         "spatial area {} in location {} has an empty layout id",
                         area.id, location.id
@@ -604,7 +612,8 @@ impl CampaignContent {
             let mut connection_ids = HashSet::new();
             let mut endpoint_ids = HashSet::new();
             for connection in &location.spatial_area_connections {
-                if connection.id.trim().is_empty() || !connection_ids.insert(connection.id.as_str()) {
+                if connection.id.trim().is_empty() || !connection_ids.insert(connection.id.as_str())
+                {
                     issues.push(format!(
                         "location {} has an empty or duplicate spatial area connection id {}",
                         location.id, connection.id
@@ -629,7 +638,10 @@ impl CampaignContent {
                     ));
                 }
                 if connection.source_exit_id.trim().is_empty()
-                    || !endpoint_ids.insert((connection.source_area_id.as_str(), connection.source_exit_id.as_str()))
+                    || !endpoint_ids.insert((
+                        connection.source_area_id.as_str(),
+                        connection.source_exit_id.as_str(),
+                    ))
                 {
                     issues.push(format!(
                         "spatial area connection {} in location {} has an empty or duplicate source exit id",
@@ -637,7 +649,10 @@ impl CampaignContent {
                     ));
                 }
                 if connection.destination_exit_id.trim().is_empty()
-                    || !endpoint_ids.insert((connection.destination_area_id.as_str(), connection.destination_exit_id.as_str()))
+                    || !endpoint_ids.insert((
+                        connection.destination_area_id.as_str(),
+                        connection.destination_exit_id.as_str(),
+                    ))
                 {
                     issues.push(format!(
                         "spatial area connection {} in location {} has an empty or duplicate destination exit id",
@@ -645,10 +660,20 @@ impl CampaignContent {
                     ));
                 }
                 for (area_id, position) in [
-                    (connection.source_area_id.as_str(), connection.source_position),
-                    (connection.destination_area_id.as_str(), connection.destination_position),
+                    (
+                        connection.source_area_id.as_str(),
+                        connection.source_position,
+                    ),
+                    (
+                        connection.destination_area_id.as_str(),
+                        connection.destination_position,
+                    ),
                 ] {
-                    if let Some(area) = location.spatial_areas.iter().find(|area| area.id == area_id) {
+                    if let Some(area) = location
+                        .spatial_areas
+                        .iter()
+                        .find(|area| area.id == area_id)
+                    {
                         if position.x >= area.width || position.y >= area.height {
                             issues.push(format!(
                                 "spatial area connection {} in location {} places an endpoint outside area {}",

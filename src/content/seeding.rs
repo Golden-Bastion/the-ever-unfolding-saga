@@ -77,8 +77,7 @@ impl CampaignContent {
             }
             let owner_location_key = format!("location.{source_id}");
             for area in &location.spatial_areas {
-                let area_id =
-                    SpatialArea::id_for_location_and_key(&owner_location_key, &area.id);
+                let area_id = SpatialArea::id_for_location_and_key(&owner_location_key, &area.id);
                 let _ = world.upsert_spatial_area_blueprint(SpatialAreaBlueprint {
                     id: area_id,
                     owner_location_id: source_id,

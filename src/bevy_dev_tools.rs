@@ -2987,7 +2987,10 @@ fn benchmark_authored_area_residency(
         let active_ids = plan.active_ids().map(str::to_owned).collect::<Vec<_>>();
         resident_areas.retain(|(id, _, _)| active_ids.iter().any(|active| active == id));
         for id in active_ids {
-            if resident_areas.iter().any(|(resident, _, _)| resident == &id) {
+            if resident_areas
+                .iter()
+                .any(|(resident, _, _)| resident == &id)
+            {
                 continue;
             }
             let area = areas
@@ -3257,7 +3260,11 @@ fn advance_benchmark(
     let started = Instant::now();
     if let Some(memory_bytes) = crate::benchmark_platform::process_resident_bytes() {
         run.memory_baseline_bytes.get_or_insert(memory_bytes);
-        run.memory_peak_bytes = Some(run.memory_peak_bytes.unwrap_or(memory_bytes).max(memory_bytes));
+        run.memory_peak_bytes = Some(
+            run.memory_peak_bytes
+                .unwrap_or(memory_bytes)
+                .max(memory_bytes),
+        );
     }
     let outcome = if run.workload == BenchmarkWorkload::SpatialSceneRendering {
         if run.scene_setup_ns.is_none() {
@@ -3311,7 +3318,11 @@ fn advance_benchmark(
     let frame_ns = time.delta().as_nanos().min(u128::from(u64::MAX)) as u64;
     if let Some(memory_bytes) = crate::benchmark_platform::process_resident_bytes() {
         run.memory_baseline_bytes.get_or_insert(memory_bytes);
-        run.memory_peak_bytes = Some(run.memory_peak_bytes.unwrap_or(memory_bytes).max(memory_bytes));
+        run.memory_peak_bytes = Some(
+            run.memory_peak_bytes
+                .unwrap_or(memory_bytes)
+                .max(memory_bytes),
+        );
         run.memory_final_bytes = Some(memory_bytes);
     }
 

@@ -81,7 +81,9 @@ fn legacy_world() -> World {
         },
         target_location_id: 11,
     });
-    world.spatial_areas.push(crate::spatial::SpatialArea::from(established_map));
+    world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(established_map));
     world
 }
 

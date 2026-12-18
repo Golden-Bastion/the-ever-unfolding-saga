@@ -11,9 +11,9 @@ use crate::geography::frontier::{FrontierDirection, FrontierTarget};
 use crate::geography::local_surface::{
     LocalSurfaceMap, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
 };
-use crate::geography::MacroCoordinate;
 use crate::geography::rivers::RiverWidthClass;
 use crate::geography::routes::RouteProfile;
+use crate::geography::MacroCoordinate;
 use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
@@ -546,7 +546,9 @@ impl SpatialAreaGeneration {
         if !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.width)
             || !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.height)
         {
-            return Err("Spatial generation dimensions are outside the supported range".to_string());
+            return Err(
+                "Spatial generation dimensions are outside the supported range".to_string(),
+            );
         }
         let config = LocalMapConfig {
             width: self.width,
@@ -560,7 +562,9 @@ impl SpatialAreaGeneration {
                 self.width,
                 self.height,
             )
-            .ok_or_else(|| "Unable to reconstruct the area's world-surface projection".to_string())?;
+            .ok_or_else(|| {
+                "Unable to reconstruct the area's world-surface projection".to_string()
+            })?;
             generate_local_map_with_surface_and_crossings_from_seed(
                 self.seed,
                 self.generation_key.as_str(),
@@ -578,7 +582,9 @@ impl SpatialAreaGeneration {
         };
         map.location_id = location_id.to_string();
         if !map.contains(self.entry_position) || !map.is_walkable(self.entry_position) {
-            return Err("Saved spatial entry position is not walkable in the pinned generator".to_string());
+            return Err(
+                "Saved spatial entry position is not walkable in the pinned generator".to_string(),
+            );
         }
         map.entry = self.entry_position;
         Ok(map)
@@ -586,11 +592,15 @@ impl SpatialAreaGeneration {
 
     fn state_from_local_map(&self, map: &LocalMap) -> Result<SpatialAreaState, String> {
         if !self.matches_generator_identity(map) {
-            return Err("Spatial area generator provenance does not match its runtime geometry".to_string());
+            return Err(
+                "Spatial area generator provenance does not match its runtime geometry".to_string(),
+            );
         }
         let base = self.regenerate_base(&map.location_id)?;
         if base.terrain.len() != map.terrain.len() {
-            return Err("Spatial area terrain dimensions do not match its generated base".to_string());
+            return Err(
+                "Spatial area terrain dimensions do not match its generated base".to_string(),
+            );
         }
         let mut state = SpatialAreaState::from_local_map(map);
         state.terrain_changes = map
@@ -902,7 +912,9 @@ impl SpatialAreaTransform {
         let reference_global = self.reference_global_position?;
         if constrain_floor
             && position.y_mm
-                != reference_global.y_mm.checked_add(self.floor_level_offset_mm)?
+                != reference_global
+                    .y_mm
+                    .checked_add(self.floor_level_offset_mm)?
         {
             return None;
         }
@@ -917,14 +929,11 @@ impl SpatialAreaTransform {
             .checked_sub(reference_global.z_mm)?
             .checked_sub(self.horizontal_offset_z_mm)?
             .checked_add(tile_size_mm / 2)?;
-        let local_x = i64::from(reference_tile.x)
-            .checked_add(local_x_offset.div_euclid(tile_size_mm))?;
-        let local_y = i64::from(reference_tile.y)
-            .checked_add(local_y_offset.div_euclid(tile_size_mm))?;
-        if local_x < 0
-            || local_y < 0
-            || local_x >= i64::from(width)
-            || local_y >= i64::from(height)
+        let local_x =
+            i64::from(reference_tile.x).checked_add(local_x_offset.div_euclid(tile_size_mm))?;
+        let local_y =
+            i64::from(reference_tile.y).checked_add(local_y_offset.div_euclid(tile_size_mm))?;
+        if local_x < 0 || local_y < 0 || local_x >= i64::from(width) || local_y >= i64::from(height)
         {
             return None;
         }
@@ -1058,11 +1067,8 @@ impl SpatialArea {
                     )
                 });
             }
-            let surface = crate::geography::terrain::sample_surface(
-                seed,
-                geography_ruleset_version,
-                anchor,
-            )?;
+            let surface =
+                crate::geography::terrain::sample_surface(seed, geography_ruleset_version, anchor)?;
             anchor.surface_position_at_elevation(surface.elevation_q16())
         });
 
@@ -1566,10 +1572,22 @@ impl LocalMap {
             && !self.exits.iter().any(|existing| {
                 Some(existing.id.as_str()) != ignored_exit_id && existing.position == position
             })
-            && !self.points_of_interest.iter().any(|point| point.position == position)
-            && !self.interactables.iter().any(|actor| actor.position == position)
-            && !self.encounters.iter().any(|encounter| encounter.position == position)
-            && !self.props.iter().any(|prop| prop.footprint_contains(position, self.width))
+            && !self
+                .points_of_interest
+                .iter()
+                .any(|point| point.position == position)
+            && !self
+                .interactables
+                .iter()
+                .any(|actor| actor.position == position)
+            && !self
+                .encounters
+                .iter()
+                .any(|encounter| encounter.position == position)
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     /// Place a deterministic cave entrance or shaft on a reachable interior tile.
@@ -1623,11 +1641,26 @@ impl LocalMap {
                 && position.x < self.width.saturating_sub(1)
                 && position.y > 0
                 && position.y < self.height.saturating_sub(1)
-                && !self.exits.iter().any(|existing| existing.position == *position)
-                && !self.points_of_interest.iter().any(|point| point.position == *position)
-                && !self.interactables.iter().any(|actor| actor.position == *position)
-                && !self.encounters.iter().any(|encounter| encounter.position == *position)
-                && !self.props.iter().any(|prop| prop.footprint_contains(*position, self.width))
+                && !self
+                    .exits
+                    .iter()
+                    .any(|existing| existing.position == *position)
+                && !self
+                    .points_of_interest
+                    .iter()
+                    .any(|point| point.position == *position)
+                && !self
+                    .interactables
+                    .iter()
+                    .any(|actor| actor.position == *position)
+                && !self
+                    .encounters
+                    .iter()
+                    .any(|encounter| encounter.position == *position)
+                && !self
+                    .props
+                    .iter()
+                    .any(|prop| prop.footprint_contains(*position, self.width))
         });
 
         let position = if let Some(preferred_position) = preferred_position {
@@ -1673,10 +1706,22 @@ impl LocalMap {
                 ignored_exit_id_prefix.is_none_or(|prefix| !exit.id.starts_with(prefix))
                     && exit.position == position
             })
-            && !self.points_of_interest.iter().any(|point| point.position == position)
-            && !self.interactables.iter().any(|actor| actor.position == position)
-            && !self.encounters.iter().any(|encounter| encounter.position == position)
-            && !self.props.iter().any(|prop| prop.footprint_contains(position, self.width))
+            && !self
+                .points_of_interest
+                .iter()
+                .any(|point| point.position == position)
+            && !self
+                .interactables
+                .iter()
+                .any(|actor| actor.position == position)
+            && !self
+                .encounters
+                .iter()
+                .any(|encounter| encounter.position == position)
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     fn reachable_walkable_positions(&self) -> Vec<GridPosition> {
@@ -3832,9 +3877,15 @@ pub fn configure_map_area_connections(
 
     for (connection, reverse) in applicable {
         let (position, endpoint_exit_id) = if reverse {
-            (connection.destination_position, connection.destination_exit_id.as_str())
+            (
+                connection.destination_position,
+                connection.destination_exit_id.as_str(),
+            )
         } else {
-            (connection.source_position, connection.source_exit_id.as_str())
+            (
+                connection.source_position,
+                connection.source_exit_id.as_str(),
+            )
         };
         if !map.area_connection_position_is_valid(position, None) {
             continue;
@@ -3969,14 +4020,7 @@ pub fn configure_map_cave_connections_with_transform(
     transform: &SpatialAreaTransform,
     environment: SpatialEnvironment,
 ) {
-    configure_map_cave_connections_inner(
-        map,
-        targets,
-        routes,
-        Some(transform),
-        environment,
-        false,
-    );
+    configure_map_cave_connections_inner(map, targets, routes, Some(transform), environment, false);
 }
 
 fn configure_map_cave_connections_inner(

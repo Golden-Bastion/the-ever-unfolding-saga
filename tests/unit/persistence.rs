@@ -37,7 +37,10 @@ fn compressed_save_round_trips() {
     map.points_of_interest[0].discovered = true;
     map.points_of_interest[0].interacted = true;
     map.set_terrain(map.entry, crate::spatial::Terrain::Rubble);
-    state.world.spatial_areas.push(crate::spatial::SpatialArea::from(map.clone()));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map.clone()));
     state.world.discovered_route_ids = state
         .world
         .routes

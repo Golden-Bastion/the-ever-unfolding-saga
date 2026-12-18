@@ -269,9 +269,13 @@ fn fast_travel_fixture(
         .map(|route| route.id.clone())
         .collect();
 
-    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(known_map(middle_id)));
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(known_map(middle_id)));
     if destination_known {
-        game.world.spatial_areas.push(crate::spatial::SpatialArea::from(known_map(destination_id)));
+        game.world
+            .spatial_areas
+            .push(crate::spatial::SpatialArea::from(known_map(destination_id)));
     }
 
     (game, middle_id, destination_id)

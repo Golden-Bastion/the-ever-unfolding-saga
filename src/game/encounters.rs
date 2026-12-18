@@ -147,8 +147,8 @@ pub(crate) fn advance_local_encounters(
         let due_count = u64::try_from(due_ids.len()).unwrap_or(u64::MAX);
         let budget_stride =
             u64::try_from(MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE).unwrap_or(u64::MAX);
-        let start = usize::try_from((now % due_count).wrapping_mul(budget_stride) % due_count)
-            .unwrap_or(0);
+        let start =
+            usize::try_from((now % due_count).wrapping_mul(budget_stride) % due_count).unwrap_or(0);
         due_ids = (0..MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
             .map(|offset| due_ids[start.wrapping_add(offset) % due_ids.len()].clone())
             .collect();

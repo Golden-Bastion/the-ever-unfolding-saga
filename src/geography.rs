@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::spatial_chunks::GlobalSpatialPosition;
 
-pub mod caves;
 pub mod cave_elevation;
+pub mod caves;
 pub mod climate;
 pub mod coast;
 pub mod depressions;

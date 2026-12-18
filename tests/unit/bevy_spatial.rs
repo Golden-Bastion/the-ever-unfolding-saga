@@ -1264,7 +1264,9 @@ fn connected_spatial_fixture() -> (
             any_prerequisites: Vec::new(),
             conclusion_prerequisites: Vec::new(),
         });
-    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(destination_map));
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(destination_map));
 
     let mut lifecycle = LifecycleState::default();
     lifecycle.phase = LifecyclePhase::Complete;
@@ -1337,7 +1339,9 @@ fn extend_known_spatial_route(
         format!("location.{destination_id}"),
         LocalMapConfig::default(),
     );
-    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(map));
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map));
     destination_id
 }
 

@@ -147,7 +147,9 @@ fn spatial_encounter_game(enemy_hp: i32) -> crate::model::GameState {
         x: f32::from(encounter_position.x) + 0.5,
         y: f32::from(encounter_position.y) + 0.5,
     });
-    game.world.spatial_areas.push(crate::spatial::SpatialArea::from(map));
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map));
     game
 }
 
