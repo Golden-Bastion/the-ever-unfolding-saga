@@ -163,13 +163,19 @@ pub struct SpatialEncounter {
     /// Behaviour is snapshotted when the encounter is created.
     #[serde(default)]
     pub behaviour: EncounterBehaviour,
-    /// Persistent leash origin for local roaming.
+    /// Persistent leash origin for local roaming, relative to `home_area_id`.
     #[serde(default)]
     pub home_position: Option<GridPosition>,
+    /// Stable area containing the actor's original roaming home.
+    #[serde(default)]
+    pub home_area_id: Option<String>,
     #[serde(default)]
     pub awareness: EncounterAwareness,
     #[serde(default)]
     pub last_known_player_position: Option<GridPosition>,
+    /// Area containing the last position where the player was perceived.
+    #[serde(default)]
+    pub last_known_player_area_id: Option<String>,
     /// Absolute world minute when this actor may next make one local decision.
     #[serde(default)]
     pub next_action_at_minute: u64,
@@ -1825,6 +1831,14 @@ impl LocalMap {
                     .spawn_group
                     .as_deref()
                     .is_some_and(|group| group.trim().is_empty())
+                || encounter
+                    .home_area_id
+                    .as_deref()
+                    .is_some_and(|area_id| area_id.trim().is_empty())
+                || encounter
+                    .last_known_player_area_id
+                    .as_deref()
+                    .is_some_and(|area_id| area_id.trim().is_empty())
                 || encounter.max_hp <= 0
                 || encounter.power < 0
                 || !(0..=encounter.max_hp).contains(&encounter.current_hp)
@@ -2151,6 +2165,50 @@ impl LocalMap {
         current.manhattan_distance(destination) == 1
             && self.encounter_movement_destination_is_valid(destination, Some(encounter_id))
             && self.can_cross_edge(current, destination)
+    }
+
+    /// Find the nearest unoccupied walkable tile reachable from an authored
+    /// passage endpoint. The endpoint itself remains reserved for the passage.
+    pub fn nearest_spatial_encounter_arrival_position(
+        &self,
+        passage_position: GridPosition,
+    ) -> Option<GridPosition> {
+        if !self.contains(passage_position) || !self.is_walkable(passage_position) {
+            return None;
+        }
+        let mut pending = VecDeque::from([passage_position]);
+        let mut visited = HashSet::from([passage_position]);
+        while let Some(position) = pending.pop_front() {
+            let neighbours = [
+                position
+                    .y
+                    .checked_sub(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_add(1)
+                    .map(|x| GridPosition { x, y: position.y }),
+                position
+                    .y
+                    .checked_add(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_sub(1)
+                    .map(|x| GridPosition { x, y: position.y }),
+            ];
+            for next in neighbours.into_iter().flatten() {
+                if !self.contains(next)
+                    || !self.can_cross_edge(position, next)
+                    || !visited.insert(next)
+                    || !self.encounter_movement_destination_is_valid(next, None)
+                {
+                    continue;
+                }
+                return Some(next);
+            }
+        }
+        None
     }
 
     /// Move an encounter one legal cardinal step while preserving its identity.
@@ -3503,6 +3561,8 @@ pub fn ensure_spatial_encounter_avoiding(
         home_position: Some(position),
         awareness: EncounterAwareness::Unaware,
         last_known_player_position: None,
+        home_area_id: None,
+        last_known_player_area_id: None,
         next_action_at_minute: 0,
     })
 }
