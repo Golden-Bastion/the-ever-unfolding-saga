@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.88: Calibrated cave and interior floor geometry
+
+- Replaced the origin-zero indoor/cave physics frame with an area-relative frame anchored at the calibrated global floor datum and entry tile.
+- Generated one welded triangulated floor collider from each area's saved walkable topology, retaining authored obstacle geometry and the existing tile-based visual presentation.
+- Applied persisted area tile scale and floor-level offsets to physics movement and collision; cave floors use the independently versioned cave-elevation model's physical passage datum.
+- Kept calibrated indoor/cave character positions in global signed millimetres through movement and save synchronization.
+
 ### Unified spatial-world migration (in progress)
 
 - Added a separately versioned, world-persisted cave-elevation model. It deterministically assigns variable 12–48 m vertical separations to underground strata and resolves cave passage endpoints into absolute signed-millimetre positions.
@@ -14,7 +21,9 @@ This file records completed work in the current unreleased development line. Old
 - Extended bounded spatial-area residency across all persisted calibrated environments with full 3D distance selection. Surface heightfields remain specific to continuous outdoor maps; interiors and underground maps are loaded as calibrated flat-floor areas without fabricated vertical switching.
 - Included authored but unmaterialized area blueprints in the same bounded 3D plan. Their deterministic map previews are cached in runtime memory and reused on entry when generator identity, seed, dimensions, and layout still match; previews are not persisted as explored world areas until activated.
 - Bumped the deterministic local-map generator version to 15 when cave passages began using their physical source endpoint for local tile placement.
-- Cave connection targets retain physical source/destination endpoints; cave passages are reconciled at the local tile projected from the physical source endpoint, and blocked/out-of-area endpoints are not relocated to generic entrance-adjacent cells. The active character receives the destination endpoint as its cave floor datum, derives global X/Z from local one-metre movement, and restores that transform from saved position on re-entry. Single-floor authored interiors use their calibrated location surface anchor as the entrance floor datum, with no invented extra floors. Full cave-floor geometry/collision and authored multi-level floor offsets remain pending integration.
+- Cave connection targets retain physical source/destination endpoints; cave passages are reconciled at the local tile projected from the physical source endpoint, and blocked/out-of-area endpoints are not relocated to generic entrance-adjacent cells. The active character receives the destination endpoint as its cave floor datum, derives global X/Z from local movement, and restores that transform from saved position on re-entry.
+- Built a welded triangulated floor collider from each interior/cave area's saved walkable topology. The area's calibrated entry transform anchors the mesh and character controller to its global floor datum; cave datums come from the versioned cave-elevation model, and authored floor-level offsets are honored without inventing per-tile height variation. The existing 2D tile presentation is retained.
+- Preserved calibrated indoor/cave character positions in global signed millimetres through movement and save synchronization.
 
 ### v0.53.87: Resident-area surface projection benchmark
 

@@ -63,6 +63,7 @@ pub(super) struct SpatialPhysicsRuntime {
     chunk: Option<SurfaceChunkCoordinate>,
     collider_signature: Option<u64>,
     vertical_velocity: f32,
+    tile_size_m: f32,
     ready: bool,
 }
 
@@ -138,6 +139,11 @@ pub(super) fn prepare_physics_world(
         return;
     };
     let outdoor = state.surface.is_some() && !state.sandbox_mode;
+    let local_origin = state.local_spatial_origin;
+    let tile_size_m = local_origin
+        .map(|origin| origin.tile_size_mm as f32 / 1_000.0)
+        .filter(|size| size.is_finite() && *size > 0.0)
+        .unwrap_or_else(|| physics_tile_size(outdoor));
 
     let mut global_player = None;
     let mut center_chunk = None;
@@ -193,12 +199,20 @@ pub(super) fn prepare_physics_world(
             origin_z_mm,
         ))
     } else {
-        SpatialOrigin::new(GlobalSpatialPosition::ORIGIN)
+        local_origin
+            .map(|origin| SpatialOrigin::new(origin.global_position))
+            .unwrap_or_else(|| SpatialOrigin::new(GlobalSpatialPosition::ORIGIN))
     };
 
+    let area_key = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.as_str())
+        .unwrap_or(location_id.as_str());
     let space_key = format!(
-        "{}:{}:{}",
+        "{}:{}:{}:{}",
         location_id,
+        area_key,
         if outdoor { "outdoor" } else { "local" },
         if state.sandbox_mode {
             "sandbox"
@@ -212,11 +226,16 @@ pub(super) fn prepare_physics_world(
     let mut player_position =
         global_player.and_then(|global| local_player_position(origin, global));
     if !outdoor {
-        player_position = Some(Vec3::new(
-            (state.position.x + 0.5) * physics_tile_size(false),
-            PHYSICS_CAPSULE_CENTER_MM as f32 / 1_000.0,
-            (state.position.y + 0.5) * physics_tile_size(false),
-        ));
+        player_position = if let Some(local_origin) = local_origin {
+            super::global_position_from_local_area(local_origin, state.position)
+                .and_then(|global| local_player_position(origin, global))
+        } else {
+            Some(Vec3::new(
+                (state.position.x + 0.5) * tile_size_m,
+                PHYSICS_CAPSULE_CENTER_MM as f32 / 1_000.0,
+                (state.position.y + 0.5) * tile_size_m,
+            ))
+        };
     }
 
     if !space_changed && origin_changed {
@@ -314,7 +333,7 @@ pub(super) fn prepare_physics_world(
                 _ => None,
             }
         } else {
-            build_indoor_collider(&map)
+            build_indoor_collider(&map, local_origin)
         };
         let Some(colliders) = collider else {
             physics.ready = false;
@@ -385,6 +404,7 @@ pub(super) fn prepare_physics_world(
     physics.origin = Some(origin);
     physics.space_key = Some(space_key);
     physics.outdoor = outdoor;
+    physics.tile_size_m = tile_size_m;
     physics.chunk = center_chunk;
     physics.ready = physics.player.is_some() && !physics.colliders.is_empty();
 }
@@ -425,7 +445,7 @@ pub(super) fn apply_character_input(
     }
 
     let world_direction = screen_direction_to_world(input.direction);
-    let tile_size = physics_tile_size(physics.outdoor);
+    let tile_size = physics.tile_size_m;
     let horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
     controller.translation = Some(Vec3::new(
         horizontal.x,
@@ -479,9 +499,25 @@ pub(super) fn commit_character_position(
             map_x_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
             map_z_mm as f32 / LOCAL_SURFACE_TILE_SIZE_MM as f32,
         )
+    } else if let Some(local_origin) = state.local_spatial_origin {
+        let Some(global) = global_position_from_transform(origin, transform.translation) else {
+            return;
+        };
+        let tile_size_m = local_origin.tile_size_mm as f32 / 1_000.0;
+        if !tile_size_m.is_finite() || tile_size_m <= 0.0 {
+            return;
+        }
+        state.physics_global_position = Some(global);
+        Vec2::new(
+            local_origin.local_position.x + transform.translation.x / tile_size_m,
+            local_origin.local_position.y + transform.translation.z / tile_size_m,
+        )
     } else {
         state.physics_global_position = None;
-        Vec2::new(transform.translation.x - 0.5, transform.translation.z - 0.5)
+        Vec2::new(
+            transform.translation.x / physics.tile_size_m - 0.5,
+            transform.translation.z / physics.tile_size_m - 0.5,
+        )
     };
     if !next.is_finite() {
         return;
@@ -1329,31 +1365,38 @@ fn within_physics_window(origin: SpatialOrigin, global_x_mm: i64, global_z_mm: i
         && global_z_mm.abs_diff(origin.global_position().z_mm) <= PHYSICS_WINDOW_HALF_MM as u64
 }
 
-fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
+fn build_indoor_collider(map: &LocalMap, local_origin: Option<super::LocalSpatialAreaOrigin>) -> Option<Vec<Collider>> {
     let mut builder = PhysicsMeshBuilder::default();
+    let tile_size_mm = local_origin
+        .map(|origin| i64::from(origin.tile_size_mm))
+        .filter(|size| *size > 0)
+        .unwrap_or(PHYSICS_INDOOR_TILE_MM);
+    let reference_x = local_origin.map_or(0.5, |origin| origin.local_position.x);
+    let reference_z = local_origin.map_or(0.5, |origin| origin.local_position.y);
     for y in 0..map.height {
         for x in 0..map.width {
             let tile = GridPosition { x, y };
             let terrain = map.terrain_at(tile)?;
-            let x0 = i64::from(x) * PHYSICS_INDOOR_TILE_MM;
-            let x1 = x0 + PHYSICS_INDOOR_TILE_MM;
-            let z0 = i64::from(y) * PHYSICS_INDOOR_TILE_MM;
-            let z1 = z0 + PHYSICS_INDOOR_TILE_MM;
+            let x0 = local_tile_edge_mm(x, reference_x, tile_size_mm)?;
+            let x1 = x0.checked_add(tile_size_mm)?;
+            let z0 = local_tile_edge_mm(y, reference_z, tile_size_mm)?;
+            let z1 = z0.checked_add(tile_size_mm)?;
             if terrain.is_walkable() {
-                // Winding faces upward. Indoor Y remains a local flat plane until
-                // persistent interior elevation/depth calibration is defined.
+                // One welded triangulated floor follows the saved walkable topology.
+                // Local Y=0 is the area's calibrated global floor datum; cave areas
+                // obtain that datum from the versioned cave-elevation model.
                 let _ = builder.quad([x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]);
             } else {
                 let _ = builder.box_centered(
                     [
-                        x0 + PHYSICS_INDOOR_TILE_MM / 2,
+                        x0 + tile_size_mm / 2,
                         PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                        z0 + PHYSICS_INDOOR_TILE_MM / 2,
+                        z0 + tile_size_mm / 2,
                     ],
                     [
-                        PHYSICS_INDOOR_TILE_MM / 2,
+                        tile_size_mm / 2,
                         PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                        PHYSICS_INDOOR_TILE_MM / 2,
+                        tile_size_mm / 2,
                     ],
                 );
             }
@@ -1363,12 +1406,12 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
     // Perimeter panels keep an actor on the reachable exit tile without allowing
     // the capsule to walk or fall outside the unstreamed interior.
     for x in 0..map.width {
-        let center_x = i64::from(x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
-        for edge_z in [0, i64::from(map.height) * PHYSICS_INDOOR_TILE_MM] {
+        let center_x = i64::from(x) * tile_size_mm + tile_size_mm / 2;
+        for edge_z in [0, i64::from(map.height) * tile_size_mm] {
             let _ = builder.box_centered(
                 [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, edge_z],
                 [
-                    PHYSICS_INDOOR_TILE_MM / 2,
+                    tile_size_mm / 2,
                     PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
                     PHYSICS_DOOR_THICKNESS_MM / 2,
                 ],
@@ -1376,30 +1419,30 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         }
     }
     for y in 0..map.height {
-        let center_z = i64::from(y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
-        for edge_x in [0, i64::from(map.width) * PHYSICS_INDOOR_TILE_MM] {
+        let center_z = i64::from(y) * tile_size_mm + tile_size_mm / 2;
+        for edge_x in [0, i64::from(map.width) * tile_size_mm] {
             let _ = builder.box_centered(
                 [edge_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
                 [
                     PHYSICS_DOOR_THICKNESS_MM / 2,
                     PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                    PHYSICS_INDOOR_TILE_MM / 2,
+                    tile_size_mm / 2,
                 ],
             );
         }
     }
     for prop in &map.props {
         let width_tiles = i64::from(prop.kind.footprint_width());
-        let center_x = i64::from(prop.position.x) * PHYSICS_INDOOR_TILE_MM
-            + width_tiles * PHYSICS_INDOOR_TILE_MM / 2;
+        let center_x = i64::from(prop.position.x) * tile_size_mm
+            + width_tiles * tile_size_mm / 2;
         let center_z =
-            i64::from(prop.position.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
+            i64::from(prop.position.y) * tile_size_mm + tile_size_mm / 2;
         let _ = builder.box_centered(
             [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
             [
-                width_tiles * PHYSICS_INDOOR_TILE_MM / 2,
+                width_tiles * tile_size_mm / 2,
                 PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                PHYSICS_INDOOR_TILE_MM / 2,
+                tile_size_mm / 2,
             ],
         );
     }
@@ -1407,16 +1450,16 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         if encounter.status == SpatialEncounterStatus::Active {
             let _ = builder.box_centered(
                 [
-                    i64::from(encounter.position.x) * PHYSICS_INDOOR_TILE_MM
-                        + PHYSICS_INDOOR_TILE_MM / 2,
+                    i64::from(encounter.position.x) * tile_size_mm
+                        + tile_size_mm / 2,
                     PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                    i64::from(encounter.position.y) * PHYSICS_INDOOR_TILE_MM
-                        + PHYSICS_INDOOR_TILE_MM / 2,
+                    i64::from(encounter.position.y) * tile_size_mm
+                        + tile_size_mm / 2,
                 ],
                 [
-                    PHYSICS_INDOOR_TILE_MM / 2,
+                    tile_size_mm / 2,
                     PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                    PHYSICS_INDOOR_TILE_MM / 2,
+                    tile_size_mm / 2,
                 ],
             );
         }
@@ -1425,19 +1468,19 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
         if door.state == DoorState::Open {
             continue;
         }
-        let a_x = i64::from(door.edge.a.x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
-        let a_z = i64::from(door.edge.a.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
-        let b_x = i64::from(door.edge.b.x) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
-        let b_z = i64::from(door.edge.b.y) * PHYSICS_INDOOR_TILE_MM + PHYSICS_INDOOR_TILE_MM / 2;
+        let a_x = i64::from(door.edge.a.x) * tile_size_mm + tile_size_mm / 2;
+        let a_z = i64::from(door.edge.a.y) * tile_size_mm + tile_size_mm / 2;
+        let b_x = i64::from(door.edge.b.x) * tile_size_mm + tile_size_mm / 2;
+        let b_z = i64::from(door.edge.b.y) * tile_size_mm + tile_size_mm / 2;
         let half = if door.edge.a.x != door.edge.b.x {
             [
                 PHYSICS_DOOR_THICKNESS_MM / 2,
                 PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                PHYSICS_INDOOR_TILE_MM / 2,
+                tile_size_mm / 2,
             ]
         } else {
             [
-                PHYSICS_INDOOR_TILE_MM / 2,
+                tile_size_mm / 2,
                 PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
                 PHYSICS_DOOR_THICKNESS_MM / 2,
             ]
@@ -1453,3 +1496,13 @@ fn build_indoor_collider(map: &LocalMap) -> Option<Vec<Collider>> {
     }
     builder.finish()
 }
+
+fn local_tile_edge_mm(tile: u16, reference_center: f32, tile_size_mm: i64) -> Option<i64> {
+    let offset_tiles = f64::from(tile) - (f64::from(reference_center) - 0.5);
+    let offset_mm = offset_tiles * tile_size_mm as f64;
+    if !offset_mm.is_finite() || offset_mm < i64::MIN as f64 || offset_mm > i64::MAX as f64 {
+        return None;
+    }
+    Some(offset_mm.round() as i64)
+}
+
