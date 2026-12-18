@@ -1501,7 +1501,7 @@ pub(crate) fn enter(
                             blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
                         )?,
                     };
-                SpatialAreaTransform {
+                Some(SpatialAreaTransform {
                     version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
                     reference_tile: Some(map.entry),
                     reference_global_position: Some(reference_global_position),
