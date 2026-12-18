@@ -181,7 +181,7 @@ pub fn read_save_metadata(path: &Path) -> io::Result<SaveMetadata> {
 
 pub fn load_game_with_metadata(path: &Path) -> io::Result<LoadedSave> {
     let LoadedSaveFile {
-        save_file_version,
+        save_file_version: _,
         game,
         runtime_generated_events,
         mod_dependencies,
