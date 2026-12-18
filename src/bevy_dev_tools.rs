@@ -3293,13 +3293,15 @@ fn advance_benchmark(
         Ok(())
     } else if run.workload == BenchmarkWorkload::AssetPreparation {
         execute_asset_preparation_workload(scale, &mut images)
-    } else {
+    } else if run.workload == BenchmarkWorkload::SurfaceChunkResidency {
         execute_benchmark_workload_with_peak_memory(
             run.workload,
             scale,
             seed,
             &mut run.memory_peak_bytes,
         )
+    } else {
+        execute_benchmark_workload(run.workload, scale, seed)
     };
     let workload_ns = if run.workload == BenchmarkWorkload::SpatialSceneRendering {
         run.scene_setup_ns.unwrap_or(0)
