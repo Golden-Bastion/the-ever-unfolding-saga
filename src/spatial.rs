@@ -474,6 +474,9 @@ pub struct SpatialSurfaceGeneration {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaGeneration {
     pub generator_version: u32,
+    /// Stable key originally passed to the generator before the runtime map
+    /// received its owning location key.
+    pub generation_key: String,
     #[serde(default)]
     pub layout_id: Option<String>,
     /// Seed already derived from the world seed and stable generation key.
@@ -490,6 +493,7 @@ impl SpatialAreaGeneration {
     fn from_local_map(map: &LocalMap) -> Self {
         Self {
             generator_version: map.generator_version,
+            generation_key: map.location_id.clone(),
             layout_id: map.layout_id.clone(),
             seed: map.seed,
             width: map.width,
@@ -519,6 +523,10 @@ impl SpatialAreaGeneration {
 
     pub(crate) fn has_surface_generation(&self) -> bool {
         self.surface.is_some()
+    }
+
+    pub(crate) fn set_generation_key(&mut self, generation_key: String) {
+        self.generation_key = generation_key;
     }
 
     pub fn set_surface_generation(&mut self, surface: Option<SpatialSurfaceGeneration>) {
@@ -552,14 +560,20 @@ impl SpatialAreaGeneration {
             .ok_or_else(|| "Unable to reconstruct the area's world-surface projection".to_string())?;
             generate_local_map_with_surface_and_crossings_from_seed(
                 self.seed,
-                location_id,
+                &self.generation_key,
                 config,
                 &surface,
                 &surface_generation.preferred_river_crossings,
             )
         } else {
-            generate_local_map_from_seed(self.seed, location_id, config, self.layout_id.as_deref())
+            generate_local_map_from_seed(
+                self.seed,
+                &self.generation_key,
+                config,
+                self.layout_id.as_deref(),
+            )
         };
+        map.location_id = location_id.to_string();
         if !map.contains(self.entry_position) || !map.is_walkable(self.entry_position) {
             return Err("Saved spatial entry position is not walkable in the pinned generator".to_string());
         }
