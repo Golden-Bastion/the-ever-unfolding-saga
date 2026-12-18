@@ -3,10 +3,13 @@ use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
+use crate::geography::local_surface::LocalSurfaceMap;
+use crate::geography::routes::RouteCrossingKind;
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{
-    ExplorationSession, LocalMap, SpatialArea, SpatialAreaBlueprint, SpatialAreaConnection,
-    SpatialActorOwnership, SpatialEntityKind, SpatialEnvironment,
+    ExplorationSession, GridPosition, LocalMap, SpatialArea, SpatialAreaBlueprint,
+    SpatialAreaConnection, SpatialActorOwnership, SpatialAreaGeneration, SpatialEntityKind,
+    SpatialEnvironment, SpatialSurfaceGeneration,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
@@ -381,8 +384,8 @@ pub struct World {
     /// Authoritative actor-to-area ownership, independent of area residency.
     #[serde(default)]
     pub spatial_actor_ownership: Vec<SpatialActorOwnership>,
-    /// Authoritative persistent spatial areas. `local_maps` is accepted only as a legacy save alias.
-    #[serde(default, alias = "local_maps")]
+    /// Authoritative persistent spatial areas, regenerated from pinned provenance on load.
+    #[serde(default)]
     pub spatial_areas: Vec<SpatialArea>,
 }
 
@@ -1079,6 +1082,75 @@ impl World {
         let _ = self.upsert_spatial_area_with_id(area_id, map);
     }
 
+    fn spatial_surface_generation(&self, area: &SpatialArea) -> Option<SpatialSurfaceGeneration> {
+        if area.environment != SpatialEnvironment::Surface
+            || area.geometry.layout_id.is_some()
+            || area.transform.tile_size_mm
+                != u32::try_from(crate::geography::local_surface::LOCAL_SURFACE_TILE_SIZE_MM)
+                    .unwrap_or(4_000)
+        {
+            return None;
+        }
+        let location_id = area.owner_location_id?;
+        let anchor = self
+            .location_geography
+            .iter()
+            .find(|record| record.location_id == location_id)?
+            .anchor;
+        if anchor.stratum != 0 {
+            return None;
+        }
+        let generation = self.generation;
+        let world_seed = self
+            .geography_seed
+            .or_else(|| generation.map(|metadata| metadata.seed))
+            .unwrap_or(self.id);
+        let ruleset_version = self.geography_ruleset_version.max(
+            generation
+                .map(|metadata| metadata.geography_ruleset_version)
+                .unwrap_or(0),
+        );
+        let surface = LocalSurfaceMap::sample_location(
+            world_seed,
+            ruleset_version,
+            anchor,
+            area.geometry.width,
+            area.geometry.height,
+        )?;
+        let mut preferred_river_crossings = self
+            .routes
+            .iter()
+            .filter(|route| {
+                route.location_a_id == location_id || route.location_b_id == location_id
+            })
+            .flat_map(|route| {
+                let from_a = route.location_a_id == location_id;
+                route
+                    .geography
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(move |geography| geography.resolved_travel_crossings(from_a))
+            })
+            .filter(|crossing| crossing.kind == RouteCrossingKind::River)
+            .filter_map(|crossing| {
+                let midpoint = crossing.river_banks?.midpoint()?;
+                let tile = surface.tile_for_position(midpoint)?;
+                Some(GridPosition {
+                    x: tile.x,
+                    y: tile.y,
+                })
+            })
+            .collect::<Vec<_>>();
+        preferred_river_crossings.sort_by_key(|position| (position.y, position.x));
+        preferred_river_crossings.dedup();
+        Some(SpatialSurfaceGeneration {
+            world_seed,
+            ruleset_version,
+            anchor,
+            preferred_river_crossings,
+        })
+    }
+
     /// Insert or update one independently identified spatial area.
     ///
     /// Multiple areas may share an owner location. Reusing an area ID for a
@@ -1153,8 +1225,7 @@ impl World {
             {
                 return false;
             }
-            existing.refresh_generation_if_structure_changed(&map);
-            existing.reconcile_terrain_state(&mut map);
+            let generation_changed = existing.refresh_generation_from_map(&map);
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
@@ -1164,6 +1235,10 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
+            if generation_changed || !existing.generation.has_surface_generation() {
+                let surface_generation = self.spatial_surface_generation(existing);
+                existing.generation.set_surface_generation(surface_generation);
+            }
             if let Some(blueprint) = blueprint.as_ref() {
                 existing.transform.reference_tile = Some(existing.geometry.entry);
                 existing.transform.tile_size_mm = blueprint.tile_size_mm;
@@ -1181,6 +1256,8 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
+            let surface_generation = self.spatial_surface_generation(&area);
+            area.generation.set_surface_generation(surface_generation);
             if let Some(blueprint) = blueprint.as_ref() {
                 area.transform.reference_tile =
                     Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
