@@ -2183,6 +2183,27 @@ impl LocalMap {
             && self.can_cross_edge(current, destination)
     }
 
+    /// Whether an encounter can cross the final edge into an authored passage.
+    /// This checks door state without allowing the actor to occupy the exit tile.
+    pub fn can_reach_spatial_encounter_passage(
+        &self,
+        encounter_id: &str,
+        passage_position: GridPosition,
+    ) -> bool {
+        let Some(current) = self
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+            .map(|encounter| encounter.position)
+        else {
+            return false;
+        };
+        current.manhattan_distance(passage_position) == 1
+            && self.contains(passage_position)
+            && self.is_walkable(passage_position)
+            && self.can_cross_edge(current, passage_position)
+    }
+
     /// Find the nearest unoccupied walkable tile reachable from an authored
     /// passage endpoint. The endpoint itself remains reserved for the passage.
     pub fn nearest_spatial_encounter_arrival_position(
