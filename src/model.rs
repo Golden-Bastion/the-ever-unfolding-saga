@@ -347,9 +347,6 @@ pub struct World {
     /// Regions whose broad macro-geography has been surveyed by visiting them.
     #[serde(default)]
     pub surveyed_region_ids: Vec<EntityId>,
-    /// One-time migration marker for the hybrid cartography rules.
-    #[serde(default)]
-    pub cartography_version: u8,
     /// Explicit changes to deterministically generated lakes and other waterbodies.
     #[serde(default)]
     pub waterbody_modifications: Vec<WaterbodyModification>,
@@ -371,7 +368,7 @@ pub struct World {
     pub minutes_into_time_point: u8,
     #[serde(default)]
     pub day: u32,
-    #[serde(default, alias = "completed_quest_titles")]
+    #[serde(default)]
     pub completed_quest_ids: Vec<String>,
     #[serde(default)]
     pub event_cooldowns: Vec<EventCooldown>,
@@ -402,7 +399,7 @@ pub struct Region {
     pub description: String,
     pub location_ids: Vec<EntityId>,
     /// Stable signed chunk coordinate in the shared macro-geography lattice.
-    /// `None` is reserved for existing worlds awaiting compatibility embedding.
+    /// `None` means this region has not been assigned a macro coordinate.
     #[serde(default)]
     pub coordinate: Option<RegionCoordinate>,
 }
@@ -417,15 +414,15 @@ pub struct Location {
     pub dangerous: bool,
     #[serde(default)]
     pub corpse_ids: Vec<EntityId>,
-    /// Legacy adjacency data read from pre-route saves. Rebuilt from world routes
-    /// after loading and omitted from new saves to avoid duplicate authority.
+    /// Transient outgoing-neighbor cache, rebuilt from authoritative world routes
+    /// and omitted from saves to avoid duplicate connectivity state.
     #[serde(default, skip_serializing)]
     pub exits: Vec<EntityId>,
     /// Content-selected spatial layout for newly generated local maps.
     /// Existing maps remain authoritative after creation.
     #[serde(default)]
     pub spatial_layout: Option<String>,
-    /// Authored or migrated physical environment classification for spatial areas.
+    /// Authored physical environment classification for spatial areas.
     #[serde(default)]
     pub spatial_environment: Option<SpatialEnvironment>,
 }
@@ -1420,8 +1417,8 @@ impl World {
         self.spatial_areas.iter_mut().find(|area| area.id == area_id)
     }
 
-    /// Return the canonical entry area for a location. A legacy location's
-    /// default area wins; otherwise the first stable owned area is selected.
+    /// Return the canonical entry area for a location. The default area wins;
+    /// otherwise the first stable owned area is selected.
     pub fn primary_spatial_area_id(&self, location_id: EntityId) -> String {
         let default_id =
             SpatialArea::default_id_for_location_key(&format!("location.{location_id}"));
@@ -1447,8 +1444,8 @@ impl World {
     /// The registered area remains authoritative while it contains the actor's
     /// physical position. When the actor leaves that area, global coordinates
     /// choose the new materialized area; narrative location never ranks spatial
-    /// candidates. Location ownership is only the legacy fallback when no
-    /// persisted placement or calibrated physical match exists.
+    /// candidates. Location ownership is the fallback when no persisted placement
+    /// or calibrated physical match exists.
     pub fn spatial_area_id_for_actor(
         &self,
         location_id: EntityId,
@@ -1506,7 +1503,6 @@ impl World {
             routes: Vec::new(),
             discovered_route_ids: Vec::new(),
             surveyed_region_ids: Vec::new(),
-            cartography_version: 1,
             waterbody_modifications: Vec::new(),
             surface_vertex_modifications: Vec::new(),
             surface_vertex_modification_revision: 0,
@@ -1991,91 +1987,6 @@ impl World {
         self.routes
             .iter()
             .any(|route| route.connects(first_location_id, second_location_id))
-    }
-
-    /// Convert legacy adjacency lists into deterministic route records, then
-    /// rebuild the transient adjacency cache. No entity IDs are allocated.
-    pub fn migrate_legacy_exits(&mut self) {
-        use std::collections::{BTreeMap, HashSet};
-
-        let location_ids = self
-            .locations
-            .iter()
-            .map(|location| location.id)
-            .collect::<HashSet<_>>();
-        let mut pairs = BTreeMap::<(EntityId, EntityId), (bool, bool)>::new();
-
-        for location in &self.locations {
-            for target_id in &location.exits {
-                if *target_id == location.id || !location_ids.contains(target_id) {
-                    continue;
-                }
-                let (a, b, from_a) = if location.id < *target_id {
-                    (location.id, *target_id, true)
-                } else {
-                    (*target_id, location.id, false)
-                };
-                let entry = pairs.entry((a, b)).or_insert((false, false));
-                if from_a {
-                    entry.0 = true;
-                } else {
-                    entry.1 = true;
-                }
-            }
-        }
-
-        for ((a, b), (legacy_a_to_b, legacy_b_to_a)) in pairs {
-            let (mut existing_a_to_b, mut existing_b_to_a) = (false, false);
-            for route in self.routes.iter().filter(|route| route.connects(a, b)) {
-                existing_a_to_b |= route.allows_travel(a, b);
-                existing_b_to_a |= route.allows_travel(b, a);
-            }
-
-            let missing_a_to_b = legacy_a_to_b && !existing_a_to_b;
-            let missing_b_to_a = legacy_b_to_a && !existing_b_to_a;
-            if !missing_a_to_b && !missing_b_to_a {
-                continue;
-            }
-
-            let base_route_id = format!("route.compat.legacy.{a}.{b}");
-            if let Some(route) = self
-                .routes
-                .iter_mut()
-                .find(|route| route.id == base_route_id && route.connects(a, b))
-            {
-                let a_to_b = route.allows_travel(a, b) || missing_a_to_b;
-                let b_to_a = route.allows_travel(b, a) || missing_b_to_a;
-                route.direction = match (a_to_b, b_to_a) {
-                    (true, true) => RouteDirection::Bidirectional,
-                    (true, false) => RouteDirection::AtoB,
-                    (false, true) => RouteDirection::BtoA,
-                    (false, false) => continue,
-                };
-                continue;
-            }
-
-            let route_id = if self.routes.iter().any(|route| route.id == base_route_id) {
-                let mut suffix = 1_u32;
-                loop {
-                    let candidate = format!("{base_route_id}.{suffix}");
-                    if self.routes.iter().all(|route| route.id != candidate) {
-                        break candidate;
-                    }
-                    suffix += 1;
-                }
-            } else {
-                base_route_id
-            };
-            let direction = match (missing_a_to_b, missing_b_to_a) {
-                (true, true) => RouteDirection::Bidirectional,
-                (true, false) => RouteDirection::AtoB,
-                (false, true) => RouteDirection::BtoA,
-                (false, false) => continue,
-            };
-            self.routes.push(WorldRoute::new(route_id, a, b, direction));
-        }
-        self.routes.sort_by(|left, right| left.id.cmp(&right.id));
-        self.rebuild_location_exit_cache();
     }
 
     /// Recreate the transient outgoing-neighbor view from route directionality.
