@@ -806,7 +806,7 @@ pub struct SpatialAreaConnection {
 /// The reference tile is normally the area's entry/threshold tile. Its global
 /// position is the floor datum; other local tiles are offset by tile_size_mm.
 /// floor_level_offset_mm is reserved for explicitly authored storeys and
-/// defaults to zero so migration never invents additional floors.
+/// defaults to zero so missing authored offsets never invent additional floors.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaTransform {
     #[serde(default)]
@@ -928,7 +928,7 @@ impl SpatialArea {
         self.generation.refresh_from_local_map(map);
     }
 
-    /// Stable identity used by the first spatial area embedded from a legacy location.
+    /// Stable identity used by the default spatial area for a location.
     pub fn default_id_for_location_key(location_key: &str) -> String {
         format!("spatial-area.{location_key}")
     }
