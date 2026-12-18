@@ -11,6 +11,7 @@ use crate::geography::frontier::{FrontierDirection, FrontierTarget};
 use crate::geography::local_surface::{
     LocalSurfaceMap, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
 };
+use crate::geography::MacroCoordinate;
 use crate::geography::rivers::RiverWidthClass;
 use crate::geography::routes::RouteProfile;
 use crate::rng::DeterministicRng;
@@ -412,9 +413,8 @@ pub struct MapRouteDestination {
     pub frontier_id: Option<String>,
 }
 
-/// Runtime materialization of a spatial area's generated base and persistent state.
-/// It is never stored as one flattened LocalMap inside a new SpatialArea save; see
-/// SpatialAreaGeneration and SpatialAreaState for the serialized ownership split.
+/// Runtime materialization of a spatial area's regenerated base and persistent state.
+/// It is never stored as one flattened LocalMap inside a SpatialArea save.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalMap {
     /// Stable campaign/content location ID, not its display name.
@@ -458,127 +458,134 @@ pub struct LocalMap {
     pub encounters: Vec<SpatialEncounter>,
 }
 
-/// Immutable, version-pinned output of one spatial area's deterministic base
-/// generator. The runtime LocalMap is reconstructed from this base plus the
-/// separately persisted mutable SpatialAreaState.
+/// Deterministic world-surface inputs needed to regenerate one outdoor area.
+/// This stores provenance, not a copy of its generated terrain.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialSurfaceGeneration {
+    pub world_seed: u64,
+    pub ruleset_version: u32,
+    pub anchor: MacroCoordinate,
+    #[serde(default)]
+    pub preferred_river_crossings: Vec<GridPosition>,
+}
+
+/// Minimal provenance for regenerating one area's immutable generated base.
+/// Mutable world changes are stored separately in SpatialAreaState.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaGeneration {
-    /// Compatibility-only input for in-branch v9 saves. New records keep this
-    /// location key on SpatialArea metadata, never inside generated geometry.
-    #[serde(default, rename = "location_id", skip_serializing)]
-    legacy_location_id: Option<String>,
     pub generator_version: u32,
     #[serde(default)]
     pub layout_id: Option<String>,
+    /// Seed already derived from the world seed and stable generation key.
     pub seed: u64,
     pub width: u16,
     pub height: u16,
-    pub terrain: Vec<Terrain>,
-    pub entry: GridPosition,
+    /// Entry may be authored or adjusted after the deterministic base is generated.
+    pub entry_position: GridPosition,
     #[serde(default)]
-    pub rooms: Vec<SpatialRoom>,
+    pub surface: Option<SpatialSurfaceGeneration>,
 }
 
 impl SpatialAreaGeneration {
     fn from_local_map(map: &LocalMap) -> Self {
         Self {
-            legacy_location_id: None,
             generator_version: map.generator_version,
             layout_id: map.layout_id.clone(),
             seed: map.seed,
             width: map.width,
             height: map.height,
-            terrain: map.terrain.clone(),
-            entry: map.entry,
-            rooms: map.rooms.clone(),
+            entry_position: map.entry,
+            surface: None,
         }
     }
 
-    fn matches_structure(&self, map: &LocalMap) -> bool {
+    fn matches_generator_identity(&self, map: &LocalMap) -> bool {
         self.generator_version == map.generator_version
             && self.layout_id == map.layout_id
             && self.seed == map.seed
             && self.width == map.width
             && self.height == map.height
-            && self.entry == map.entry
-            && self.rooms == map.rooms
-            && self.terrain.len() == map.terrain.len()
     }
 
-    /// Preserve terrain changes made by legacy mutation paths that edited the
-    /// runtime terrain grid directly instead of recording a TerrainChange.
-    fn reconcile_untracked_terrain_changes(
-        &self,
-        map: &LocalMap,
-        state: &mut SpatialAreaState,
-    ) {
-        if map.width != self.width
-            || map.height != self.height
-            || map.terrain.len() != self.terrain.len()
-        {
-            return;
+    fn refresh_from_local_map(&mut self, map: &LocalMap) {
+        if !self.matches_generator_identity(map) {
+            *self = Self::from_local_map(map);
+        } else {
+            self.entry_position = map.entry;
         }
-        // Keep the last legacy delta for each tile, matching the previous
-        // sequential materialization semantics, then stabilize serialization order.
-        state.terrain_changes.reverse();
-        let mut seen_positions = HashSet::new();
-        state
-            .terrain_changes
-            .retain(|change| seen_positions.insert(change.position));
-        state.terrain_changes.reverse();
-        state
-            .terrain_changes
-            .sort_by_key(|change| (change.position.y, change.position.x));
-
-        let mut expected = self.terrain.clone();
-        for change in &state.terrain_changes {
-            if change.position.x >= self.width || change.position.y >= self.height {
-                continue;
-            }
-            let index = usize::from(change.position.y) * usize::from(self.width)
-                + usize::from(change.position.x);
-            if let Some(cell) = expected.get_mut(index) {
-                *cell = change.terrain;
-            }
-        }
-
-        let mut recorded = state
-            .terrain_changes
-            .iter()
-            .map(|change| change.position)
-            .collect::<HashSet<_>>();
-        for (index, (&expected_terrain, &actual_terrain)) in
-            expected.iter().zip(&map.terrain).enumerate()
-        {
-            if expected_terrain == actual_terrain {
-                continue;
-            }
-            let position = GridPosition {
-                x: (index % usize::from(self.width)) as u16,
-                y: (index / usize::from(self.width)) as u16,
-            };
-            if recorded.insert(position) {
-                state.terrain_changes.push(TerrainChange {
-                    position,
-                    terrain: actual_terrain,
-                });
-            } else if let Some(change) = state
-                .terrain_changes
-                .iter_mut()
-                .find(|change| change.position == position)
-            {
-                change.terrain = actual_terrain;
-            }
-        }
-        state
-            .terrain_changes
-            .sort_by_key(|change| (change.position.y, change.position.x));
     }
 
-    fn state_from_local_map(&self, map: &LocalMap) -> SpatialAreaState {
+    pub fn set_surface_generation(&mut self, surface: Option<SpatialSurfaceGeneration>) {
+        self.surface = surface;
+    }
+
+    fn regenerate_base(&self, location_id: &str) -> Result<LocalMap, String> {
+        if self.generator_version != LOCAL_MAP_GENERATOR_VERSION {
+            return Err(format!(
+                "Spatial generator version {} is not supported; this build requires version {}",
+                self.generator_version, LOCAL_MAP_GENERATOR_VERSION
+            ));
+        }
+        if !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.width)
+            || !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.height)
+        {
+            return Err("Spatial generation dimensions are outside the supported range".to_string());
+        }
+        let config = LocalMapConfig {
+            width: self.width,
+            height: self.height,
+        };
+        let mut map = if let Some(surface_generation) = self.surface.as_ref() {
+            let surface = LocalSurfaceMap::sample_location(
+                surface_generation.world_seed,
+                surface_generation.ruleset_version,
+                surface_generation.anchor,
+                self.width,
+                self.height,
+            )
+            .ok_or_else(|| "Unable to reconstruct the area's world-surface projection".to_string())?;
+            generate_local_map_with_surface_and_crossings_from_seed(
+                self.seed,
+                location_id,
+                config,
+                &surface,
+                &surface_generation.preferred_river_crossings,
+            )
+        } else {
+            generate_local_map_from_seed(self.seed, location_id, config, self.layout_id.as_deref())
+        };
+        if !map.contains(self.entry_position) || !map.is_walkable(self.entry_position) {
+            return Err("Saved spatial entry position is not walkable in the pinned generator".to_string());
+        }
+        map.entry = self.entry_position;
+        Ok(map)
+    }
+
+    fn state_from_local_map(&self, map: &LocalMap) -> Result<SpatialAreaState, String> {
+        if !self.matches_generator_identity(map) {
+            return Err("Spatial area generator provenance does not match its runtime geometry".to_string());
+        }
+        let base = self.regenerate_base(&map.location_id)?;
+        if base.terrain.len() != map.terrain.len() {
+            return Err("Spatial area terrain dimensions do not match its generated base".to_string());
+        }
         let mut state = SpatialAreaState::from_local_map(map);
-        self.reconcile_untracked_terrain_changes(map, &mut state);
-        state
+        state.terrain_changes = map
+            .terrain
+            .iter()
+            .zip(&base.terrain)
+            .enumerate()
+            .filter_map(|(index, (terrain, base_terrain))| {
+                (terrain != base_terrain).then_some(TerrainChange {
+                    position: GridPosition {
+                        x: u16::try_from(index % usize::from(self.width)).ok()?,
+                        y: u16::try_from(index / usize::from(self.width)).ok()?,
+                    },
+                    terrain: *terrain,
+                })
+            })
+            .collect();
+        Ok(state)
     }
 
     fn materialize(
@@ -586,40 +593,29 @@ impl SpatialAreaGeneration {
         state: &SpatialAreaState,
         interactables: Vec<SpatialEntityPlacement>,
         location_id: String,
-    ) -> LocalMap {
-        let mut terrain = self.terrain.clone();
+    ) -> Result<LocalMap, String> {
+        let mut map = self.regenerate_base(&location_id)?;
         for change in &state.terrain_changes {
-            let Some(index) = usize::from(change.position.y)
+            if change.position.x >= self.width || change.position.y >= self.height {
+                continue;
+            }
+            let index = usize::from(change.position.y)
                 .checked_mul(usize::from(self.width))
                 .and_then(|row| row.checked_add(usize::from(change.position.x)))
-            else {
-                continue;
-            };
-            if change.position.x < self.width && change.position.y < self.height {
-                if let Some(cell) = terrain.get_mut(index) {
-                    *cell = change.terrain;
-                }
+                .ok_or_else(|| "Spatial terrain-change index overflowed".to_string())?;
+            if let Some(cell) = map.terrain.get_mut(index) {
+                *cell = change.terrain;
             }
         }
-        LocalMap {
-            location_id,
-            generator_version: self.generator_version,
-            layout_id: self.layout_id.clone(),
-            seed: self.seed,
-            width: self.width,
-            height: self.height,
-            terrain,
-            entry: self.entry,
-            points_of_interest: state.points_of_interest.clone(),
-            rooms: self.rooms.clone(),
-            doors: state.doors.clone(),
-            exits: state.exits.clone(),
-            discovered_tiles: state.discovered_tiles.clone(),
-            terrain_changes: state.terrain_changes.clone(),
-            props: state.props.clone(),
-            interactables,
-            encounters: state.encounters.clone(),
-        }
+        map.points_of_interest = state.points_of_interest.clone();
+        map.doors = state.doors.clone();
+        map.exits = state.exits.clone();
+        map.discovered_tiles = state.discovered_tiles.clone();
+        map.terrain_changes = state.terrain_changes.clone();
+        map.props = state.props.clone();
+        map.interactables = interactables;
+        map.encounters = state.encounters.clone();
+        Ok(map)
     }
 }
 
@@ -657,54 +653,6 @@ impl SpatialAreaState {
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-struct LegacyLocalMap {
-    location_id: Option<String>,
-    generator_version: Option<u32>,
-    layout_id: Option<String>,
-    seed: Option<u64>,
-    width: Option<u16>,
-    height: Option<u16>,
-    terrain: Option<Vec<Terrain>>,
-    entry: Option<GridPosition>,
-    points_of_interest: Option<Vec<PointOfInterest>>,
-    rooms: Option<Vec<SpatialRoom>>,
-    doors: Option<Vec<SpatialDoor>>,
-    exits: Option<Vec<MapExit>>,
-    discovered_tiles: Option<Vec<bool>>,
-    terrain_changes: Option<Vec<TerrainChange>>,
-    props: Option<Vec<SpatialProp>>,
-    interactables: Option<Vec<SpatialEntityPlacement>>,
-    encounters: Option<Vec<SpatialEncounter>>,
-}
-
-impl LegacyLocalMap {
-    fn into_local_map<E: DeError>(self) -> Result<LocalMap, E> {
-        Ok(LocalMap {
-            location_id: self.location_id.ok_or_else(|| E::missing_field("location_id"))?,
-            generator_version: self
-                .generator_version
-                .ok_or_else(|| E::missing_field("generator_version"))?,
-            layout_id: self.layout_id,
-            seed: self.seed.ok_or_else(|| E::missing_field("seed"))?,
-            width: self.width.ok_or_else(|| E::missing_field("width"))?,
-            height: self.height.ok_or_else(|| E::missing_field("height"))?,
-            terrain: self.terrain.ok_or_else(|| E::missing_field("terrain"))?,
-            entry: self.entry.ok_or_else(|| E::missing_field("entry"))?,
-            points_of_interest: self.points_of_interest.unwrap_or_default(),
-            rooms: self.rooms.unwrap_or_default(),
-            doors: self.doors.unwrap_or_default(),
-            exits: self.exits.unwrap_or_default(),
-            discovered_tiles: self.discovered_tiles.unwrap_or_default(),
-            terrain_changes: self.terrain_changes.unwrap_or_default(),
-            props: self.props.unwrap_or_default(),
-            interactables: self.interactables.unwrap_or_default(),
-            encounters: self.encounters.unwrap_or_default(),
-        })
-    }
-}
-
 #[derive(Serialize)]
 struct SerializedSpatialArea {
     id: String,
@@ -719,39 +667,29 @@ struct SerializedSpatialArea {
 
 #[derive(Deserialize)]
 struct DeserializedSpatialArea {
-    #[serde(default)]
     id: String,
-    #[serde(default)]
     owner_location_id: Option<u64>,
-    #[serde(default)]
-    location_key: Option<String>,
-    #[serde(default)]
+    location_key: String,
     environment: SpatialEnvironment,
-    #[serde(default)]
     transform: SpatialAreaTransform,
-    #[serde(default)]
-    generation: Option<SpatialAreaGeneration>,
-    #[serde(default)]
-    state: Option<SpatialAreaState>,
-    #[serde(flatten)]
-    legacy_geometry: LegacyLocalMap,
+    generation: SpatialAreaGeneration,
+    state: SpatialAreaState,
 }
 
 impl Serialize for SpatialArea {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let generation = if self.generation.matches_structure(&self.geometry) {
-            self.generation.clone()
-        } else {
-            SpatialAreaGeneration::from_local_map(&self.geometry)
-        };
+        let state = self
+            .generation
+            .state_from_local_map(&self.geometry)
+            .map_err(serde::ser::Error::custom)?;
         SerializedSpatialArea {
             id: self.id.clone(),
             owner_location_id: self.owner_location_id,
             location_key: self.geometry.location_id.clone(),
             environment: self.environment,
             transform: self.transform.clone(),
-            state: generation.state_from_local_map(&self.geometry),
-            generation,
+            state,
+            generation: self.generation.clone(),
         }
         .serialize(serializer)
     }
@@ -760,25 +698,10 @@ impl Serialize for SpatialArea {
 impl<'de> Deserialize<'de> for SpatialArea {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
-        let legacy_location_key = serialized
-            .generation
-            .as_ref()
-            .and_then(|generation| generation.legacy_location_id.clone())
-            .or_else(|| serialized.legacy_geometry.location_id.clone());
-        let location_key = serialized
-            .location_key
-            .or(legacy_location_key)
-            .or_else(|| serialized.owner_location_id.map(|id| format!("location.{id}")))
-            .unwrap_or_default();
-        let (generation, geometry) = if let Some(generation) = serialized.generation {
-            let state = serialized.state.unwrap_or_default();
-            let geometry = generation.materialize(&state, Vec::new(), location_key);
-            (generation, geometry)
-        } else {
-            let geometry = serialized.legacy_geometry.into_local_map::<D::Error>()?;
-            let generation = SpatialAreaGeneration::from_local_map(&geometry);
-            (generation, geometry)
-        };
+        let generation = serialized.generation;
+        let geometry = generation
+            .materialize(&serialized.state, Vec::new(), serialized.location_key)
+            .map_err(D::Error::custom)?;
         Ok(Self {
             id: serialized.id,
             owner_location_id: serialized.owner_location_id,
@@ -970,37 +893,23 @@ impl SpatialAreaTransform {
 }
 
 /// Persistent area identity and physical placement. Its runtime LocalMap is
-/// materialized from a versioned immutable base and a separate persistent state
-/// record whenever the world is loaded; it is never serialized as one flat map.
+/// regenerated from compact generator provenance and separate mutable state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpatialArea {
     pub id: String,
     pub owner_location_id: Option<u64>,
     pub environment: SpatialEnvironment,
     pub transform: SpatialAreaTransform,
-    /// Immutable generated-base snapshot. It is updated only when the area's
-    /// generator identity or structural geometry changes.
+    /// Compact pinned generator inputs; generated terrain is never serialized.
     pub generation: SpatialAreaGeneration,
     /// Runtime materialization of generation plus world-owned mutable state.
     pub geometry: LocalMap,
 }
 
 impl SpatialArea {
-    /// Refresh the frozen base only when the map's generator identity or structural
-    /// geometry changes. Ordinary terrain edits remain mutable state deltas.
-    pub fn refresh_generation_if_structure_changed(&mut self, map: &LocalMap) {
-        if !self.generation.matches_structure(map) {
-            self.generation = SpatialAreaGeneration::from_local_map(map);
-        }
-    }
-
-    /// Capture terrain writes that bypassed LocalMap::set_terrain into the
-    /// mutable delta record before replacing the runtime geometry snapshot.
-    pub(crate) fn reconcile_terrain_state(&self, map: &mut LocalMap) {
-        let mut state = SpatialAreaState::from_local_map(map);
-        self.generation
-            .reconcile_untracked_terrain_changes(map, &mut state);
-        map.terrain_changes = state.terrain_changes;
+    /// Refresh generator inputs and the persisted entry override from runtime geometry.
+    pub fn refresh_generation_from_map(&mut self, map: &LocalMap) {
+        self.generation.refresh_from_local_map(map);
     }
 
     /// Stable identity used by the first spatial area embedded from a legacy location.
@@ -2289,8 +2198,19 @@ pub fn generate_local_map_with_layout(
     layout: Option<&str>,
 ) -> LocalMap {
     let location_id = location_id.into();
-    let config = config.normalized();
     let seed = local_map_seed(world_seed, &location_id);
+    generate_local_map_from_seed(seed, location_id, config, layout)
+}
+
+/// Regenerate a base map from its already-derived deterministic seed.
+fn generate_local_map_from_seed(
+    seed: u64,
+    location_id: impl Into<String>,
+    config: LocalMapConfig,
+    layout: Option<&str>,
+) -> LocalMap {
+    let location_id = location_id.into();
+    let config = config.normalized();
     let mut rng = DeterministicRng::new(seed);
     let width = config.width;
     let height = config.height;
@@ -2421,7 +2341,26 @@ pub fn generate_local_map_with_surface_and_crossings(
     surface: &LocalSurfaceMap,
     preferred_river_crossings: &[GridPosition],
 ) -> LocalMap {
-    let mut map = generate_local_map(world_seed, location_id, config);
+    let location_id = location_id.into();
+    let seed = local_map_seed(world_seed, &location_id);
+    generate_local_map_with_surface_and_crossings_from_seed(
+        seed,
+        location_id,
+        config,
+        surface,
+        preferred_river_crossings,
+    )
+}
+
+/// Regenerate a surface area from pinned world-surface inputs and the area's seed.
+fn generate_local_map_with_surface_and_crossings_from_seed(
+    seed: u64,
+    location_id: impl Into<String>,
+    config: LocalMapConfig,
+    surface: &LocalSurfaceMap,
+    preferred_river_crossings: &[GridPosition],
+) -> LocalMap {
+    let mut map = generate_local_map_from_seed(seed, location_id, config, None);
     let fallback = map.clone();
     map.props.clear();
 
