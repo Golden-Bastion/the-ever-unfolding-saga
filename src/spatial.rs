@@ -540,6 +540,9 @@ impl SpatialAreaGeneration {
                 self.generator_version, LOCAL_MAP_GENERATOR_VERSION
             ));
         }
+        if self.generation_key.trim().is_empty() {
+            return Err("Spatial generation key must not be empty".to_string());
+        }
         if !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.width)
             || !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.height)
         {
@@ -639,8 +642,8 @@ impl SpatialAreaGeneration {
     }
 }
 
-/// World-owned mutations and exploration state applied to an area's immutable
-/// generated base whenever its runtime LocalMap is materialized.
+/// World-owned mutations and exploration state applied to an area's
+/// deterministically regenerated base whenever its runtime LocalMap is materialized.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaState {
     #[serde(default)]
