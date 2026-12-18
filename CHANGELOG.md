@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.90: Live-memory area residency benchmark
+
+- Extended the authored-area residency workload to retain production-generated local maps and local-surface projections for the active working set, reusing resident areas and evicting them as traversal changes.
+- Sampled process RSS while generated area data remains live, alongside CPU and frame-time measurements, so Android/Linux runs can capture a meaningful resident-set peak.
+- Kept actual device budget claims pending measured runs on representative desktop and Android hardware.
+
 ### v0.53.89: Coarse simulation for inactive areas
 
 - Continued persistent roaming encounter AI in materialized unloaded areas while the world clock advances.
