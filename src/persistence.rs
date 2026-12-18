@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 const SAVE_FILE_VERSION: u32 = 11;
 pub const SAVE_BASE_NAME: &str = "ever_unfolding_saga_save";
 const SAVE_EXTENSION: &str = "json.gz";
-const LEGACY_SAVE_FILE_NAME: &str = "ever_unfolding_saga_save.json";
 const GENERATED_EVENT_PREFIXES: &[&str] = &["generated.event.", "generated.evolution.event."];
 
 #[derive(Debug, Serialize)]
@@ -396,10 +395,6 @@ pub fn find_save_files(directory: &Path) -> io::Result<Vec<PathBuf>> {
     }
     saves.sort();
     Ok(saves)
-}
-
-pub fn legacy_save_path(directory: &Path) -> PathBuf {
-    directory.join(LEGACY_SAVE_FILE_NAME)
 }
 
 pub fn sanitize_filename_component(name: &str) -> String {
