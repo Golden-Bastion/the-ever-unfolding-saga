@@ -34,9 +34,9 @@ use crate::presentation::{CharacterPortraitLayerView, CharacterPortraitView};
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_routes, ensure_spatial_entity_placements,
     generate_local_map_with_layout, generate_local_map_with_surface_and_crossings, DoorState,
-    GridEdge, GridPosition, LocalMap, LocalMapConfig,
-    MapExit, MapRouteDestination, PointOfInterest, SpatialDiscoveryDefinition, SpatialDoor,
-    SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
+    GridEdge, GridPosition, LocalMap, LocalMapConfig, MapExit, MapRouteDestination,
+    PointOfInterest, SpatialDiscoveryDefinition, SpatialDoor, SpatialEntityKind,
+    SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
 use crate::spatial_character::{compose_rgba_layers, placeholder_layer_atlas};
 use crate::spatial_chunks::{GlobalSpatialPosition, SPATIAL_CHUNK_EDGE_MM};

@@ -1144,8 +1144,10 @@ fn location_entry_spatial_origin(
             )?;
             anchor.surface_position_at_elevation(surface.elevation_q16())?
         }
-        SpatialEnvironment::Uncalibrated | SpatialEnvironment::Underground
-        | SpatialEnvironment::Surface | SpatialEnvironment::Interior => return None,
+        SpatialEnvironment::Uncalibrated
+        | SpatialEnvironment::Underground
+        | SpatialEnvironment::Surface
+        | SpatialEnvironment::Interior => return None,
     };
     let horizontal_offset_x_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_x_mm);
     let horizontal_offset_z_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_z_mm);
@@ -1487,10 +1489,10 @@ pub(crate) fn enter(
         .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
         .map(|area| area.transform.clone())
         .or_else(|| {
-            location_entry_spatial_origin(game, location.id, &area_id, map.entry).and_then(|origin| {
-                let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
-                let reference_global_position =
-                    crate::spatial_chunks::GlobalSpatialPosition {
+            location_entry_spatial_origin(game, location.id, &area_id, map.entry).and_then(
+                |origin| {
+                    let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
+                    let reference_global_position = crate::spatial_chunks::GlobalSpatialPosition {
                         x_mm: origin.global_position.x_mm.checked_sub(
                             blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
                         )?,
@@ -1501,18 +1503,20 @@ pub(crate) fn enter(
                             blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
                         )?,
                     };
-                Some(SpatialAreaTransform {
-                    version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
-                    reference_tile: Some(map.entry),
-                    reference_global_position: Some(reference_global_position),
-                    tile_size_mm: origin.tile_size_mm,
-                    horizontal_offset_x_mm: blueprint
-                        .map_or(0, |value| value.horizontal_offset_x_mm),
-                    horizontal_offset_z_mm: blueprint
-                        .map_or(0, |value| value.horizontal_offset_z_mm),
-                    floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
-                })
-            })
+                    Some(SpatialAreaTransform {
+                        version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                        reference_tile: Some(map.entry),
+                        reference_global_position: Some(reference_global_position),
+                        tile_size_mm: origin.tile_size_mm,
+                        horizontal_offset_x_mm: blueprint
+                            .map_or(0, |value| value.horizontal_offset_x_mm),
+                        horizontal_offset_z_mm: blueprint
+                            .map_or(0, |value| value.horizontal_offset_z_mm),
+                        floor_level_offset_mm: blueprint
+                            .map_or(0, |value| value.floor_level_offset_mm),
+                    })
+                },
+            )
         });
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.
@@ -1712,7 +1716,12 @@ fn sync_map_interactable_placements(
         if let Some(surface) = surface {
             return surface
                 .tile_for_global_position(position)
-                .is_some_and(|tile| map.contains(GridPosition { x: tile.x, y: tile.y }));
+                .is_some_and(|tile| {
+                    map.contains(GridPosition {
+                        x: tile.x,
+                        y: tile.y,
+                    })
+                });
         }
         area_transform.is_some_and(|transform| {
             transform
