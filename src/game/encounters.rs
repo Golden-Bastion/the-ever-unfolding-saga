@@ -530,6 +530,9 @@ fn advance_encounter_toward_area(
                 |_| AreaTravelProgress::MovedWithinArea,
             );
     }
+    if !map.can_reach_spatial_encounter_passage(encounter_id, source_position) {
+        return AreaTravelProgress::NoProgress;
+    }
 
     let destination_exit_id = crate::spatial::spatial_area_connection_exit_id(
         &connection.id,
