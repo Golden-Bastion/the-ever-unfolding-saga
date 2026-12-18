@@ -255,6 +255,7 @@ pub(crate) fn advance_spatial_area_encounters(
             let interval = u64::from(snapshot.behaviour.action_interval_minutes.max(1));
             encounter.next_action_at_minute = now.saturating_add(interval);
         }
+        affected.insert(area_id.to_string());
         let goal_area_id = match snapshot.awareness {
             EncounterAwareness::Pursuing | EncounterAwareness::Searching => snapshot
                 .last_known_player_area_id
