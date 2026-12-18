@@ -5,13 +5,13 @@
 //! map without changing the existing default-group behavior.
 
 use crate::content::definitions::{EncounterContent, EncounterSpawnConditions};
-use crate::model::{GameState, Location};
+use crate::model::{GameState, Location, World};
 use crate::rng::DeterministicRng;
 use crate::spatial::{
     ensure_spatial_encounter_avoiding, EncounterAwareness, EncounterMovement, GridPosition,
-    LocalMap, SpatialEncounterDefinition, SpatialEncounterStatus,
+    LocalMap, SpatialAreaConnection, SpatialEncounterDefinition, SpatialEncounterStatus,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 const DEFAULT_ENCOUNTER_SPAWN_GROUP: &str = "default";
 const MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE: usize = 32;
@@ -120,18 +120,204 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
     )
 }
 
-/// Advance a bounded set of due roaming encounters in one local map.
-///
-/// Actors receive at most one decision per call. Missed intervals are not
-/// replayed in bursts. Stable ID ordering and a world-minute-derived rotating
-/// window keep large encounter groups bounded without permanently starving
-/// actors beyond the per-update budget.
+/// Advance due roaming encounters within one local map. This compatibility
+/// entry point is also used by focused local-behaviour callers.
+#[allow(dead_code)]
 pub(crate) fn advance_local_encounters(
     state: &GameState,
     map: &mut LocalMap,
     player_position: GridPosition,
 ) -> bool {
     let now = world_minute(&state.world);
+    let due_ids = due_encounter_ids(map, now);
+    advance_local_encounters_for_ids(state, map, player_position, None, &due_ids)
+}
+
+/// Advance roaming encounters with persistent state across authored areas.
+/// Returns every area whose authoritative geometry changed, including the
+/// supplied source area and any destination reached by an encounter.
+pub(crate) fn advance_spatial_area_encounters(
+    state: &mut GameState,
+    area_id: &str,
+    map: &mut LocalMap,
+    player_position: GridPosition,
+) -> Vec<String> {
+    let now = world_minute(&state.world);
+    let mut metadata_changed = false;
+    for encounter in &mut map.encounters {
+        if encounter.home_area_id.is_none() {
+            encounter.home_area_id = Some(area_id.to_string());
+            metadata_changed = true;
+        }
+        if encounter.home_position.is_none() {
+            encounter.home_position = Some(encounter.position);
+            metadata_changed = true;
+        }
+        if encounter.awareness != EncounterAwareness::Unaware
+            && encounter.last_known_player_area_id.is_none()
+        {
+            encounter.last_known_player_area_id = Some(area_id.to_string());
+            metadata_changed = true;
+        }
+    }
+
+    let due_ids = due_encounter_ids(map, now);
+    let mut local_ids = Vec::new();
+    let mut cross_area_ids = Vec::new();
+    for encounter_id in due_ids {
+        let Some(encounter) = map
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+        else {
+            continue;
+        };
+        let goal_area_id = match encounter.awareness {
+            EncounterAwareness::Pursuing | EncounterAwareness::Searching => encounter
+                .last_known_player_area_id
+                .as_deref()
+                .unwrap_or(area_id),
+            EncounterAwareness::Unaware => encounter.home_area_id.as_deref().unwrap_or(area_id),
+        };
+        if goal_area_id == area_id {
+            local_ids.push(encounter_id);
+        } else {
+            cross_area_ids.push(encounter_id);
+        }
+    }
+
+    let mut affected = HashSet::new();
+    if metadata_changed {
+        affected.insert(area_id.to_string());
+    }
+    if advance_local_encounters_for_ids(state, map, player_position, Some(area_id), &local_ids) {
+        affected.insert(area_id.to_string());
+    }
+
+    // A search can finish in a non-home area. Return-home travel begins on that
+    // same decision without replaying any missed local movement.
+    for encounter_id in &local_ids {
+        let should_return_home = map
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == *encounter_id)
+            .is_some_and(|encounter| {
+                encounter.awareness == EncounterAwareness::Unaware
+                    && encounter
+                        .home_area_id
+                        .as_deref()
+                        .is_some_and(|home| home != area_id)
+            });
+        if should_return_home {
+            let home_area_id = map
+                .encounters
+                .iter()
+                .find(|encounter| encounter.id == *encounter_id)
+                .and_then(|encounter| encounter.home_area_id.clone())
+                .unwrap_or_else(|| area_id.to_string());
+            match advance_encounter_toward_area(state, area_id, map, encounter_id, &home_area_id) {
+                AreaTravelProgress::NoProgress => {}
+                AreaTravelProgress::MovedWithinArea => {
+                    affected.insert(area_id.to_string());
+                }
+                AreaTravelProgress::EnteredArea(destination_area_id) => {
+                    affected.insert(area_id.to_string());
+                    affected.insert(destination_area_id);
+                }
+            }
+        }
+    }
+
+    for encounter_id in cross_area_ids {
+        let Some(snapshot) = map
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+            .cloned()
+        else {
+            continue;
+        };
+        if let Some(encounter) = map
+            .encounters
+            .iter_mut()
+            .find(|encounter| encounter.id == encounter_id)
+        {
+            let interval = u64::from(snapshot.behaviour.action_interval_minutes.max(1));
+            encounter.next_action_at_minute = now.saturating_add(interval);
+        }
+        affected.insert(area_id.to_string());
+        let goal_area_id = match snapshot.awareness {
+            EncounterAwareness::Pursuing | EncounterAwareness::Searching => snapshot
+                .last_known_player_area_id
+                .as_deref()
+                .unwrap_or(area_id),
+            EncounterAwareness::Unaware => snapshot.home_area_id.as_deref().unwrap_or(area_id),
+        };
+        match advance_encounter_toward_area(state, area_id, map, &encounter_id, goal_area_id) {
+            AreaTravelProgress::NoProgress => {}
+            AreaTravelProgress::MovedWithinArea => {
+                affected.insert(area_id.to_string());
+            }
+            AreaTravelProgress::EnteredArea(destination_area_id) => {
+                affected.insert(area_id.to_string());
+                affected.insert(destination_area_id);
+            }
+        }
+    }
+
+    let mut affected = affected.into_iter().collect::<Vec<_>>();
+    affected.sort_unstable();
+    affected
+}
+
+/// Record the player's passage crossing only for roaming encounters that could
+/// actually see the player on the source side of a passage.
+pub(crate) fn record_player_area_transition(
+    map: &mut LocalMap,
+    source_area_id: &str,
+    destination_area_id: &str,
+    source_position: GridPosition,
+    destination_position: GridPosition,
+) -> bool {
+    let visible_encounters = map
+        .encounters
+        .iter()
+        .enumerate()
+        .filter(|(_, encounter)| {
+            encounter.status == SpatialEncounterStatus::Active
+                && encounter.behaviour.movement == EncounterMovement::Roaming
+                && encounter.position.manhattan_distance(source_position)
+                    <= u32::from(encounter.behaviour.detection_range)
+        })
+        .filter_map(|(index, encounter)| {
+            crate::interaction_actions::has_clear_line_of_sight(
+                map,
+                (
+                    f32::from(encounter.position.x) + 0.5,
+                    f32::from(encounter.position.y) + 0.5,
+                ),
+                (
+                    f32::from(source_position.x) + 0.5,
+                    f32::from(source_position.y) + 0.5,
+                ),
+            )
+            .then_some(index)
+        })
+        .collect::<Vec<_>>();
+    for index in &visible_encounters {
+        let encounter = &mut map.encounters[*index];
+        encounter
+            .home_area_id
+            .get_or_insert_with(|| source_area_id.to_string());
+        encounter.home_position.get_or_insert(encounter.position);
+        encounter.awareness = EncounterAwareness::Pursuing;
+        encounter.last_known_player_position = Some(destination_position);
+        encounter.last_known_player_area_id = Some(destination_area_id.to_string());
+    }
+    !visible_encounters.is_empty()
+}
+
+fn due_encounter_ids(map: &LocalMap, now: u64) -> Vec<String> {
     let mut due_ids = map
         .encounters
         .iter()
@@ -153,13 +339,23 @@ pub(crate) fn advance_local_encounters(
             .map(|offset| due_ids[start.wrapping_add(offset) % due_ids.len()].clone())
             .collect();
     }
-    let mut changed = false;
+    due_ids
+}
 
+fn advance_local_encounters_for_ids(
+    state: &GameState,
+    map: &mut LocalMap,
+    player_position: GridPosition,
+    area_id: Option<&str>,
+    due_ids: &[String],
+) -> bool {
+    let now = world_minute(&state.world);
+    let mut changed = false;
     for encounter_id in due_ids {
         let Some(snapshot) = map
             .encounters
             .iter()
-            .find(|encounter| encounter.id == encounter_id)
+            .find(|encounter| encounter.id == *encounter_id)
             .cloned()
         else {
             continue;
@@ -169,7 +365,7 @@ pub(crate) fn advance_local_encounters(
         if let Some(encounter) = map
             .encounters
             .iter_mut()
-            .find(|encounter| encounter.id == encounter_id)
+            .find(|encounter| encounter.id == *encounter_id)
         {
             // Schedule from current time, not the missed deadline, to bound catch-up.
             encounter.next_action_at_minute = now.saturating_add(interval);
@@ -191,9 +387,11 @@ pub(crate) fn advance_local_encounters(
 
         let mut awareness = snapshot.awareness;
         let mut last_known = snapshot.last_known_player_position;
+        let mut last_known_area = snapshot.last_known_player_area_id.clone();
         if sees_player {
             awareness = EncounterAwareness::Pursuing;
             last_known = Some(player_position);
+            last_known_area = area_id.map(str::to_string);
         } else if awareness == EncounterAwareness::Pursuing {
             awareness = EncounterAwareness::Searching;
         }
@@ -207,13 +405,15 @@ pub(crate) fn advance_local_encounters(
                 if awareness == EncounterAwareness::Searching {
                     awareness = EncounterAwareness::Unaware;
                     last_known = None;
+                    last_known_area = None;
                 }
-            } else if let Some(next) = map.next_spatial_encounter_step_toward(&encounter_id, target)
+            } else if let Some(next) = map.next_spatial_encounter_step_toward(encounter_id, target)
             {
-                map.move_spatial_encounter(&encounter_id, next);
+                map.move_spatial_encounter(encounter_id, next);
             } else if awareness == EncounterAwareness::Searching {
                 awareness = EncounterAwareness::Unaware;
                 last_known = None;
+                last_known_area = None;
             }
         } else if snapshot.behaviour.movement == EncounterMovement::Roaming
             && awareness == EncounterAwareness::Unaware
@@ -222,29 +422,265 @@ pub(crate) fn advance_local_encounters(
             let outside_home_leash = snapshot.position.manhattan_distance(home)
                 > u32::from(snapshot.behaviour.roaming_radius);
             let next = if outside_home_leash {
-                // Pursuit and searching may carry an actor beyond its roaming
-                // leash. Return it to a reachable tile inside that leash before
-                // allowing ordinary wandering to resume.
-                map.next_spatial_encounter_step_toward(&encounter_id, home)
+                map.next_spatial_encounter_step_toward(encounter_id, home)
             } else {
                 next_roaming_step(map, &snapshot, player_position, now)
             };
             if let Some(next) = next {
-                map.move_spatial_encounter(&encounter_id, next);
+                map.move_spatial_encounter(encounter_id, next);
             }
         }
 
         if let Some(encounter) = map
             .encounters
             .iter_mut()
-            .find(|encounter| encounter.id == encounter_id)
+            .find(|encounter| encounter.id == *encounter_id)
         {
             encounter.awareness = awareness;
             encounter.last_known_player_position = last_known;
+            encounter.last_known_player_area_id = last_known_area;
         }
     }
-
     changed
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AreaTravelProgress {
+    NoProgress,
+    MovedWithinArea,
+    EnteredArea(String),
+}
+
+fn advance_encounter_toward_area(
+    state: &mut GameState,
+    area_id: &str,
+    map: &mut LocalMap,
+    encounter_id: &str,
+    target_area_id: &str,
+) -> AreaTravelProgress {
+    let Some((connection, reverse)) =
+        next_materialized_area_connection(&state.world, area_id, target_area_id)
+    else {
+        return AreaTravelProgress::NoProgress;
+    };
+    let (
+        source_position,
+        source_endpoint_id,
+        destination_area_id,
+        destination_position,
+        destination_endpoint_id,
+    ) = if reverse {
+        (
+            connection.destination_position,
+            connection.destination_exit_id.as_str(),
+            connection.source_area_id.as_str(),
+            connection.source_position,
+            connection.source_exit_id.as_str(),
+        )
+    } else {
+        (
+            connection.source_position,
+            connection.source_exit_id.as_str(),
+            connection.destination_area_id.as_str(),
+            connection.destination_position,
+            connection.destination_exit_id.as_str(),
+        )
+    };
+    let source_exit_id = crate::spatial::spatial_area_connection_exit_id(
+        &connection.id,
+        reverse,
+        source_endpoint_id,
+    );
+    if !map
+        .exits
+        .iter()
+        .any(|exit| exit.id == source_exit_id && exit.position == source_position)
+    {
+        return AreaTravelProgress::NoProgress;
+    }
+    let Some(actor_position) = map
+        .encounters
+        .iter()
+        .find(|encounter| encounter.id == encounter_id)
+        .map(|encounter| encounter.position)
+    else {
+        return AreaTravelProgress::NoProgress;
+    };
+    if actor_position.manhattan_distance(source_position) > 1 {
+        return map
+            .next_spatial_encounter_step_toward(encounter_id, source_position)
+            .filter(|next| map.move_spatial_encounter(encounter_id, *next))
+            .map_or(AreaTravelProgress::NoProgress, |_| {
+                AreaTravelProgress::MovedWithinArea
+            });
+    }
+    if !map.can_reach_spatial_encounter_passage(encounter_id, source_position) {
+        return AreaTravelProgress::NoProgress;
+    }
+
+    let destination_exit_id = crate::spatial::spatial_area_connection_exit_id(
+        &connection.id,
+        !reverse,
+        destination_endpoint_id,
+    );
+    let Some(mut destination_map) = state
+        .world
+        .spatial_area_by_id(destination_area_id)
+        .filter(|area| area.owner_location_id == Some(connection.owner_location_id))
+        .map(|area| area.geometry.clone())
+    else {
+        return AreaTravelProgress::NoProgress;
+    };
+    let destination_endpoint_is_valid = if connection.bidirectional {
+        destination_map
+            .exits
+            .iter()
+            .any(|exit| exit.id == destination_exit_id && exit.position == destination_position)
+    } else {
+        destination_map.contains(destination_position)
+            && destination_map.is_walkable(destination_position)
+            && destination_position != destination_map.entry
+    };
+    if !destination_endpoint_is_valid {
+        return AreaTravelProgress::NoProgress;
+    }
+    let Some(arrival_position) =
+        destination_map.nearest_spatial_encounter_arrival_position(destination_position)
+    else {
+        return AreaTravelProgress::NoProgress;
+    };
+    let Some(source_index) = map
+        .encounters
+        .iter()
+        .position(|encounter| encounter.id == encounter_id)
+    else {
+        return AreaTravelProgress::NoProgress;
+    };
+    let mut encounter = map.encounters.remove(source_index);
+    encounter.position = arrival_position;
+    if !destination_map.place_spatial_encounter(encounter.clone()) {
+        map.encounters.insert(source_index, encounter);
+        return AreaTravelProgress::NoProgress;
+    }
+    if !state
+        .world
+        .upsert_spatial_area_with_id(destination_area_id.to_string(), destination_map)
+    {
+        map.encounters.insert(source_index, encounter);
+        return AreaTravelProgress::NoProgress;
+    }
+    AreaTravelProgress::EnteredArea(destination_area_id.to_string())
+}
+
+fn next_materialized_area_connection(
+    world: &World,
+    source_area_id: &str,
+    target_area_id: &str,
+) -> Option<(SpatialAreaConnection, bool)> {
+    if source_area_id == target_area_id {
+        return None;
+    }
+    let owner_location_id = world
+        .spatial_area_by_id(source_area_id)?
+        .owner_location_id?;
+    if world
+        .spatial_area_by_id(target_area_id)
+        .and_then(|area| area.owner_location_id)
+        != Some(owner_location_id)
+    {
+        return None;
+    }
+
+    let mut pending = VecDeque::from([(
+        source_area_id.to_string(),
+        None::<(SpatialAreaConnection, bool)>,
+    )]);
+    let mut visited = HashSet::from([source_area_id.to_string()]);
+    while let Some((current_area_id, first_connection)) = pending.pop_front() {
+        let mut outgoing = world
+            .spatial_area_connections_from(&current_area_id)
+            .filter_map(|(connection, reverse)| {
+                if connection.owner_location_id != owner_location_id {
+                    return None;
+                }
+                let (
+                    next_area_id,
+                    source_position,
+                    source_endpoint_id,
+                    destination_position,
+                    destination_endpoint_id,
+                ) = if reverse {
+                    (
+                        connection.source_area_id.as_str(),
+                        connection.destination_position,
+                        connection.destination_exit_id.as_str(),
+                        connection.source_position,
+                        connection.source_exit_id.as_str(),
+                    )
+                } else {
+                    (
+                        connection.destination_area_id.as_str(),
+                        connection.source_position,
+                        connection.source_exit_id.as_str(),
+                        connection.destination_position,
+                        connection.destination_exit_id.as_str(),
+                    )
+                };
+                let current = world.spatial_area_by_id(&current_area_id)?;
+                let next = world
+                    .spatial_area_by_id(next_area_id)
+                    .filter(|area| area.owner_location_id == Some(owner_location_id))?;
+                let source_exit_id = crate::spatial::spatial_area_connection_exit_id(
+                    &connection.id,
+                    reverse,
+                    source_endpoint_id,
+                );
+                let destination_exit_id = crate::spatial::spatial_area_connection_exit_id(
+                    &connection.id,
+                    !reverse,
+                    destination_endpoint_id,
+                );
+                let destination_endpoint_is_valid = if connection.bidirectional {
+                    next.geometry.exits.iter().any(|exit| {
+                        exit.id == destination_exit_id && exit.position == destination_position
+                    })
+                } else {
+                    next.geometry.contains(destination_position)
+                        && next.geometry.is_walkable(destination_position)
+                        && destination_position != next.geometry.entry
+                };
+                if !current
+                    .geometry
+                    .exits
+                    .iter()
+                    .any(|exit| exit.id == source_exit_id && exit.position == source_position)
+                    || !destination_endpoint_is_valid
+                {
+                    return None;
+                }
+                Some((connection.clone(), reverse, next_area_id.to_string()))
+            })
+            .collect::<Vec<_>>();
+        outgoing.sort_by(|left, right| {
+            left.2
+                .cmp(&right.2)
+                .then(left.0.id.cmp(&right.0.id))
+                .then(left.1.cmp(&right.1))
+        });
+        for (connection, reverse, next_area_id) in outgoing {
+            if !visited.insert(next_area_id.clone()) {
+                continue;
+            }
+            let first = first_connection
+                .clone()
+                .unwrap_or_else(|| (connection.clone(), reverse));
+            if next_area_id == target_area_id {
+                return Some(first);
+            }
+            pending.push_back((next_area_id, Some(first)));
+        }
+    }
+    None
 }
 
 fn next_roaming_step(

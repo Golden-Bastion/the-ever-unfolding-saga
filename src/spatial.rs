@@ -163,14 +163,21 @@ pub struct SpatialEncounter {
     /// Behaviour is snapshotted when the encounter is created.
     #[serde(default)]
     pub behaviour: EncounterBehaviour,
-    /// Persistent leash origin for local roaming.
+    /// Persistent leash origin for local roaming, relative to `home_area_id`.
     #[serde(default)]
     pub home_position: Option<GridPosition>,
+    /// Stable area containing the actor's original roaming home.
+    #[serde(default)]
+    pub home_area_id: Option<String>,
     #[serde(default)]
     pub awareness: EncounterAwareness,
+    /// Last known player tile within `last_known_player_area_id`.
     #[serde(default)]
     pub last_known_player_position: Option<GridPosition>,
-    /// Absolute world minute when this actor may next make one local decision.
+    /// Area containing the last position where the player was perceived.
+    #[serde(default)]
+    pub last_known_player_area_id: Option<String>,
+    /// Absolute world minute when this actor may next make one local or area-travel decision.
     #[serde(default)]
     pub next_action_at_minute: u64,
     pub position: GridPosition,
@@ -1790,6 +1797,14 @@ impl LocalMap {
                 .quest_id
                 .as_deref()
                 .is_some_and(|id| id.trim().is_empty())
+            || encounter
+                .home_area_id
+                .as_deref()
+                .is_some_and(|area_id| area_id.trim().is_empty())
+            || encounter
+                .last_known_player_area_id
+                .as_deref()
+                .is_some_and(|area_id| area_id.trim().is_empty())
             || encounter.max_hp <= 0
             || encounter.power < 0
             || !(0..=encounter.max_hp).contains(&encounter.current_hp)
@@ -1825,6 +1840,14 @@ impl LocalMap {
                     .spawn_group
                     .as_deref()
                     .is_some_and(|group| group.trim().is_empty())
+                || encounter
+                    .home_area_id
+                    .as_deref()
+                    .is_some_and(|area_id| area_id.trim().is_empty())
+                || encounter
+                    .last_known_player_area_id
+                    .as_deref()
+                    .is_some_and(|area_id| area_id.trim().is_empty())
                 || encounter.max_hp <= 0
                 || encounter.power < 0
                 || !(0..=encounter.max_hp).contains(&encounter.current_hp)
@@ -2033,6 +2056,10 @@ impl LocalMap {
                 Some(encounter.id.as_str()) != ignored_encounter_id
                     && encounter.position == position
             })
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     fn point_of_interest_placement_is_valid(
@@ -2151,6 +2178,71 @@ impl LocalMap {
         current.manhattan_distance(destination) == 1
             && self.encounter_movement_destination_is_valid(destination, Some(encounter_id))
             && self.can_cross_edge(current, destination)
+    }
+
+    /// Whether an encounter can cross the final edge into an authored passage.
+    /// This checks door state without allowing the actor to occupy the exit tile.
+    pub fn can_reach_spatial_encounter_passage(
+        &self,
+        encounter_id: &str,
+        passage_position: GridPosition,
+    ) -> bool {
+        let Some(current) = self
+            .encounters
+            .iter()
+            .find(|encounter| encounter.id == encounter_id)
+            .map(|encounter| encounter.position)
+        else {
+            return false;
+        };
+        current.manhattan_distance(passage_position) == 1
+            && self.contains(passage_position)
+            && self.is_walkable(passage_position)
+            && self.can_cross_edge(current, passage_position)
+    }
+
+    /// Find the nearest unoccupied walkable tile reachable from an authored
+    /// passage endpoint. The endpoint itself remains reserved for the passage.
+    pub fn nearest_spatial_encounter_arrival_position(
+        &self,
+        passage_position: GridPosition,
+    ) -> Option<GridPosition> {
+        if !self.contains(passage_position) || !self.is_walkable(passage_position) {
+            return None;
+        }
+        let mut pending = VecDeque::from([passage_position]);
+        let mut visited = HashSet::from([passage_position]);
+        while let Some(position) = pending.pop_front() {
+            let neighbours = [
+                position
+                    .y
+                    .checked_sub(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_add(1)
+                    .map(|x| GridPosition { x, y: position.y }),
+                position
+                    .y
+                    .checked_add(1)
+                    .map(|y| GridPosition { x: position.x, y }),
+                position
+                    .x
+                    .checked_sub(1)
+                    .map(|x| GridPosition { x, y: position.y }),
+            ];
+            for next in neighbours.into_iter().flatten() {
+                if !self.contains(next)
+                    || !self.can_cross_edge(position, next)
+                    || !visited.insert(next)
+                    || !self.encounter_movement_destination_is_valid(next, None)
+                {
+                    continue;
+                }
+                return Some(next);
+            }
+        }
+        None
     }
 
     /// Move an encounter one legal cardinal step while preserving its identity.
@@ -3474,6 +3566,11 @@ pub fn ensure_spatial_encounter_avoiding(
         .filter(|position| position.x.abs_diff(map.entry.x) + position.y.abs_diff(map.entry.y) >= 2)
         .filter(|position| Some(*position) != avoid_position)
         .filter(|position| map.encounter_placement_is_valid(*position, None))
+        .filter(|position| {
+            !map.props
+                .iter()
+                .any(|prop| prop.footprint_contains(*position, map.width))
+        })
         .collect::<Vec<_>>();
     if candidates.is_empty() {
         return false;
@@ -3501,8 +3598,10 @@ pub fn ensure_spatial_encounter_avoiding(
         status: SpatialEncounterStatus::Active,
         behaviour: EncounterBehaviour::default(),
         home_position: Some(position),
+        home_area_id: None,
         awareness: EncounterAwareness::Unaware,
         last_known_player_position: None,
+        last_known_player_area_id: None,
         next_action_at_minute: 0,
     })
 }

@@ -41,13 +41,13 @@ Defeat is terminal by default. A defeated encounter record remains in its local 
 
 A later threat is a new authored world event, not a respawn of the old record. It must use a separately eligible spawn group or another explicit encounter-creation event, producing a new persistent identity while leaving defeated records intact. There is no automatic timed respawn or replenishment policy in this system.
 
-Inactive materialized areas continue low-fidelity local roaming while the world clock advances. A deterministic rotating scheduler selects at most eight inactive areas per world minute; each selected area processes at most 32 due encounter decisions in stable, rotating actor-ID order. An unloaded actor cannot see the player, but retains its last-known position: pursuit therefore becomes searching, then returns home or resumes roaming under the same local pathfinding and leash rules. Each actor receives at most one decision per simulation update, and its next deadline is scheduled from current world time. Missed movements are not replayed in bursts, and no background movement history is fabricated. Unmaterialized blueprints and cross-area actor travel remain outside this local simulation.
+Materialized inactive areas continue low-fidelity local roaming while the world clock advances. A deterministic rotating scheduler selects at most eight inactive areas per world minute; each selected area processes at most 32 due encounter decisions in stable, rotating actor-ID order. An unloaded actor cannot see the player, but retains its last-known area and tile. If a roaming encounter can see the player cross an authored `SpatialAreaConnection`, it records the destination endpoint and may pursue through the directed area graph. It walks to each passage using local pathfinding, transfers only when adjacent to the endpoint, and arrives on the nearest unoccupied walkable tile beside the destination endpoint. The route is selected deterministically across currently materialized areas belonging to the same location. If the actor loses the trail, it searches locally and then returns through available connections to its original home area. Each actor receives at most one decision per simulation update, and its next deadline is scheduled from current world time; missed movements are not replayed in bursts. Background simulation does not materialize unvisited blueprints. Cross-location/region-scale travel and general NPC movement remain outside this encounter-specific system.
 
 ## Persistence and compatibility
 
-The existing `SpatialEncounter` record stores the behaviour snapshot, home position, awareness state, last-known player tile, next decision time, and current position. These fields are serialized with the local map and copied back to authoritative world persistence as the local simulation changes. Defeated status and spawn-group reservation are persisted with the same record.
+The existing `SpatialEncounter` record stores the behaviour snapshot, original home area and tile, awareness state, last-known player area and tile, next decision time, and current position. Area transfers move the same encounter record between persistent `SpatialAreaState` collections without changing its stable ID, health, profile snapshot, or schedule. These fields are serialized in the owning `SpatialAreaState` and copied back to authoritative world persistence as the local or cross-area simulation changes. Defeated status and spawn-group reservation are persisted with the same record.
 
-Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions remain absent, and the next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
+Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions and area IDs default to unset; the first area simulation establishes the current area as the home area. The next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
 
 ## Current boundaries
 
@@ -55,7 +55,7 @@ This implementation is intentionally local and bounded:
 
 - No cross-location or region-scale roaming.
 - No automatic respawning or replenishment; new encounters require an explicitly eligible authored group or encounter event.
-- No background/off-screen movement simulation; reactivation uses one bounded deferred decision per due actor, not catch-up replay.
+- No simulation in unmaterialized blueprints or arbitrary background regions; only materialized areas participate in the bounded world-time scheduler.
 - No general-purpose aftermath, corpse-decay, or detached-part lifecycle.
 - No generic NPC personality, social knowledge, group coordination, orders, or reactions by unrelated actors.
 - No autonomous real-time combat. Encounter engagement and resolution continue through the existing turn-based system.

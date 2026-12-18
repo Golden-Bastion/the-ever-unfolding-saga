@@ -3802,6 +3802,19 @@ fn use_map_exit(
             state.dirty = true;
             return;
         }
+        let source_position = GridPosition {
+            x: state.position.x.floor().max(0.0) as u16,
+            y: state.position.y.floor().max(0.0) as u16,
+        };
+        if let Some(source_map) = state.maps.get_mut(&active_area_id) {
+            crate::game::encounters::record_player_area_transition(
+                source_map,
+                &active_area_id,
+                &destination_area_id,
+                source_position,
+                destination_position,
+            );
+        }
         sync_spatial_to_game(state, lifecycle);
         let destination_global_position = lifecycle.session.as_ref().and_then(|session| {
             session
@@ -7026,40 +7039,89 @@ fn advance_spatial_clock(
         .session
         .as_ref()
         .map(|session| (session.location_id.clone(), session.area_id.clone()));
+    let mut affected_area_ids = Vec::new();
     if let Some((_, area_id)) = active_area {
         let player_position = GridPosition {
             x: spatial.position.x.floor().max(0.0) as u16,
             y: spatial.position.y.floor().max(0.0) as u16,
         };
-        if let Some(map) = spatial.maps.get_mut(&area_id) {
+        let changed_area_ids = if let Some(map) = spatial.maps.get_mut(&area_id) {
             if current_world_minute > previous_world_minute {
                 for minute in (previous_world_minute + 1)..=current_world_minute {
                     crate::game::interactions::advance_npc_knowledge_exchange(game, map, minute);
                 }
             }
-            if crate::game::encounters::advance_local_encounters(game, map, player_position) {
-                let updated_map = map.clone();
+            crate::game::encounters::advance_spatial_area_encounters(
+                game,
+                &area_id,
+                map,
+                player_position,
+            )
+        } else {
+            Vec::new()
+        };
+        if changed_area_ids.iter().any(|changed| changed == &area_id) {
+            if let Some(updated_map) = spatial.maps.get(&area_id).cloned() {
                 game.world
                     .upsert_spatial_area_with_id(area_id.clone(), updated_map);
             }
         }
+        affected_area_ids.extend(changed_area_ids);
     }
 
-    // Unloaded areas continue local roaming/pursuit at coarse world-time
-    // cadence. A rotating, stable-ID-ordered budget avoids scanning every
-    // materialized area each minute; each selected area has its own actor cap.
+    // Unloaded areas continue low-fidelity encounter movement through authored
+    // area passages. The rotating area budget and per-area actor cap remain.
     let active_area_id = spatial
         .session
         .as_ref()
         .map(|session| session.area_id.as_str());
-    advance_inactive_spatial_areas(game, active_area_id, current_world_minute);
+    affected_area_ids.extend(advance_inactive_spatial_areas(
+        game,
+        active_area_id,
+        current_world_minute,
+    ));
+
+    affected_area_ids.sort_unstable();
+    affected_area_ids.dedup();
+    if affected_area_ids
+        .iter()
+        .any(|area_id| Some(area_id.as_str()) == active_area_id)
+    {
+        spatial.dirty = true;
+    }
+    for area_id in affected_area_ids {
+        let Some(saved_map) = game
+            .world
+            .spatial_area_by_id(&area_id)
+            .map(|area| area.geometry.clone())
+        else {
+            continue;
+        };
+        if let Some(runtime_map) = spatial.maps.get_mut(&area_id) {
+            if Some(area_id.as_str()) == active_area_id {
+                // The active map remains the live gameplay source. Merge only
+                // encounters that arrived from an inactive source area.
+                for encounter in saved_map.encounters {
+                    if !runtime_map
+                        .encounters
+                        .iter()
+                        .any(|existing| existing.id == encounter.id)
+                    {
+                        runtime_map.encounters.push(encounter);
+                    }
+                }
+            } else {
+                *runtime_map = saved_map;
+            }
+        }
+    }
 }
 
 fn advance_inactive_spatial_areas(
     game: &mut GameState,
     active_area_id: Option<&str>,
     world_minute: u64,
-) {
+) -> Vec<String> {
     let mut area_ids = game
         .world
         .spatial_areas
@@ -7069,7 +7131,7 @@ fn advance_inactive_spatial_areas(
         .collect::<Vec<_>>();
     area_ids.sort_unstable();
     if area_ids.is_empty() {
-        return;
+        return Vec::new();
     }
 
     let count = area_ids
@@ -7081,6 +7143,7 @@ fn advance_inactive_spatial_areas(
     let start =
         usize::try_from((world_minute % area_count).wrapping_mul(budget_stride) % area_count)
             .unwrap_or(0);
+    let mut affected_area_ids = Vec::new();
     for offset in 0..count {
         let area_id = area_ids[(start + offset) % area_ids.len()].clone();
         let Some(mut map) = game
@@ -7091,15 +7154,25 @@ fn advance_inactive_spatial_areas(
             continue;
         };
         // An unloaded area cannot currently see the player. Retaining the last
-        // known tile lets pursuit resolve into searching and then return-home.
+        // known area and tile lets a pursuing actor follow only authored passages.
         let absent_player = GridPosition {
             x: u16::MAX,
             y: u16::MAX,
         };
-        if crate::game::encounters::advance_local_encounters(game, &mut map, absent_player) {
-            game.world.upsert_spatial_area_with_id(area_id, map);
+        let changed_area_ids = crate::game::encounters::advance_spatial_area_encounters(
+            game,
+            &area_id,
+            &mut map,
+            absent_player,
+        );
+        if changed_area_ids.iter().any(|changed| changed == &area_id) {
+            game.world.upsert_spatial_area_with_id(area_id.clone(), map);
         }
+        affected_area_ids.extend(changed_area_ids);
     }
+    affected_area_ids.sort_unstable();
+    affected_area_ids.dedup();
+    affected_area_ids
 }
 
 fn advance_spatial_world_clock(
