@@ -1144,7 +1144,8 @@ fn location_entry_spatial_origin(
             )?;
             anchor.surface_position_at_elevation(surface.elevation_q16())?
         }
-        SpatialEnvironment::Uncalibrated | SpatialEnvironment::Underground => return None,
+        SpatialEnvironment::Uncalibrated | SpatialEnvironment::Underground
+        | SpatialEnvironment::Surface | SpatialEnvironment::Interior => return None,
     };
     let horizontal_offset_x_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_x_mm);
     let horizontal_offset_z_mm = blueprint.map_or(0, |blueprint| blueprint.horizontal_offset_z_mm);
@@ -1486,7 +1487,7 @@ pub(crate) fn enter(
         .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
         .map(|area| area.transform.clone())
         .or_else(|| {
-            location_entry_spatial_origin(game, location.id, &area_id, map.entry).map(|origin| {
+            location_entry_spatial_origin(game, location.id, &area_id, map.entry).and_then(|origin| {
                 let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
                 let reference_global_position =
                     crate::spatial_chunks::GlobalSpatialPosition {
@@ -1510,7 +1511,7 @@ pub(crate) fn enter(
                     horizontal_offset_z_mm: blueprint
                         .map_or(0, |value| value.horizontal_offset_z_mm),
                     floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
-                }
+                })
             })
         });
     // Reconcile every authoritative route into an existing map. Established
@@ -1710,8 +1711,8 @@ fn sync_map_interactable_placements(
         };
         if let Some(surface) = surface {
             return surface
-                .tile_for_position(position)
-                .is_some_and(|tile| map.contains(tile));
+                .tile_for_global_position(position)
+                .is_some_and(|tile| map.contains(GridPosition { x: tile.x, y: tile.y }));
         }
         area_transform.is_some_and(|transform| {
             transform
@@ -4171,28 +4172,6 @@ pub(crate) fn fast_travel_to_known_location(
     }
     lifecycle.mark_dirty();
     sync_spatial_to_game(state, lifecycle);
-    if let (Some(global_position), None) = (arrival_global_position, state.surface.as_ref()) {
-        if let (Some(origin), Some(game_session)) =
-            (state.local_spatial_origin, lifecycle.session.as_mut())
-        {
-            if let Some(area) = game_session
-                .state
-                .world
-                .spatial_areas
-                .iter_mut()
-                .find(|area| area.id == active_destination_area_id)
-            {
-                area.transform.version = crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION;
-                area.transform.reference_tile = Some(GridPosition {
-                    x: origin.local_position.x.floor().max(0.0) as u16,
-                    y: origin.local_position.y.floor().max(0.0) as u16,
-                });
-                area.transform.reference_global_position = Some(global_position);
-                area.transform.tile_size_mm = origin.tile_size_mm;
-                area.transform.floor_level_offset_mm = 0;
-            }
-        }
-    }
     Ok(())
 }
 
