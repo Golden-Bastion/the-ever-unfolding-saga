@@ -47,7 +47,7 @@ Materialized inactive areas continue low-fidelity local roaming while the world 
 
 The existing `SpatialEncounter` record stores the behaviour snapshot, original home area and tile, awareness state, last-known player area and tile, next decision time, and current position. Area transfers move the same encounter record between persistent `SpatialAreaState` collections without changing its stable ID, health, profile snapshot, or schedule. These fields are serialized in the owning `SpatialAreaState` and copied back to authoritative world persistence as the local or cross-area simulation changes. Defeated status and spawn-group reservation are persisted with the same record.
 
-Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions remain absent, and the next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
+Older encounter records deserialize with stationary behaviour and unaware state. Missing home/last-known positions and area IDs default to unset; the first area simulation establishes the current area as the home area. The next action deadline defaults to zero. Older local maps that omit encounter records remain valid.
 
 ## Current boundaries
 
