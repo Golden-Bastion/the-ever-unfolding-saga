@@ -1281,7 +1281,7 @@ pub(crate) fn enter(
         .map(|blueprint| blueprint.environment)
         .or_else(|| existing_area.map(|area| area.environment))
         .or(location.spatial_environment)
-        .unwrap_or_else(|| match location.spatial_layout.as_deref() {
+        .unwrap_or(match location.spatial_layout.as_deref() {
             Some("shrine_chamber") => SpatialEnvironment::Interior,
             Some(_) => SpatialEnvironment::Uncalibrated,
             None => SpatialEnvironment::Surface,
@@ -4194,7 +4194,6 @@ fn travel_to_location(
     invalid_route_message: &'static str,
 ) -> Result<(), &'static str> {
     sync_spatial_to_game(state, lifecycle);
-    let destination_map_id = format!("location.{target_location_id}");
     let destination_area_id = lifecycle
         .session
         .as_ref()
@@ -7027,7 +7026,7 @@ fn advance_spatial_clock(
         .session
         .as_ref()
         .map(|session| (session.location_id.clone(), session.area_id.clone()));
-    if let Some((location_id, area_id)) = active_area {
+    if let Some((_, area_id)) = active_area {
         let player_position = GridPosition {
             x: spatial.position.x.floor().max(0.0) as u16,
             y: spatial.position.y.floor().max(0.0) as u16,
