@@ -728,6 +728,16 @@ impl Serialize for SpatialArea {
 impl<'de> Deserialize<'de> for SpatialArea {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
+        if serialized.environment == SpatialEnvironment::Surface
+            && serialized.transform.tile_size_mm
+                == u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            && serialized.generation.layout_id.is_none()
+            && !serialized.generation.has_surface_generation()
+        {
+            return Err(D::Error::custom(
+                "surface spatial area is missing deterministic surface-generation provenance",
+            ));
+        }
         let generation = serialized.generation;
         let geometry = generation
             .materialize(&serialized.state, Vec::new(), serialized.location_key)
