@@ -7084,9 +7084,6 @@ fn advance_spatial_clock(
     affected_area_ids.sort_unstable();
     affected_area_ids.dedup();
     for area_id in affected_area_ids {
-        if Some(area_id.as_str()) == active_area_id {
-            continue;
-        }
         let Some(saved_map) = game
             .world
             .spatial_area_by_id(&area_id)
@@ -7095,7 +7092,21 @@ fn advance_spatial_clock(
             continue;
         };
         if let Some(runtime_map) = spatial.maps.get_mut(&area_id) {
-            *runtime_map = saved_map;
+            if Some(area_id.as_str()) == active_area_id {
+                // The active map remains the live gameplay source. Merge only
+                // encounters that arrived from an inactive source area.
+                for encounter in saved_map.encounters {
+                    if !runtime_map
+                        .encounters
+                        .iter()
+                        .any(|existing| existing.id == encounter.id)
+                    {
+                        runtime_map.encounters.push(encounter);
+                    }
+                }
+            } else {
+                *runtime_map = saved_map;
+            }
         }
     }
 }
