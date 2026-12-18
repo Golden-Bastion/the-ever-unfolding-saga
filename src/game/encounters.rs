@@ -190,13 +190,7 @@ pub(crate) fn advance_spatial_area_encounters(
     if metadata_changed {
         affected.insert(area_id.to_string());
     }
-    if advance_local_encounters_for_ids(
-        state,
-        map,
-        player_position,
-        Some(area_id),
-        &local_ids,
-    ) {
+    if advance_local_encounters_for_ids(state, map, player_position, Some(area_id), &local_ids) {
         affected.insert(area_id.to_string());
     }
 
@@ -209,7 +203,10 @@ pub(crate) fn advance_spatial_area_encounters(
             .find(|encounter| encounter.id == *encounter_id)
             .is_some_and(|encounter| {
                 encounter.awareness == EncounterAwareness::Unaware
-                    && encounter.home_area_id.as_deref().is_some_and(|home| home != area_id)
+                    && encounter
+                        .home_area_id
+                        .as_deref()
+                        .is_some_and(|home| home != area_id)
             });
         if should_return_home {
             let home_area_id = map
@@ -218,13 +215,7 @@ pub(crate) fn advance_spatial_area_encounters(
                 .find(|encounter| encounter.id == *encounter_id)
                 .and_then(|encounter| encounter.home_area_id.clone())
                 .unwrap_or_else(|| area_id.to_string());
-            match advance_encounter_toward_area(
-                state,
-                area_id,
-                map,
-                encounter_id,
-                &home_area_id,
-            ) {
+            match advance_encounter_toward_area(state, area_id, map, encounter_id, &home_area_id) {
                 AreaTravelProgress::NoProgress => {}
                 AreaTravelProgress::MovedWithinArea => {
                     affected.insert(area_id.to_string());
@@ -262,13 +253,7 @@ pub(crate) fn advance_spatial_area_encounters(
                 .unwrap_or(area_id),
             EncounterAwareness::Unaware => snapshot.home_area_id.as_deref().unwrap_or(area_id),
         };
-        match advance_encounter_toward_area(
-            state,
-            area_id,
-            map,
-            &encounter_id,
-            goal_area_id,
-        ) {
+        match advance_encounter_toward_area(state, area_id, map, &encounter_id, goal_area_id) {
             AreaTravelProgress::NoProgress => {}
             AreaTravelProgress::MovedWithinArea => {
                 affected.insert(area_id.to_string());
@@ -485,22 +470,22 @@ fn advance_encounter_toward_area(
         destination_position,
         destination_endpoint_id,
     ) = if reverse {
-            (
-                connection.destination_position,
-                connection.destination_exit_id.as_str(),
-                connection.source_area_id.as_str(),
-                connection.source_position,
-                connection.source_exit_id.as_str(),
-            )
-        } else {
-            (
-                connection.source_position,
-                connection.source_exit_id.as_str(),
-                connection.destination_area_id.as_str(),
-                connection.destination_position,
-                connection.destination_exit_id.as_str(),
-            )
-        };
+        (
+            connection.destination_position,
+            connection.destination_exit_id.as_str(),
+            connection.source_area_id.as_str(),
+            connection.source_position,
+            connection.source_exit_id.as_str(),
+        )
+    } else {
+        (
+            connection.source_position,
+            connection.source_exit_id.as_str(),
+            connection.destination_area_id.as_str(),
+            connection.destination_position,
+            connection.destination_exit_id.as_str(),
+        )
+    };
     let source_exit_id = crate::spatial::spatial_area_connection_exit_id(
         &connection.id,
         reverse,
@@ -525,10 +510,9 @@ fn advance_encounter_toward_area(
         return map
             .next_spatial_encounter_step_toward(encounter_id, source_position)
             .filter(|next| map.move_spatial_encounter(encounter_id, *next))
-            .map_or(
-                AreaTravelProgress::NoProgress,
-                |_| AreaTravelProgress::MovedWithinArea,
-            );
+            .map_or(AreaTravelProgress::NoProgress, |_| {
+                AreaTravelProgress::MovedWithinArea
+            });
     }
     if !map.can_reach_spatial_encounter_passage(encounter_id, source_position) {
         return AreaTravelProgress::NoProgress;
@@ -548,9 +532,10 @@ fn advance_encounter_toward_area(
         return AreaTravelProgress::NoProgress;
     };
     let destination_endpoint_is_valid = if connection.bidirectional {
-        destination_map.exits.iter().any(|exit| {
-            exit.id == destination_exit_id && exit.position == destination_position
-        })
+        destination_map
+            .exits
+            .iter()
+            .any(|exit| exit.id == destination_exit_id && exit.position == destination_position)
     } else {
         destination_map.contains(destination_position)
             && destination_map.is_walkable(destination_position)
@@ -625,22 +610,22 @@ fn next_materialized_area_connection(
                     destination_position,
                     destination_endpoint_id,
                 ) = if reverse {
-                        (
-                            connection.source_area_id.as_str(),
-                            connection.destination_position,
-                            connection.destination_exit_id.as_str(),
-                            connection.source_position,
-                            connection.source_exit_id.as_str(),
-                        )
-                    } else {
-                        (
-                            connection.destination_area_id.as_str(),
-                            connection.source_position,
-                            connection.source_exit_id.as_str(),
-                            connection.destination_position,
-                            connection.destination_exit_id.as_str(),
-                        )
-                    };
+                    (
+                        connection.source_area_id.as_str(),
+                        connection.destination_position,
+                        connection.destination_exit_id.as_str(),
+                        connection.source_position,
+                        connection.source_exit_id.as_str(),
+                    )
+                } else {
+                    (
+                        connection.destination_area_id.as_str(),
+                        connection.source_position,
+                        connection.source_exit_id.as_str(),
+                        connection.destination_position,
+                        connection.destination_exit_id.as_str(),
+                    )
+                };
                 let current = world.spatial_area_by_id(&current_area_id)?;
                 let next = world
                     .spatial_area_by_id(next_area_id)
@@ -664,9 +649,13 @@ fn next_materialized_area_connection(
                         && next.geometry.is_walkable(destination_position)
                         && destination_position != next.geometry.entry
                 };
-                if !current.geometry.exits.iter().any(|exit| {
-                    exit.id == source_exit_id && exit.position == source_position
-                }) || !destination_endpoint_is_valid {
+                if !current
+                    .geometry
+                    .exits
+                    .iter()
+                    .any(|exit| exit.id == source_exit_id && exit.position == source_position)
+                    || !destination_endpoint_is_valid
+                {
                     return None;
                 }
                 Some((connection.clone(), reverse, next_area_id.to_string()))
