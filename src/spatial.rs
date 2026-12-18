@@ -560,7 +560,7 @@ impl SpatialAreaGeneration {
             .ok_or_else(|| "Unable to reconstruct the area's world-surface projection".to_string())?;
             generate_local_map_with_surface_and_crossings_from_seed(
                 self.seed,
-                &self.generation_key,
+                self.generation_key.as_str(),
                 config,
                 &surface,
                 &surface_generation.preferred_river_crossings,
@@ -568,7 +568,7 @@ impl SpatialAreaGeneration {
         } else {
             generate_local_map_from_seed(
                 self.seed,
-                &self.generation_key,
+                self.generation_key.as_str(),
                 config,
                 self.layout_id.as_deref(),
             )
