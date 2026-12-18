@@ -132,7 +132,7 @@ pub(crate) fn advance_local_encounters(
     player_position: GridPosition,
 ) -> bool {
     let now = world_minute(&state.world);
-    let due_ids = map
+    let mut due_ids = map
         .encounters
         .iter()
         .filter(|encounter| {
@@ -142,13 +142,15 @@ pub(crate) fn advance_local_encounters(
         })
         .map(|encounter| encounter.id.clone())
         .collect::<Vec<_>>();
-    let mut due_ids = due_ids;
     due_ids.sort_unstable();
     if due_ids.len() > MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE {
-        let start = (now as usize).wrapping_mul(MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
-            % due_ids.len();
+        let due_count = u64::try_from(due_ids.len()).unwrap_or(u64::MAX);
+        let budget_stride =
+            u64::try_from(MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE).unwrap_or(u64::MAX);
+        let start = usize::try_from((now % due_count).wrapping_mul(budget_stride) % due_count)
+            .unwrap_or(0);
         due_ids = (0..MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
-            .map(|offset| due_ids[(start + offset) % due_ids.len()].clone())
+            .map(|offset| due_ids[start.wrapping_add(offset) % due_ids.len()].clone())
             .collect();
     }
     let mut changed = false;
