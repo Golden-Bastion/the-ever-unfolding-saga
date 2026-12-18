@@ -124,16 +124,16 @@ pub(super) fn prepare_physics_world(
         && state
             .session
             .as_ref()
-            .is_some_and(|session| state.maps.contains_key(&session.location_id));
+            .is_some_and(|session| state.maps.contains_key(&session.area_id));
     if !scene_active {
         clear_physics_world(&mut commands, &mut physics);
         return;
     }
 
-    let Some(location_id) = state
+    let Some((location_id, area_id)) = state
         .session
         .as_ref()
-        .map(|session| session.location_id.clone())
+        .map(|session| (session.location_id.clone(), session.area_id.clone()))
     else {
         clear_physics_world(&mut commands, &mut physics);
         return;
@@ -204,11 +204,7 @@ pub(super) fn prepare_physics_world(
             .unwrap_or_else(|| SpatialOrigin::new(GlobalSpatialPosition::ORIGIN))
     };
 
-    let area_key = state
-        .session
-        .as_ref()
-        .map(|session| session.area_id.as_str())
-        .unwrap_or(location_id.as_str());
+    let area_key = area_id.as_str();
     let space_key = format!(
         "{}:{}:{}:{}",
         location_id,
@@ -267,14 +263,14 @@ pub(super) fn prepare_physics_world(
         .unwrap_or((&[][..], 0));
 
     let signature = {
-        let Some(map) = state.maps.get(&location_id) else {
+        let Some(map) = state.maps.get(&area_id) else {
             physics.ready = false;
             return;
         };
         let mut resident_maps = state
             .maps
             .iter()
-            .filter(|(id, _)| *id != &location_id)
+            .filter(|(id, _)| *id != &area_id)
             .filter_map(|(id, map)| {
                 state
                     .area_surfaces
@@ -298,14 +294,14 @@ pub(super) fn prepare_physics_world(
         || chunk_changed
         || physics.colliders.is_empty();
     if rebuild_collider {
-        let Some(map) = state.maps.get(&location_id).cloned() else {
+        let Some(map) = state.maps.get(&area_id).cloned() else {
             physics.ready = false;
             return;
         };
         let mut resident_maps = state
             .maps
             .iter()
-            .filter(|(id, _)| *id != &location_id)
+            .filter(|(id, _)| *id != &area_id)
             .filter_map(|(id, map)| {
                 state
                     .area_surfaces
@@ -532,22 +528,22 @@ pub(super) fn commit_character_position(
         ) {
             if super::transition_to_resident_area(&mut state, game, global) {
                 next = state.position;
-            } else if let Some(location_id) = state
+            } else if let Some(area_id) = state
                 .session
                 .as_ref()
-                .map(|session| session.location_id.clone())
+                .map(|session| session.area_id.clone())
             {
                 state.position_valid_for_area = state
                     .maps
-                    .get(&location_id)
+                    .get(&area_id)
                     .is_some_and(|map| super::local_position_is_inside_map(next, map));
             }
         }
     }
-    let Some(location_id) = state
+    let Some(area_id) = state
         .session
         .as_ref()
-        .map(|session| session.location_id.clone())
+        .map(|session| session.area_id.clone())
     else {
         return;
     };
@@ -562,7 +558,7 @@ pub(super) fn commit_character_position(
             geology,
             ..
         } = &mut *state;
-        let Some(map) = maps.get(&location_id) else {
+        let Some(map) = maps.get(&area_id) else {
             return;
         };
         let footstep_surface = if let (Some(surface), Some(sampler)) =
