@@ -2024,6 +2024,10 @@ impl LocalMap {
                 Some(encounter.id.as_str()) != ignored_encounter_id
                     && encounter.position == position
             })
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     fn encounter_movement_destination_is_valid(
@@ -2047,6 +2051,10 @@ impl LocalMap {
                 Some(encounter.id.as_str()) != ignored_encounter_id
                     && encounter.position == position
             })
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     fn point_of_interest_placement_is_valid(
