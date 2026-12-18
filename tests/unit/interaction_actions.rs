@@ -372,6 +372,7 @@ fn discovery_requires_passages_to_match_authoritative_route_records() {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     let route_id = "route.test.one_way";
     assert!(game.world.add_route(crate::model::WorldRoute::new(
@@ -458,6 +459,7 @@ fn resolved_lake_route_passages_are_labeled_as_ferry_landings() {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         });
         let route_id = format!("route.ferry.{destination_id}");
         let mut route = crate::model::WorldRoute::new(
@@ -675,6 +677,8 @@ fn pending_cave_passages_are_discoverable_without_an_existing_world_route() {
             y: 30,
             stratum: -1,
         },
+        source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+        destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
         destination_location_id: None,
         kind: CaveConnectionKind::SurfaceEntrance,
     };

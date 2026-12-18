@@ -77,9 +77,18 @@ pub struct LocationContent {
     /// Runtime-loaded image reference, resolved from data/assets or a mod asset directory.
     #[serde(default)]
     pub scene_image: Option<String>,
-    /// Optional built-in local-map layout identifier (for example, `shrine_chamber`).
+    /// Optional built-in local-map layout identifier.
     #[serde(default)]
     pub spatial_layout: Option<String>,
+    /// Explicit physical environment; omitted values are inferred only where safe.
+    #[serde(default)]
+    pub spatial_environment: Option<crate::spatial::SpatialEnvironment>,
+    /// Additional independently generated local areas owned by this location.
+    #[serde(default)]
+    pub spatial_areas: Vec<SpatialAreaContent>,
+    /// Explicit physical passages between this location's local areas.
+    #[serde(default)]
+    pub spatial_area_connections: Vec<SpatialAreaConnectionContent>,
     /// Optional macro-geographic anchor and footprint for authored placement.
     #[serde(default)]
     pub geography: Option<LocationGeographyContent>,
@@ -105,6 +114,41 @@ impl LocationContent {
                     .map(|side| (side, None))
             })
     }
+}
+
+/// Content-authored definition of an additional persistent spatial area.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpatialAreaContent {
+    /// Stable identifier local to the owning location.
+    pub id: String,
+    pub environment: crate::spatial::SpatialEnvironment,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    pub width: u16,
+    pub height: u16,
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+    #[serde(default)]
+    pub entry_position: Option<crate::spatial::GridPosition>,
+}
+
+/// Content-authored passage between two local area IDs in the same location.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpatialAreaConnectionContent {
+    pub id: String,
+    pub source_area_id: String,
+    pub source_exit_id: String,
+    pub source_position: crate::spatial::GridPosition,
+    pub destination_area_id: String,
+    pub destination_exit_id: String,
+    pub destination_position: crate::spatial::GridPosition,
+    #[serde(default)]
+    pub bidirectional: bool,
 }
 
 /// Optional authored macro-geographic placement for a location.
@@ -507,6 +551,138 @@ impl CampaignContent {
         }
 
         for location in &self.world.locations {
+            let mut area_ids = HashSet::new();
+            area_ids.insert("default".to_string());
+            for area in &location.spatial_areas {
+                if area.id.trim().is_empty() {
+                    issues.push(format!(
+                        "location {} has a spatial area with an empty id",
+                        location.id
+                    ));
+                } else if !area_ids.insert(area.id.clone()) {
+                    issues.push(format!(
+                        "location {} declares spatial area id {} more than once",
+                        location.id, area.id
+                    ));
+                }
+                if area.environment == crate::spatial::SpatialEnvironment::Uncalibrated {
+                    issues.push(format!(
+                        "spatial area {} in location {} must declare a calibrated environment",
+                        area.id, location.id
+                    ));
+                }
+                if area.width == 0 || area.height == 0 || area.tile_size_mm == 0 {
+                    issues.push(format!(
+                        "spatial area {} in location {} must have non-zero dimensions and tile size",
+                        area.id, location.id
+                    ));
+                }
+                if area.environment == crate::spatial::SpatialEnvironment::Surface
+                    && area.layout_id.is_none()
+                    && area.tile_size_mm == 4_000
+                    && (area.horizontal_offset_x_mm != 0
+                        || area.horizontal_offset_z_mm != 0
+                        || area.floor_level_offset_mm != 0)
+                {
+                    issues.push(format!(
+                        "continuous surface area {} in location {} must use the world surface lattice without local offsets",
+                        area.id, location.id
+                    ));
+                }
+                if area
+                    .entry_position
+                    .is_some_and(|entry| entry.x >= area.width || entry.y >= area.height)
+                {
+                    issues.push(format!(
+                        "spatial area {} in location {} has an entry position outside its bounds",
+                        area.id, location.id
+                    ));
+                }
+                if area
+                    .layout_id
+                    .as_ref()
+                    .is_some_and(|layout| layout.trim().is_empty())
+                {
+                    issues.push(format!(
+                        "spatial area {} in location {} has an empty layout id",
+                        area.id, location.id
+                    ));
+                }
+            }
+            let mut connection_ids = HashSet::new();
+            let mut endpoint_ids = HashSet::new();
+            for connection in &location.spatial_area_connections {
+                if connection.id.trim().is_empty() || !connection_ids.insert(connection.id.as_str())
+                {
+                    issues.push(format!(
+                        "location {} has an empty or duplicate spatial area connection id {}",
+                        location.id, connection.id
+                    ));
+                }
+                if connection.source_area_id == connection.destination_area_id {
+                    issues.push(format!(
+                        "spatial area connection {} in location {} connects an area to itself",
+                        connection.id, location.id
+                    ));
+                }
+                if !area_ids.contains(&connection.source_area_id) {
+                    issues.push(format!(
+                        "spatial area connection {} in location {} references unknown source area {}",
+                        connection.id, location.id, connection.source_area_id
+                    ));
+                }
+                if !area_ids.contains(&connection.destination_area_id) {
+                    issues.push(format!(
+                        "spatial area connection {} in location {} references unknown destination area {}",
+                        connection.id, location.id, connection.destination_area_id
+                    ));
+                }
+                if connection.source_exit_id.trim().is_empty()
+                    || !endpoint_ids.insert((
+                        connection.source_area_id.as_str(),
+                        connection.source_exit_id.as_str(),
+                    ))
+                {
+                    issues.push(format!(
+                        "spatial area connection {} in location {} has an empty or duplicate source exit id",
+                        connection.id, location.id
+                    ));
+                }
+                if connection.destination_exit_id.trim().is_empty()
+                    || !endpoint_ids.insert((
+                        connection.destination_area_id.as_str(),
+                        connection.destination_exit_id.as_str(),
+                    ))
+                {
+                    issues.push(format!(
+                        "spatial area connection {} in location {} has an empty or duplicate destination exit id",
+                        connection.id, location.id
+                    ));
+                }
+                for (area_id, position) in [
+                    (
+                        connection.source_area_id.as_str(),
+                        connection.source_position,
+                    ),
+                    (
+                        connection.destination_area_id.as_str(),
+                        connection.destination_position,
+                    ),
+                ] {
+                    if let Some(area) = location
+                        .spatial_areas
+                        .iter()
+                        .find(|area| area.id == area_id)
+                    {
+                        if position.x >= area.width || position.y >= area.height {
+                            issues.push(format!(
+                                "spatial area connection {} in location {} places an endpoint outside area {}",
+                                connection.id, location.id, area_id
+                            ));
+                        }
+                    }
+                }
+            }
             for target_id in location
                 .exit_sides
                 .keys()

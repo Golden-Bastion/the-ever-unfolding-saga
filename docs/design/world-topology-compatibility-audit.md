@@ -11,13 +11,21 @@ This is an implementation audit of the v0.53.x graph, local-map, and macro-geogr
 
 This change is documentation-only. It adds no coordinates, route entities, generator changes, save migrations, or gameplay behavior. Requirements already settled in the topology design remain authoritative; unresolved implementation choices are identified rather than silently decided here.
 
-## Current implementation
+## Current implementation update — unified spatial-world migration
+
+- `World.spatial_areas` is the authoritative persistent area collection. Each record keeps stable area identity, owner, environment, calibrated transform, compact generation provenance, and mutable gameplay state. `SpatialAreaGeneration` stores the current local-map generator version, stable original generation key, deterministic seed, dimensions, layout, entry position, and macro-surface inputs where needed. Generated base terrain and room topology are rebuilt on load; they are not serialized as a geometry snapshot.
+- Save format v11 is a deliberate compatibility boundary. The loader rejects every older save-envelope version and uncompressed legacy JSON before game-state deserialization. It does not accept flattened `local_maps`, import actor placements from old maps, migrate route adjacency/cartography, or retain historical local-map generator implementations. Unsupported generator versions are rejected.
+- Mutable area state retains terrain differences, props, points of interest, discoveries, encounters, doors, and passages. NPC/corpse area ownership is authoritative in the world actor registry; `LocalMap.interactables` is rebuilt as a runtime projection.
+- Surface generation provenance includes the world seed, geography ruleset, macro anchor, and route-derived river-crossing targets, so regenerated local terrain uses the same world geography inputs. Cave passages use calibrated physical endpoints and the world-persisted cave-elevation model; cave/interior collision uses topology-derived floor meshes while retaining tile-based presentation.
+- Materialized inactive areas run bounded local encounter AI through deterministic world-time scheduling. Authored blueprints use the same generation path but remain runtime-only until entered.
+- Remaining work is physical actor travel across area boundaries and representative desktop/Android memory/loading measurements. The Benchmark Lab retains active production-generated maps and surface projections and samples process RSS while they are resident.
+## Historical implementation baseline (at original audit time)
 
 ### World and region identity
 
 The authoritative world model is in `src/model.rs`:
 
-- `World` stores a monotonic `next_id`, optional `WorldGenerationMetadata`, `regions`, `locations`, `history`, and persistent `local_maps`.
+- `World` stores a monotonic `next_id`, optional `WorldGenerationMetadata`, `regions`, `locations`, `history`, and persistent `spatial_areas`.
 - `World::allocate_id()` assigns sequential numeric `EntityId` values. Region, location, character, history, NPC, faction, item, and other runtime entities share this allocator.
 - `Region` currently contains a numeric runtime ID, name, description, and a list of numeric location IDs. It has no coordinate, footprint, terrain, or persistent generation key.
 - `Location` contains a numeric runtime ID, name, description, numeric region ID, danger state, corpse IDs, a list of numeric exit IDs, and optional local-map layout metadata. It has no macro-geographic position, footprint, terrain constraints, or explicit route records.
@@ -61,7 +69,7 @@ The graph stores adjacency only. It has no first-class route ID, route type, ter
 
 ### Local-map identity, passages, and persistence
 
-Local maps are generated lazily when the player enters Explore. Existing maps are reused on re-entry and saved in `World.local_maps`; saved terrain, room geometry, props, discoveries, and other meaningful state are authoritative rather than regenerated when generator code changes.
+Local maps are generated lazily when the player enters Explore. Existing areas are reused on re-entry and saved in `World.spatial_areas` as persistent records. Each record owns a stable area ID, optional location owner, environment classification, and versioned transform; its renderer-neutral geometry payload retains terrain, room geometry, props, discoveries, encounters, and passages as authoritative state rather than regenerating them when generator code changes.
 
 There are three related identity contracts to preserve:
 
@@ -69,7 +77,7 @@ There are three related identity contracts to preserve:
 - The local-map seed is derived by `spatial.rs::local_map_seed` from the world seed and that map key. The world seed comes from `WorldGenerationMetadata` when present; otherwise the fallback is `World.id`.
 - `MapExit` stores a local string ID, grid position, and numeric `target_location_id`. Its current ID is composed from the local-map key and target runtime location ID.
 
-Comments around `LocalMap.location_id` and `local_map_seed` describe a stable location identity, but the supplied value is currently derived from the runtime numeric ID rather than an authored or coordinate-derived key. Changing that key affects map lookups and seeding, as well as encounter/discovery IDs derived from it and save compatibility.
+The runtime `LocalMap` still carries a location context string for existing gameplay lookups, but the serialized generation base no longer owns that key: save format v10 stores it on the enclosing `SpatialArea` record. `SpatialArea.id` and `owner_location_id` are the persistent spatial ownership identity. The location context key is still derived from the runtime numeric ID; replacing it with a stable authored/coordinate-derived key remains a separate migration because encounter/discovery IDs and save compatibility depend on it.
 
 For new maps, `spatial.rs::configure_map_exits` converts current graph neighbors into physical edge passages. It deduplicates destinations while preserving list order, then assigns exits around east, west, north, and south edges in that order (repeating sides for additional routes). Passage positions and IDs are a local-map representation of the graph, not an independent travel graph.
 
@@ -81,14 +89,14 @@ The local-map generator has its own `LOCAL_MAP_GENERATOR_VERSION` and stores the
 
 The current outer save format is version 4 (`persistence.rs::SAVE_FILE_VERSION`). The loader deserializes the stored `GameState`, then calls `normalize_loaded_game`; that explicit normalization currently adjusts a small set of legacy character/time defaults for save versions below 2. It does not migrate world topology or infer geographic metadata.
 
-Several topology-related fields are already optional/defaulted for older saves, including optional world-generation metadata, the world's local-map collection, optional location spatial-layout metadata, and local-map exits. Those defaults allow old worlds/maps to load without inventing new geography. They are compatibility contracts, not evidence that geography migration has already been implemented.
+Several topology-related fields are optional/defaulted for older saves, including optional world-generation metadata, the spatial-area collection (which accepts the old `local_maps` key as a deserialization alias), optional location spatial-layout metadata, and area transforms. Save format v9 writes each area as a generation base and mutable state; loading an older world converts flattened map payloads without rerolling them and subsequent saves write only `spatial_areas`, with no second authoritative map collection.
 
 A topology migration must preserve at least:
 
 - Existing world, region, and location runtime IDs, and the `next_id` allocator boundary.
 - Existing graph adjacency and whether a connection is reciprocal.
 - Existing world history, character location, inherited-world state, and visited-location semantics.
-- Existing `World.local_maps`, map keys, terrain, rooms, doors, props, discoveries, encounter records, and passage state.
+- Existing `World.spatial_areas`, area IDs/owners/transforms, geometry payloads, terrain, rooms, doors, props, discoveries, encounter records, and passage state.
 - Existing local-map seeds and generator versions. New world/region generation must not silently regenerate a saved local map.
 
 ## Gaps against the v0.53 topology plan at audit time (historical)
@@ -128,7 +136,9 @@ The sequence in the approved topology design remains appropriate. These substeps
 7. **Integrate known-route fast travel and persistence.** Reuse the existing travel action and interruption semantics. Add conservative migrations and inheritance coverage.
 8. **Replace interim map geography only after authoritative geography exists.** Current graph layout remains presentation-only until it can be derived from actual world data.
 
-## Owner-selected legacy-world policy
+## Superseded owner-selected legacy-world policy (historical)
+
+> **Superseded by v0.53.91:** this historical decision applied to the old topology migration plan. The current save policy is a clean break: only save-envelope v11 is accepted, earlier saves are rejected, and historical local-map generators are not retained. This section is preserved solely as an audit record.
 
 On 20 November 2026, the project owner selected deterministic embedding of existing worlds into the coordinate-backed topology. Existing worlds are to be migrated into the new system rather than retained as a separate topology-only mode.
 
@@ -192,7 +202,7 @@ The first coordinate-contract stage is implemented on the v0.53.x development li
 - Added stable coordinate-derived sample seeds keyed by world seed, geography ruleset version, and global sample coordinate. Sampling order and runtime entity allocation do not affect the result.
 - New generated worlds persist distinct coordinates for their initial regions. Direct authored seeding into an otherwise empty world anchors its first region at the origin.
 - Added optional region coordinates and a geography ruleset marker to persistent world data. Pre-geography saves deserialize with unassigned coordinates and ruleset version zero; the deterministic legacy-world embedding remains a separate migration stage.
-- Subsequent v0.53.x work added the continuous surface/underground geography fields, deterministic legacy embedding, persistent location anchors/footprints, bounded terrain-aware route paths, crossing profiles, route-aligned local-map passages, and idempotent on-demand frontier materialization. Vertical cave entrances/inter-stratum routes and richer local connection-point placement remain outstanding.
+- Subsequent v0.53.x work added the continuous surface/underground geography fields, deterministic legacy embedding, persistent location anchors/footprints, bounded terrain-aware route paths, crossing profiles, route-aligned local-map passages, and idempotent on-demand frontier materialization. Vertical cave entrances/inter-stratum routes now carry physical endpoints; cave source endpoints are mapped through the calibrated area transform to reachable local tiles, and invalid endpoints are omitted instead of being relocated. Full cave-floor geometry/collision remains outstanding.
 
 
 ## Implementation follow-up — location geography and corridor assessment (v0.53.14)
@@ -242,7 +252,7 @@ The local-map reconciliation work now appends newly discovered graph routes to e
 The original audit above is a historical snapshot; the implementation follow-ups record the topology work delivered since that snapshot. The established-world preservation contract is now backed by focused automated coverage in addition to the implementation:
 
 - `tests/unit/location_geography.rs` verifies deterministic legacy region embedding, preservation of region/location runtime IDs and the `next_id` boundary, stable route identity/endpoints/direction, history retention, and exact preservation of populated saved local maps.
-- The legacy-map fixture includes a terrain edit, discovered tile, discovered/interacted point of interest, persistent prop, and an established passage. Geography embedding must leave the entire `LocalMap` value unchanged.
+- The legacy-map fixture includes a terrain edit, discovered tile, discovered/interacted point of interest, persistent prop, and an established passage. Geography embedding must leave each area's geometry payload unchanged; deterministic spatial-area normalization may add the new owner, environment, and transform metadata.
 - Authored geography coverage verifies that a content-defined stable location ID, exact surface anchor, and footprint are applied when no saved anchor exists, then remain authoritative if later content proposes a different anchor.
 - Existing route migration and passage reconciliation tests continue to cover idempotence, non-allocating route migration, preservation of passage IDs/positions, additive new passages, and in-place upgrades.
 

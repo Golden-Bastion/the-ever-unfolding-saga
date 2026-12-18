@@ -69,7 +69,7 @@ pub(crate) fn start_spatial_encounter(
     let map_id = format!("location.{}", location.id);
     let map = state
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .find(|map| map.location_id == map_id)
         .ok_or(CombatStartError::MissingSpatialEncounter)?;
@@ -427,7 +427,7 @@ fn persist_spatial_encounter_health(state: &mut GameState, encounter: &CombatEnc
     let map_id = format!("location.{}", encounter.location_id);
     if let Some(spatial_encounter) = state
         .world
-        .local_maps
+        .spatial_areas
         .iter_mut()
         .find(|map| map.location_id == map_id)
         .and_then(|map| {
@@ -451,7 +451,7 @@ fn set_spatial_encounter_defeated(
     let map_id = format!("location.{location_id}");
     if let Some(spatial_encounter) = state
         .world
-        .local_maps
+        .spatial_areas
         .iter_mut()
         .find(|map| map.location_id == map_id)
         .and_then(|map| {

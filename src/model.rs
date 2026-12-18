@@ -1,10 +1,16 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::content::{load_campaign_content, CampaignContent};
+use crate::geography::local_surface::LocalSurfaceMap;
+use crate::geography::routes::RouteCrossingKind;
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
-use crate::spatial::{ExplorationSession, LocalMap};
+use crate::spatial::{
+    ExplorationSession, GridPosition, LocalMap, SpatialActorOwnership, SpatialArea,
+    SpatialAreaBlueprint, SpatialAreaConnection, SpatialEntityKind, SpatialEnvironment,
+    SpatialSurfaceGeneration,
+};
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
 pub type EntityId = u64;
@@ -323,6 +329,9 @@ pub struct World {
     pub geography_seed: Option<u64>,
     #[serde(default)]
     pub geography_ruleset_version: u32,
+    /// Version of the physical underground elevation model used by this world.
+    #[serde(default)]
+    pub cave_elevation_model_version: u32,
     #[serde(default)]
     pub geography_embedding_version: u32,
     #[serde(default)]
@@ -338,9 +347,6 @@ pub struct World {
     /// Regions whose broad macro-geography has been surveyed by visiting them.
     #[serde(default)]
     pub surveyed_region_ids: Vec<EntityId>,
-    /// One-time migration marker for the hybrid cartography rules.
-    #[serde(default)]
-    pub cartography_version: u8,
     /// Explicit changes to deterministically generated lakes and other waterbodies.
     #[serde(default)]
     pub waterbody_modifications: Vec<WaterbodyModification>,
@@ -362,13 +368,22 @@ pub struct World {
     pub minutes_into_time_point: u8,
     #[serde(default)]
     pub day: u32,
-    #[serde(default, alias = "completed_quest_titles")]
+    #[serde(default)]
     pub completed_quest_ids: Vec<String>,
     #[serde(default)]
     pub event_cooldowns: Vec<EventCooldown>,
-    /// World-persistent local maps and their lasting discoveries/changes.
+    /// Authored descriptors for areas that have not necessarily been materialized.
     #[serde(default)]
-    pub local_maps: Vec<LocalMap>,
+    pub spatial_area_blueprints: Vec<SpatialAreaBlueprint>,
+    /// Persistent physical passages connecting areas within the same location.
+    #[serde(default)]
+    pub spatial_area_connections: Vec<SpatialAreaConnection>,
+    /// Authoritative actor-to-area ownership, independent of area residency.
+    #[serde(default)]
+    pub spatial_actor_ownership: Vec<SpatialActorOwnership>,
+    /// Authoritative persistent spatial areas, regenerated from pinned provenance on load.
+    #[serde(default)]
+    pub spatial_areas: Vec<SpatialArea>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -384,7 +399,7 @@ pub struct Region {
     pub description: String,
     pub location_ids: Vec<EntityId>,
     /// Stable signed chunk coordinate in the shared macro-geography lattice.
-    /// `None` is reserved for existing worlds awaiting compatibility embedding.
+    /// `None` means this region has not been assigned a macro coordinate.
     #[serde(default)]
     pub coordinate: Option<RegionCoordinate>,
 }
@@ -399,14 +414,17 @@ pub struct Location {
     pub dangerous: bool,
     #[serde(default)]
     pub corpse_ids: Vec<EntityId>,
-    /// Legacy adjacency data read from pre-route saves. Rebuilt from world routes
-    /// after loading and omitted from new saves to avoid duplicate authority.
+    /// Transient outgoing-neighbor cache, rebuilt from authoritative world routes
+    /// and omitted from saves to avoid duplicate connectivity state.
     #[serde(default, skip_serializing)]
     pub exits: Vec<EntityId>,
     /// Content-selected spatial layout for newly generated local maps.
     /// Existing maps remain authoritative after creation.
     #[serde(default)]
     pub spatial_layout: Option<String>,
+    /// Authored physical environment classification for spatial areas.
+    #[serde(default)]
+    pub spatial_environment: Option<SpatialEnvironment>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -650,7 +668,7 @@ pub struct Corpse {
     pub former_title: String,
     pub location_id: EntityId,
     /// Absolute world position once this corpse has been placed in the continuous spatial world.
-    /// Older saves retain their location/local-map placement until an explicit migration assigns it.
+    /// Actors without an authoritative global position retain their local placement.
     #[serde(default)]
     pub global_spatial_position: Option<GlobalSpatialPosition>,
     pub turn_of_death: u32,
@@ -828,7 +846,673 @@ pub struct GameState {
     pub campaign_content: Option<CampaignContent>,
 }
 
+fn actor_kind_order(kind: SpatialEntityKind) -> u8 {
+    match kind {
+        SpatialEntityKind::Npc => 0,
+        SpatialEntityKind::Corpse => 1,
+    }
+}
+
 impl World {
+    /// Normalize current persisted area metadata against the world geography.
+    pub fn normalize_spatial_areas(&mut self) {
+        let world_seed = self
+            .geography_seed
+            .or_else(|| self.generation.as_ref().map(|generation| generation.seed));
+        let ruleset = self.geography_ruleset_version;
+        let cave_model = self.cave_elevation_model_version;
+        let geography = &self.location_geography;
+        let area_blueprints = self
+            .spatial_area_blueprints
+            .iter()
+            .map(|blueprint| (blueprint.id.clone(), blueprint.clone()))
+            .collect::<BTreeMap<_, _>>();
+        let location_metadata = self
+            .locations
+            .iter()
+            .map(|location| {
+                (
+                    location.id,
+                    (
+                        location.spatial_layout.clone(),
+                        location.spatial_environment,
+                    ),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        for area in &mut self.spatial_areas {
+            let owner_location_id = area.owner_location_id.or_else(|| {
+                area.location_id
+                    .strip_prefix("location.")
+                    .and_then(|value| value.parse::<u64>().ok())
+            });
+            let blueprint = area_blueprints.get(&area.id);
+            let (layout_hint, environment_hint) = blueprint
+                .map(|blueprint| (blueprint.layout_id.as_deref(), Some(blueprint.environment)))
+                .unwrap_or_else(|| {
+                    owner_location_id
+                        .and_then(|location_id| location_metadata.get(&location_id))
+                        .map(|(layout, environment)| (layout.as_deref(), *environment))
+                        .unwrap_or((None, None))
+                });
+            let anchor = owner_location_id.and_then(|location_id| {
+                geography
+                    .iter()
+                    .find(|record| record.location_id == location_id)
+                    .map(|record| record.anchor)
+            });
+            area.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint,
+                environment_hint,
+            );
+            if let Some(blueprint) = blueprint {
+                area.transform.reference_tile = Some(area.geometry.entry);
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
+        }
+        self.spatial_areas
+            .sort_by(|left, right| left.id.cmp(&right.id));
+        // Keep one stable runtime projection per actor in the materialized areas.
+        let mut assigned_actors = HashSet::new();
+        for area in &mut self.spatial_areas {
+            area.geometry
+                .interactables
+                .retain(|placement| assigned_actors.insert((placement.entity_id, placement.kind)));
+        }
+    }
+
+    /// Normalize actor ownership and rebuild each materialized map's projection
+    /// from the authoritative world registry.
+    pub fn normalize_spatial_actor_ownership(&mut self, npcs: &[Npc], corpses: &[Corpse]) {
+        let live_actors = npcs
+            .iter()
+            .map(|npc| (npc.id, SpatialEntityKind::Npc))
+            .chain(
+                corpses
+                    .iter()
+                    .map(|corpse| (corpse.id, SpatialEntityKind::Corpse)),
+            )
+            .collect::<HashSet<_>>();
+        self.spatial_actor_ownership.retain(|ownership| {
+            live_actors.contains(&(ownership.entity_id, ownership.kind))
+                && !ownership.area_id.trim().is_empty()
+        });
+        self.spatial_actor_ownership.sort_by(|left, right| {
+            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
+                right.entity_id,
+                actor_kind_order(right.kind),
+                &right.area_id,
+            ))
+        });
+        self.spatial_actor_ownership
+            .dedup_by(|left, right| left.entity_id == right.entity_id && left.kind == right.kind);
+
+        let unassigned_positions = npcs
+            .iter()
+            .filter(|npc| {
+                self.spatial_actor_ownership(npc.id, SpatialEntityKind::Npc)
+                    .is_none()
+            })
+            .filter_map(|npc| {
+                npc.global_spatial_position
+                    .map(|position| (npc.id, SpatialEntityKind::Npc, position))
+            })
+            .chain(
+                corpses
+                    .iter()
+                    .filter(|corpse| {
+                        self.spatial_actor_ownership(corpse.id, SpatialEntityKind::Corpse)
+                            .is_none()
+                    })
+                    .filter_map(|corpse| {
+                        corpse
+                            .global_spatial_position
+                            .map(|position| (corpse.id, SpatialEntityKind::Corpse, position))
+                    }),
+            )
+            .collect::<Vec<_>>();
+        for (entity_id, kind, global_position) in unassigned_positions {
+            let matching_area = self
+                .spatial_areas
+                .iter()
+                .filter_map(|area| {
+                    area.local_tile_at_global_position(global_position)
+                        .map(|tile| (area, tile))
+                })
+                .min_by(|(left, _), (right, _)| left.id.cmp(&right.id));
+            if let Some((area, position)) = matching_area {
+                self.upsert_spatial_actor_ownership(SpatialActorOwnership {
+                    entity_id,
+                    kind,
+                    area_id: area.id.clone(),
+                    position,
+                });
+            }
+        }
+
+        // LocalMap.interactables remains a gameplay/rendering projection; the
+        // world registry is the persistence authority for actor ownership.
+        for area in &mut self.spatial_areas {
+            area.geometry.interactables = self
+                .spatial_actor_ownership
+                .iter()
+                .filter(|ownership| ownership.area_id == area.id)
+                .filter(|ownership| {
+                    ownership.position.x < area.geometry.width
+                        && ownership.position.y < area.geometry.height
+                })
+                .map(|ownership| crate::spatial::SpatialEntityPlacement {
+                    entity_id: ownership.entity_id,
+                    kind: ownership.kind,
+                    position: ownership.position,
+                })
+                .collect();
+            area.geometry
+                .interactables
+                .sort_by_key(|placement| (placement.entity_id, actor_kind_order(placement.kind)));
+        }
+    }
+
+    /// Persist one actor's independent area assignment and local tile.
+    pub fn upsert_spatial_actor_ownership(&mut self, ownership: SpatialActorOwnership) -> bool {
+        if ownership.area_id.trim().is_empty() {
+            return false;
+        }
+        self.spatial_actor_ownership.retain(|existing| {
+            existing.entity_id != ownership.entity_id || existing.kind != ownership.kind
+        });
+        self.spatial_actor_ownership.push(ownership);
+        self.spatial_actor_ownership.sort_by(|left, right| {
+            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
+                right.entity_id,
+                actor_kind_order(right.kind),
+                &right.area_id,
+            ))
+        });
+        true
+    }
+
+    pub fn spatial_actor_ownership(
+        &self,
+        entity_id: EntityId,
+        kind: SpatialEntityKind,
+    ) -> Option<&SpatialActorOwnership> {
+        self.spatial_actor_ownership
+            .iter()
+            .find(|ownership| ownership.entity_id == entity_id && ownership.kind == kind)
+    }
+
+    /// Insert or update the default area for a location key.
+    /// Its persistent metadata survives geometry synchronization.
+    pub fn upsert_spatial_area(&mut self, map: LocalMap) {
+        let area_id = SpatialArea::default_id_for_location_key(&map.location_id);
+        let _ = self.upsert_spatial_area_with_id(area_id, map);
+    }
+
+    fn spatial_surface_generation(
+        world_id: EntityId,
+        geography_seed: Option<u64>,
+        generation: Option<WorldGenerationMetadata>,
+        geography_ruleset_version: u32,
+        routes: &[WorldRoute],
+        anchor: Option<crate::geography::MacroCoordinate>,
+        area: &SpatialArea,
+    ) -> Option<SpatialSurfaceGeneration> {
+        if area.environment != SpatialEnvironment::Surface
+            || area.geometry.layout_id.is_some()
+            || area.transform.tile_size_mm
+                != u32::try_from(crate::geography::local_surface::LOCAL_SURFACE_TILE_SIZE_MM)
+                    .unwrap_or(4_000)
+        {
+            return None;
+        }
+        let location_id = area.owner_location_id?;
+        let anchor = anchor?;
+        if anchor.stratum != 0 {
+            return None;
+        }
+        let world_seed = geography_seed
+            .or_else(|| generation.map(|metadata| metadata.seed))
+            .unwrap_or(world_id);
+        let ruleset_version = geography_ruleset_version.max(
+            generation
+                .map(|metadata| metadata.geography_ruleset_version)
+                .unwrap_or(0),
+        );
+        let surface = LocalSurfaceMap::sample_location(
+            world_seed,
+            ruleset_version,
+            anchor,
+            area.geometry.width,
+            area.geometry.height,
+        )?;
+        let mut preferred_river_crossings = routes
+            .iter()
+            .filter(|route| {
+                route.location_a_id == location_id || route.location_b_id == location_id
+            })
+            .flat_map(|route| {
+                let from_a = route.location_a_id == location_id;
+                route
+                    .geography
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(move |geography| geography.resolved_travel_crossings(from_a))
+            })
+            .filter(|crossing| crossing.kind == RouteCrossingKind::River)
+            .filter_map(|crossing| {
+                let midpoint = crossing.river_banks?.midpoint()?;
+                let tile = surface.tile_for_position(midpoint)?;
+                Some(GridPosition {
+                    x: tile.x,
+                    y: tile.y,
+                })
+            })
+            .collect::<Vec<_>>();
+        preferred_river_crossings.sort_by_key(|position| (position.y, position.x));
+        preferred_river_crossings.dedup();
+        Some(SpatialSurfaceGeneration {
+            world_seed,
+            ruleset_version,
+            anchor,
+            preferred_river_crossings,
+        })
+    }
+
+    /// Insert or update one independently identified spatial area.
+    ///
+    /// Multiple areas may share an owner location. Reusing an area ID for a
+    /// different known owner is rejected rather than silently transferring it.
+    pub fn upsert_spatial_area_with_id(&mut self, area_id: String, map: LocalMap) -> bool {
+        if area_id.trim().is_empty() {
+            return false;
+        }
+        let owner_location_id = map
+            .location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<u64>().ok());
+        // Validate identity ownership before mutating any existing placements.
+        if self
+            .spatial_areas
+            .iter()
+            .find(|area| area.id == area_id)
+            .and_then(|existing| existing.owner_location_id.zip(owner_location_id))
+            .is_some_and(|(existing_owner, next_owner)| existing_owner != next_owner)
+        {
+            return false;
+        }
+        let actor_placements = map.interactables.clone();
+        let assigned_actors = actor_placements
+            .iter()
+            .map(|placement| (placement.entity_id, placement.kind))
+            .collect::<HashSet<_>>();
+        for previous_area in &mut self.spatial_areas {
+            if previous_area.id != area_id {
+                previous_area.geometry.interactables.retain(|placement| {
+                    !assigned_actors.contains(&(placement.entity_id, placement.kind))
+                });
+            }
+        }
+        let blueprint = self.spatial_area_blueprint_by_id(&area_id).cloned();
+        let generation_key = blueprint
+            .as_ref()
+            .map(|blueprint| format!("{}#area:{}", map.location_id, blueprint.local_key))
+            .unwrap_or_else(|| map.location_id.clone());
+        let (layout_hint, environment_hint) = blueprint
+            .as_ref()
+            .map(|blueprint| (blueprint.layout_id.clone(), Some(blueprint.environment)))
+            .or_else(|| {
+                owner_location_id
+                    .and_then(|location_id| self.location_by_id(location_id))
+                    .map(|location| {
+                        (
+                            location.spatial_layout.clone(),
+                            location.spatial_environment,
+                        )
+                    })
+            })
+            .unwrap_or((None, None));
+        let anchor = owner_location_id.and_then(|location_id| {
+            self.location_geography
+                .iter()
+                .find(|record| record.location_id == location_id)
+                .map(|record| record.anchor)
+        });
+        let world_seed = self
+            .geography_seed
+            .or_else(|| self.generation.as_ref().map(|generation| generation.seed));
+        let ruleset = self.geography_ruleset_version;
+        let cave_model = self.cave_elevation_model_version;
+
+        if let Some(existing) = self
+            .spatial_areas
+            .iter_mut()
+            .find(|area| area.id == area_id)
+        {
+            if existing
+                .owner_location_id
+                .zip(owner_location_id)
+                .is_some_and(|(existing_owner, next_owner)| existing_owner != next_owner)
+            {
+                return false;
+            }
+            let generation_changed = existing.generation.refresh_from_local_map(&map);
+            existing
+                .generation
+                .set_generation_key(generation_key.clone());
+            existing.geometry = map;
+            existing.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint.as_deref(),
+                environment_hint,
+            );
+            if let Some(blueprint) = blueprint.as_ref() {
+                existing.transform.reference_tile = Some(existing.geometry.entry);
+                existing.transform.tile_size_mm = blueprint.tile_size_mm;
+                existing.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                existing.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                existing.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
+            let surface_generation = Self::spatial_surface_generation(
+                self.id,
+                self.geography_seed,
+                self.generation,
+                self.geography_ruleset_version,
+                &self.routes,
+                anchor,
+                existing,
+            );
+            if generation_changed
+                || existing.generation.has_surface_generation() != surface_generation.is_some()
+            {
+                existing
+                    .generation
+                    .set_surface_generation(surface_generation);
+            }
+        } else {
+            let mut area = SpatialArea::from_local_map_with_id(area_id.clone(), map);
+            area.generation.set_generation_key(generation_key);
+            area.normalize_metadata(
+                world_seed,
+                ruleset,
+                cave_model,
+                anchor,
+                layout_hint.as_deref(),
+                environment_hint,
+            );
+            if let Some(blueprint) = blueprint.as_ref() {
+                area.transform.reference_tile =
+                    Some(blueprint.entry_position.unwrap_or(area.geometry.entry));
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
+            let surface_generation = Self::spatial_surface_generation(
+                self.id,
+                self.geography_seed,
+                self.generation,
+                self.geography_ruleset_version,
+                &self.routes,
+                anchor,
+                &area,
+            );
+            area.generation.set_surface_generation(surface_generation);
+            self.spatial_areas.push(area);
+        }
+        self.spatial_areas
+            .sort_by(|left, right| left.id.cmp(&right.id));
+        for placement in actor_placements {
+            self.upsert_spatial_actor_ownership(SpatialActorOwnership {
+                entity_id: placement.entity_id,
+                kind: placement.kind,
+                area_id: area_id.clone(),
+                position: placement.position,
+            });
+        }
+        true
+    }
+
+    pub fn upsert_spatial_area_blueprint(&mut self, blueprint: SpatialAreaBlueprint) -> bool {
+        let owner_key = format!("location.{}", blueprint.owner_location_id);
+        let expected_id = SpatialArea::id_for_location_and_key(&owner_key, &blueprint.local_key);
+        if blueprint.id.trim().is_empty()
+            || blueprint.local_key.trim().is_empty()
+            || blueprint.id != expected_id
+            || blueprint.width == 0
+            || blueprint.height == 0
+            || blueprint.tile_size_mm == 0
+            || blueprint.environment == SpatialEnvironment::Uncalibrated
+            || (blueprint.environment == SpatialEnvironment::Surface
+                && blueprint.layout_id.is_none()
+                && blueprint.tile_size_mm == 4_000
+                && (blueprint.horizontal_offset_x_mm != 0
+                    || blueprint.horizontal_offset_z_mm != 0
+                    || blueprint.floor_level_offset_mm != 0))
+            || blueprint
+                .entry_position
+                .is_some_and(|entry| entry.x >= blueprint.width || entry.y >= blueprint.height)
+            || self.location_by_id(blueprint.owner_location_id).is_none()
+            || self.spatial_area_blueprints.iter().any(|existing| {
+                existing.id != blueprint.id
+                    && existing.owner_location_id == blueprint.owner_location_id
+                    && existing.local_key == blueprint.local_key
+            })
+        {
+            return false;
+        }
+        if let Some(existing) = self
+            .spatial_area_blueprints
+            .iter_mut()
+            .find(|existing| existing.id == blueprint.id)
+        {
+            if existing.owner_location_id != blueprint.owner_location_id {
+                return false;
+            }
+            *existing = blueprint;
+        } else {
+            self.spatial_area_blueprints.push(blueprint);
+        }
+        self.spatial_area_blueprints.sort_by(|a, b| a.id.cmp(&b.id));
+        true
+    }
+
+    pub fn spatial_area_id_is_owned_by(&self, area_id: &str, owner_location_id: EntityId) -> bool {
+        self.spatial_area_by_id(area_id)
+            .is_some_and(|area| area.owner_location_id == Some(owner_location_id))
+            || self
+                .spatial_area_blueprint_by_id(area_id)
+                .is_some_and(|area| area.owner_location_id == owner_location_id)
+            || area_id
+                == SpatialArea::default_id_for_location_key(&format!(
+                    "location.{owner_location_id}"
+                ))
+    }
+
+    pub fn upsert_spatial_area_connection(&mut self, connection: SpatialAreaConnection) -> bool {
+        let ignored_exit_prefix = format!("spatial-area-connection.{}.", connection.id);
+        if connection.id.trim().is_empty()
+            || connection.source_exit_id.trim().is_empty()
+            || connection.destination_exit_id.trim().is_empty()
+            || connection.source_area_id == connection.destination_area_id
+            || self.location_by_id(connection.owner_location_id).is_none()
+            || !self.spatial_area_id_is_owned_by(
+                &connection.source_area_id,
+                connection.owner_location_id,
+            )
+            || !self.spatial_area_id_is_owned_by(
+                &connection.destination_area_id,
+                connection.owner_location_id,
+            )
+            || !self.spatial_area_endpoint_is_valid(
+                &connection.source_area_id,
+                connection.owner_location_id,
+                connection.source_position,
+                Some(&ignored_exit_prefix),
+            )
+            || !self.spatial_area_endpoint_is_valid(
+                &connection.destination_area_id,
+                connection.owner_location_id,
+                connection.destination_position,
+                Some(&ignored_exit_prefix),
+            )
+        {
+            return false;
+        }
+        if let Some(existing) = self
+            .spatial_area_connections
+            .iter_mut()
+            .find(|existing| existing.id == connection.id)
+        {
+            if existing.owner_location_id != connection.owner_location_id {
+                return false;
+            }
+            *existing = connection;
+        } else {
+            self.spatial_area_connections.push(connection);
+        }
+        self.spatial_area_connections
+            .sort_by(|a, b| a.id.cmp(&b.id));
+        true
+    }
+
+    fn spatial_area_endpoint_is_valid(
+        &self,
+        area_id: &str,
+        owner_location_id: EntityId,
+        position: crate::spatial::GridPosition,
+        ignored_exit_id: Option<&str>,
+    ) -> bool {
+        if let Some(area) = self
+            .spatial_area_by_id(area_id)
+            .filter(|area| area.owner_location_id == Some(owner_location_id))
+        {
+            return area
+                .geometry
+                .area_connection_position_is_valid(position, ignored_exit_id);
+        }
+        if let Some(blueprint) = self
+            .spatial_area_blueprint_by_id(area_id)
+            .filter(|area| area.owner_location_id == owner_location_id)
+        {
+            return position.x < blueprint.width && position.y < blueprint.height;
+        }
+        area_id
+            == SpatialArea::default_id_for_location_key(&format!("location.{owner_location_id}"))
+    }
+
+    pub fn spatial_area_blueprint_by_id(&self, area_id: &str) -> Option<&SpatialAreaBlueprint> {
+        self.spatial_area_blueprints
+            .iter()
+            .find(|area| area.id == area_id)
+    }
+
+    pub fn spatial_area_connections_from<'a>(
+        &'a self,
+        area_id: &'a str,
+    ) -> impl Iterator<Item = (&'a SpatialAreaConnection, bool)> + 'a {
+        self.spatial_area_connections
+            .iter()
+            .filter_map(move |connection| {
+                if connection.source_area_id == area_id {
+                    Some((connection, false))
+                } else if connection.bidirectional && connection.destination_area_id == area_id {
+                    Some((connection, true))
+                } else {
+                    None
+                }
+            })
+    }
+
+    pub fn spatial_area_by_id(&self, area_id: &str) -> Option<&SpatialArea> {
+        self.spatial_areas.iter().find(|area| area.id == area_id)
+    }
+
+    pub fn spatial_area_by_id_mut(&mut self, area_id: &str) -> Option<&mut SpatialArea> {
+        self.spatial_areas
+            .iter_mut()
+            .find(|area| area.id == area_id)
+    }
+
+    /// Return the canonical entry area for a location. The default area wins;
+    /// otherwise the first stable owned area is selected.
+    pub fn primary_spatial_area_id(&self, location_id: EntityId) -> String {
+        let default_id =
+            SpatialArea::default_id_for_location_key(&format!("location.{location_id}"));
+        if self.spatial_area_id_is_owned_by(&default_id, location_id) {
+            return default_id;
+        }
+        self.spatial_areas
+            .iter()
+            .filter(|area| area.owner_location_id == Some(location_id))
+            .map(|area| area.id.clone())
+            .chain(
+                self.spatial_area_blueprints
+                    .iter()
+                    .filter(|area| area.owner_location_id == location_id)
+                    .map(|area| area.id.clone()),
+            )
+            .min()
+            .unwrap_or(default_id)
+    }
+
+    /// Resolve an actor's persistent area assignment.
+    ///
+    /// The registered area remains authoritative while it contains the actor's
+    /// physical position. When the actor leaves that area, global coordinates
+    /// choose the new materialized area; narrative location never ranks spatial
+    /// candidates. Location ownership is the fallback when no persisted placement
+    /// or calibrated physical match exists.
+    pub fn spatial_area_id_for_actor(
+        &self,
+        location_id: EntityId,
+        actor_id: EntityId,
+        kind: SpatialEntityKind,
+        global_position: Option<GlobalSpatialPosition>,
+    ) -> String {
+        let ownership = self.spatial_actor_ownership(actor_id, kind);
+        if let Some(ownership) = ownership {
+            if let Some(position) = global_position {
+                if self
+                    .spatial_area_by_id(&ownership.area_id)
+                    .is_some_and(|area| area.local_tile_at_global_position(position).is_some())
+                {
+                    return ownership.area_id.clone();
+                }
+                if let Some(area) = self
+                    .spatial_areas
+                    .iter()
+                    .filter(|area| area.local_tile_at_global_position(position).is_some())
+                    .min_by(|left, right| left.id.cmp(&right.id))
+                {
+                    return area.id.clone();
+                }
+            }
+            return ownership.area_id.clone();
+        }
+        if let Some(position) = global_position {
+            if let Some(area) = self
+                .spatial_areas
+                .iter()
+                .filter(|area| area.local_tile_at_global_position(position).is_some())
+                .min_by(|left, right| left.id.cmp(&right.id))
+            {
+                return area.id.clone();
+            }
+        }
+        self.primary_spatial_area_id(location_id)
+    }
+
     pub fn new(name: &str, mode: WorldMode) -> Self {
         Self {
             id: 1,
@@ -838,6 +1522,8 @@ impl World {
             generation: None,
             geography_seed: None,
             geography_ruleset_version: 0,
+            cave_elevation_model_version:
+                crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
             geography_embedding_version: 0,
             location_geography: Vec::new(),
             regions: Vec::new(),
@@ -845,7 +1531,6 @@ impl World {
             routes: Vec::new(),
             discovered_route_ids: Vec::new(),
             surveyed_region_ids: Vec::new(),
-            cartography_version: 1,
             waterbody_modifications: Vec::new(),
             surface_vertex_modifications: Vec::new(),
             surface_vertex_modification_revision: 0,
@@ -856,7 +1541,10 @@ impl World {
             day: 1,
             completed_quest_ids: Vec::new(),
             event_cooldowns: Vec::new(),
-            local_maps: Vec::new(),
+            spatial_area_blueprints: Vec::new(),
+            spatial_area_connections: Vec::new(),
+            spatial_actor_ownership: Vec::new(),
+            spatial_areas: Vec::new(),
         }
     }
 
@@ -1080,7 +1768,7 @@ impl World {
         true
     }
 
-    /// Whether a route is known, including legacy maps whose exit tile was already revealed.
+    /// Whether a route is known, including routes with a revealed local passage tile.
     pub fn is_route_discovered(&self, route_id: &str) -> bool {
         if self.route_by_id(route_id).is_none() {
             return false;
@@ -1088,7 +1776,7 @@ impl World {
         self.discovered_route_ids
             .iter()
             .any(|known| known == route_id)
-            || self.local_maps.iter().any(|map| {
+            || self.spatial_areas.iter().any(|map| {
                 map.exits.iter().any(|exit| {
                     exit.route_id.as_deref() == Some(route_id)
                         && map.is_tile_discovered(exit.position)
@@ -1327,91 +2015,6 @@ impl World {
         self.routes
             .iter()
             .any(|route| route.connects(first_location_id, second_location_id))
-    }
-
-    /// Convert legacy adjacency lists into deterministic route records, then
-    /// rebuild the transient adjacency cache. No entity IDs are allocated.
-    pub fn migrate_legacy_exits(&mut self) {
-        use std::collections::{BTreeMap, HashSet};
-
-        let location_ids = self
-            .locations
-            .iter()
-            .map(|location| location.id)
-            .collect::<HashSet<_>>();
-        let mut pairs = BTreeMap::<(EntityId, EntityId), (bool, bool)>::new();
-
-        for location in &self.locations {
-            for target_id in &location.exits {
-                if *target_id == location.id || !location_ids.contains(target_id) {
-                    continue;
-                }
-                let (a, b, from_a) = if location.id < *target_id {
-                    (location.id, *target_id, true)
-                } else {
-                    (*target_id, location.id, false)
-                };
-                let entry = pairs.entry((a, b)).or_insert((false, false));
-                if from_a {
-                    entry.0 = true;
-                } else {
-                    entry.1 = true;
-                }
-            }
-        }
-
-        for ((a, b), (legacy_a_to_b, legacy_b_to_a)) in pairs {
-            let (mut existing_a_to_b, mut existing_b_to_a) = (false, false);
-            for route in self.routes.iter().filter(|route| route.connects(a, b)) {
-                existing_a_to_b |= route.allows_travel(a, b);
-                existing_b_to_a |= route.allows_travel(b, a);
-            }
-
-            let missing_a_to_b = legacy_a_to_b && !existing_a_to_b;
-            let missing_b_to_a = legacy_b_to_a && !existing_b_to_a;
-            if !missing_a_to_b && !missing_b_to_a {
-                continue;
-            }
-
-            let base_route_id = format!("route.compat.legacy.{a}.{b}");
-            if let Some(route) = self
-                .routes
-                .iter_mut()
-                .find(|route| route.id == base_route_id && route.connects(a, b))
-            {
-                let a_to_b = route.allows_travel(a, b) || missing_a_to_b;
-                let b_to_a = route.allows_travel(b, a) || missing_b_to_a;
-                route.direction = match (a_to_b, b_to_a) {
-                    (true, true) => RouteDirection::Bidirectional,
-                    (true, false) => RouteDirection::AtoB,
-                    (false, true) => RouteDirection::BtoA,
-                    (false, false) => continue,
-                };
-                continue;
-            }
-
-            let route_id = if self.routes.iter().any(|route| route.id == base_route_id) {
-                let mut suffix = 1_u32;
-                loop {
-                    let candidate = format!("{base_route_id}.{suffix}");
-                    if self.routes.iter().all(|route| route.id != candidate) {
-                        break candidate;
-                    }
-                    suffix += 1;
-                }
-            } else {
-                base_route_id
-            };
-            let direction = match (missing_a_to_b, missing_b_to_a) {
-                (true, true) => RouteDirection::Bidirectional,
-                (true, false) => RouteDirection::AtoB,
-                (false, true) => RouteDirection::BtoA,
-                (false, false) => continue,
-            };
-            self.routes.push(WorldRoute::new(route_id, a, b, direction));
-        }
-        self.routes.sort_by(|left, right| left.id.cmp(&right.id));
-        self.rebuild_location_exit_cache();
     }
 
     /// Recreate the transient outgoing-neighbor view from route directionality.

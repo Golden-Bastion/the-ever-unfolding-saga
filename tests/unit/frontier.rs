@@ -28,6 +28,7 @@ fn world_with_source(seed: u64, next_id: u64, source_y: i64) -> World {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     world.location_geography.push(LocationGeographyRecord {
         location_id: 3,

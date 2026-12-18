@@ -71,6 +71,7 @@ pub fn generate_world(
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         });
     }
 
@@ -208,6 +209,7 @@ fn add_generated_location(world: &mut World) {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     if index > 1 {
         add_bidirectional_exit(world, index - 2, index - 1);

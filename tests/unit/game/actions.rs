@@ -57,6 +57,7 @@ fn travel_requires_reciprocal_world_graph_connections() {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     game.world
         .location_by_id_mut(source_id)
@@ -231,6 +232,7 @@ fn fast_travel_fixture(
             vec![destination_id]
         },
         spatial_layout: None,
+        spatial_environment: None,
     });
     game.world.locations.push(Location {
         id: destination_id,
@@ -241,12 +243,25 @@ fn fast_travel_fixture(
         corpse_ids: Vec::new(),
         exits: vec![middle_id],
         spatial_layout: None,
+        spatial_environment: None,
     });
-    game.world
-        .location_by_id_mut(source_id)
-        .expect("starting location should still exist")
-        .exits = vec![middle_id];
-    game.world.migrate_legacy_exits();
+    game.world.add_route(WorldRoute::new(
+        "route.fixture.source-middle",
+        source_id,
+        middle_id,
+        if bidirectional_first_route {
+            RouteDirection::Bidirectional
+        } else {
+            RouteDirection::AtoB
+        },
+    ));
+    game.world.add_route(WorldRoute::new(
+        "route.fixture.middle-destination",
+        middle_id,
+        destination_id,
+        RouteDirection::Bidirectional,
+    ));
+    game.world.rebuild_location_exit_cache();
     game.world.discovered_route_ids = game
         .world
         .routes
@@ -254,9 +269,13 @@ fn fast_travel_fixture(
         .map(|route| route.id.clone())
         .collect();
 
-    game.world.local_maps.push(known_map(middle_id));
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(known_map(middle_id)));
     if destination_known {
-        game.world.local_maps.push(known_map(destination_id));
+        game.world
+            .spatial_areas
+            .push(crate::spatial::SpatialArea::from(known_map(destination_id)));
     }
 
     (game, middle_id, destination_id)

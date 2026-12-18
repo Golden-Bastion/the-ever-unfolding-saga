@@ -10,7 +10,13 @@ The surface macro grid is calibrated at 32,000 mm per sample cell, independently
 
 MacroSpatialAddress uses Euclidean division to identify the containing surface cell and retains exact millimetre offsets plus the original global height. This allows a surface position to be addressed without rounding away its position inside the macro cell. Negative coordinates and cell boundaries follow the same half-open convention as spatial chunks. Conversions use checked arithmetic and reject malformed offsets or values that cannot fit the global signed-millimetre representation.
 
-This mapping does not alter terrain generation, GEOGRAPHY_RULESET_VERSION, save data, or deterministic sample seeds. Macro terrain elevation is not yet a physical metre value, and underground stratum values are not a depth scale; both remain separate from the horizontal mapping.
+This mapping does not alter terrain generation, GEOGRAPHY_RULESET_VERSION, or deterministic surface sample seeds. Surface elevation has its own physical calibration, while underground strata remain topology identifiers and use the separate versioned cave-elevation model described below.
+
+## Physical cave elevations
+
+Underground stratum values remain topology identifiers; they are not multiplied by the 16 m spatial-chunk edge or interpreted as fixed metre depths. The separate `cave_elevation` model is versioned independently from the geography sampling ruleset and its version is persisted on each world. Legacy saves with no model version are normalized to version 1. For each horizontal macro cell, it deterministically assigns each successive underground layer a vertical separation between 12 m and 48 m, keyed by world seed, geography ruleset, model version, cell, and layer. Cumulative depth is measured below the generated surface elevation, and all resolved positions use signed global millimetres. Evaluation is bounded to 1,024 underground strata.
+
+A generated vertical connection now carries physical positions for both openings. Cave passage targets also carry source and destination positions; horizontal cave targets resolve their chamber anchors through the same physical model. This calibrates the generated connection endpoints, not yet every point of cave floor geometry, interior floor datum, actor position, or collision. Those systems must consume the same authoritative positions as the spatial-world migration proceeds. The existing geology sampler remains a material classifier and is not used as a depth estimator.
 
 ## Region/chunk continuity contract
 

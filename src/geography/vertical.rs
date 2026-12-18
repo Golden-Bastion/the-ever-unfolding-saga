@@ -6,6 +6,7 @@
 //! network cell and never scans or mutates world state.
 
 use super::{coordinate_seed, terrain, underground, MacroCoordinate};
+use crate::spatial_chunks::GlobalSpatialPosition;
 
 /// Maximum half-width of the deterministic candidate grid around a cave cell.
 const CANDIDATE_RADIUS: i64 = 12;
@@ -31,6 +32,28 @@ pub struct VerticalConnection {
     /// Lower endpoint, exactly one stratum below `upper`.
     pub lower: MacroCoordinate,
     pub kind: VerticalConnectionKind,
+    /// Absolute millimetre position of the upper opening.
+    pub upper_position: GlobalSpatialPosition,
+    /// Absolute millimetre position of the lower opening.
+    pub lower_position: GlobalSpatialPosition,
+}
+
+/// Compatibility wrapper using the current cave-elevation model.
+pub fn connection_for_cell(
+    world_seed: u64,
+    ruleset_version: u32,
+    cell_x: i64,
+    cell_y: i64,
+    upper_stratum: i32,
+) -> Option<VerticalConnection> {
+    connection_for_cell_with_model_version(
+        world_seed,
+        ruleset_version,
+        super::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
+        cell_x,
+        cell_y,
+        upper_stratum,
+    )
 }
 
 /// Find the deterministic vertical opening associated with one underground
@@ -39,9 +62,10 @@ pub struct VerticalConnection {
 /// `upper_stratum` is zero for a surface entrance, or a negative underground
 /// stratum for an inter-stratum connection. Positive strata are unsupported.
 /// At most one connection is returned per cell/layer pair.
-pub fn connection_for_cell(
+pub fn connection_for_cell_with_model_version(
     world_seed: u64,
     ruleset_version: u32,
+    cave_elevation_model_version: u32,
     cell_x: i64,
     cell_y: i64,
     upper_stratum: i32,
@@ -104,12 +128,26 @@ pub fn connection_for_cell(
 
     let (_, lower) = best?;
     let upper = MacroCoordinate::in_stratum(lower.x, lower.y, upper_stratum);
+    let upper_position = super::cave_elevation::position_for_macro_coordinate_with_version(
+        world_seed,
+        ruleset_version,
+        cave_elevation_model_version,
+        upper,
+    )?;
+    let lower_position = super::cave_elevation::position_for_macro_coordinate_with_version(
+        world_seed,
+        ruleset_version,
+        cave_elevation_model_version,
+        lower,
+    )?;
     let id = coordinate_seed(world_seed, ruleset_version ^ 0x5348_4146, upper);
     Some(VerticalConnection {
         id,
         upper,
         lower,
         kind,
+        upper_position,
+        lower_position,
     })
 }
 
@@ -117,9 +155,27 @@ pub fn connection_for_cell(
 /// square of cave network cells. Underground queries include both the link
 /// descending from the current layer and the link ascending to the layer above.
 /// The radius is clamped to two cells (25 cells per layer pair).
+/// Compatibility wrapper using the current cave-elevation model.
 pub fn connections_near(
     world_seed: u64,
     ruleset_version: u32,
+    coordinate: MacroCoordinate,
+    radius_cells: u8,
+) -> Vec<VerticalConnection> {
+    connections_near_with_model_version(
+        world_seed,
+        ruleset_version,
+        super::cave_elevation::CAVE_ELEVATION_MODEL_VERSION,
+        coordinate,
+        radius_cells,
+    )
+}
+
+/// Version-explicit form used by persisted worlds.
+pub fn connections_near_with_model_version(
+    world_seed: u64,
+    ruleset_version: u32,
+    cave_elevation_model_version: u32,
     coordinate: MacroCoordinate,
     radius_cells: u8,
 ) -> Vec<VerticalConnection> {
@@ -141,9 +197,14 @@ pub fn connections_near(
                 let (Some(x), Some(y)) = (cell_x.checked_add(dx), cell_y.checked_add(dy)) else {
                     continue;
                 };
-                if let Some(connection) =
-                    connection_for_cell(world_seed, ruleset_version, x, y, upper_stratum)
-                {
+                if let Some(connection) = connection_for_cell_with_model_version(
+                    world_seed,
+                    ruleset_version,
+                    cave_elevation_model_version,
+                    x,
+                    y,
+                    upper_stratum,
+                ) {
                     connections.push(connection);
                 }
             }

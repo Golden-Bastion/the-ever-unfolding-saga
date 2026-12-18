@@ -25,6 +25,7 @@ fn surface_world(seed: u64, anchor: MacroCoordinate) -> World {
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
     world.location_geography.push(LocationGeographyRecord {
         location_id: 3,

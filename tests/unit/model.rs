@@ -81,6 +81,7 @@ fn infrastructure_test_world() -> World {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         });
     }
     assert!(world.add_route(WorldRoute::new(
@@ -509,9 +510,13 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
     state.character.record_conclusion("deduction.previous_life");
     state.character.tracked_quest_id = Some(701);
     map.set_terrain(map.entry, crate::spatial::Terrain::Rubble);
-    state.world.local_maps.push(map.clone());
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map.clone()));
     state.character.exploration_session = Some(crate::spatial::ExplorationSession {
         location_id: map.location_id.clone(),
+        area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),
         position: map.entry,
     });
     state.character.exploration_position = Some(ExplorationPosition {
@@ -525,9 +530,9 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
         "Ash Walker".to_string(),
     );
 
-    assert_eq!(inherited.world.local_maps, vec![map.clone()]);
-    assert!(inherited.world.local_maps[0].is_tile_discovered(map.entry));
-    assert!(inherited.world.local_maps[0].points_of_interest[0].interacted);
+    assert_eq!(inherited.world.spatial_areas[0].geometry, map.clone());
+    assert!(inherited.world.spatial_areas[0].is_tile_discovered(map.entry));
+    assert!(inherited.world.spatial_areas[0].points_of_interest[0].interacted);
     assert!(
         inherited.character.known_evidence_ids.is_empty(),
         "new characters must not inherit the previous life’s individual knowledge"
@@ -535,7 +540,7 @@ fn inherited_world_keeps_spatial_maps_but_resets_character_session() {
     assert!(inherited.character.known_conclusion_ids.is_empty());
     assert_eq!(inherited.character.tracked_quest_id, None);
     assert_eq!(
-        inherited.world.local_maps[0].terrain_at(map.entry),
+        inherited.world.spatial_areas[0].terrain_at(map.entry),
         Some(crate::spatial::Terrain::Rubble)
     );
     assert!(inherited.character.exploration_session.is_none());
@@ -672,57 +677,6 @@ fn world_routes_canonicalize_endpoint_order_and_reverse_direction() {
 }
 
 #[test]
-fn legacy_route_migration_preserves_missing_directions_and_is_idempotent() {
-    let mut world = World::new("Legacy Route Migration", WorldMode::New);
-    world.locations = vec![
-        Location {
-            id: 10,
-            name: "First".into(),
-            description: String::new(),
-            region_id: 1,
-            dangerous: false,
-            corpse_ids: Vec::new(),
-            exits: Vec::new(),
-            spatial_layout: None,
-        },
-        Location {
-            id: 20,
-            name: "Second".into(),
-            description: String::new(),
-            region_id: 1,
-            dangerous: false,
-            corpse_ids: Vec::new(),
-            exits: Vec::new(),
-            spatial_layout: None,
-        },
-    ];
-    assert!(world.add_route(WorldRoute::new(
-        "route.content.forward",
-        10,
-        20,
-        RouteDirection::AtoB,
-    )));
-    world.location_by_id_mut(20).unwrap().exits.push(10);
-    let expected_next_id = world.next_id;
-
-    world.migrate_legacy_exits();
-
-    let compatibility_route = world
-        .route_by_id("route.compat.legacy.10.20")
-        .expect("the missing legacy direction should receive a compatibility route");
-    assert_eq!(compatibility_route.direction, RouteDirection::BtoA);
-    assert!(world.can_travel_between(10, 20));
-    assert!(world.can_travel_between(20, 10));
-    assert_eq!(world.next_id, expected_next_id);
-    let migrated_routes = world.routes.clone();
-
-    world.migrate_legacy_exits();
-
-    assert_eq!(world.routes, migrated_routes);
-    assert_eq!(world.next_id, expected_next_id);
-}
-
-#[test]
 fn parallel_world_routes_keep_distinct_identity_and_update_the_derived_exit_cache() {
     let mut state = create_new_state(
         "Parallel Routes",
@@ -744,6 +698,7 @@ fn parallel_world_routes_keep_distinct_identity_and_update_the_derived_exit_cach
         corpse_ids: Vec::new(),
         exits: Vec::new(),
         spatial_layout: None,
+        spatial_environment: None,
     });
 
     assert!(state.world.add_route(WorldRoute::new(

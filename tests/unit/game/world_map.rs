@@ -21,14 +21,19 @@ fn test_state() -> GameState {
         coordinate: None,
     }];
     state.world.locations = vec![
-        location(10, "Crossroads", vec![11, 12]),
-        location(11, "Old Shrine", vec![10, 13]),
-        location(12, "Cinder Hamlet", vec![10]),
-        location(13, "Sunken Watch", vec![11]),
+        location(10, "Crossroads", vec![]),
+        location(11, "Old Shrine", vec![]),
+        location(12, "Cinder Hamlet", vec![]),
+        location(13, "Sunken Watch", vec![]),
         location(14, "Far Ruin", vec![]),
     ];
-    state.world.migrate_legacy_exits();
-    state.world.local_maps.clear();
+    state.world.routes = vec![
+        WorldRoute::new("route.test.10-11", 10, 11, RouteDirection::Bidirectional),
+        WorldRoute::new("route.test.10-12", 10, 12, RouteDirection::Bidirectional),
+        WorldRoute::new("route.test.11-13", 11, 13, RouteDirection::Bidirectional),
+    ];
+    state.world.rebuild_location_exit_cache();
+    state.world.spatial_areas.clear();
     state.character.location_id = 10;
     state
 }
@@ -43,6 +48,7 @@ fn location(id: u64, name: &str, exits: Vec<u64>) -> Location {
         corpse_ids: Vec::new(),
         exits,
         spatial_layout: None,
+        spatial_environment: None,
     }
 }
 
@@ -279,7 +285,10 @@ fn discovering_a_local_passage_reveals_its_route_but_not_other_connections() {
         target_location_id: 11,
     });
     assert!(!map.is_tile_discovered(exit_position));
-    state.world.local_maps.push(map.clone());
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map.clone()));
 
     let hidden = build_view(&state);
     assert_eq!(
@@ -292,7 +301,7 @@ fn discovering_a_local_passage_reveals_its_route_but_not_other_connections() {
     );
 
     map.mark_tile_discovered(exit_position);
-    state.world.local_maps[0] = map;
+    state.world.spatial_areas[0].geometry = map;
     let revealed = build_view(&state);
     assert_eq!(
         revealed
@@ -312,7 +321,10 @@ fn discovering_a_local_passage_reveals_its_route_but_not_other_connections() {
 #[test]
 fn explored_locations_extend_the_map_by_one_route_without_exposing_the_frontier_beyond_it() {
     let mut state = test_state();
-    state.world.local_maps.push(explored_map(11));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(11)));
     state.world.discovered_route_ids = vec![
         "route.compat.legacy.10.11".into(),
         "route.compat.legacy.11.13".into(),
@@ -347,8 +359,14 @@ fn explored_locations_extend_the_map_by_one_route_without_exposing_the_frontier_
 #[test]
 fn previously_visited_locations_become_fast_travel_targets_along_known_routes() {
     let mut state = test_state();
-    state.world.local_maps.push(explored_map(11));
-    state.world.local_maps.push(explored_map(13));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(11)));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(13)));
     state.world.discovered_route_ids = vec![
         "route.compat.legacy.10.11".into(),
         "route.compat.legacy.11.13".into(),
@@ -398,7 +416,10 @@ fn previously_visited_locations_become_fast_travel_targets_along_known_routes() 
 #[test]
 fn unvisited_frontier_locations_are_visible_but_not_fast_travel_targets() {
     let mut state = test_state();
-    state.world.local_maps.push(explored_map(11));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(11)));
     state.world.discovered_route_ids = vec![
         "route.compat.legacy.10.11".into(),
         "route.compat.legacy.11.13".into(),
@@ -518,7 +539,10 @@ fn unrelated_travel_history_does_not_mark_a_location_as_visited() {
 #[test]
 fn map_routes_are_derived_only_from_established_graph_edges() {
     let mut state = test_state();
-    state.world.local_maps.push(explored_map(11));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(11)));
     state.world.discovered_route_ids = vec![
         "route.compat.legacy.10.11".into(),
         "route.compat.legacy.10.12".into(),
@@ -555,7 +579,10 @@ fn map_preserves_explicit_one_way_route_direction() {
         13,
         RouteDirection::AtoB,
     )));
-    state.world.local_maps.push(explored_map(11));
+    state
+        .world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(explored_map(11)));
     state.world.mark_route_discovered("route.test.one_way");
 
     let view = build_view(&state);

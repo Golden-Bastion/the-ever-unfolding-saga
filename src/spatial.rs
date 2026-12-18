@@ -3,18 +3,22 @@
 //! This module intentionally contains no Bevy types so map generation and state
 //! can be tested independently from presentation.
 
-use serde::{Deserialize, Serialize};
+use serde::{de::Error as DeError, Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{HashSet, VecDeque};
 
 use crate::geography::caves::CaveConnectionTarget;
 use crate::geography::frontier::{FrontierDirection, FrontierTarget};
-use crate::geography::local_surface::{LocalSurfaceMap, SurfaceWaterFeature};
+use crate::geography::local_surface::{
+    LocalSurfaceMap, SurfaceWaterFeature, LOCAL_SURFACE_TILE_SIZE_MM,
+};
 use crate::geography::rivers::RiverWidthClass;
 use crate::geography::routes::RouteProfile;
+use crate::geography::MacroCoordinate;
 use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
-pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 14;
+pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 15;
+pub const SPATIAL_AREA_TRANSFORM_VERSION: u32 = 1;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
 pub const DEFAULT_MAP_HEIGHT: u16 = 48;
 const MIN_MAP_DIMENSION: u16 = 8;
@@ -110,7 +114,7 @@ pub enum EncounterAwareness {
 }
 
 /// The kind of persistent world actor occupying a local-map interaction point.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpatialEntityKind {
     Npc,
@@ -122,6 +126,16 @@ pub enum SpatialEntityKind {
 pub struct SpatialEntityPlacement {
     pub entity_id: u64,
     pub kind: SpatialEntityKind,
+    pub position: GridPosition,
+}
+
+/// Persistent ownership and local placement for an actor, independent of its
+/// narrative location and whether its area is currently materialized.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialActorOwnership {
+    pub entity_id: u64,
+    pub kind: SpatialEntityKind,
+    pub area_id: String,
     pub position: GridPosition,
 }
 
@@ -311,6 +325,7 @@ pub enum MapExitVisualKind {
     MixedRoute,
     UncertainRoute,
     UnclassifiedRoute,
+    AreaPassage,
     CaveEntrance,
     VerticalShaft,
     CavePassage,
@@ -360,6 +375,9 @@ impl MapExit {
         if self.frontier.is_some() {
             return MapExitVisualKind::Frontier;
         }
+        if self.id.starts_with("spatial-area-connection.") {
+            return MapExitVisualKind::AreaPassage;
+        }
         match self.route_profile.unwrap_or(RouteProfile::Unavailable) {
             RouteProfile::Trail => MapExitVisualKind::Trail,
             RouteProfile::MountainPass => MapExitVisualKind::MountainPass,
@@ -395,8 +413,8 @@ pub struct MapRouteDestination {
     pub frontier_id: Option<String>,
 }
 
-/// Persistent local-map state. Once generated, the stored terrain is the source
-/// of truth; loading a map must not regenerate it with a newer generator.
+/// Runtime materialization of a spatial area's regenerated base and persistent state.
+/// It is never stored as one flattened LocalMap inside a SpatialArea save.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalMap {
     /// Stable campaign/content location ID, not its display name.
@@ -430,14 +448,322 @@ pub struct LocalMap {
     /// Persistent static props and their collision footprints.
     #[serde(default)]
     pub props: Vec<SpatialProp>,
-    /// Persistent positions of world-owned NPCs and searchable remains.
-    /// Placements are added deterministically on entry when absent.
+    /// Runtime projection of world-owned NPCs and searchable remains.
+    /// Authoritative area ownership and local tile data live in World.spatial_actor_ownership.
     #[serde(default)]
     pub interactables: Vec<SpatialEntityPlacement>,
     /// Persistent location encounters, including health and defeat state.
     /// Missing data in older saves defaults to no spatial encounter records.
     #[serde(default)]
     pub encounters: Vec<SpatialEncounter>,
+}
+
+/// Deterministic world-surface inputs needed to regenerate one outdoor area.
+/// This stores provenance, not a copy of its generated terrain.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialSurfaceGeneration {
+    pub world_seed: u64,
+    pub ruleset_version: u32,
+    pub anchor: MacroCoordinate,
+    #[serde(default)]
+    pub preferred_river_crossings: Vec<GridPosition>,
+}
+
+/// Minimal provenance for regenerating one area's immutable generated base.
+/// Mutable world changes are stored separately in SpatialAreaState.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaGeneration {
+    pub generator_version: u32,
+    /// Stable key originally passed to the generator before the runtime map
+    /// received its owning location key.
+    pub generation_key: String,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    /// Seed already derived from the world seed and stable generation key.
+    pub seed: u64,
+    pub width: u16,
+    pub height: u16,
+    /// Entry may be authored or adjusted after the deterministic base is generated.
+    pub entry_position: GridPosition,
+    #[serde(default)]
+    pub surface: Option<SpatialSurfaceGeneration>,
+}
+
+impl SpatialAreaGeneration {
+    fn from_local_map(map: &LocalMap) -> Self {
+        Self {
+            generator_version: map.generator_version,
+            generation_key: map.location_id.clone(),
+            layout_id: map.layout_id.clone(),
+            seed: map.seed,
+            width: map.width,
+            height: map.height,
+            entry_position: map.entry,
+            surface: None,
+        }
+    }
+
+    fn matches_generator_identity(&self, map: &LocalMap) -> bool {
+        self.generator_version == map.generator_version
+            && self.layout_id == map.layout_id
+            && self.seed == map.seed
+            && self.width == map.width
+            && self.height == map.height
+    }
+
+    pub(crate) fn refresh_from_local_map(&mut self, map: &LocalMap) -> bool {
+        let generator_changed = !self.matches_generator_identity(map);
+        if generator_changed {
+            *self = Self::from_local_map(map);
+        } else {
+            self.entry_position = map.entry;
+        }
+        generator_changed
+    }
+
+    pub(crate) fn has_surface_generation(&self) -> bool {
+        self.surface.is_some()
+    }
+
+    pub(crate) fn set_generation_key(&mut self, generation_key: String) {
+        self.generation_key = generation_key;
+    }
+
+    pub fn set_surface_generation(&mut self, surface: Option<SpatialSurfaceGeneration>) {
+        self.surface = surface;
+    }
+
+    fn regenerate_base(&self, location_id: &str) -> Result<LocalMap, String> {
+        if self.generator_version != LOCAL_MAP_GENERATOR_VERSION {
+            return Err(format!(
+                "Spatial generator version {} is not supported; this build requires version {}",
+                self.generator_version, LOCAL_MAP_GENERATOR_VERSION
+            ));
+        }
+        if self.generation_key.trim().is_empty() {
+            return Err("Spatial generation key must not be empty".to_string());
+        }
+        if !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.width)
+            || !(MIN_MAP_DIMENSION..=MAX_MAP_DIMENSION).contains(&self.height)
+        {
+            return Err(
+                "Spatial generation dimensions are outside the supported range".to_string(),
+            );
+        }
+        let config = LocalMapConfig {
+            width: self.width,
+            height: self.height,
+        };
+        let mut map = if let Some(surface_generation) = self.surface.as_ref() {
+            let surface = LocalSurfaceMap::sample_location(
+                surface_generation.world_seed,
+                surface_generation.ruleset_version,
+                surface_generation.anchor,
+                self.width,
+                self.height,
+            )
+            .ok_or_else(|| {
+                "Unable to reconstruct the area's world-surface projection".to_string()
+            })?;
+            generate_local_map_with_surface_and_crossings_from_seed(
+                self.seed,
+                self.generation_key.as_str(),
+                config,
+                &surface,
+                &surface_generation.preferred_river_crossings,
+            )
+        } else {
+            generate_local_map_from_seed(
+                self.seed,
+                self.generation_key.as_str(),
+                config,
+                self.layout_id.as_deref(),
+            )
+        };
+        map.location_id = location_id.to_string();
+        if !map.contains(self.entry_position) || !map.is_walkable(self.entry_position) {
+            return Err(
+                "Saved spatial entry position is not walkable in the pinned generator".to_string(),
+            );
+        }
+        map.entry = self.entry_position;
+        Ok(map)
+    }
+
+    fn state_from_local_map(&self, map: &LocalMap) -> Result<SpatialAreaState, String> {
+        if !self.matches_generator_identity(map) {
+            return Err(
+                "Spatial area generator provenance does not match its runtime geometry".to_string(),
+            );
+        }
+        let base = self.regenerate_base(&map.location_id)?;
+        if base.terrain.len() != map.terrain.len() {
+            return Err(
+                "Spatial area terrain dimensions do not match its generated base".to_string(),
+            );
+        }
+        let mut state = SpatialAreaState::from_local_map(map);
+        state.terrain_changes = map
+            .terrain
+            .iter()
+            .zip(&base.terrain)
+            .enumerate()
+            .filter_map(|(index, (terrain, base_terrain))| {
+                (terrain != base_terrain).then_some(TerrainChange {
+                    position: GridPosition {
+                        x: u16::try_from(index % usize::from(self.width)).ok()?,
+                        y: u16::try_from(index / usize::from(self.width)).ok()?,
+                    },
+                    terrain: *terrain,
+                })
+            })
+            .collect();
+        Ok(state)
+    }
+
+    fn materialize(
+        &self,
+        state: &SpatialAreaState,
+        interactables: Vec<SpatialEntityPlacement>,
+        location_id: String,
+    ) -> Result<LocalMap, String> {
+        let mut map = self.regenerate_base(&location_id)?;
+        for change in &state.terrain_changes {
+            if change.position.x >= self.width || change.position.y >= self.height {
+                continue;
+            }
+            let index = usize::from(change.position.y)
+                .checked_mul(usize::from(self.width))
+                .and_then(|row| row.checked_add(usize::from(change.position.x)))
+                .ok_or_else(|| "Spatial terrain-change index overflowed".to_string())?;
+            if let Some(cell) = map.terrain.get_mut(index) {
+                *cell = change.terrain;
+            }
+        }
+        map.points_of_interest = state.points_of_interest.clone();
+        map.doors = state.doors.clone();
+        map.exits = state.exits.clone();
+        map.discovered_tiles = state.discovered_tiles.clone();
+        map.terrain_changes = state.terrain_changes.clone();
+        map.props = state.props.clone();
+        map.interactables = interactables;
+        map.encounters = state.encounters.clone();
+        Ok(map)
+    }
+}
+
+/// World-owned mutations and exploration state applied to an area's
+/// deterministically regenerated base whenever its runtime LocalMap is materialized.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaState {
+    #[serde(default)]
+    pub points_of_interest: Vec<PointOfInterest>,
+    #[serde(default)]
+    pub doors: Vec<SpatialDoor>,
+    #[serde(default)]
+    pub exits: Vec<MapExit>,
+    #[serde(default)]
+    pub discovered_tiles: Vec<bool>,
+    #[serde(default)]
+    pub terrain_changes: Vec<TerrainChange>,
+    #[serde(default)]
+    pub props: Vec<SpatialProp>,
+    #[serde(default)]
+    pub encounters: Vec<SpatialEncounter>,
+}
+
+impl SpatialAreaState {
+    fn from_local_map(map: &LocalMap) -> Self {
+        Self {
+            points_of_interest: map.points_of_interest.clone(),
+            doors: map.doors.clone(),
+            exits: map.exits.clone(),
+            discovered_tiles: map.discovered_tiles.clone(),
+            terrain_changes: map.terrain_changes.clone(),
+            props: map.props.clone(),
+            encounters: map.encounters.clone(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct SerializedSpatialArea {
+    id: String,
+    owner_location_id: Option<u64>,
+    /// Narrative location context belongs to the area record, not its generated base.
+    location_key: String,
+    environment: SpatialEnvironment,
+    transform: SpatialAreaTransform,
+    generation: SpatialAreaGeneration,
+    state: SpatialAreaState,
+}
+
+#[derive(Deserialize)]
+struct DeserializedSpatialArea {
+    id: String,
+    owner_location_id: Option<u64>,
+    location_key: String,
+    environment: SpatialEnvironment,
+    transform: SpatialAreaTransform,
+    generation: SpatialAreaGeneration,
+    state: SpatialAreaState,
+}
+
+impl Serialize for SpatialArea {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.environment == SpatialEnvironment::Surface
+            && self.transform.tile_size_mm
+                == u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            && self.geometry.layout_id.is_none()
+            && !self.generation.has_surface_generation()
+        {
+            return Err(serde::ser::Error::custom(
+                "surface spatial area is missing deterministic surface-generation provenance",
+            ));
+        }
+        let state = self
+            .generation
+            .state_from_local_map(&self.geometry)
+            .map_err(serde::ser::Error::custom)?;
+        SerializedSpatialArea {
+            id: self.id.clone(),
+            owner_location_id: self.owner_location_id,
+            location_key: self.geometry.location_id.clone(),
+            environment: self.environment,
+            transform: self.transform.clone(),
+            state,
+            generation: self.generation.clone(),
+        }
+        .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for SpatialArea {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let serialized = DeserializedSpatialArea::deserialize(deserializer)?;
+        if serialized.environment == SpatialEnvironment::Surface
+            && serialized.transform.tile_size_mm
+                == u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            && serialized.generation.layout_id.is_none()
+            && !serialized.generation.has_surface_generation()
+        {
+            return Err(D::Error::custom(
+                "surface spatial area is missing deterministic surface-generation provenance",
+            ));
+        }
+        let generation = serialized.generation;
+        let geometry = generation
+            .materialize(&serialized.state, Vec::new(), serialized.location_key)
+            .map_err(D::Error::custom)?;
+        Ok(Self {
+            id: serialized.id,
+            owner_location_id: serialized.owner_location_id,
+            environment: serialized.environment,
+            transform: serialized.transform,
+            generation,
+            geometry,
+        })
+    }
 }
 
 impl PointOfInterest {
@@ -459,6 +785,377 @@ impl PointOfInterest {
                 .conclusion_prerequisites
                 .iter()
                 .all(|required| known_conclusion_ids.iter().any(|known| known == required))
+    }
+}
+
+/// Physical environment represented by one persistent spatial area.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpatialEnvironment {
+    Surface,
+    Interior,
+    Underground,
+    #[default]
+    Uncalibrated,
+}
+
+/// Authored persistent blueprint for an independently identified area within
+/// a named location. Geometry is materialized only when the area is entered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaBlueprint {
+    pub id: String,
+    pub owner_location_id: u64,
+    pub local_key: String,
+    pub environment: SpatialEnvironment,
+    #[serde(default)]
+    pub layout_id: Option<String>,
+    pub width: u16,
+    pub height: u16,
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+    #[serde(default)]
+    pub entry_position: Option<GridPosition>,
+}
+
+/// Stable physical passage connecting two independently loaded areas owned by
+/// the same world location. A reverse passage exists only when bidirectional.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaConnection {
+    pub id: String,
+    pub owner_location_id: u64,
+    pub source_area_id: String,
+    pub source_exit_id: String,
+    pub source_position: GridPosition,
+    pub destination_area_id: String,
+    pub destination_exit_id: String,
+    pub destination_position: GridPosition,
+    #[serde(default)]
+    pub bidirectional: bool,
+}
+
+/// Persisted transform from local area tiles to the global millimetre lattice.
+///
+/// The reference tile is normally the area's entry/threshold tile. Its global
+/// position is the floor datum; other local tiles are offset by tile_size_mm.
+/// floor_level_offset_mm is reserved for explicitly authored storeys and
+/// defaults to zero so missing authored offsets never invent additional floors.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialAreaTransform {
+    #[serde(default)]
+    pub version: u32,
+    #[serde(default)]
+    pub reference_tile: Option<GridPosition>,
+    #[serde(default)]
+    pub reference_global_position: Option<GlobalSpatialPosition>,
+    #[serde(default)]
+    pub tile_size_mm: u32,
+    #[serde(default)]
+    pub horizontal_offset_x_mm: i64,
+    #[serde(default)]
+    pub horizontal_offset_z_mm: i64,
+    #[serde(default)]
+    pub floor_level_offset_mm: i64,
+}
+
+impl SpatialAreaTransform {
+    /// Resolve a local tile centre into the area's absolute global position.
+    pub fn global_position_at_tile_center(
+        &self,
+        tile: GridPosition,
+    ) -> Option<GlobalSpatialPosition> {
+        let reference_tile = self.reference_tile?;
+        let reference_global = self.reference_global_position?;
+        let tile_size_mm = i64::from(self.tile_size_mm);
+        if tile_size_mm == 0 {
+            return None;
+        }
+        let delta_x_mm = i64::from(tile.x)
+            .checked_sub(i64::from(reference_tile.x))?
+            .checked_mul(tile_size_mm)?;
+        let delta_z_mm = i64::from(tile.y)
+            .checked_sub(i64::from(reference_tile.y))?
+            .checked_mul(tile_size_mm)?;
+        Some(GlobalSpatialPosition {
+            x_mm: reference_global
+                .x_mm
+                .checked_add(self.horizontal_offset_x_mm)?
+                .checked_add(delta_x_mm)?,
+            y_mm: reference_global
+                .y_mm
+                .checked_add(self.floor_level_offset_mm)?,
+            z_mm: reference_global
+                .z_mm
+                .checked_add(self.horizontal_offset_z_mm)?
+                .checked_add(delta_z_mm)?,
+        })
+    }
+
+    /// Project an absolute world position into this area's tile grid.
+    /// Flat interiors and underground areas additionally require the exact
+    /// authored floor datum; continuous surfaces ignore physical Y.
+    pub fn local_tile_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+        width: u16,
+        height: u16,
+        constrain_floor: bool,
+    ) -> Option<GridPosition> {
+        if self.tile_size_mm == 0 {
+            return None;
+        }
+        let reference_tile = self.reference_tile?;
+        let reference_global = self.reference_global_position?;
+        if constrain_floor
+            && position.y_mm
+                != reference_global
+                    .y_mm
+                    .checked_add(self.floor_level_offset_mm)?
+        {
+            return None;
+        }
+        let tile_size_mm = i64::from(self.tile_size_mm);
+        let local_x_offset = position
+            .x_mm
+            .checked_sub(reference_global.x_mm)?
+            .checked_sub(self.horizontal_offset_x_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_y_offset = position
+            .z_mm
+            .checked_sub(reference_global.z_mm)?
+            .checked_sub(self.horizontal_offset_z_mm)?
+            .checked_add(tile_size_mm / 2)?;
+        let local_x =
+            i64::from(reference_tile.x).checked_add(local_x_offset.div_euclid(tile_size_mm))?;
+        let local_y =
+            i64::from(reference_tile.y).checked_add(local_y_offset.div_euclid(tile_size_mm))?;
+        if local_x < 0 || local_y < 0 || local_x >= i64::from(width) || local_y >= i64::from(height)
+        {
+            return None;
+        }
+        Some(GridPosition {
+            x: u16::try_from(local_x).ok()?,
+            y: u16::try_from(local_y).ok()?,
+        })
+    }
+}
+
+/// Persistent area identity and physical placement. Its runtime LocalMap is
+/// regenerated from compact generator provenance and separate mutable state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpatialArea {
+    pub id: String,
+    pub owner_location_id: Option<u64>,
+    pub environment: SpatialEnvironment,
+    pub transform: SpatialAreaTransform,
+    /// Compact pinned generator inputs; generated terrain is never serialized.
+    pub generation: SpatialAreaGeneration,
+    /// Runtime materialization of generation plus world-owned mutable state.
+    pub geometry: LocalMap,
+}
+
+impl SpatialArea {
+    /// Refresh generator inputs and the persisted entry override from runtime geometry.
+    pub fn refresh_generation_from_map(&mut self, map: &LocalMap) {
+        self.generation.refresh_from_local_map(map);
+    }
+
+    /// Stable identity used by the default spatial area for a location.
+    pub fn default_id_for_location_key(location_key: &str) -> String {
+        format!("spatial-area.{location_key}")
+    }
+
+    /// Build a stable independent identity for an authored local area key.
+    pub fn id_for_location_and_key(location_key: &str, local_key: &str) -> String {
+        if local_key == "default" {
+            Self::default_id_for_location_key(location_key)
+        } else {
+            format!("spatial-area.{location_key}.area.{local_key}")
+        }
+    }
+
+    /// Fill missing stable identity, environment, and physical transform data.
+    /// Existing authored or previously migrated values are preserved.
+    pub fn normalize_metadata(
+        &mut self,
+        world_seed: Option<u64>,
+        geography_ruleset_version: u32,
+        cave_elevation_model_version: u32,
+        anchor: Option<crate::geography::MacroCoordinate>,
+        location_layout: Option<&str>,
+        location_environment: Option<SpatialEnvironment>,
+    ) {
+        if self.id.trim().is_empty() {
+            self.id = format!("spatial-area.{}", self.geometry.location_id);
+        }
+        if self.owner_location_id.is_none() {
+            self.owner_location_id = self
+                .geometry
+                .location_id
+                .strip_prefix("location.")
+                .and_then(|value| value.parse::<u64>().ok());
+        }
+
+        let layout_id = self.geometry.layout_id.as_deref().or(location_layout);
+        if anchor.is_some_and(|anchor| anchor.stratum < 0) {
+            // A negative topology stratum is authoritative: it cannot be an
+            // interior or surface area regardless of authored fallback data.
+            self.environment = SpatialEnvironment::Underground;
+        } else if let Some(environment) = location_environment {
+            self.environment = environment;
+        } else if layout_id.is_some() {
+            // The built-in shrine layout is known to be an interior. Unknown
+            // custom layouts remain uncalibrated until their author declares
+            // an environment; treating them as surface would invent physics.
+            if layout_id == Some("shrine_chamber") {
+                self.environment = SpatialEnvironment::Interior;
+            } else if self.environment == SpatialEnvironment::Surface
+                || self.environment == SpatialEnvironment::Uncalibrated
+            {
+                self.environment = SpatialEnvironment::Uncalibrated;
+            }
+        } else if self.environment == SpatialEnvironment::Uncalibrated {
+            self.environment = if anchor.is_some() {
+                SpatialEnvironment::Surface
+            } else {
+                SpatialEnvironment::Uncalibrated
+            };
+        }
+
+        let default_tile_size_mm = match self.environment {
+            SpatialEnvironment::Surface if layout_id.is_none() => {
+                u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            }
+            SpatialEnvironment::Surface
+            | SpatialEnvironment::Interior
+            | SpatialEnvironment::Underground => 1_000,
+            SpatialEnvironment::Uncalibrated => 0,
+        };
+
+        let generated_reference = world_seed.and_then(|seed| {
+            if self.environment == SpatialEnvironment::Uncalibrated {
+                return None;
+            }
+            let anchor = anchor?;
+            if anchor.stratum < 0 {
+                return crate::geography::cave_elevation::position_for_macro_coordinate_with_version(
+                    seed,
+                    geography_ruleset_version,
+                    cave_elevation_model_version,
+                    anchor,
+                );
+            }
+            if anchor.stratum != 0 {
+                return None;
+            }
+            if self.environment == SpatialEnvironment::Surface && layout_id.is_none() {
+                return LocalSurfaceMap::sample_location(
+                    seed,
+                    geography_ruleset_version,
+                    anchor,
+                    self.geometry.width,
+                    self.geometry.height,
+                )
+                .and_then(|surface| {
+                    surface.global_position_at_tile_center(
+                        self.geometry.entry.x,
+                        self.geometry.entry.y,
+                    )
+                });
+            }
+            let surface =
+                crate::geography::terrain::sample_surface(seed, geography_ruleset_version, anchor)?;
+            anchor.surface_position_at_elevation(surface.elevation_q16())
+        });
+
+        if self.transform.version == 0 {
+            self.transform.version = SPATIAL_AREA_TRANSFORM_VERSION;
+        }
+        if self.transform.reference_tile.is_none() {
+            self.transform.reference_tile = Some(self.geometry.entry);
+        }
+        if self.transform.reference_global_position.is_none() {
+            self.transform.reference_global_position = generated_reference;
+        }
+        if self.transform.tile_size_mm == 0 {
+            self.transform.tile_size_mm = default_tile_size_mm;
+        }
+        if self.environment == SpatialEnvironment::Uncalibrated {
+            // Do not retain an inferred transform from an earlier, overly broad
+            // layout classification. It would imply physical semantics that
+            // the authored area has not declared.
+            self.transform.reference_global_position = None;
+            self.transform.tile_size_mm = 0;
+        }
+    }
+
+    pub fn from_local_map(geometry: LocalMap) -> Self {
+        let id = Self::default_id_for_location_key(&geometry.location_id);
+        Self::from_local_map_with_id(id, geometry)
+    }
+
+    /// Build an area with an identity independent from its owning location.
+    pub fn from_local_map_with_id(id: String, geometry: LocalMap) -> Self {
+        let owner_location_id = geometry
+            .location_id
+            .strip_prefix("location.")
+            .and_then(|value| value.parse::<u64>().ok());
+        let generation = SpatialAreaGeneration::from_local_map(&geometry);
+        Self {
+            id,
+            owner_location_id,
+            environment: SpatialEnvironment::Uncalibrated,
+            transform: SpatialAreaTransform::default(),
+            generation,
+            geometry,
+        }
+    }
+
+    /// Resolve an absolute position to a local tile when it belongs to this area.
+    /// Flat interiors and underground areas also require their authored floor datum.
+    pub fn local_tile_at_global_position(
+        &self,
+        position: GlobalSpatialPosition,
+    ) -> Option<GridPosition> {
+        if self.environment == SpatialEnvironment::Uncalibrated {
+            return None;
+        }
+        self.transform.local_tile_at_global_position(
+            position,
+            self.geometry.width,
+            self.geometry.height,
+            self.environment != SpatialEnvironment::Surface,
+        )
+    }
+
+    /// Whether an absolute position falls within this area's horizontal bounds
+    /// and, for flat non-surface areas, its authored floor datum.
+    pub fn contains_global_position(&self, position: GlobalSpatialPosition) -> bool {
+        self.local_tile_at_global_position(position).is_some()
+    }
+}
+
+impl From<LocalMap> for SpatialArea {
+    fn from(geometry: LocalMap) -> Self {
+        Self::from_local_map(geometry)
+    }
+}
+
+impl std::ops::Deref for SpatialArea {
+    type Target = LocalMap;
+
+    fn deref(&self) -> &Self::Target {
+        &self.geometry
+    }
+}
+
+impl std::ops::DerefMut for SpatialArea {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.geometry
     }
 }
 
@@ -858,9 +1555,60 @@ impl LocalMap {
         true
     }
 
+    /// Whether a calibrated cave endpoint can be placed here, optionally ignoring
+    /// the exit being updated in place.
+    fn cave_exit_position_is_available(
+        &self,
+        position: GridPosition,
+        ignored_exit_id: Option<&str>,
+    ) -> bool {
+        self.contains(position)
+            && self.is_walkable(position)
+            && self.reachable_walkable_positions().contains(&position)
+            && position.x > 0
+            && position.x < self.width.saturating_sub(1)
+            && position.y > 0
+            && position.y < self.height.saturating_sub(1)
+            && !self.exits.iter().any(|existing| {
+                Some(existing.id.as_str()) != ignored_exit_id && existing.position == position
+            })
+            && !self
+                .points_of_interest
+                .iter()
+                .any(|point| point.position == position)
+            && !self
+                .interactables
+                .iter()
+                .any(|actor| actor.position == position)
+            && !self
+                .encounters
+                .iter()
+                .any(|encounter| encounter.position == position)
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
+    }
+
     /// Place a deterministic cave entrance or shaft on a reachable interior tile.
     /// Unlike overland passages, cave transitions are not forced onto map edges.
+    /// This compatibility form chooses a deterministic reachable tile when no
+    /// calibrated source endpoint is available.
     pub fn place_cave_exit(&mut self, exit: MapExit) -> bool {
+        self.place_cave_exit_at_resolved_position(exit, None)
+    }
+
+    /// Place a cave passage at the exact tile resolved from its physical source
+    /// endpoint. The endpoint is rejected rather than silently moved elsewhere.
+    pub fn place_cave_exit_at_position(&mut self, exit: MapExit, position: GridPosition) -> bool {
+        self.place_cave_exit_at_resolved_position(exit, Some(position))
+    }
+
+    fn place_cave_exit_at_resolved_position(
+        &mut self,
+        mut exit: MapExit,
+        preferred_position: Option<GridPosition>,
+    ) -> bool {
         let Some(target) = exit.cave_target.as_ref() else {
             return false;
         };
@@ -888,7 +1636,7 @@ impl LocalMap {
 
         let mut reachable = self.reachable_walkable_positions();
         reachable.retain(|position| {
-            *position != self.entry
+            (preferred_position.is_some() || *position != self.entry)
                 && position.x > 0
                 && position.x < self.width.saturating_sub(1)
                 && position.y > 0
@@ -914,25 +1662,66 @@ impl LocalMap {
                     .iter()
                     .any(|prop| prop.footprint_contains(*position, self.width))
         });
-        let seed = target
-            .id
-            .bytes()
-            .fold(self.seed ^ 0x9e37_79b9_7f4a_7c15, |state, byte| {
-                state.rotate_left(7) ^ u64::from(byte).wrapping_mul(0x100_0000_01b3)
-            });
-        let Some(position) = reachable.into_iter().max_by_key(|position| {
-            let dx = i64::from(position.x) - i64::from(self.entry.x);
-            let dy = i64::from(position.y) - i64::from(self.entry.y);
-            let distance = (dx * dx + dy * dy) as u64;
-            let tie = seed ^ (u64::from(position.x) << 32) ^ u64::from(position.y);
-            (distance, tie)
-        }) else {
-            return false;
+
+        let position = if let Some(preferred_position) = preferred_position {
+            if !reachable.contains(&preferred_position) {
+                return false;
+            }
+            preferred_position
+        } else {
+            let seed = target
+                .id
+                .bytes()
+                .fold(self.seed ^ 0x9e37_79b9_7f4a_7c15, |state, byte| {
+                    state.rotate_left(7) ^ u64::from(byte).wrapping_mul(0x100_0000_01b3)
+                });
+            let Some(position) = reachable.into_iter().max_by_key(|position| {
+                let dx = i64::from(position.x) - i64::from(self.entry.x);
+                let dy = i64::from(position.y) - i64::from(self.entry.y);
+                let distance = (dx * dx + dy * dy) as u64;
+                let tie = seed ^ (u64::from(position.x) << 32) ^ u64::from(position.y);
+                (distance, tie)
+            }) else {
+                return false;
+            };
+            position
         };
-        let mut exit = exit;
         exit.position = position;
         self.exits.push(exit);
         true
+    }
+
+    /// Validate an authored area-passage tile against the map's reachable walkable
+    /// space and all existing gameplay occupancy.
+    pub fn area_connection_position_is_valid(
+        &self,
+        position: GridPosition,
+        ignored_exit_id_prefix: Option<&str>,
+    ) -> bool {
+        self.contains(position)
+            && position != self.entry
+            && self.is_walkable(position)
+            && self.reachable_walkable_positions().contains(&position)
+            && !self.exits.iter().any(|exit| {
+                ignored_exit_id_prefix.is_none_or(|prefix| !exit.id.starts_with(prefix))
+                    && exit.position == position
+            })
+            && !self
+                .points_of_interest
+                .iter()
+                .any(|point| point.position == position)
+            && !self
+                .interactables
+                .iter()
+                .any(|actor| actor.position == position)
+            && !self
+                .encounters
+                .iter()
+                .any(|encounter| encounter.position == position)
+            && !self
+                .props
+                .iter()
+                .any(|prop| prop.footprint_contains(position, self.width))
     }
 
     fn reachable_walkable_positions(&self) -> Vec<GridPosition> {
@@ -1445,7 +2234,11 @@ impl LocalMap {
 /// This is deliberately separate from LocalMap, which belongs to the world.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExplorationSession {
+    /// Owning narrative/world location, retained for gameplay context.
     pub location_id: String,
+    /// Stable spatial-area identity; one location may own several areas.
+    #[serde(default)]
+    pub area_id: String,
     pub position: GridPosition,
 }
 
@@ -1493,8 +2286,19 @@ pub fn generate_local_map_with_layout(
     layout: Option<&str>,
 ) -> LocalMap {
     let location_id = location_id.into();
-    let config = config.normalized();
     let seed = local_map_seed(world_seed, &location_id);
+    generate_local_map_from_seed(seed, location_id, config, layout)
+}
+
+/// Regenerate a base map from its already-derived deterministic seed.
+fn generate_local_map_from_seed(
+    seed: u64,
+    location_id: impl Into<String>,
+    config: LocalMapConfig,
+    layout: Option<&str>,
+) -> LocalMap {
+    let location_id = location_id.into();
+    let config = config.normalized();
     let mut rng = DeterministicRng::new(seed);
     let width = config.width;
     let height = config.height;
@@ -1625,7 +2429,26 @@ pub fn generate_local_map_with_surface_and_crossings(
     surface: &LocalSurfaceMap,
     preferred_river_crossings: &[GridPosition],
 ) -> LocalMap {
-    let mut map = generate_local_map(world_seed, location_id, config);
+    let location_id = location_id.into();
+    let seed = local_map_seed(world_seed, &location_id);
+    generate_local_map_with_surface_and_crossings_from_seed(
+        seed,
+        location_id,
+        config,
+        surface,
+        preferred_river_crossings,
+    )
+}
+
+/// Regenerate a surface area from pinned world-surface inputs and the area's seed.
+fn generate_local_map_with_surface_and_crossings_from_seed(
+    seed: u64,
+    location_id: impl Into<String>,
+    config: LocalMapConfig,
+    surface: &LocalSurfaceMap,
+    preferred_river_crossings: &[GridPosition],
+) -> LocalMap {
+    let mut map = generate_local_map_from_seed(seed, location_id, config, None);
     let fallback = map.clone();
     map.props.clear();
 
@@ -2747,6 +3570,94 @@ pub fn ensure_spatial_entity_placements(map: &mut LocalMap, entities: &[(u64, Sp
 /// Project the map's persistent world-owned actor placements into global surface
 /// coordinates. The caller is responsible for invoking this only for generic
 /// outdoor maps with a calibrated surface projection.
+/// Project persistent area placements into global millimetre coordinates.
+pub fn project_spatial_area_entity_global_positions(
+    area: &SpatialArea,
+) -> Vec<(u64, SpatialEntityKind, GlobalSpatialPosition)> {
+    let mut positions = area
+        .geometry
+        .interactables
+        .iter()
+        .filter_map(|placement| {
+            area.transform
+                .global_position_at_tile_center(placement.position)
+                .map(|position| (placement.entity_id, placement.kind, position))
+        })
+        .collect::<Vec<_>>();
+    positions.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+    positions
+}
+
+/// Reconcile actor placements against a calibrated local-to-global area transform.
+/// Interior/underground areas constrain the physical floor datum; continuous
+/// surface areas can disable that constraint while retaining authored offsets.
+pub fn reconcile_spatial_area_entity_placements(
+    map: &mut LocalMap,
+    entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
+    transform: &SpatialAreaTransform,
+) {
+    reconcile_spatial_area_entity_placements_with_floor_constraint(map, entities, transform, true);
+}
+
+pub fn reconcile_spatial_area_entity_placements_with_floor_constraint(
+    map: &mut LocalMap,
+    entities: &[(u64, SpatialEntityKind, Option<GlobalSpatialPosition>)],
+    transform: &SpatialAreaTransform,
+    constrain_floor: bool,
+) {
+    if transform.tile_size_mm == 0
+        || transform.reference_tile.is_none()
+        || transform.reference_global_position.is_none()
+    {
+        return;
+    }
+
+    let mut entities = entities.to_vec();
+    entities.sort_by_key(|(entity_id, kind, _)| {
+        (*entity_id, matches!(*kind, SpatialEntityKind::Corpse) as u8)
+    });
+
+    let mut legacy_entities = Vec::new();
+    for (entity_id, kind, global_position) in entities {
+        let Some(global_position) = global_position else {
+            legacy_entities.push((entity_id, kind));
+            continue;
+        };
+
+        let position = transform.local_tile_at_global_position(
+            global_position,
+            map.width,
+            map.height,
+            constrain_floor,
+        );
+        let valid = position
+            .is_some_and(|position| map.interactable_placement_is_valid(position, Some(entity_id)));
+
+        if let Some(position) = position.filter(|_| valid) {
+            if let Some(existing) = map
+                .interactables
+                .iter_mut()
+                .find(|existing| existing.entity_id == entity_id && existing.kind == kind)
+            {
+                existing.position = position;
+            } else {
+                map.interactables.push(SpatialEntityPlacement {
+                    entity_id,
+                    kind,
+                    position,
+                });
+            }
+        } else {
+            map.interactables
+                .retain(|existing| !(existing.entity_id == entity_id && existing.kind == kind));
+        }
+    }
+
+    ensure_spatial_entity_placements(map, &legacy_entities);
+}
+
 pub fn project_spatial_entity_global_positions(
     map: &LocalMap,
     surface: &LocalSurfaceMap,
@@ -2924,6 +3835,75 @@ fn edge_positions_near_offset(
     positions
 }
 
+/// Build a stable map-exit ID for one direction of an authored area passage.
+pub fn spatial_area_connection_exit_id(
+    connection_id: &str,
+    reverse: bool,
+    endpoint_exit_id: &str,
+) -> String {
+    format!(
+        "spatial-area-connection.{connection_id}.{}.{}",
+        if reverse { "reverse" } else { "forward" },
+        endpoint_exit_id
+    )
+}
+
+/// Reconcile persistent area connections into one area's geometry. Invalid or
+/// blocked authored endpoints remain absent rather than becoming unreachable exits.
+pub fn configure_map_area_connections(
+    map: &mut LocalMap,
+    connections: &[SpatialAreaConnection],
+    area_id: &str,
+    owner_location_id: u64,
+) {
+    map.exits
+        .retain(|exit| !exit.id.starts_with("spatial-area-connection."));
+    let mut applicable = connections
+        .iter()
+        .filter(|connection| connection.owner_location_id == owner_location_id)
+        .filter_map(|connection| {
+            if connection.source_area_id == area_id {
+                Some((connection, false))
+            } else if connection.bidirectional && connection.destination_area_id == area_id {
+                Some((connection, true))
+            } else {
+                None
+            }
+        })
+        .collect::<Vec<_>>();
+    applicable.sort_by(|(left, left_reverse), (right, right_reverse)| {
+        left.id.cmp(&right.id).then(left_reverse.cmp(right_reverse))
+    });
+
+    for (connection, reverse) in applicable {
+        let (position, endpoint_exit_id) = if reverse {
+            (
+                connection.destination_position,
+                connection.destination_exit_id.as_str(),
+            )
+        } else {
+            (
+                connection.source_position,
+                connection.source_exit_id.as_str(),
+            )
+        };
+        if !map.area_connection_position_is_valid(position, None) {
+            continue;
+        }
+        let exit = MapExit {
+            id: spatial_area_connection_exit_id(&connection.id, reverse, endpoint_exit_id),
+            route_id: None,
+            route_profile: None,
+            frontier: None,
+            cave_target: None,
+            position,
+            target_location_id: owner_location_id,
+        };
+        map.exits.push(exit);
+    }
+    map.exits.sort_by(|left, right| left.id.cmp(&right.id));
+}
+
 /// Add pending physical passages for deterministic adjacent frontiers.
 ///
 /// These passages are not world graph edges. They only become connected routes
@@ -3014,43 +3994,118 @@ fn edge_positions_center_out(map: &LocalMap, side: MapExitSide) -> Vec<GridPosit
         .collect()
 }
 
-/// Add physical cave transitions without regenerating an established local layout.
-/// Each target receives one stable, reachable interior tile; repeated entry is idempotent.
+/// Compatibility reconciliation for maps without a calibrated area transform.
 pub fn configure_map_cave_connections(
     map: &mut LocalMap,
     targets: &[CaveConnectionTarget],
     routes: &[MapRouteDestination],
 ) {
+    configure_map_cave_connections_inner(
+        map,
+        targets,
+        routes,
+        None,
+        SpatialEnvironment::Uncalibrated,
+        true,
+    );
+}
+
+/// Reconcile cave passages at the local tile occupied by their absolute physical
+/// source endpoint. A link outside this area's footprint or on an unreachable
+/// cell is not presented as an interactable local passage.
+pub fn configure_map_cave_connections_with_transform(
+    map: &mut LocalMap,
+    targets: &[CaveConnectionTarget],
+    routes: &[MapRouteDestination],
+    transform: &SpatialAreaTransform,
+    environment: SpatialEnvironment,
+) {
+    configure_map_cave_connections_inner(map, targets, routes, Some(transform), environment, false);
+}
+
+fn configure_map_cave_connections_inner(
+    map: &mut LocalMap,
+    targets: &[CaveConnectionTarget],
+    routes: &[MapRouteDestination],
+    transform: Option<&SpatialAreaTransform>,
+    environment: SpatialEnvironment,
+    allow_legacy_placement: bool,
+) {
     let mut targets = targets.to_vec();
     targets.sort_by(|left, right| left.id.cmp(&right.id));
     targets.dedup_by(|left, right| left.id == right.id);
+    let target_ids = targets
+        .iter()
+        .map(|target| target.id.as_str())
+        .collect::<HashSet<_>>();
+    map.exits.retain(|exit| {
+        exit.cave_target
+            .as_ref()
+            .is_none_or(|target| target_ids.contains(target.id.as_str()))
+    });
+
     for target in targets {
         let route_id = target.route_id();
         let established = routes.iter().find(|route| route.route_id == route_id);
-        if let Some(existing) = map.exits.iter_mut().find(|exit| {
+        let source_tile = transform.and_then(|transform| {
+            transform.local_tile_at_global_position(
+                target.source_position,
+                map.width,
+                map.height,
+                environment == SpatialEnvironment::Interior,
+            )
+        });
+        let target_location_id = established
+            .map(|route| route.target_location_id)
+            .unwrap_or(0);
+
+        if let Some(existing_index) = map.exits.iter().position(|exit| {
             exit.cave_target
                 .as_ref()
                 .is_some_and(|value| value.id == target.id)
         }) {
-            if let Some(route) = established {
-                existing.route_id = Some(route.route_id.clone());
-                existing.route_profile = route.profile;
-                existing.target_location_id = route.target_location_id;
+            let existing_id = map.exits[existing_index].id.clone();
+            if let Some(source_tile) = source_tile {
+                let previous_position = map.exits[existing_index].position;
+                if map.cave_exit_position_is_available(source_tile, Some(&existing_id)) {
+                    if map.is_tile_discovered(previous_position) {
+                        map.mark_tile_discovered(source_tile);
+                    }
+                    map.exits[existing_index].position = source_tile;
+                } else {
+                    map.exits.remove(existing_index);
+                    continue;
+                }
+            } else if !allow_legacy_placement {
+                map.exits.remove(existing_index);
+                continue;
             }
+            let existing = &mut map.exits[existing_index];
+            existing.cave_target = Some(target);
+            existing.target_location_id = target_location_id;
+            existing.route_id = established.map(|route| route.route_id.clone());
+            existing.route_profile = established.and_then(|route| route.profile);
             continue;
         }
+
         let exit = MapExit {
             id: format!("{}.cave.{}", map.location_id, target.id),
             route_id: established.map(|route| route.route_id.clone()),
             route_profile: established.and_then(|route| route.profile),
             frontier: None,
             cave_target: Some(target),
-            position: map.entry,
-            target_location_id: established
-                .map(|route| route.target_location_id)
-                .unwrap_or(0),
+            position: source_tile.unwrap_or(map.entry),
+            target_location_id,
         };
-        map.place_cave_exit(exit);
+        match source_tile {
+            Some(position) => {
+                map.place_cave_exit_at_position(exit, position);
+            }
+            None if allow_legacy_placement => {
+                map.place_cave_exit(exit);
+            }
+            None => {}
+        }
     }
     map.generator_version = LOCAL_MAP_GENERATOR_VERSION;
 }
@@ -3697,15 +4752,15 @@ fn carve_generated_floor(map: &mut LocalMap, position: GridPosition) {
     let map_width = map.width;
     map.props
         .retain(|prop| !prop.footprint_contains(position, map_width));
-    let index = usize::from(position.y) * usize::from(map.width) + usize::from(position.x);
-    if let Some(terrain) = map.terrain.get_mut(index) {
-        if *terrain != Terrain::Water && !matches!(*terrain, Terrain::Ford | Terrain::Bridge) {
-            *terrain = Terrain::Floor;
-        }
+    let terrain = map.terrain_at(position);
+    if terrain.is_some_and(|terrain| {
+        terrain != Terrain::Water && !matches!(terrain, Terrain::Ford | Terrain::Bridge)
+    }) {
+        map.set_terrain(position, Terrain::Floor);
     }
 }
 
-fn local_map_seed(world_seed: u64, location_id: &str) -> u64 {
+pub(crate) fn local_map_seed(world_seed: u64, location_id: &str) -> u64 {
     // FNV-1a over the stable location ID, mixed with the campaign seed. This
     // avoids dependence on process-randomized hashers or display names.
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;

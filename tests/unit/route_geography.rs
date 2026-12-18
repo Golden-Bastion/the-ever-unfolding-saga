@@ -200,6 +200,7 @@ fn world_route_assessment_uses_persisted_location_anchors() {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         },
         Location {
             id: 4,
@@ -210,6 +211,7 @@ fn world_route_assessment_uses_persisted_location_anchors() {
             corpse_ids: Vec::new(),
             exits: Vec::new(),
             spatial_layout: None,
+            spatial_environment: None,
         },
     ];
     world.add_route(WorldRoute::new(

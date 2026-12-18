@@ -14,6 +14,7 @@ use crate::spatial::{
 use std::collections::BTreeMap;
 
 const DEFAULT_ENCOUNTER_SPAWN_GROUP: &str = "default";
+const MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE: usize = 32;
 
 /// Materialize one eligible profile per unrepresented spawn group on entry.
 ///
@@ -119,18 +120,19 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
     )
 }
 
-/// Advance due roaming encounters in the currently active local map.
+/// Advance a bounded set of due roaming encounters in one local map.
 ///
 /// Actors receive at most one decision per call. Missed intervals are not
-/// replayed in bursts, and this function is called only while local exploration
-/// advances the authoritative world clock.
+/// replayed in bursts. Stable ID ordering and a world-minute-derived rotating
+/// window keep large encounter groups bounded without permanently starving
+/// actors beyond the per-update budget.
 pub(crate) fn advance_local_encounters(
     state: &GameState,
     map: &mut LocalMap,
     player_position: GridPosition,
 ) -> bool {
     let now = world_minute(&state.world);
-    let due_ids = map
+    let mut due_ids = map
         .encounters
         .iter()
         .filter(|encounter| {
@@ -140,6 +142,17 @@ pub(crate) fn advance_local_encounters(
         })
         .map(|encounter| encounter.id.clone())
         .collect::<Vec<_>>();
+    due_ids.sort_unstable();
+    if due_ids.len() > MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE {
+        let due_count = u64::try_from(due_ids.len()).unwrap_or(u64::MAX);
+        let budget_stride =
+            u64::try_from(MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE).unwrap_or(u64::MAX);
+        let start =
+            usize::try_from((now % due_count).wrapping_mul(budget_stride) % due_count).unwrap_or(0);
+        due_ids = (0..MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
+            .map(|offset| due_ids[start.wrapping_add(offset) % due_ids.len()].clone())
+            .collect();
+    }
     let mut changed = false;
 
     for encounter_id in due_ids {

@@ -1,7 +1,8 @@
-//! Renderer-neutral surface geometry, bounded chunk planning, and transient residency.
+//! Renderer-neutral surface geometry, spatial-area planning, and transient residency.
 //!
-//! Surface heightfields and their residency cache are derived runtime data.
-//! Persistent world state remains authoritative and can reconstruct evicted chunks.
+//! Surface heightfields and bounded area/chunk plans are derived runtime data.
+//! Persistent world area bases, mutable state, and actor ownership remain authoritative
+//! and can reconstruct evicted runtime projections without regenerating established maps.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,6 +12,7 @@ use crate::geography::local_surface::{
 };
 use crate::geography::rivers::RiverWidthClass;
 use crate::model::SurfaceVertexModification;
+use crate::spatial::{GridPosition, SpatialArea, SpatialAreaBlueprint, SpatialEnvironment};
 use crate::spatial_chunks::{
     GlobalSpatialPosition, SpatialChunkCoordinate, MILLIMETRES_PER_WORLD_UNIT,
     SPATIAL_CHUNK_EDGE_MM,
@@ -738,6 +740,9 @@ pub struct SpatialAreaDescriptor {
     pub max_x_mm: i64,
     pub min_z_mm: i64,
     pub max_z_mm: i64,
+    /// Optional physical vertical band. Continuous surfaces are unbounded;
+    /// flat interiors, caves, and authored flat-floor layouts use their floor datum.
+    pub vertical_range_mm: Option<(i64, i64)>,
 }
 
 impl SpatialAreaDescriptor {
@@ -762,6 +767,106 @@ impl SpatialAreaDescriptor {
             max_x_mm: anchor.x_mm.checked_add(width_mm - half_width)?,
             min_z_mm: anchor.z_mm.checked_sub(half_depth)?,
             max_z_mm: anchor.z_mm.checked_add(depth_mm - half_depth)?,
+            vertical_range_mm: None,
+        })
+    }
+
+    /// Build physical bounds for an authored area that has not been generated
+    /// yet. The supplied position is the calibrated centre of its entry tile.
+    pub fn from_blueprint(
+        blueprint: &SpatialAreaBlueprint,
+        entry_global_position: GlobalSpatialPosition,
+    ) -> Option<Self> {
+        if blueprint.environment == SpatialEnvironment::Uncalibrated
+            || blueprint.width == 0
+            || blueprint.height == 0
+            || blueprint.tile_size_mm == 0
+        {
+            return None;
+        }
+        let tile_size_mm = i64::from(blueprint.tile_size_mm);
+        let entry = blueprint.entry_position.unwrap_or(GridPosition {
+            x: 1,
+            y: blueprint.height / 2,
+        });
+        if entry.x >= blueprint.width || entry.y >= blueprint.height {
+            return None;
+        }
+        let entry_delta_x = i64::from(entry.x).checked_mul(tile_size_mm)?;
+        let entry_delta_z = i64::from(entry.y).checked_mul(tile_size_mm)?;
+        let half_tile = tile_size_mm / 2;
+        let min_x_mm = entry_global_position
+            .x_mm
+            .checked_sub(entry_delta_x)?
+            .checked_sub(half_tile)?;
+        let min_z_mm = entry_global_position
+            .z_mm
+            .checked_sub(entry_delta_z)?
+            .checked_sub(half_tile)?;
+        let width_mm = i64::from(blueprint.width).checked_mul(tile_size_mm)?;
+        let depth_mm = i64::from(blueprint.height).checked_mul(tile_size_mm)?;
+        let max_x_mm = min_x_mm.checked_add(width_mm)?;
+        let max_z_mm = min_z_mm.checked_add(depth_mm)?;
+        let is_continuous_surface = blueprint.environment == SpatialEnvironment::Surface
+            && blueprint.layout_id.is_none()
+            && blueprint.tile_size_mm == 4_000;
+        let vertical_range_mm = if is_continuous_surface {
+            None
+        } else {
+            Some((
+                entry_global_position.y_mm.checked_sub(half_tile)?,
+                entry_global_position.y_mm.checked_add(half_tile)?,
+            ))
+        };
+        Some(Self {
+            id: blueprint.id.clone(),
+            min_x_mm,
+            max_x_mm,
+            min_z_mm,
+            max_z_mm,
+            vertical_range_mm,
+        })
+    }
+
+    /// Build exact physical bounds for one calibrated persistent area.
+    /// A generic 4 m surface projection is vertically unbounded; all other
+    /// calibrated area layouts use a narrow band around their authored floor.
+    pub fn from_spatial_area(area: &SpatialArea) -> Option<Self> {
+        if area.environment == SpatialEnvironment::Uncalibrated {
+            return None;
+        }
+        let tile_size_mm = i64::from(area.transform.tile_size_mm);
+        if tile_size_mm <= 0 || area.geometry.width == 0 || area.geometry.height == 0 {
+            return None;
+        }
+        let origin = area
+            .transform
+            .global_position_at_tile_center(GridPosition { x: 0, y: 0 })?;
+        let width_mm = i64::from(area.geometry.width).checked_mul(tile_size_mm)?;
+        let depth_mm = i64::from(area.geometry.height).checked_mul(tile_size_mm)?;
+        let half_tile = tile_size_mm / 2;
+        let min_x_mm = origin.x_mm.checked_sub(half_tile)?;
+        let min_z_mm = origin.z_mm.checked_sub(half_tile)?;
+        let max_x_mm = min_x_mm.checked_add(width_mm)?;
+        let max_z_mm = min_z_mm.checked_add(depth_mm)?;
+        let is_continuous_surface = area.environment == SpatialEnvironment::Surface
+            && area.geometry.layout_id.is_none()
+            && area.transform.tile_size_mm == 4_000;
+        let vertical_range_mm = if is_continuous_surface {
+            None
+        } else {
+            Some((
+                origin.y_mm.checked_sub(half_tile)?,
+                origin.y_mm.checked_add(half_tile)?,
+            ))
+        };
+        Some(Self {
+            id: area.id.clone(),
+            min_x_mm,
+            max_x_mm,
+            min_z_mm,
+            max_z_mm,
+            vertical_range_mm,
         })
     }
 
@@ -780,9 +885,20 @@ impl SpatialAreaDescriptor {
         } else {
             0
         };
+        let dy = self.vertical_range_mm.map_or(0_u128, |(min_y, max_y)| {
+            if position.y_mm < min_y {
+                (i128::from(min_y) - i128::from(position.y_mm)).unsigned_abs()
+            } else if position.y_mm > max_y {
+                (i128::from(position.y_mm) - i128::from(max_y)).unsigned_abs()
+            } else {
+                0
+            }
+        });
         let dx = dx.unsigned_abs();
         let dz = dz.unsigned_abs();
-        dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
+        dx.saturating_mul(dx)
+            .saturating_add(dy.saturating_mul(dy))
+            .saturating_add(dz.saturating_mul(dz))
     }
 }
 
@@ -839,7 +955,12 @@ impl SpatialAreaStreamingPlan {
         let mut requests = Vec::new();
 
         for area in areas {
-            if area.id.is_empty() || area.min_x_mm > area.max_x_mm || area.min_z_mm > area.max_z_mm
+            if area.id.is_empty()
+                || area.min_x_mm > area.max_x_mm
+                || area.min_z_mm > area.max_z_mm
+                || area
+                    .vertical_range_mm
+                    .is_some_and(|(min_y, max_y)| min_y > max_y)
             {
                 continue;
             }

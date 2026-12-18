@@ -7,10 +7,9 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-const SAVE_FILE_VERSION: u32 = 6;
+const SAVE_FILE_VERSION: u32 = 11;
 pub const SAVE_BASE_NAME: &str = "ever_unfolding_saga_save";
 const SAVE_EXTENSION: &str = "json.gz";
-const LEGACY_SAVE_FILE_NAME: &str = "ever_unfolding_saga_save.json";
 const GENERATED_EVENT_PREFIXES: &[&str] = &["generated.event.", "generated.evolution.event."];
 
 #[derive(Debug, Serialize)]
@@ -168,7 +167,7 @@ pub fn read_save_metadata(path: &Path) -> io::Result<SaveMetadata> {
         mod_dependencies,
         ..
     } = read_save_file(path)?;
-    let game = normalize_loaded_game(game, save_file_version);
+    let game = normalize_loaded_game(game);
 
     Ok(SaveMetadata {
         character_display_name: game.character.display_name(),
@@ -182,12 +181,12 @@ pub fn read_save_metadata(path: &Path) -> io::Result<SaveMetadata> {
 
 pub fn load_game_with_metadata(path: &Path) -> io::Result<LoadedSave> {
     let LoadedSaveFile {
-        save_file_version,
+        save_file_version: _,
         game,
         runtime_generated_events,
         mod_dependencies,
     } = read_save_file(path)?;
-    let mut game = normalize_loaded_game(game, save_file_version);
+    let mut game = normalize_loaded_game(game);
 
     let mut content = crate::content::load_campaign_content();
     for event in runtime_generated_events {
@@ -202,6 +201,7 @@ pub fn load_game_with_metadata(path: &Path) -> io::Result<LoadedSave> {
     game.campaign_content = Some(content);
     if let Some(content) = game.campaign_content.as_ref() {
         crate::geography::locations::ensure_location_geography(&mut game.world, Some(content));
+        game.world.normalize_spatial_areas();
     }
     Ok(LoadedSave {
         game,
@@ -225,90 +225,71 @@ fn read_save_file(path: &Path) -> io::Result<LoadedSaveFile> {
             "save file exceeds the maximum supported size",
         ));
     }
-    let json = if is_gzip(&data) {
-        let decoder = GzDecoder::new(data.as_slice());
-        let mut decoded = Vec::new();
-        decoder
-            .take(MAX_SAVE_BYTES + 1)
-            .read_to_end(&mut decoded)
-            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
-        if decoded.len() as u64 > MAX_SAVE_BYTES {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "decompressed save exceeds the maximum supported size",
-            ));
-        }
-        decoded
-    } else {
-        // Backward compatibility for the pre-compression JSON save format.
-        data
-    };
-
-    let parsed: LoadedSaveFile = serde_json::from_slice(&json)
+    if !is_gzip(&data) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "This build accepts only the current compressed save format; older saves are not migrated",
+        ));
+    }
+    let decoder = GzDecoder::new(data.as_slice());
+    let mut decoded = Vec::new();
+    decoder
+        .take(MAX_SAVE_BYTES + 1)
+        .read_to_end(&mut decoded)
         .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
-    if parsed.save_file_version > SAVE_FILE_VERSION || parsed.save_file_version == 0 {
+    if decoded.len() as u64 > MAX_SAVE_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "decompressed save exceeds the maximum supported size",
+        ));
+    }
+
+    // Inspect the format version before deserializing game state. This makes
+    // the intentional clean break explicit and avoids invoking legacy schemas.
+    let value: serde_json::Value = serde_json::from_slice(&decoded)
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
+    let save_file_version = value
+        .get("save_file_version")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|version| u32::try_from(version).ok())
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "save file version is missing or invalid",
+            )
+        })?;
+    if save_file_version != SAVE_FILE_VERSION {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "Save file version {} is not supported by this build",
-                parsed.save_file_version
+                "Save file version {} is not supported; this build requires version {}. Older saves are not migrated.",
+                save_file_version, SAVE_FILE_VERSION
             ),
         ));
     }
+    let parsed: LoadedSaveFile = serde_json::from_value(value)
+        .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err.to_string()))?;
     Ok(parsed)
 }
 
-fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameState {
+fn normalize_loaded_game(mut game: GameState) -> GameState {
     game.world.minutes_into_time_point = game.world.minutes_into_time_point.min(119);
     game.world.normalize_surface_vertex_modifications();
-    if save_file_version < 2 {
-        game.world.time_points = 3;
-        game.world.day = 1;
-        if game.character.level == 0 {
-            game.character.level = 1;
-        }
-        if game.character.attributes.might == 0
-            && game.character.attributes.insight == 0
-            && game.character.attributes.endurance == 0
-        {
-            game.character.attributes.might = 1;
-            game.character.attributes.insight = 1;
-            game.character.attributes.endurance = 1;
-        }
+    if game.world.cave_elevation_model_version == 0 {
+        game.world.cave_elevation_model_version =
+            crate::geography::cave_elevation::CAVE_ELEVATION_MODEL_VERSION;
     }
 
-    // The route graph supersedes legacy location adjacency lists. This
-    // deterministic migration uses string identities and never consumes
-    // runtime entity IDs or changes World.next_id.
-    game.world.migrate_legacy_exits();
+    // Current-format saves already contain canonical route, area, and actor
+    // ownership records. These passes normalize their runtime projections;
+    // they do not import or migrate legacy save representations.
+    game.world.normalize_spatial_areas();
+    game.world
+        .normalize_spatial_actor_ownership(&game.npcs, &game.corpses);
 
-    // Older maps exposed every route adjacent to a visited location.
-    // Preserve that frontier visibility once, then use explicit passage discovery going forward.
-    if game.world.cartography_version == 0 {
-        let routes = game.world.routes.clone();
-        for route in routes {
-            if crate::game::actions::has_visited_location(&game, route.location_a_id)
-                || crate::game::actions::has_visited_location(&game, route.location_b_id)
-            {
-                game.world.mark_route_discovered(route.id);
-            }
-        }
-        let visited_regions = game
-            .world
-            .locations
-            .iter()
-            .filter(|location| crate::game::actions::has_visited_location(&game, location.id))
-            .map(|location| location.region_id)
-            .collect::<Vec<_>>();
-        for region_id in visited_regions {
-            game.world.mark_region_surveyed(region_id);
-        }
-        game.world.cartography_version = 1;
-    }
-
-    let local_maps = game.world.local_maps.clone();
-    for map in local_maps {
-        let location_id = map
+    let spatial_areas = game.world.spatial_areas.clone();
+    for area in spatial_areas {
+        let location_id = area
             .location_id
             .strip_prefix("location.")
             .and_then(|value| value.parse::<u64>().ok());
@@ -319,36 +300,13 @@ fn normalize_loaded_game(mut game: GameState, save_file_version: u32) -> GameSta
         }) {
             game.world.mark_region_surveyed(region_id);
         }
-        for route_id in map
+        for route_id in area
             .exits
             .iter()
-            .filter(|exit| map.is_tile_discovered(exit.position))
+            .filter(|exit| area.is_tile_discovered(exit.position))
             .filter_map(|exit| exit.route_id.clone())
         {
             game.world.mark_route_discovered(route_id);
-        }
-    }
-
-    let routes = game.world.routes.clone();
-    for map in &mut game.world.local_maps {
-        let Some(source_id) = map
-            .location_id
-            .strip_prefix("location.")
-            .and_then(|value| value.parse::<u64>().ok())
-        else {
-            continue;
-        };
-        for exit in &mut map.exits {
-            if exit.route_id.is_some() {
-                continue;
-            }
-            let route_id = routes
-                .iter()
-                .filter(|route| route.allows_travel(source_id, exit.target_location_id))
-                .map(|route| route.id.as_str())
-                .min()
-                .map(str::to_string);
-            exit.route_id = route_id;
         }
     }
 
@@ -442,10 +400,6 @@ pub fn find_save_files(directory: &Path) -> io::Result<Vec<PathBuf>> {
     }
     saves.sort();
     Ok(saves)
-}
-
-pub fn legacy_save_path(directory: &Path) -> PathBuf {
-    directory.join(LEGACY_SAVE_FILE_NAME)
 }
 
 pub fn sanitize_filename_component(name: &str) -> String {

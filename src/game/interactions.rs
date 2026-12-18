@@ -47,7 +47,7 @@ pub(crate) fn record_spatial_encounter_defeat_witnesses(
     let map_id = format!("location.{location_id}");
     let Some(map) = state
         .world
-        .local_maps
+        .spatial_areas
         .iter()
         .find(|map| map.location_id == map_id)
     else {

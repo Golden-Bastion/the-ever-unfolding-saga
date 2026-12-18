@@ -140,20 +140,23 @@ fn spatial_encounter_game(enemy_hp: i32) -> crate::model::GameState {
     let encounter_position = map.encounters[0].position;
     game.character.exploration_session = Some(crate::spatial::ExplorationSession {
         location_id: map.location_id.clone(),
+        area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),
         position: encounter_position,
     });
     game.character.exploration_position = Some(crate::model::ExplorationPosition {
         x: f32::from(encounter_position.x) + 0.5,
         y: f32::from(encounter_position.y) + 0.5,
     });
-    game.world.local_maps.push(map);
+    game.world
+        .spatial_areas
+        .push(crate::spatial::SpatialArea::from(map));
     game
 }
 
 #[test]
 fn combat_targets_the_selected_encounter_when_multiple_records_coexist() {
     let mut game = spatial_encounter_game(30);
-    let map = &mut game.world.local_maps[0];
+    let map = &mut game.world.spatial_areas[0];
     let primary = map.encounters[0].clone();
     assert!(crate::spatial::ensure_spatial_encounter_avoiding(
         map,
@@ -195,8 +198,8 @@ fn combat_targets_the_selected_encounter_when_multiple_records_coexist() {
 fn spatial_encounter_cannot_be_started_from_outside_interaction_range() {
     let mut game = spatial_encounter_game(30);
     game.character.exploration_position = Some(crate::model::ExplorationPosition {
-        x: f32::from(game.world.local_maps[0].width) - 1.5,
-        y: f32::from(game.world.local_maps[0].height) - 1.5,
+        x: f32::from(game.world.spatial_areas[0].width) - 1.5,
+        y: f32::from(game.world.spatial_areas[0].height) - 1.5,
     });
     assert!(matches!(
         crate::game::combat::start_spatial_encounter(&mut game, "encounter.combat_test.1"),
@@ -214,7 +217,7 @@ fn spatial_encounter_health_survives_combat_retreat_and_reentry() {
 
     let step = crate::game::combat::resolve_action(&mut game, &mut encounter, 0);
     assert!(matches!(step, CombatStep::Continue));
-    let saved_hp = game.world.local_maps[0].encounters[0].current_hp;
+    let saved_hp = game.world.spatial_areas[0].encounters[0].current_hp;
     assert!(saved_hp < 30);
     assert_eq!(saved_hp, encounter.enemy_hp);
 
@@ -257,7 +260,7 @@ fn spatial_encounter_victory_persists_the_defeated_state() {
         }
     ));
 
-    let record = &game.world.local_maps[0].encounters[0];
+    let record = &game.world.spatial_areas[0].encounters[0];
     assert_eq!(record.current_hp, 0);
     assert_eq!(
         record.status,

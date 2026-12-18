@@ -4,6 +4,34 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.91: Unified spatial-world migration
+
+- Replaced persisted generated-terrain snapshots with compact `SpatialAreaGeneration` provenance. Area loads regenerate base terrain and room topology from the current pinned generator, then reapply mutable gameplay state and sparse terrain changes.
+- Stored the deterministic area seed, stable original generation key, current generator version, dimensions, layout, entry position, and the world-surface inputs required to reproduce geography-backed outdoor maps, including persisted route-derived river-crossing targets.
+- Bumped the compressed save envelope to v11. The loader rejects older envelope versions and uncompressed legacy JSON before game-state deserialization; no flattened-map, actor-placement, cartography, route, or historical-generator migrations are retained.
+- Kept actor-to-area ownership in the world-level registry and runtime `LocalMap.interactables` as a rebuilt projection.
+- Completed calibrated cave-area floor collision using topology-derived triangulated meshes, the versioned cave-elevation datum, and persisted area transforms while retaining tile-based visual presentation.
+
+### v0.53.90: Live-memory area residency benchmark
+
+- Extended the authored-area residency workload to retain production-generated local maps and local-surface projections for the active working set, reusing resident areas and evicting them as traversal changes.
+- Sampled process RSS while generated area data remains live, alongside CPU and frame-time measurements, so Android/Linux runs can capture a meaningful resident-set peak.
+- Kept actual device budget claims pending measured runs on representative desktop and Android hardware.
+
+### v0.53.89: Coarse simulation for inactive areas
+
+- Continued persistent roaming encounter AI in materialized unloaded areas while the world clock advances.
+- Added a deterministic rotating budget of eight inactive areas per world minute and 32 due actor decisions per area update, with stable actor ordering and no catch-up bursts.
+- Unloaded actors cannot perceive the player; persisted pursuit transitions to searching and return-home behavior using the existing local pathfinding and leash rules.
+- Kept actor movement and awareness in existing persistent area geometry; cross-area actor travel and general NPC AI remain deferred.
+
+### v0.53.88: Calibrated cave and interior floor geometry
+
+- Replaced the origin-zero indoor/cave physics frame with an area-relative frame anchored at the calibrated global floor datum and entry tile.
+- Generated one welded triangulated floor collider from each area's saved walkable topology, retaining authored obstacle geometry and the existing tile-based visual presentation.
+- Applied persisted area tile scale and floor-level offsets to physics movement and collision; cave floors use the independently versioned cave-elevation model's physical passage datum.
+- Kept calibrated indoor/cave character positions in global signed millimetres through movement and save synchronization.
+
 ### v0.53.87: Resident-area surface projection benchmark
 
 - Extended the authored-area residency benchmark to construct production local-surface projections for each unique selected active area across a multi-position traversal sequence.

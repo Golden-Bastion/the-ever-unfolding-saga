@@ -629,6 +629,7 @@ fn map_and_session_round_trip_through_serde() {
 
     let session = ExplorationSession {
         location_id: map.location_id.clone(),
+        area_id: crate::spatial::SpatialArea::default_id_for_location_key(&map.location_id),
         position: map.entry,
     };
     let json = serde_json::to_string(&session).expect("session should serialize");
@@ -2005,6 +2006,8 @@ fn cave_transitions_are_reachable_interior_passages_and_reconcile_idempotently()
             y: -64,
             stratum: -1,
         },
+        source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+        destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
         destination_location_id: None,
         kind: CaveConnectionKind::SurfaceEntrance,
     };
@@ -2214,6 +2217,8 @@ fn map_exit_visual_kind_distinguishes_surface_profiles_frontiers_and_cave_links(
                 y: 0,
                 stratum: -1,
             },
+            source_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
+            destination_position: crate::spatial_chunks::GlobalSpatialPosition::ORIGIN,
             destination_location_id: None,
             kind,
         });

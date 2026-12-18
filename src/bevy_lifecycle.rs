@@ -13,9 +13,7 @@ use crate::game::validate_loaded_state;
 use crate::game_paths::GamePaths;
 use crate::input::InputEvent;
 use crate::model::{create_inherited_state, create_new_state, GameState, WorldMode};
-use crate::persistence::{
-    character_save_path, find_save_files, legacy_save_path, load_game_with_metadata,
-};
+use crate::persistence::{character_save_path, find_save_files, load_game_with_metadata};
 use crate::presentation::{
     CharacterPortraitLayerView, CharacterPortraitView, DeathView, FactionView, ItemView, ScreenView,
 };
@@ -945,12 +943,8 @@ fn handle_cancel(lifecycle: &mut LifecycleState, navigation: &mut NavigationStat
 
 fn available_save_files() -> Vec<SaveEntry> {
     let paths = GamePaths::get();
-    let mut save_files = find_save_files(&paths.saves_dir).unwrap_or_default();
-    let legacy = legacy_save_path(&paths.root);
-    if legacy.exists() && !save_files.iter().any(|path| path == &legacy) {
-        save_files.push(legacy);
-    }
-    save_files
+    find_save_files(&paths.saves_dir)
+        .unwrap_or_default()
         .into_iter()
         .map(|path| SaveEntry {
             metadata: crate::persistence::read_save_metadata(&path).ok(),

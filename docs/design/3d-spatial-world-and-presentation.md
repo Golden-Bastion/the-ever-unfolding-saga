@@ -99,7 +99,7 @@ Examples may include digging soil, mining suitable rock, felling trees, burning 
 
 Modification rules should follow material and structural properties, tools, force, and gameplay abstractions. They should not be a collection of unrelated one-off scripts where a reusable rule is justified.
 
-Persistent changes must be stored as authoritative world changes or stable modifications to generated geometry. Regenerating or streaming a chunk must never restore a destroyed bridge, erase an excavation, or undo another established change.
+Persistent changes must be stored as authoritative world changes or stable modifications to generated geometry. Regenerating or streaming a chunk must never restore a destroyed bridge, erase an excavation, or undo another established change. Persist compact deterministic generation provenance and sparse deviations, not a permanent copy of generated base geometry. Reconstruct the base with the current pinned generator and reapply authoritative mutations. A generator-version mismatch or older save-envelope version is rejected; the project does not retain historical generators or migrate old saves indefinitely.
 
 ## 7. Gameplay-driven physical simulation
 
@@ -194,7 +194,7 @@ Validation should eventually cover:
 
 The following are not settled by this specification:
 
-- Whether individual geometry types use heightfields, meshes, voxels, or another specific backend in each case.
+- Backend choices for geometry types beyond the initial cave/interior floor implementation. Cave and interior walkable floors use one welded triangulated mesh derived from saved walkable-cell topology, anchored to the area's calibrated global floor datum; existing tile art remains the presentation layer. Outdoor terrain continues to use globally sampled heightfields and their derived meshes. Other underground formations and structures remain open to focused prototypes.
 - Which additional world processes warrant physical simulation and their active/aggregate update policy.
 - Navigation representation and algorithms for each geometry type.
 - Exact streaming radii, relevance weights, prefetch rules, and memory budgets.
