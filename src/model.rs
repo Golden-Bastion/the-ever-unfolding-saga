@@ -8,8 +8,8 @@ use crate::geography::routes::RouteCrossingKind;
 use crate::geography::{RegionCoordinate, GEOGRAPHY_RULESET_VERSION};
 use crate::spatial::{
     ExplorationSession, GridPosition, LocalMap, SpatialArea, SpatialAreaBlueprint,
-    SpatialAreaConnection, SpatialActorOwnership, SpatialAreaGeneration, SpatialEntityKind,
-    SpatialEnvironment, SpatialSurfaceGeneration,
+    SpatialAreaConnection, SpatialActorOwnership, SpatialEntityKind, SpatialEnvironment,
+    SpatialSurfaceGeneration,
 };
 use crate::spatial_chunks::{GlobalSpatialPosition, MILLIMETRES_PER_WORLD_UNIT};
 
@@ -1082,7 +1082,15 @@ impl World {
         let _ = self.upsert_spatial_area_with_id(area_id, map);
     }
 
-    fn spatial_surface_generation(&self, area: &SpatialArea) -> Option<SpatialSurfaceGeneration> {
+    fn spatial_surface_generation(
+        world_id: EntityId,
+        geography_seed: Option<u64>,
+        generation: Option<WorldGenerationMetadata>,
+        geography_ruleset_version: u32,
+        routes: &[WorldRoute],
+        anchor: Option<crate::geography::MacroCoordinate>,
+        area: &SpatialArea,
+    ) -> Option<SpatialSurfaceGeneration> {
         if area.environment != SpatialEnvironment::Surface
             || area.geometry.layout_id.is_some()
             || area.transform.tile_size_mm
@@ -1092,20 +1100,14 @@ impl World {
             return None;
         }
         let location_id = area.owner_location_id?;
-        let anchor = self
-            .location_geography
-            .iter()
-            .find(|record| record.location_id == location_id)?
-            .anchor;
+        let anchor = anchor?;
         if anchor.stratum != 0 {
             return None;
         }
-        let generation = self.generation;
-        let world_seed = self
-            .geography_seed
+        let world_seed = geography_seed
             .or_else(|| generation.map(|metadata| metadata.seed))
-            .unwrap_or(self.id);
-        let ruleset_version = self.geography_ruleset_version.max(
+            .unwrap_or(world_id);
+        let ruleset_version = geography_ruleset_version.max(
             generation
                 .map(|metadata| metadata.geography_ruleset_version)
                 .unwrap_or(0),
@@ -1117,8 +1119,8 @@ impl World {
             area.geometry.width,
             area.geometry.height,
         )?;
-        let mut preferred_river_crossings = self
-            .routes
+        let mut preferred_river_crossings = routes
+            .iter()
             .iter()
             .filter(|route| {
                 route.location_a_id == location_id || route.location_b_id == location_id
@@ -1236,7 +1238,15 @@ impl World {
                 environment_hint,
             );
             if generation_changed || !existing.generation.has_surface_generation() {
-                let surface_generation = self.spatial_surface_generation(existing);
+                let surface_generation = Self::spatial_surface_generation(
+                    self.id,
+                    self.geography_seed,
+                    self.generation,
+                    self.geography_ruleset_version,
+                    &self.routes,
+                    anchor,
+                    existing,
+                );
                 existing.generation.set_surface_generation(surface_generation);
             }
             if let Some(blueprint) = blueprint.as_ref() {
@@ -1256,7 +1266,15 @@ impl World {
                 layout_hint.as_deref(),
                 environment_hint,
             );
-            let surface_generation = self.spatial_surface_generation(&area);
+            let surface_generation = Self::spatial_surface_generation(
+                self.id,
+                self.geography_seed,
+                self.generation,
+                self.geography_ruleset_version,
+                &self.routes,
+                anchor,
+                &area,
+            );
             area.generation.set_surface_generation(surface_generation);
             if let Some(blueprint) = blueprint.as_ref() {
                 area.transform.reference_tile =
