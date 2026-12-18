@@ -1121,7 +1121,6 @@ impl World {
         )?;
         let mut preferred_river_crossings = routes
             .iter()
-            .iter()
             .filter(|route| {
                 route.location_a_id == location_id || route.location_b_id == location_id
             })
