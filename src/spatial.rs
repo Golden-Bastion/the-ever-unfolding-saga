@@ -507,12 +507,18 @@ impl SpatialAreaGeneration {
             && self.height == map.height
     }
 
-    fn refresh_from_local_map(&mut self, map: &LocalMap) {
-        if !self.matches_generator_identity(map) {
+    pub(crate) fn refresh_from_local_map(&mut self, map: &LocalMap) -> bool {
+        let generator_changed = !self.matches_generator_identity(map);
+        if generator_changed {
             *self = Self::from_local_map(map);
         } else {
             self.entry_position = map.entry;
         }
+        generator_changed
+    }
+
+    pub(crate) fn has_surface_generation(&self) -> bool {
+        self.surface.is_some()
     }
 
     pub fn set_surface_generation(&mut self, surface: Option<SpatialSurfaceGeneration>) {
@@ -678,6 +684,16 @@ struct DeserializedSpatialArea {
 
 impl Serialize for SpatialArea {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.environment == SpatialEnvironment::Surface
+            && self.transform.tile_size_mm
+                == u32::try_from(LOCAL_SURFACE_TILE_SIZE_MM).unwrap_or(4_000)
+            && self.geometry.layout_id.is_none()
+            && !self.generation.has_surface_generation()
+        {
+            return Err(serde::ser::Error::custom(
+                "surface spatial area is missing deterministic surface-generation provenance",
+            ));
+        }
         let state = self
             .generation
             .state_from_local_map(&self.geometry)
