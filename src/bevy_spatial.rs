@@ -1121,7 +1121,7 @@ fn location_entry_spatial_origin(
         blueprint
             .map(|blueprint| blueprint.environment)
             .or(location.spatial_environment)
-            .unwrap_or_else(|| match location.spatial_layout.as_deref() {
+            .unwrap_or(match location.spatial_layout.as_deref() {
                 Some("shrine_chamber") => SpatialEnvironment::Interior,
                 Some(_) => SpatialEnvironment::Uncalibrated,
                 None => SpatialEnvironment::Surface,
@@ -7544,7 +7544,7 @@ fn generate_prefetched_blueprint_map(
     apply_authored_spatial_discoveries(&mut map, &discoveries);
 
     let transform = location_entry_spatial_origin(game, location.id, &blueprint.id, map.entry)
-        .map(|origin| {
+        .and_then(|origin| {
             let reference_global_position = GlobalSpatialPosition {
                 x_mm: origin
                     .global_position
@@ -7568,8 +7568,7 @@ fn generate_prefetched_blueprint_map(
                 horizontal_offset_z_mm: blueprint.horizontal_offset_z_mm,
                 floor_level_offset_mm: blueprint.floor_level_offset_mm,
             })
-        })
-        .flatten();
+        });
 
     if game.world.primary_spatial_area_id(location.id) == blueprint.id {
         let mut routes = game
