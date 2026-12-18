@@ -538,7 +538,9 @@ fn advance_encounter_toward_area(
             exit.id == destination_exit_id && exit.position == destination_position
         })
     } else {
-        destination_map.area_connection_position_is_valid(destination_position, None)
+        destination_map.contains(destination_position)
+            && destination_map.is_walkable(destination_position)
+            && destination_position != destination_map.entry
     };
     if !destination_endpoint_is_valid {
         return AreaTravelProgress::NoProgress;
@@ -639,8 +641,9 @@ fn next_materialized_area_connection(
                         exit.id == destination_exit_id && exit.position == destination_position
                     })
                 } else {
-                    next.geometry
-                        .area_connection_position_is_valid(destination_position, None)
+                    next.geometry.contains(destination_position)
+                        && next.geometry.is_walkable(destination_position)
+                        && destination_position != next.geometry.entry
                 };
                 if !current.geometry.exits.iter().any(|exit| {
                     exit.id == source_exit_id && exit.position == source_position
