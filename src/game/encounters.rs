@@ -133,7 +133,7 @@ pub(crate) fn advance_local_encounters(
     advance_local_encounters_for_ids(state, map, player_position, None, &due_ids)
 }
 
-/// Advance roaming encounters with persistent ownership across authored areas.
+/// Advance roaming encounters with persistent state across authored areas.
 /// Returns every area whose authoritative geometry changed, including the
 /// supplied source area and any destination reached by an encounter.
 pub(crate) fn advance_spatial_area_encounters(
@@ -286,7 +286,7 @@ pub(crate) fn advance_spatial_area_encounters(
 }
 
 /// Record the player's passage crossing only for roaming encounters that could
-/// actually see the player at the source endpoint.
+/// actually see the player on the source side of a passage.
 pub(crate) fn record_player_area_transition(
     map: &mut LocalMap,
     source_area_id: &str,
