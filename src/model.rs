@@ -857,7 +857,7 @@ fn actor_kind_order(kind: SpatialEntityKind) -> u8 {
 }
 
 impl World {
-    /// Normalize persisted area metadata after legacy geography has been embedded.
+    /// Normalize current persisted area metadata against the world geography.
     pub fn normalize_spatial_areas(&mut self) {
         let world_seed = self
             .geography_seed
@@ -918,8 +918,7 @@ impl World {
             }
         }
         self.spatial_areas.sort_by(|left, right| left.id.cmp(&right.id));
-        // Legacy copies can exist after interrupted migrations; keep one stable
-        // projection per actor before importing placements into the world registry.
+        // Keep one stable runtime projection per actor in the materialized areas.
         let mut assigned_actors = HashSet::new();
         for area in &mut self.spatial_areas {
             area.geometry.interactables.retain(|placement| {
@@ -928,9 +927,8 @@ impl World {
         }
     }
 
-    /// Migrate and normalize actor ownership after area identity and transforms
-    /// are available. Legacy placements seed the registry; later loads rebuild
-    /// each materialized map's projection from this independent world record.
+    /// Normalize actor ownership and rebuild each materialized map's projection
+    /// from the authoritative world registry.
     pub fn normalize_spatial_actor_ownership(&mut self, npcs: &[Npc], corpses: &[Corpse]) {
         let live_actors = npcs
             .iter()
@@ -951,37 +949,6 @@ impl World {
         self.spatial_actor_ownership.dedup_by(|left, right| {
             left.entity_id == right.entity_id && left.kind == right.kind
         });
-
-        let mut legacy_placements = self
-            .spatial_areas
-            .iter()
-            .flat_map(|area| {
-                area.geometry.interactables.iter().map(|placement| {
-                    SpatialActorOwnership {
-                        entity_id: placement.entity_id,
-                        kind: placement.kind,
-                        area_id: area.id.clone(),
-                        position: placement.position,
-                    }
-                })
-            })
-            .filter(|placement| live_actors.contains(&(placement.entity_id, placement.kind)))
-            .collect::<Vec<_>>();
-        legacy_placements.sort_by(|left, right| {
-            (left.entity_id, actor_kind_order(left.kind), &left.area_id).cmp(&(
-                right.entity_id,
-                actor_kind_order(right.kind),
-                &right.area_id,
-            ))
-        });
-        for placement in legacy_placements {
-            if self
-                .spatial_actor_ownership(placement.entity_id, placement.kind)
-                .is_none()
-            {
-                self.upsert_spatial_actor_ownership(placement);
-            }
-        }
 
         let unassigned_positions = npcs
             .iter()
@@ -1075,7 +1042,7 @@ impl World {
             .find(|ownership| ownership.entity_id == entity_id && ownership.kind == kind)
     }
 
-    /// Insert or update the default area embedded from a legacy location key.
+    /// Insert or update the default area for a location key.
     /// Its persistent metadata survives geometry synchronization.
     pub fn upsert_spatial_area(&mut self, map: LocalMap) {
         let area_id = SpatialArea::default_id_for_location_key(&map.location_id);
