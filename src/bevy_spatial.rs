@@ -7083,6 +7083,12 @@ fn advance_spatial_clock(
 
     affected_area_ids.sort_unstable();
     affected_area_ids.dedup();
+    if affected_area_ids
+        .iter()
+        .any(|area_id| Some(area_id.as_str()) == active_area_id)
+    {
+        spatial.dirty = true;
+    }
     for area_id in affected_area_ids {
         let Some(saved_map) = game
             .world
