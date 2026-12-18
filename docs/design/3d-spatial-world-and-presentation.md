@@ -99,7 +99,7 @@ Examples may include digging soil, mining suitable rock, felling trees, burning 
 
 Modification rules should follow material and structural properties, tools, force, and gameplay abstractions. They should not be a collection of unrelated one-off scripts where a reusable rule is justified.
 
-Persistent changes must be stored as authoritative world changes or stable modifications to generated geometry. Regenerating or streaming a chunk must never restore a destroyed bridge, erase an excavation, or undo another established change.
+Persistent changes must be stored as authoritative world changes or stable modifications to generated geometry. Regenerating or streaming a chunk must never restore a destroyed bridge, erase an excavation, or undo another established change. Persist compact deterministic generation provenance and sparse deviations, not a permanent copy of generated base geometry. Reconstruct the base with the current pinned generator and reapply authoritative mutations. A generator-version mismatch or older save-envelope version is rejected; the project does not retain historical generators or migrate old saves indefinitely.
 
 ## 7. Gameplay-driven physical simulation
 
