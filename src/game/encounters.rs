@@ -274,6 +274,7 @@ pub(crate) fn advance_spatial_area_encounters(
 /// actually see the player at the source endpoint.
 pub(crate) fn record_player_area_transition(
     map: &mut LocalMap,
+    source_area_id: &str,
     destination_area_id: &str,
     source_position: GridPosition,
     destination_position: GridPosition,
@@ -298,6 +299,8 @@ pub(crate) fn record_player_area_transition(
         {
             continue;
         }
+        encounter.home_area_id.get_or_insert_with(|| source_area_id.to_string());
+        encounter.home_position.get_or_insert(encounter.position);
         encounter.awareness = EncounterAwareness::Pursuing;
         encounter.last_known_player_position = Some(destination_position);
         encounter.last_known_player_area_id = Some(destination_area_id.to_string());
