@@ -1203,7 +1203,7 @@ impl World {
             {
                 return false;
             }
-            let generation_changed = existing.refresh_generation_from_map(&map);
+            let generation_changed = existing.generation.refresh_from_local_map(&map);
             existing
                 .generation
                 .set_generation_key(generation_key.clone());
@@ -1417,10 +1417,10 @@ impl World {
             .find(|area| area.id == area_id)
     }
 
-    pub fn spatial_area_connections_from(
-        &self,
-        area_id: &str,
-    ) -> impl Iterator<Item = (&SpatialAreaConnection, bool)> {
+    pub fn spatial_area_connections_from<'a>(
+        &'a self,
+        area_id: &'a str,
+    ) -> impl Iterator<Item = (&'a SpatialAreaConnection, bool)> + 'a {
         self.spatial_area_connections
             .iter()
             .filter_map(move |connection| {
