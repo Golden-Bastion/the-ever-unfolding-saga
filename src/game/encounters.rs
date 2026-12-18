@@ -533,9 +533,14 @@ fn advance_encounter_toward_area(
     else {
         return AreaTravelProgress::NoProgress;
     };
-    if !destination_map.exits.iter().any(|exit| {
-        exit.id == destination_exit_id && exit.position == destination_position
-    }) {
+    let destination_endpoint_is_valid = if connection.bidirectional {
+        destination_map.exits.iter().any(|exit| {
+            exit.id == destination_exit_id && exit.position == destination_position
+        })
+    } else {
+        destination_map.area_connection_position_is_valid(destination_position, None)
+    };
+    if !destination_endpoint_is_valid {
         return AreaTravelProgress::NoProgress;
     }
     let Some(arrival_position) =
@@ -629,11 +634,17 @@ fn next_materialized_area_connection(
                     !reverse,
                     destination_endpoint_id,
                 );
+                let destination_endpoint_is_valid = if connection.bidirectional {
+                    next.geometry.exits.iter().any(|exit| {
+                        exit.id == destination_exit_id && exit.position == destination_position
+                    })
+                } else {
+                    next.geometry
+                        .area_connection_position_is_valid(destination_position, None)
+                };
                 if !current.geometry.exits.iter().any(|exit| {
                     exit.id == source_exit_id && exit.position == source_position
-                }) || !next.geometry.exits.iter().any(|exit| {
-                    exit.id == destination_exit_id && exit.position == destination_position
-                }) {
+                }) || !destination_endpoint_is_valid {
                     return None;
                 }
                 Some((connection.clone(), reverse, next_area_id.to_string()))
