@@ -668,7 +668,7 @@ pub struct Corpse {
     pub former_title: String,
     pub location_id: EntityId,
     /// Absolute world position once this corpse has been placed in the continuous spatial world.
-    /// Older saves retain their location/local-map placement until an explicit migration assigns it.
+    /// Actors without an authoritative global position retain their local placement.
     #[serde(default)]
     pub global_spatial_position: Option<GlobalSpatialPosition>,
     pub turn_of_death: u32,
@@ -1740,7 +1740,7 @@ impl World {
         true
     }
 
-    /// Whether a route is known, including legacy maps whose exit tile was already revealed.
+    /// Whether a route is known, including routes with a revealed local passage tile.
     pub fn is_route_discovered(&self, route_id: &str) -> bool {
         if self.route_by_id(route_id).is_none() {
             return false;
