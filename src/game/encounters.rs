@@ -142,13 +142,21 @@ pub(crate) fn advance_spatial_area_encounters(
     player_position: GridPosition,
 ) -> Vec<String> {
     let now = world_minute(&state.world);
+    let mut metadata_changed = false;
     for encounter in &mut map.encounters {
-        encounter.home_area_id.get_or_insert_with(|| area_id.to_string());
-        encounter.home_position.get_or_insert(encounter.position);
+        if encounter.home_area_id.is_none() {
+            encounter.home_area_id = Some(area_id.to_string());
+            metadata_changed = true;
+        }
+        if encounter.home_position.is_none() {
+            encounter.home_position = Some(encounter.position);
+            metadata_changed = true;
+        }
         if encounter.awareness != EncounterAwareness::Unaware
             && encounter.last_known_player_area_id.is_none()
         {
             encounter.last_known_player_area_id = Some(area_id.to_string());
+            metadata_changed = true;
         }
     }
 
@@ -178,6 +186,9 @@ pub(crate) fn advance_spatial_area_encounters(
     }
 
     let mut affected = HashSet::new();
+    if metadata_changed {
+        affected.insert(area_id.to_string());
+    }
     if advance_local_encounters_for_ids(
         state,
         map,
@@ -200,16 +211,18 @@ pub(crate) fn advance_spatial_area_encounters(
                     && encounter.home_area_id.as_deref().is_some_and(|home| home != area_id)
             });
         if should_return_home {
+            let home_area_id = map
+                .encounters
+                .iter()
+                .find(|encounter| encounter.id == *encounter_id)
+                .and_then(|encounter| encounter.home_area_id.clone())
+                .unwrap_or_else(|| area_id.to_string());
             match advance_encounter_toward_area(
                 state,
                 area_id,
                 map,
                 encounter_id,
-                map.encounters
-                    .iter()
-                    .find(|encounter| encounter.id == *encounter_id)
-                    .and_then(|encounter| encounter.home_area_id.as_deref())
-                    .unwrap_or_default(),
+                &home_area_id,
             ) {
                 AreaTravelProgress::NoProgress => {}
                 AreaTravelProgress::MovedWithinArea => {
@@ -279,13 +292,18 @@ pub(crate) fn record_player_area_transition(
     source_position: GridPosition,
     destination_position: GridPosition,
 ) -> bool {
-    let mut changed = false;
-    for encounter in &mut map.encounters {
-        if encounter.status != SpatialEncounterStatus::Active
-            || encounter.behaviour.movement != EncounterMovement::Roaming
-            || encounter.position.manhattan_distance(source_position)
-                > u32::from(encounter.behaviour.detection_range)
-            || !crate::interaction_actions::has_clear_line_of_sight(
+    let visible_encounters = map
+        .encounters
+        .iter()
+        .enumerate()
+        .filter(|(_, encounter)| {
+            encounter.status == SpatialEncounterStatus::Active
+                && encounter.behaviour.movement == EncounterMovement::Roaming
+                && encounter.position.manhattan_distance(source_position)
+                    <= u32::from(encounter.behaviour.detection_range)
+        })
+        .filter_map(|(index, encounter)| {
+            crate::interaction_actions::has_clear_line_of_sight(
                 map,
                 (
                     f32::from(encounter.position.x) + 0.5,
@@ -296,17 +314,18 @@ pub(crate) fn record_player_area_transition(
                     f32::from(source_position.y) + 0.5,
                 ),
             )
-        {
-            continue;
-        }
+            .then_some(index)
+        })
+        .collect::<Vec<_>>();
+    for index in &visible_encounters {
+        let encounter = &mut map.encounters[*index];
         encounter.home_area_id.get_or_insert_with(|| source_area_id.to_string());
         encounter.home_position.get_or_insert(encounter.position);
         encounter.awareness = EncounterAwareness::Pursuing;
         encounter.last_known_player_position = Some(destination_position);
         encounter.last_known_player_area_id = Some(destination_area_id.to_string());
-        changed = true;
     }
-    changed
+    !visible_encounters.is_empty()
 }
 
 fn due_encounter_ids(map: &LocalMap, now: u64) -> Vec<String> {
