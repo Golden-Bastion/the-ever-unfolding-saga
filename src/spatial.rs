@@ -3565,6 +3565,11 @@ pub fn ensure_spatial_encounter_avoiding(
         .filter(|position| position.x.abs_diff(map.entry.x) + position.y.abs_diff(map.entry.y) >= 2)
         .filter(|position| Some(*position) != avoid_position)
         .filter(|position| map.encounter_placement_is_valid(*position, None))
+        .filter(|position| {
+            !map.props
+                .iter()
+                .any(|prop| prop.footprint_contains(*position, map.width))
+        })
         .collect::<Vec<_>>();
     if candidates.is_empty() {
         return false;
