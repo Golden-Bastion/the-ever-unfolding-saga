@@ -9,8 +9,7 @@ use crate::model::{GameState, Location, World};
 use crate::rng::DeterministicRng;
 use crate::spatial::{
     ensure_spatial_encounter_avoiding, EncounterAwareness, EncounterMovement, GridPosition,
-    LocalMap, SpatialAreaConnection, SpatialEncounter, SpatialEncounterDefinition,
-    SpatialEncounterStatus,
+    LocalMap, SpatialAreaConnection, SpatialEncounterDefinition, SpatialEncounterStatus,
 };
 use std::collections::{BTreeMap, HashSet, VecDeque};
 
