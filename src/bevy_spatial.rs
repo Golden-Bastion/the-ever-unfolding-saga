@@ -7041,9 +7041,13 @@ fn advance_inactive_spatial_areas(
     }
 
     let count = area_ids.len().min(MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE);
-    let start = (world_minute as usize)
-        .wrapping_mul(MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE)
-        % area_ids.len();
+    let area_count = u64::try_from(area_ids.len()).unwrap_or(u64::MAX);
+    let budget_stride =
+        u64::try_from(MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE).unwrap_or(u64::MAX);
+    let start = usize::try_from(
+        (world_minute % area_count).wrapping_mul(budget_stride) % area_count,
+    )
+    .unwrap_or(0);
     for offset in 0..count {
         let area_id = area_ids[(start + offset) % area_ids.len()].clone();
         let Some(mut map) = game
