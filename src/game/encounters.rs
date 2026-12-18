@@ -9,7 +9,8 @@ use crate::model::{GameState, Location, World};
 use crate::rng::DeterministicRng;
 use crate::spatial::{
     ensure_spatial_encounter_avoiding, EncounterAwareness, EncounterMovement, GridPosition,
-    LocalMap, SpatialAreaConnection, SpatialEncounter, SpatialEncounterStatus, SpatialEncounterDefinition,
+    LocalMap, SpatialAreaConnection, SpatialEncounter, SpatialEncounterDefinition,
+    SpatialEncounterStatus,
 };
 use std::collections::{BTreeMap, HashSet, VecDeque};
 
@@ -122,6 +123,7 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
 
 /// Advance due roaming encounters within one local map. This compatibility
 /// entry point is also used by focused local-behaviour callers.
+#[allow(dead_code)]
 pub(crate) fn advance_local_encounters(
     state: &GameState,
     map: &mut LocalMap,
@@ -319,7 +321,9 @@ pub(crate) fn record_player_area_transition(
         .collect::<Vec<_>>();
     for index in &visible_encounters {
         let encounter = &mut map.encounters[*index];
-        encounter.home_area_id.get_or_insert_with(|| source_area_id.to_string());
+        encounter
+            .home_area_id
+            .get_or_insert_with(|| source_area_id.to_string());
         encounter.home_position.get_or_insert(encounter.position);
         encounter.awareness = EncounterAwareness::Pursuing;
         encounter.last_known_player_position = Some(destination_position);
@@ -474,8 +478,13 @@ fn advance_encounter_toward_area(
     else {
         return AreaTravelProgress::NoProgress;
     };
-    let (source_position, source_endpoint_id, destination_area_id, destination_position, destination_endpoint_id) =
-        if reverse {
+    let (
+        source_position,
+        source_endpoint_id,
+        destination_area_id,
+        destination_position,
+        destination_endpoint_id,
+    ) = if reverse {
             (
                 connection.destination_position,
                 connection.destination_exit_id.as_str(),
@@ -497,9 +506,11 @@ fn advance_encounter_toward_area(
         reverse,
         source_endpoint_id,
     );
-    if !map.exits.iter().any(|exit| {
-        exit.id == source_exit_id && exit.position == source_position
-    }) {
+    if !map
+        .exits
+        .iter()
+        .any(|exit| exit.id == source_exit_id && exit.position == source_position)
+    {
         return AreaTravelProgress::NoProgress;
     }
     let Some(actor_position) = map
@@ -604,8 +615,13 @@ fn next_materialized_area_connection(
                 if connection.owner_location_id != owner_location_id {
                     return None;
                 }
-                let (next_area_id, source_position, source_endpoint_id, destination_position, destination_endpoint_id) =
-                    if reverse {
+                let (
+                    next_area_id,
+                    source_position,
+                    source_endpoint_id,
+                    destination_position,
+                    destination_endpoint_id,
+                ) = if reverse {
                         (
                             connection.source_area_id.as_str(),
                             connection.destination_position,
