@@ -14,6 +14,7 @@ use crate::spatial::{
 use std::collections::BTreeMap;
 
 const DEFAULT_ENCOUNTER_SPAWN_GROUP: &str = "default";
+const MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE: usize = 32;
 
 /// Materialize one eligible profile per unrepresented spawn group on entry.
 ///
@@ -119,11 +120,12 @@ pub(crate) fn ensure_spatial_encounter_on_entry(
     )
 }
 
-/// Advance due roaming encounters in the currently active local map.
+/// Advance a bounded set of due roaming encounters in one local map.
 ///
 /// Actors receive at most one decision per call. Missed intervals are not
-/// replayed in bursts, and this function is called only while local exploration
-/// advances the authoritative world clock.
+/// replayed in bursts. Stable ID ordering and a world-minute-derived rotating
+/// window keep large encounter groups bounded without permanently starving
+/// actors beyond the per-update budget.
 pub(crate) fn advance_local_encounters(
     state: &GameState,
     map: &mut LocalMap,
@@ -140,6 +142,15 @@ pub(crate) fn advance_local_encounters(
         })
         .map(|encounter| encounter.id.clone())
         .collect::<Vec<_>>();
+    let mut due_ids = due_ids;
+    due_ids.sort_unstable();
+    if due_ids.len() > MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE {
+        let start = (now as usize).wrapping_mul(MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
+            % due_ids.len();
+        due_ids = (0..MAX_ENCOUNTER_DECISIONS_PER_AREA_UPDATE)
+            .map(|offset| due_ids[(start + offset) % due_ids.len()].clone())
+            .collect();
+    }
     let mut changed = false;
 
     for encounter_id in due_ids {
