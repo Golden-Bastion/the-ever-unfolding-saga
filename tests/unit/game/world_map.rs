@@ -21,13 +21,18 @@ fn test_state() -> GameState {
         coordinate: None,
     }];
     state.world.locations = vec![
-        location(10, "Crossroads", vec![11, 12]),
-        location(11, "Old Shrine", vec![10, 13]),
-        location(12, "Cinder Hamlet", vec![10]),
-        location(13, "Sunken Watch", vec![11]),
+        location(10, "Crossroads", vec![]),
+        location(11, "Old Shrine", vec![]),
+        location(12, "Cinder Hamlet", vec![]),
+        location(13, "Sunken Watch", vec![]),
         location(14, "Far Ruin", vec![]),
     ];
-    state.world.migrate_legacy_exits();
+    state.world.routes = vec![
+        WorldRoute::new("route.test.10-11", 10, 11, RouteDirection::Bidirectional),
+        WorldRoute::new("route.test.10-12", 10, 12, RouteDirection::Bidirectional),
+        WorldRoute::new("route.test.11-13", 11, 13, RouteDirection::Bidirectional),
+    ];
+    state.world.rebuild_location_exit_cache();
     state.world.spatial_areas.clear();
     state.character.location_id = 10;
     state
