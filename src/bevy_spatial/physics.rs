@@ -1379,6 +1379,11 @@ fn build_indoor_collider(
         .unwrap_or(PHYSICS_INDOOR_TILE_MM);
     let reference_x = local_origin.map_or(0.5, |origin| origin.local_position.x);
     let reference_z = local_origin.map_or(0.5, |origin| origin.local_position.y);
+    let left_x = local_tile_edge_mm(0, reference_x, tile_size_mm)?;
+    let right_x = local_tile_edge_mm(map.width, reference_x, tile_size_mm)?;
+    let top_z = local_tile_edge_mm(0, reference_z, tile_size_mm)?;
+    let bottom_z = local_tile_edge_mm(map.height, reference_z, tile_size_mm)?;
+
     for y in 0..map.height {
         for x in 0..map.width {
             let tile = GridPosition { x, y };
@@ -1408,12 +1413,12 @@ fn build_indoor_collider(
             }
         }
     }
+
     // Exits remain interaction-driven in the transitional local-map model.
-    // Perimeter panels keep an actor on the reachable exit tile without allowing
-    // the capsule to walk or fall outside the unstreamed interior.
+    // Perimeter panels share the same calibrated local frame as the floor mesh.
     for x in 0..map.width {
-        let center_x = i64::from(x) * tile_size_mm + tile_size_mm / 2;
-        for edge_z in [0, i64::from(map.height) * tile_size_mm] {
+        let center_x = local_tile_edge_mm(x, reference_x, tile_size_mm)? + tile_size_mm / 2;
+        for edge_z in [top_z, bottom_z] {
             let _ = builder.box_centered(
                 [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, edge_z],
                 [
@@ -1425,8 +1430,8 @@ fn build_indoor_collider(
         }
     }
     for y in 0..map.height {
-        let center_z = i64::from(y) * tile_size_mm + tile_size_mm / 2;
-        for edge_x in [0, i64::from(map.width) * tile_size_mm] {
+        let center_z = local_tile_edge_mm(y, reference_z, tile_size_mm)? + tile_size_mm / 2;
+        for edge_x in [left_x, right_x] {
             let _ = builder.box_centered(
                 [edge_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
                 [
@@ -1437,30 +1442,32 @@ fn build_indoor_collider(
             );
         }
     }
+
     for prop in &map.props {
         let width_tiles = i64::from(prop.kind.footprint_width());
-        let center_x = i64::from(prop.position.x) * tile_size_mm
-            + width_tiles * tile_size_mm / 2;
-        let center_z =
-            i64::from(prop.position.y) * tile_size_mm + tile_size_mm / 2;
+        let prop_x = local_tile_edge_mm(prop.position.x, reference_x, tile_size_mm)?;
+        let prop_z = local_tile_edge_mm(prop.position.y, reference_z, tile_size_mm)?;
+        let center_x = prop_x.checked_add(width_tiles.checked_mul(tile_size_mm)? / 2)?;
+        let center_z = prop_z.checked_add(tile_size_mm / 2)?;
         let _ = builder.box_centered(
             [center_x, PHYSICS_OBSTACLE_HALF_HEIGHT_MM, center_z],
             [
-                width_tiles * tile_size_mm / 2,
+                width_tiles.checked_mul(tile_size_mm)? / 2,
                 PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
                 tile_size_mm / 2,
             ],
         );
     }
+
     for encounter in &map.encounters {
         if encounter.status == SpatialEncounterStatus::Active {
+            let x = local_tile_edge_mm(encounter.position.x, reference_x, tile_size_mm)?;
+            let z = local_tile_edge_mm(encounter.position.y, reference_z, tile_size_mm)?;
             let _ = builder.box_centered(
                 [
-                    i64::from(encounter.position.x) * tile_size_mm
-                        + tile_size_mm / 2,
+                    x + tile_size_mm / 2,
                     PHYSICS_OBSTACLE_HALF_HEIGHT_MM,
-                    i64::from(encounter.position.y) * tile_size_mm
-                        + tile_size_mm / 2,
+                    z + tile_size_mm / 2,
                 ],
                 [
                     tile_size_mm / 2,
@@ -1470,14 +1477,19 @@ fn build_indoor_collider(
             );
         }
     }
+
     for door in &map.doors {
         if door.state == DoorState::Open {
             continue;
         }
-        let a_x = i64::from(door.edge.a.x) * tile_size_mm + tile_size_mm / 2;
-        let a_z = i64::from(door.edge.a.y) * tile_size_mm + tile_size_mm / 2;
-        let b_x = i64::from(door.edge.b.x) * tile_size_mm + tile_size_mm / 2;
-        let b_z = i64::from(door.edge.b.y) * tile_size_mm + tile_size_mm / 2;
+        let a_x = local_tile_edge_mm(door.edge.a.x, reference_x, tile_size_mm)?
+            + tile_size_mm / 2;
+        let a_z = local_tile_edge_mm(door.edge.a.y, reference_z, tile_size_mm)?
+            + tile_size_mm / 2;
+        let b_x = local_tile_edge_mm(door.edge.b.x, reference_x, tile_size_mm)?
+            + tile_size_mm / 2;
+        let b_z = local_tile_edge_mm(door.edge.b.y, reference_z, tile_size_mm)?
+            + tile_size_mm / 2;
         let half = if door.edge.a.x != door.edge.b.x {
             [
                 PHYSICS_DOOR_THICKNESS_MM / 2,
