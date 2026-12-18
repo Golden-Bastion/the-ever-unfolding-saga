@@ -33,7 +33,8 @@ use crate::model::{GameState, RouteDirection, ThreatState, WorldGenerationMetada
 use crate::presentation::{CharacterPortraitLayerView, CharacterPortraitView};
 use crate::spatial::{
     apply_authored_spatial_discoveries, configure_map_routes, ensure_spatial_entity_placements,
-    generate_local_map_with_layout, DoorState, GridEdge, GridPosition, LocalMap, LocalMapConfig,
+    generate_local_map_with_layout, generate_local_map_with_surface_and_crossings, DoorState,
+    GridEdge, GridPosition, LocalMap, LocalMapConfig,
     MapExit, MapRouteDestination, PointOfInterest, SpatialDiscoveryDefinition, SpatialDoor,
     SpatialEntityKind, SpatialEntityPlacement, SpatialPropKind, SpatialRoom, Terrain,
 };
