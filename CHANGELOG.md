@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.93: Restore movement across spatial areas
+
+- Fixed the Rapier adapter to resolve the active cached map and collision geometry by ExplorationSession.area_id, rather than its owning narrative location_id.
+- Corrected resident-map exclusion and post-movement map validation to use the active area identity, restoring controller initialization and position commits when the two IDs differ.
+- Documented the area-ID cache contract. No save-format change or unit-test expansion.
+
 ### v0.53.92: Authored cross-area encounter travel
 
 - Roaming encounters that witness the player crossing an authored same-location area passage now retain the destination area and endpoint as their last-known target.
