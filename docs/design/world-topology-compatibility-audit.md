@@ -136,7 +136,9 @@ The sequence in the approved topology design remains appropriate. These substeps
 7. **Integrate known-route fast travel and persistence.** Reuse the existing travel action and interruption semantics. Add conservative migrations and inheritance coverage.
 8. **Replace interim map geography only after authoritative geography exists.** Current graph layout remains presentation-only until it can be derived from actual world data.
 
-## Owner-selected legacy-world policy
+## Superseded owner-selected legacy-world policy (historical)
+
+> **Superseded by v0.53.91:** this historical decision applied to the old topology migration plan. The current save policy is a clean break: only save-envelope v11 is accepted, earlier saves are rejected, and historical local-map generators are not retained. This section is preserved solely as an audit record.
 
 On 20 November 2026, the project owner selected deterministic embedding of existing worlds into the coordinate-backed topology. Existing worlds are to be migrated into the new system rather than retained as a separate topology-only mode.
 
