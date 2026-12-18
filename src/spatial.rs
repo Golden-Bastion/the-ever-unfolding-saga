@@ -1796,6 +1796,14 @@ impl LocalMap {
                 .quest_id
                 .as_deref()
                 .is_some_and(|id| id.trim().is_empty())
+            || encounter
+                .home_area_id
+                .as_deref()
+                .is_some_and(|area_id| area_id.trim().is_empty())
+            || encounter
+                .last_known_player_area_id
+                .as_deref()
+                .is_some_and(|area_id| area_id.trim().is_empty())
             || encounter.max_hp <= 0
             || encounter.power < 0
             || !(0..=encounter.max_hp).contains(&encounter.current_hp)
@@ -2210,10 +2218,6 @@ impl LocalMap {
                     || !self.can_cross_edge(position, next)
                     || !visited.insert(next)
                     || !self.encounter_movement_destination_is_valid(next, None)
-                    || self
-                        .props
-                        .iter()
-                        .any(|prop| prop.footprint_contains(next, self.width))
                 {
                     continue;
                 }
