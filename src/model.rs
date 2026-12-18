@@ -1155,6 +1155,10 @@ impl World {
             }
         }
         let blueprint = self.spatial_area_blueprint_by_id(&area_id).cloned();
+        let generation_key = blueprint
+            .as_ref()
+            .map(|blueprint| format!("{}#area:{}", map.location_id, blueprint.local_key))
+            .unwrap_or_else(|| map.location_id.clone());
         let (layout_hint, environment_hint) = blueprint
             .as_ref()
             .map(|blueprint| (blueprint.layout_id.clone(), Some(blueprint.environment)))
@@ -1191,6 +1195,7 @@ impl World {
                 return false;
             }
             let generation_changed = existing.refresh_generation_from_map(&map);
+            existing.generation.set_generation_key(generation_key.clone());
             existing.geometry = map;
             existing.normalize_metadata(
                 world_seed,
@@ -1223,6 +1228,7 @@ impl World {
             }
         } else {
             let mut area = SpatialArea::from_local_map_with_id(area_id.clone(), map);
+            area.generation.set_generation_key(generation_key);
             area.normalize_metadata(
                 world_seed,
                 ruleset,
