@@ -2322,6 +2322,8 @@ struct SpatialActorProjection<'a> {
     map: &'a LocalMap,
     surface: Option<&'a LocalSurfaceMap>,
     origin: Option<SpatialOrigin>,
+    local_origin: Option<LocalSpatialAreaOrigin>,
+    presentation_offset: Vec2,
 }
 
 fn spawn_spatial_actor(
@@ -2340,12 +2342,13 @@ fn spawn_spatial_actor(
         }
     };
     let grid_position = Vec2::new(f32::from(position.x) + 0.5, f32::from(position.y) + 0.5);
-    let projected = map_to_world_rebased(
+    let projected = map_to_world_in_area_frame(
         grid_position,
         projection.map,
         projection.surface,
         projection.origin,
-        None,
+        projection.local_origin,
+        projection.presentation_offset,
     );
     if let (Some(image), Some(layout)) = (animated_image, assets.player_animation_layout.clone()) {
         let mut sprite = Sprite::from_atlas_image(
@@ -3012,8 +3015,15 @@ fn refresh_surface_chunk_residency(
         origin_z_mm,
     ));
     if state.presentation_origin != Some(next_origin) {
+        let previous_screen = state
+            .presentation_origin
+            .and_then(|old_origin| project_global_surface_position(global_position, old_origin))
+            .map(|position| position + state.connector_presentation_offset);
+        if let Some(next_screen) = project_global_surface_position(global_position, next_origin) {
+            state.connector_presentation_offset =
+                previous_screen.map_or(Vec2::ZERO, |previous| previous - next_screen);
+        }
         state.presentation_origin = Some(next_origin);
-        state.camera_rebase_pending = true;
         state.dirty = true;
     }
     let config = surface_chunk_streaming_config(camera_view);
@@ -3351,6 +3361,30 @@ fn connector_spatial_origin(global: GlobalSpatialPosition) -> Option<SpatialOrig
         origin_y_mm,
         origin_z_mm,
     )))
+}
+
+fn rebase_spatial_presentation(state: &mut SpatialExplorationState) -> bool {
+    let Some(global) = state.physics_global_position else {
+        return false;
+    };
+    let Some(next_origin) = connector_spatial_origin(global) else {
+        return false;
+    };
+    if state.presentation_origin == Some(next_origin) {
+        return false;
+    }
+    let previous_screen = state
+        .presentation_origin
+        .and_then(|origin| project_global_surface_position(global, origin))
+        .map(|position| position + state.connector_presentation_offset);
+    let Some(next_screen) = project_global_surface_position(global, next_origin) else {
+        return false;
+    };
+    state.connector_presentation_offset =
+        previous_screen.map_or(Vec2::ZERO, |previous| previous - next_screen);
+    state.presentation_origin = Some(next_origin);
+    state.dirty = true;
+    true
 }
 
 fn connector_distance_mm(a: GlobalSpatialPosition, b: GlobalSpatialPosition) -> f64 {
@@ -5299,9 +5333,12 @@ fn update_spatial_world(
         return;
     };
     let player_frame = state.player_animation.advance(time.delta_secs());
-    if let Some(origin) = state.local_spatial_origin {
-        state.physics_global_position = global_position_from_local_area(origin, state.position);
+    if state.connector_traversal.is_none() {
+        if let Some(origin) = state.local_spatial_origin {
+            state.physics_global_position = global_position_from_local_area(origin, state.position);
+        }
     }
+    rebase_spatial_presentation(&mut state);
     let target = {
         let SpatialExplorationState {
             maps,
@@ -5310,6 +5347,7 @@ fn update_spatial_world(
             surface_sampler,
             physics_global_position,
             presentation_origin,
+            connector_presentation_offset,
             ..
         } = &mut *state;
         let Some(map) = maps.get(&area_id) else {
@@ -5325,7 +5363,10 @@ fn update_spatial_world(
         });
         global_player
             .zip(*presentation_origin)
-            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .and_then(|(global, origin)| {
+                project_global_surface_position(global, origin)
+                    .map(|position| position + *connector_presentation_offset)
+            })
             .unwrap_or_else(|| {
                 map_to_world_on_global_surface(
                     *position,
@@ -5431,7 +5472,7 @@ fn update_spatial_world(
                 current,
                 viewport,
                 map,
-                state.surface.is_some(),
+                state.surface.is_some() || state.presentation_origin.is_some(),
                 time.delta_secs(),
             )
         };
@@ -5532,6 +5573,7 @@ fn render_spatial_screen(
         commands.entity(entity).despawn();
     }
 
+    rebase_spatial_presentation(&mut state);
     let (map, player_ground_position, player_position) = {
         let SpatialExplorationState {
             benchmark_map,
@@ -5542,6 +5584,7 @@ fn render_spatial_screen(
             surface_sampler,
             physics_global_position,
             presentation_origin,
+            connector_presentation_offset,
             ..
         } = &mut *state;
         let map = if benchmark_active {
@@ -5575,7 +5618,10 @@ fn render_spatial_screen(
         });
         let player_position = global_player
             .zip(*presentation_origin)
-            .and_then(|(global, origin)| project_global_surface_position(global, origin))
+            .and_then(|(global, origin)| {
+                project_global_surface_position(global, origin)
+                    .map(|position| position + *connector_presentation_offset)
+            })
             .unwrap_or_else(|| {
                 map_to_world_on_global_surface(
                     player_ground_position,
@@ -5602,7 +5648,8 @@ fn render_spatial_screen(
             for coordinate in state.surface_chunk_residency.active_coordinates() {
                 if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
                     let offset =
-                        surface_chunk_presentation_offset(coordinate, origin).unwrap_or(Vec2::ZERO);
+                        surface_chunk_presentation_offset(coordinate, origin).unwrap_or(Vec2::ZERO)
+                            + state.connector_presentation_offset;
                     commands.spawn((
                         SpatialWorldEntity,
                         Mesh2d(mesh),
@@ -5628,12 +5675,13 @@ fn render_spatial_screen(
             let discovered = map.is_tile_discovered(position);
             let tile_center = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
             let surface_sample = surface_sample_at(state.surface.as_ref(), position);
-            let world_position = map_to_world_rebased(
+            let world_position = map_to_world_in_area_frame(
                 tile_center,
                 map,
                 state.surface.as_ref(),
                 state.presentation_origin,
-                None,
+                state.local_spatial_origin,
+                state.connector_presentation_offset,
             );
 
             if terrain == Terrain::Wall {
@@ -5752,12 +5800,13 @@ fn render_spatial_screen(
         let Some(image) = assets.prop_images[image_index].clone() else {
             continue;
         };
-        let projected = map_to_world_rebased(
+        let projected = map_to_world_in_area_frame(
             ground_position,
             map,
             state.surface.as_ref(),
             state.presentation_origin,
-            None,
+            state.local_spatial_origin,
+            state.connector_presentation_offset,
         );
         let mut sprite = Sprite::from_image(image);
         sprite.custom_size = Some(sprite_size);
@@ -5792,12 +5841,13 @@ fn render_spatial_screen(
             f32::from(exit.position.x) + 0.5,
             f32::from(exit.position.y) + 0.5,
         );
-        let exit_position = map_to_world_rebased(
+        let exit_position = map_to_world_in_area_frame(
             exit_grid,
             map,
             state.surface.as_ref(),
             state.presentation_origin,
-            None,
+            state.local_spatial_origin,
+            state.connector_presentation_offset,
         );
         let visual_kind = exit.visual_kind();
         let cave_sprite = match (
@@ -5866,12 +5916,13 @@ fn render_spatial_screen(
             f32::from(poi.position.x) + 0.5,
             f32::from(poi.position.y) + 0.5,
         );
-        let poi_position = map_to_world_rebased(
+        let poi_position = map_to_world_in_area_frame(
             poi_grid,
             map,
             state.surface.as_ref(),
             state.presentation_origin,
-            None,
+            state.local_spatial_origin,
+            state.connector_presentation_offset,
         );
         if let Some(image) = assets.poi_image.clone() {
             let mut sprite = Sprite::from_image(image);
@@ -5999,6 +6050,8 @@ fn render_spatial_screen(
                 map,
                 surface: state.surface.as_ref(),
                 origin: state.presentation_origin,
+                local_origin: state.local_spatial_origin,
+                presentation_offset: state.connector_presentation_offset,
             },
         );
     }
@@ -6037,6 +6090,8 @@ fn render_spatial_screen(
                 map,
                 surface: state.surface.as_ref(),
                 origin: state.presentation_origin,
+                local_origin: state.local_spatial_origin,
+                presentation_offset: state.connector_presentation_offset,
             },
         );
     }
@@ -6113,7 +6168,11 @@ fn render_spatial_screen(
             Transform::from_xyz(
                 player_position.x,
                 player_position.y + player_sprite_size.y * 0.5,
-                depth_for_position(player_ground_position) + PLAYER_DEPTH_OFFSET,
+                if state.connector_traversal.is_some() {
+                    GROUND_TERRAIN_DEPTH + 0.9
+                } else {
+                    depth_for_position(player_ground_position) + PLAYER_DEPTH_OFFSET
+                },
             ),
         ));
     }
@@ -9314,6 +9373,32 @@ fn surface_chunk_presentation_offset(
     project_global_surface_position(center, origin)
 }
 
+fn map_to_world_in_area_frame(
+    position: Vec2,
+    map: &LocalMap,
+    surface: Option<&LocalSurfaceMap>,
+    presentation_origin: Option<SpatialOrigin>,
+    local_origin: Option<LocalSpatialAreaOrigin>,
+    presentation_offset: Vec2,
+) -> Vec2 {
+    let projected = if surface.is_none() {
+        local_origin
+            .zip(presentation_origin)
+            .and_then(|(local_origin, presentation_origin)| {
+                global_position_from_local_area(local_origin, position)
+                    .and_then(|global| project_global_surface_position(global, presentation_origin))
+            })
+            .unwrap_or_else(|| map_to_world(position, Some(map)))
+    } else {
+        map_to_world_rebased(position, map, surface, presentation_origin, None)
+    };
+    if presentation_origin.is_some() {
+        projected + presentation_offset
+    } else {
+        projected
+    }
+}
+
 fn map_to_world_rebased(
     position: Vec2,
     map: &LocalMap,
@@ -9528,7 +9613,7 @@ fn projected_screen_delta(world_delta: Vec2) -> Vec2 {
     )
 }
 
-fn screen_direction_to_world(screen_direction: Vec2) -> Vec2 {
+pub(super) fn screen_direction_to_world(screen_direction: Vec2) -> Vec2 {
     if screen_direction.length_squared() == 0.0 {
         return Vec2::ZERO;
     }
