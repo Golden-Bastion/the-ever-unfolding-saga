@@ -8,6 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
 - Surface-area terrain projections, sampled elevations, and global transforms now share each area's authored metric offset from its owning location anchor, providing the spatial foundation for adjacent multi-area outdoor locations.
+- Added a generic 64×48 eastern road extension to Ashen Gate. It shares the location identity and surface geography, and the player crosses into it continuously without a separate route exit.
 - Kept vertical shafts, ordinary world-route exits, and pending frontier passages interaction-driven; they still require deliberate interaction because vertical locomotion and journey transitions are not represented by these threshold handoffs.
 - Advanced LOCAL_MAP_GENERATOR_VERSION from 15 to 16 so surface-area metric offsets participate in deterministic projection and regeneration. Save format remains v11; older generator-version saves are rejected without migration. Bumped Rust and Android metadata to 0.53.95.
 

@@ -48,6 +48,17 @@
         "dangerous": false,
         "spatial_layout": "ashen_gate_causeway",
         "spatial_environment": "surface",
+        "spatial_areas": [
+          {
+            "id": "ashen_gate_eastern_approach",
+            "environment": "surface",
+            "width": 64,
+            "height": 48,
+            "tile_size_mm": 4000,
+            "horizontal_offset_x_mm": 256000,
+            "horizontal_offset_z_mm": 0
+          }
+        ],
         "spatial_discoveries": [
           {
             "id": "poi.ashen_gate.cracked_gate",
