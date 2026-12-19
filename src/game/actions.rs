@@ -135,7 +135,7 @@ pub(crate) struct KnownTravelHop {
 
 /// Estimate one route hop from its persisted route plan. Legacy and non-geographic
 /// routes retain the original four-hour minimum until they gain route geometry.
-fn route_travel_time_points(state: &GameState, route: &crate::model::WorldRoute) -> u32 {
+pub(crate) fn route_travel_time_points(state: &GameState, route: &crate::model::WorldRoute) -> u32 {
     let Some(geography) = route.geography.as_ref() else {
         return 2;
     };
