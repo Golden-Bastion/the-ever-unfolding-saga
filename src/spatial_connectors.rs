@@ -104,7 +104,7 @@ pub fn project_onto_path(
             tangent_z: dz / length,
             distance_mm: distance_3d(point, projected),
         };
-        if best.map_or(true, |current| candidate.distance_mm < current.distance_mm) {
+        if best.is_none_or(|current| candidate.distance_mm < current.distance_mm) {
             best = Some(candidate);
         }
         travelled += length;
