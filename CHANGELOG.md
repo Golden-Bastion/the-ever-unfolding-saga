@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.97: Align surface blueprint and threshold coordinates
+
+- Corrected unmaterialized 4 m surface-area entry origins to use the owning location's metric surface projection, including map dimensions, authored offsets, and the actual entry tile.
+- Built unmaterialized outdoor residency bounds from the same anchor-centred physical footprint used by materialized surface projections, independent of entry-tile defaults or generator relocation.
+- Same-location area-connection checks and transitions now resolve each outdoor threshold's own sampled surface elevation instead of reusing the area's entry height.
+- Added a lightweight bilinear global surface-height sampler that reuses the macro-terrain lattice without constructing a complete local surface projection.
+- No save-format or existing-save migration change. Full exterior-to-interior collision/navigation continuity and vertical-shaft traversal remain unfinished.
+- Bumped Rust and Android metadata to 0.53.97.
+
 ### v0.53.96: Expand the Ashen Gate outdoor footprint
 
 - Expanded Ashen Gate's eastern approach from 64 × 48 to 96 × 64 tiles while retaining the fixed 4 m surface scale.
