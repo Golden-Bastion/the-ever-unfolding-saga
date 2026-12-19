@@ -121,6 +121,7 @@ pub(super) fn prepare_physics_world(
         && !crate::bevy_interactions::spatial_overlay_open(&interaction_state)
         && !runtime_state.is_paused()
         && state.route_transit.is_none()
+        && state.shaft_transit.is_none()
         && state
             .session
             .as_ref()
@@ -465,6 +466,7 @@ pub(super) fn commit_character_position(
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
         || runtime_state.is_paused()
         || state.route_transit.is_some()
+        || state.shaft_transit.is_some()
         || crate::bevy_interactions::spatial_overlay_open(&interaction_state)
         || !physics.ready
     {

@@ -228,7 +228,20 @@ pub(crate) fn discover_available_interactions(
         {
             continue;
         }
-        let label = if pending_cave {
+        let vertical_shaft = exit
+            .cave_target
+            .as_ref()
+            .is_some_and(|target| target.id.starts_with("vertical."));
+        let label = if vertical_shaft {
+            let ascending = exit.cave_target.as_ref().is_some_and(|target| {
+                target.destination_position.y_mm > target.source_position.y_mm
+            });
+            if ascending {
+                "Climb up".to_string()
+            } else {
+                "Climb down".to_string()
+            }
+        } else if pending_cave {
             match exit.cave_target.as_ref().map(|target| target.kind) {
                 Some(crate::geography::caves::CaveConnectionKind::SurfaceEntrance) => {
                     "Descend into cave".to_string()
