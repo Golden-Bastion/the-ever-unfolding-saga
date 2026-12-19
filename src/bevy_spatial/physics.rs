@@ -704,8 +704,10 @@ pub(super) fn commit_character_position(
                                         | crate::geography::caves::CaveConnectionKind::HorizontalPassage
                                 )
                             });
+                            let pending_frontier =
+                                exit.frontier.is_some() && exit.target_location_id == 0;
                             exit.position == current_tile
-                                && (aligned_area_connection || cave_threshold)
+                                && (aligned_area_connection || cave_threshold || pending_frontier)
                         })
                         .map(|exit| (exit.id.clone(), exit.target_location_id))
                 })
