@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.95: Physical thresholds and multi-area surface travel
+
+- Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
+- Surface-area terrain projections, sampled elevations, and global transforms now share each area's authored metric offset from its owning location anchor, providing the spatial foundation for adjacent multi-area outdoor locations.
+- Added a generic 64×48 eastern road extension to Ashen Gate. It shares the location identity and surface geography, and the player crosses into it continuously without a separate route exit.
+- Kept vertical shafts, ordinary world-route exits, and pending frontier passages interaction-driven; they still require deliberate interaction because vertical locomotion and journey transitions are not represented by these threshold handoffs.
+- Advanced LOCAL_MAP_GENERATOR_VERSION from 15 to 16 so surface-area metric offsets participate in deterministic projection and regeneration. Save format remains v11; older generator-version saves are rejected without migration. Bumped Rust and Android metadata to 0.53.95.
+
 ### v0.53.94: Integrate continuous surface travel into campaigns
 
 - New and inherited worlds now seed calibrated default spatial-area blueprints for all authored and generated locations with a known physical environment, plus authored extra-area definitions and connections. This is new-world setup only; loading existing saves does not add or migrate spatial areas.
@@ -27,7 +35,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.91: Unified spatial-world migration
 
 - Replaced persisted generated-terrain snapshots with compact `SpatialAreaGeneration` provenance. Area loads regenerate base terrain and room topology from the current pinned generator, then reapply mutable gameplay state and sparse terrain changes.
-- Stored the deterministic area seed, stable original generation key, current generator version, dimensions, layout, entry position, and the world-surface inputs required to reproduce geography-backed outdoor maps, including persisted route-derived river-crossing targets.
+- Stored the deterministic area seed, stable original generation key, current generator version, dimensions, layout, entry position, and the world-surface inputs required to reproduce geography-backed outdoor maps, including metric area offsets and persisted route-derived river-crossing targets.
 - Bumped the compressed save envelope to v11. The loader rejects older envelope versions and uncompressed legacy JSON before game-state deserialization; no flattened-map, actor-placement, cartography, route, or historical-generator migrations are retained.
 - Kept actor-to-area ownership in the world-level registry and runtime `LocalMap.interactables` as a rebuilt projection.
 - Completed calibrated cave-area floor collision using topology-derived triangulated meshes, the versioned cave-elevation datum, and persisted area transforms while retaining tile-based visual presentation.

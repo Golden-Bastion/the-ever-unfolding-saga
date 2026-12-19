@@ -1329,7 +1329,7 @@ pub(crate) fn enter(
     let generic_outdoor = area_environment == SpatialEnvironment::Surface
         && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32;
     let surface = if generic_outdoor {
-        location_surface(game, location.id, map_config)
+        location_surface(game, location.id, &area_id, map_config)
     } else {
         None
     };
@@ -2982,12 +2982,14 @@ fn refresh_spatial_area_residency(
                 let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                     continue;
                 };
-                let Some(surface) = LocalSurfaceMap::sample_location(
+                let Some(surface) = LocalSurfaceMap::sample_location_with_offset(
                     world_seed,
                     ruleset_version,
                     anchor,
                     map.width,
                     map.height,
+                    area.transform.horizontal_offset_x_mm,
+                    area.transform.horizontal_offset_z_mm,
                 ) else {
                     continue;
                 };
@@ -3035,6 +3037,95 @@ fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
         && position.y >= 0.0
         && position.x < f32::from(map.width)
         && position.y < f32::from(map.height)
+}
+
+/// Return whether an authored same-location connection joins two coincident
+/// physical threshold positions. Unaligned connections retain their explicit
+/// interaction path instead of silently teleporting during ordinary movement.
+fn spatial_area_connection_is_physically_aligned(
+    game: &GameState,
+    maps: &HashMap<String, LocalMap>,
+    active_area_id: &str,
+    exit_id: &str,
+) -> bool {
+    const MAX_THRESHOLD_MISMATCH_MM: u64 = 500;
+
+    let Some((connection, reverse)) = game
+        .world
+        .spatial_area_connections_from(active_area_id)
+        .find(|(connection, reverse)| {
+            let endpoint_exit_id = if *reverse {
+                connection.destination_exit_id.as_str()
+            } else {
+                connection.source_exit_id.as_str()
+            };
+            crate::spatial::spatial_area_connection_exit_id(
+                &connection.id,
+                *reverse,
+                endpoint_exit_id,
+            ) == exit_id
+        })
+    else {
+        return false;
+    };
+
+    let (active_tile, destination_area_id, destination_tile) = if reverse {
+        (
+            connection.destination_position,
+            connection.source_area_id.as_str(),
+            connection.source_position,
+        )
+    } else {
+        (
+            connection.source_position,
+            connection.destination_area_id.as_str(),
+            connection.destination_position,
+        )
+    };
+    let Some(active_map) = maps.get(active_area_id) else {
+        return false;
+    };
+    let Some(destination_map) = maps.get(destination_area_id) else {
+        return false;
+    };
+    let Some(active_origin) = location_entry_spatial_origin(
+        game,
+        connection.owner_location_id,
+        active_area_id,
+        active_map.entry,
+    ) else {
+        return false;
+    };
+    let Some(destination_origin) = location_entry_spatial_origin(
+        game,
+        connection.owner_location_id,
+        destination_area_id,
+        destination_map.entry,
+    ) else {
+        return false;
+    };
+    let Some(active_position) = global_position_from_local_area(
+        active_origin,
+        Vec2::new(
+            f32::from(active_tile.x) + 0.5,
+            f32::from(active_tile.y) + 0.5,
+        ),
+    ) else {
+        return false;
+    };
+    let Some(destination_position) = global_position_from_local_area(
+        destination_origin,
+        Vec2::new(
+            f32::from(destination_tile.x) + 0.5,
+            f32::from(destination_tile.y) + 0.5,
+        ),
+    ) else {
+        return false;
+    };
+
+    active_position.x_mm.abs_diff(destination_position.x_mm) <= MAX_THRESHOLD_MISMATCH_MM
+        && active_position.y_mm.abs_diff(destination_position.y_mm) <= MAX_THRESHOLD_MISMATCH_MM
+        && active_position.z_mm.abs_diff(destination_position.z_mm) <= MAX_THRESHOLD_MISMATCH_MM
 }
 
 fn transition_to_resident_area(
@@ -7535,6 +7626,7 @@ fn world_surface_sampler(game: &GameState) -> GlobalSurfaceSampler {
 fn location_surface(
     game: &GameState,
     location_id: EntityId,
+    area_id: &str,
     map_config: LocalMapConfig,
 ) -> Option<LocalSurfaceMap> {
     let geography = game
@@ -7544,12 +7636,35 @@ fn location_surface(
         .find(|record| record.location_id == location_id)?;
     let (world_seed, ruleset_version) = world_surface_context(game);
 
-    LocalSurfaceMap::sample_location(
+    let (offset_x_mm, offset_z_mm) = game
+        .world
+        .spatial_area_by_id(area_id)
+        .map(|area| {
+            (
+                area.transform.horizontal_offset_x_mm,
+                area.transform.horizontal_offset_z_mm,
+            )
+        })
+        .or_else(|| {
+            game.world
+                .spatial_area_blueprint_by_id(area_id)
+                .map(|blueprint| {
+                    (
+                        blueprint.horizontal_offset_x_mm,
+                        blueprint.horizontal_offset_z_mm,
+                    )
+                })
+        })
+        .unwrap_or_default();
+
+    LocalSurfaceMap::sample_location_with_offset(
         world_seed,
         ruleset_version,
         geography.anchor,
         map_config.width,
         map_config.height,
+        offset_x_mm,
+        offset_z_mm,
     )
 }
 
@@ -7574,7 +7689,7 @@ fn generate_prefetched_blueprint_map(
         .as_deref()
         .or(location.spatial_layout.as_deref());
     let surface = if blueprint_requires_surface_projection(blueprint) {
-        location_surface(game, location.id, map_config)
+        location_surface(game, location.id, &blueprint.id, map_config)
     } else {
         None
     };

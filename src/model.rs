@@ -901,6 +901,13 @@ impl World {
                     .find(|record| record.location_id == location_id)
                     .map(|record| record.anchor)
             });
+            if let Some(blueprint) = blueprint {
+                area.transform.reference_tile = Some(area.geometry.entry);
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
             area.normalize_metadata(
                 world_seed,
                 ruleset,
@@ -909,13 +916,6 @@ impl World {
                 layout_hint,
                 environment_hint,
             );
-            if let Some(blueprint) = blueprint {
-                area.transform.reference_tile = Some(area.geometry.entry);
-                area.transform.tile_size_mm = blueprint.tile_size_mm;
-                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
-                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
-                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
-            }
         }
         self.spatial_areas
             .sort_by(|left, right| left.id.cmp(&right.id));
@@ -1085,12 +1085,14 @@ impl World {
                 .map(|metadata| metadata.geography_ruleset_version)
                 .unwrap_or(0),
         );
-        let surface = LocalSurfaceMap::sample_location(
+        let surface = LocalSurfaceMap::sample_location_with_offset(
             world_seed,
             ruleset_version,
             anchor,
             area.geometry.width,
             area.geometry.height,
+            area.transform.horizontal_offset_x_mm,
+            area.transform.horizontal_offset_z_mm,
         )?;
         let mut preferred_river_crossings = routes
             .iter()
@@ -1121,6 +1123,8 @@ impl World {
             world_seed,
             ruleset_version,
             anchor,
+            offset_x_mm: area.transform.horizontal_offset_x_mm,
+            offset_z_mm: area.transform.horizontal_offset_z_mm,
             preferred_river_crossings,
         })
     }
@@ -1295,9 +1299,7 @@ impl World {
             || (blueprint.environment == SpatialEnvironment::Surface
                 && blueprint.layout_id.is_none()
                 && blueprint.tile_size_mm == 4_000
-                && (blueprint.horizontal_offset_x_mm != 0
-                    || blueprint.horizontal_offset_z_mm != 0
-                    || blueprint.floor_level_offset_mm != 0))
+                && blueprint.floor_level_offset_mm != 0)
             || blueprint
                 .entry_position
                 .is_some_and(|entry| entry.x >= blueprint.width || entry.y >= blueprint.height)

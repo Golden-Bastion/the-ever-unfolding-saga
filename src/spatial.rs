@@ -17,7 +17,7 @@ use crate::geography::MacroCoordinate;
 use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
-pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 15;
+pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 16;
 pub const SPATIAL_AREA_TRANSFORM_VERSION: u32 = 1;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
 pub const DEFAULT_MAP_HEIGHT: u16 = 48;
@@ -472,6 +472,12 @@ pub struct SpatialSurfaceGeneration {
     pub world_seed: u64,
     pub ruleset_version: u32,
     pub anchor: MacroCoordinate,
+    /// Metric X offset from the owning location anchor, in millimetres.
+    #[serde(default)]
+    pub offset_x_mm: i64,
+    /// Metric Z offset from the owning location anchor, in millimetres.
+    #[serde(default)]
+    pub offset_z_mm: i64,
     #[serde(default)]
     pub preferred_river_crossings: Vec<GridPosition>,
 }
@@ -562,12 +568,14 @@ impl SpatialAreaGeneration {
             height: self.height,
         };
         let mut map = if let Some(surface_generation) = self.surface.as_ref() {
-            let surface = LocalSurfaceMap::sample_location(
+            let surface = LocalSurfaceMap::sample_location_with_offset(
                 surface_generation.world_seed,
                 surface_generation.ruleset_version,
                 surface_generation.anchor,
                 self.width,
                 self.height,
+                surface_generation.offset_x_mm,
+                surface_generation.offset_z_mm,
             )
             .ok_or_else(|| {
                 "Unable to reconstruct the area's world-surface projection".to_string()
@@ -1062,20 +1070,31 @@ impl SpatialArea {
             if anchor.stratum != 0 {
                 return None;
             }
-            if self.environment == SpatialEnvironment::Surface && layout_id.is_none() {
-                return LocalSurfaceMap::sample_location(
+            let effective_tile_size_mm = if self.transform.tile_size_mm == 0 {
+                default_tile_size_mm
+            } else {
+                self.transform.tile_size_mm
+            };
+            if self.environment == SpatialEnvironment::Surface
+                && i64::from(effective_tile_size_mm) == LOCAL_SURFACE_TILE_SIZE_MM
+            {
+                let mut reference = LocalSurfaceMap::sample_location_with_offset(
                     seed,
                     geography_ruleset_version,
                     anchor,
                     self.geometry.width,
                     self.geometry.height,
-                )
-                .and_then(|surface| {
-                    surface.global_position_at_tile_center(
-                        self.geometry.entry.x,
-                        self.geometry.entry.y,
-                    )
-                });
+                    self.transform.horizontal_offset_x_mm,
+                    self.transform.horizontal_offset_z_mm,
+                )?
+                .global_position_at_tile_center(self.geometry.entry.x, self.geometry.entry.y)?;
+                reference.x_mm = reference
+                    .x_mm
+                    .checked_sub(self.transform.horizontal_offset_x_mm)?;
+                reference.z_mm = reference
+                    .z_mm
+                    .checked_sub(self.transform.horizontal_offset_z_mm)?;
+                return Some(reference);
             }
             let surface =
                 crate::geography::terrain::sample_surface(seed, geography_ruleset_version, anchor)?;
