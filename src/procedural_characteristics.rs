@@ -215,7 +215,7 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
         .saturating_add(prosperity_rng.gen_range(0..21) as u8)
         .min(100);
     let rugged_bonus = if land_ratio > 0 {
-        ((mountain_ratio.saturating_mul(12)) / land_ratio).min(12) as u8
+        mountain_ratio.saturating_mul(12).checked_div(land_ratio).unwrap_or_default().min(12) as u8
     } else {
         0
     };
