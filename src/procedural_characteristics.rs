@@ -367,7 +367,13 @@ fn generate_location_characteristics(
         )
         .map(|sample| sample.biome())
     });
-    let route_degree = world.routes_from(location.id).count();
+    let route_degree = world
+        .routes
+        .iter()
+        .filter(|route| {
+            route.location_a_id == location.id || route.location_b_id == location.id
+        })
+        .count();
     let kind = location_kind_for(
         region.theme,
         region.prosperity,
