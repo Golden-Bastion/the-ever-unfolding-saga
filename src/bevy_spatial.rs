@@ -7563,7 +7563,7 @@ fn advance_spatial_clock(
     // area passages. The rotating area budget and per-area actor cap remain.
     affected_area_ids.extend(advance_inactive_spatial_areas(
         game,
-        active_area_id,
+        active_area_id.as_deref(),
         current_world_minute,
     ));
 
