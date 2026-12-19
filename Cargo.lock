@@ -2390,7 +2390,7 @@ dependencies = [
 
 [[package]]
 name = "ever_unfolding_saga"
-version = "0.53.93"
+version = "0.53.94"
 dependencies = [
  "atomic-write-file",
  "bevy",

@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.94: Integrate continuous surface travel into campaigns
+
+- New and inherited worlds now seed calibrated default spatial-area blueprints for all authored and generated locations with a known physical environment, plus authored extra-area definitions and connections. This is new-world setup only; loading existing saves does not add or migrate spatial areas.
+- Ashen Gate and Hollow Market keep their authored layouts while using the global 4 m surface lattice, absolute player positions, Rapier terrain collision, and bounded area streaming. Surface-area generation provenance now recreates those layout overlays deterministically.
+- Nearby surface locations are prefetched and activated as the player physically reaches their footprints. Surface-to-surface WorldRoute links remain topology/discovery metadata and no longer create local-map edge exits; explicit interior and frontier passages remain.
+
 ### v0.53.93: Restore movement across spatial areas
 
 - Fixed the Rapier adapter to resolve the active cached map and collision geometry by ExplorationSession.area_id, rather than its owning narrative location_id.

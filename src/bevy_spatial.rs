@@ -1286,6 +1286,15 @@ pub(crate) fn enter(
             Some(_) => SpatialEnvironment::Uncalibrated,
             None => SpatialEnvironment::Surface,
         });
+    if area_environment == SpatialEnvironment::Surface {
+        map_routes.retain(|route| {
+            game.world
+                .location_by_id(route.target_location_id)
+                .is_none_or(|target| {
+                    target.spatial_environment != Some(SpatialEnvironment::Surface)
+                })
+        });
+    }
     let area_layout_id = blueprint
         .and_then(|blueprint| blueprint.layout_id.as_deref())
         .or_else(|| existing_area.and_then(|area| area.geometry.layout_id.as_deref()))
@@ -1317,14 +1326,8 @@ pub(crate) fn enter(
                 1_000
             }
         });
-    let generic_outdoor = (area_environment == SpatialEnvironment::Surface
-        && area_layout_id.is_none()
-        && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32)
-        || (location.spatial_environment.is_none()
-            && blueprint.is_none()
-            && location.spatial_layout.is_none()
-            && existing_area.is_none_or(|area| area.geometry.layout_id.is_none())
-            && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32);
+    let generic_outdoor = area_environment == SpatialEnvironment::Surface
+        && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32;
     let surface = if generic_outdoor {
         location_surface(game, location.id, map_config)
     } else {
@@ -1394,7 +1397,8 @@ pub(crate) fn enter(
     );
     let expected_generation_seed = crate::spatial::local_map_seed(world_seed, &generation_key);
     let expected_layout_id = if surface.is_some() {
-        None
+        area_layout_id
+            .filter(|layout| matches!(*layout, "ashen_gate_causeway" | "hollow_market_square"))
     } else {
         area_layout_id
     };
@@ -1427,6 +1431,9 @@ pub(crate) fn enter(
             generate_local_map_with_layout(world_seed, generation_key, map_config, area_layout_id)
         };
         generated.location_id = location_id.clone();
+        if surface.is_some() {
+            crate::spatial::apply_local_map_layout(&mut generated, area_layout_id);
+        }
         if let Some(entry) = blueprint.and_then(|blueprint| blueprint.entry_position) {
             if entry.x < generated.width
                 && entry.y < generated.height
@@ -3016,15 +3023,11 @@ fn refresh_spatial_area_residency(
 }
 
 fn area_requires_surface_projection(area: &crate::spatial::SpatialArea) -> bool {
-    area.environment == SpatialEnvironment::Surface
-        && area.geometry.layout_id.is_none()
-        && area.transform.tile_size_mm == 4_000
+    area.environment == SpatialEnvironment::Surface && area.transform.tile_size_mm == 4_000
 }
 
 fn blueprint_requires_surface_projection(blueprint: &SpatialAreaBlueprint) -> bool {
-    blueprint.environment == SpatialEnvironment::Surface
-        && blueprint.layout_id.is_none()
-        && blueprint.tile_size_mm == 4_000
+    blueprint.environment == SpatialEnvironment::Surface && blueprint.tile_size_mm == 4_000
 }
 fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
     position.is_finite()
@@ -3224,6 +3227,26 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         .strip_prefix("location.")
         .and_then(|value| value.parse::<u64>().ok())
     {
+        let previous_location_id = game_session.state.character.location_id;
+        if previous_location_id != location_id {
+            let connecting_routes = game_session
+                .state
+                .world
+                .routes
+                .iter()
+                .filter(|route| {
+                    (route.location_a_id == previous_location_id
+                        && route.location_b_id == location_id)
+                        || (route.location_b_id == previous_location_id
+                            && route.location_a_id == location_id)
+                })
+                .map(|route| route.id.clone())
+                .collect::<Vec<_>>();
+            for route_id in connecting_routes {
+                game_session.state.world.mark_route_discovered(route_id);
+            }
+            game_session.state.character.location_id = location_id;
+        }
         if let Some(region_id) = game_session
             .state
             .world
@@ -7581,6 +7604,9 @@ fn generate_prefetched_blueprint_map(
         generate_local_map_with_layout(world_seed, generation_key, map_config, area_layout_id)
     };
     map.location_id = location_key;
+    if surface.is_some() {
+        crate::spatial::apply_local_map_layout(&mut map, area_layout_id);
+    }
 
     if let Some(entry) = blueprint.entry_position {
         if map.contains(entry) && map.is_walkable(entry) {
@@ -7743,6 +7769,15 @@ fn generate_prefetched_blueprint_map(
                     route.preferred_edge_offset_q16 = Some(edge.offset_q16);
                 }
             }
+        }
+        if blueprint.environment == SpatialEnvironment::Surface {
+            routes.retain(|route| {
+                game.world
+                    .location_by_id(route.target_location_id)
+                    .is_none_or(|target| {
+                        target.spatial_environment != Some(SpatialEnvironment::Surface)
+                    })
+            });
         }
         configure_map_routes(&mut map, &routes);
         let frontiers = frontier::frontier_targets_for_location(&game.world, location.id);
