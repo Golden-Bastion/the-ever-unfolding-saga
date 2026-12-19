@@ -3840,13 +3840,13 @@ fn complete_spatial_connector_traversal(
         return;
     }
     global.y_mm = destination_global.y_mm;
-    let tile_size_mm = i64::from(destination_origin.tile_size_mm.max(1));
+    let tile_size_mm = f64::from(destination_origin.tile_size_mm.max(1));
     let local_x = destination_origin.local_position.x
         + ((i128::from(global.x_mm) - i128::from(destination_origin.global_position.x_mm)) as f64
-            / f64::from(tile_size_mm)) as f32;
+            / tile_size_mm) as f32;
     let local_y = destination_origin.local_position.y
         + ((i128::from(global.z_mm) - i128::from(destination_origin.global_position.z_mm)) as f64
-            / f64::from(tile_size_mm)) as f32;
+            / tile_size_mm) as f32;
     let position = Vec2::new(local_x, local_y);
     if !position.is_finite()
         || !local_position_is_inside_map(position, &map)
@@ -3872,6 +3872,38 @@ fn complete_spatial_connector_traversal(
         .area_surfaces
         .get(&traversal.destination_area_id)
         .cloned();
+    let destination_transform = game
+        .world
+        .spatial_area_by_id(&traversal.destination_area_id)
+        .filter(|area| area.environment != SpatialEnvironment::Uncalibrated)
+        .map(|area| area.transform.clone())
+        .or_else(|| {
+            let blueprint = game
+                .world
+                .spatial_area_blueprint_by_id(&traversal.destination_area_id);
+            let reference_global_position = GlobalSpatialPosition {
+                x_mm: destination_origin.global_position.x_mm.checked_sub(
+                    blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
+                )?,
+                y_mm: destination_origin.global_position.y_mm.checked_sub(
+                    blueprint.map_or(0, |value| value.floor_level_offset_mm),
+                )?,
+                z_mm: destination_origin.global_position.z_mm.checked_sub(
+                    blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
+                )?,
+            };
+            Some(SpatialAreaTransform {
+                version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                reference_tile: Some(traversal.destination_position),
+                reference_global_position: Some(reference_global_position),
+                tile_size_mm: destination_origin.tile_size_mm,
+                horizontal_offset_x_mm: blueprint
+                    .map_or(0, |value| value.horizontal_offset_x_mm),
+                horizontal_offset_z_mm: blueprint
+                    .map_or(0, |value| value.horizontal_offset_z_mm),
+                floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
+            })
+        });
     let mut destination_map = map;
     sync_map_interactable_placements(
         &mut destination_map,
@@ -3879,7 +3911,7 @@ fn complete_spatial_connector_traversal(
         game.character.location_id,
         &traversal.destination_area_id,
         surface.as_ref(),
-        Some(&destination_origin),
+        destination_transform.as_ref(),
     );
     state
         .maps
