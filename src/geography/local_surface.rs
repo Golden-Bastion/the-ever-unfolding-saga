@@ -356,6 +356,43 @@ fn global_sample_axis_q16(position_q16: i64) -> Option<(i64, i64, i64)> {
     ))
 }
 
+/// Sample calibrated continuous surface height at an absolute global X/Z position.
+///
+/// This uses the same bilinear macro-terrain interpolation as local surface
+/// projections, without constructing a full LocalSurfaceMap or querying rivers,
+/// climate, and shoreline geometry. Below-sea-level ocean bathymetry remains
+/// uncalibrated and therefore returns None.
+pub fn sample_surface_height_above_sea_level_mm(
+    world_seed: u64,
+    ruleset_version: u32,
+    x_mm: i64,
+    z_mm: i64,
+) -> Option<i64> {
+    let x_q16 = global_macro_position_q16(x_mm)?;
+    let z_q16 = global_macro_position_q16(z_mm)?;
+    let (x0, x1, fraction_x) = global_sample_axis_q16(x_q16)?;
+    let (z0, z1, fraction_z) = global_sample_axis_q16(z_q16)?;
+
+    let top_left =
+        terrain::sample_surface(world_seed, ruleset_version, MacroCoordinate::new(x0, z0))?;
+    let top_right =
+        terrain::sample_surface(world_seed, ruleset_version, MacroCoordinate::new(x1, z0))?;
+    let bottom_left =
+        terrain::sample_surface(world_seed, ruleset_version, MacroCoordinate::new(x0, z1))?;
+    let bottom_right =
+        terrain::sample_surface(world_seed, ruleset_version, MacroCoordinate::new(x1, z1))?;
+    let elevation_q16 = bilinear_interpolate_q16(
+        i64::from(top_left.elevation_q16()),
+        i64::from(top_right.elevation_q16()),
+        i64::from(bottom_left.elevation_q16()),
+        i64::from(bottom_right.elevation_q16()),
+        fraction_x,
+        fraction_z,
+    ) as i32;
+
+    terrain::surface_height_above_sea_level_mm(elevation_q16)
+}
+
 /// A broad macro sample grid plus a tile-resolution river footprint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalSurfaceMap {
