@@ -2639,7 +2639,9 @@ fn spatial_input(
     if state.route_transit.is_some() || state.shaft_transit.is_some() {
         let _ = activations.read().count();
         queue.0.clear();
-        state.player_animation.stop();
+        if state.route_transit.is_some() {
+            state.player_animation.stop();
+        }
         return;
     }
 
