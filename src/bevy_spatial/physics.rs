@@ -686,23 +686,26 @@ pub(super) fn commit_character_position(
                     map.exits
                         .iter()
                         .find(|exit| {
+                            let aligned_area_connection = exit
+                                .id
+                                .starts_with("spatial-area-connection.")
+                                && lifecycle.session.as_ref().is_some_and(|session| {
+                                    super::spatial_area_connection_is_physically_aligned(
+                                        &session.state,
+                                        &state.maps,
+                                        area_id,
+                                        &exit.id,
+                                    )
+                                });
+                            let cave_threshold = exit.cave_target.as_ref().is_some_and(|target| {
+                                matches!(
+                                    target.kind,
+                                    crate::geography::caves::CaveConnectionKind::SurfaceEntrance
+                                        | crate::geography::caves::CaveConnectionKind::HorizontalPassage
+                                )
+                            });
                             exit.position == current_tile
-                                && ((exit.id.starts_with("spatial-area-connection.")
-                                    && lifecycle.session.as_ref().is_some_and(|session| {
-                                        super::spatial_area_connection_is_physically_aligned(
-                                            &session.state,
-                                            &state.maps,
-                                            area_id,
-                                            &exit.id,
-                                        )
-                                    }))
-                                    || exit.cave_target.as_ref().is_some_and(|target| {
-                                        matches!(
-                                            target.kind,
-                                            crate::geography::caves::CaveConnectionKind::SurfaceEntrance
-                                                | crate::geography::caves::CaveConnectionKind::HorizontalPassage
-                                        )
-                                    })))
+                                && (aligned_area_connection || cave_threshold)
                         })
                         .map(|exit| (exit.id.clone(), exit.target_location_id))
                 })
