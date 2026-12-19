@@ -3563,11 +3563,7 @@ fn begin_spatial_connector_traversal(
         reverse,
     )
     .ok_or("This passage is too steep or malformed for ordinary walking.")?;
-    if path.len() < 2 {
-        path.push(destination_global);
-    }
-
-    if !resuming && current_global != source_global {
+    if !resuming {
         let first = path.get(1).copied().unwrap_or(destination_global);
         let dx = (i128::from(first.x_mm) - i128::from(source_global.x_mm)) as f64;
         let dz = (i128::from(first.z_mm) - i128::from(source_global.z_mm)) as f64;
@@ -3587,18 +3583,17 @@ fn begin_spatial_connector_traversal(
             )
             .saturating_mul(2);
             let start = GlobalSpatialPosition::from_millimetres(
-                current_global.x_mm
+                source_global.x_mm
                     .checked_sub((dx / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
-                current_global.y_mm,
-                current_global.z_mm
+                source_global.y_mm,
+                source_global.z_mm
                     .checked_sub((dz / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
             );
-            if !connector_segment_is_walkable(start, current_global) {
+            if !connector_segment_is_walkable(start, source_global) {
                 return Err("The passage needs a gentler approach at its source threshold.");
             }
-            path.insert(0, current_global);
             path.insert(0, start);
         }
     }
@@ -3612,13 +3607,18 @@ fn begin_spatial_connector_traversal(
     }
     let origin = connector_spatial_origin(current_global)
         .ok_or("The connector's spatial origin could not be calculated.")?;
-    let source_screen = state
-        .presentation_origin
-        .and_then(|old_origin| project_global_surface_position(current_global, old_origin))
-        .unwrap_or_else(|| map_to_world(state.position, Some(&source_map)));
-    let connector_screen =
-        project_global_surface_position(current_global, origin).unwrap_or(source_screen);
+    let connector_screen = project_global_surface_position(current_global, origin)
+        .ok_or("The connector's presentation position could not be calculated.")?;
     let source_offset = state.connector_presentation_offset;
+    let source_screen = if resuming {
+        connector_screen
+    } else {
+        state
+            .presentation_origin
+            .and_then(|old_origin| project_global_surface_position(current_global, old_origin))
+            .map(|position| position + source_offset)
+            .unwrap_or_else(|| map_to_world(state.position, Some(&source_map)))
+    };
 
     state.connector_traversal = Some(SpatialConnectorTraversal {
         connection_id: connection.id,
@@ -3636,7 +3636,6 @@ fn begin_spatial_connector_traversal(
     state.physics_global_position = Some(current_global);
     state.position_valid_for_area = false;
     state.interaction_wheel = None;
-    state.camera_rebase_pending = true;
     state.message = Some("You enter the connecting passage.".to_string());
     state.dirty = true;
     Ok(())
@@ -3707,15 +3706,63 @@ pub(super) fn commit_spatial_connector_position(
         && projection.progress_mm <= 450.0
         && connector_distance_mm(global, start) <= 450.0
     {
+        let Some(source_area_id) = state.session.as_ref().map(|session| session.area_id.clone()) else {
+            return;
+        };
+        let Some(source_map) = state.maps.get(&source_area_id).cloned() else {
+            return;
+        };
+        let source_position = if let (Some(surface), Some(sampler)) =
+            (state.surface.as_ref(), state.surface_sampler.as_mut())
+        {
+            local_exploration_position_at_global_surface_position(
+                &source_map,
+                surface,
+                sampler,
+                global,
+            )
+        } else if let Some(origin) = state.local_spatial_origin {
+            let tile_size = f64::from(origin.tile_size_mm.max(1));
+            Some(Vec2::new(
+                origin.local_position.x
+                    + ((i128::from(global.x_mm) - i128::from(origin.global_position.x_mm))
+                        as f64 / tile_size) as f32,
+                origin.local_position.y
+                    + ((i128::from(global.z_mm) - i128::from(origin.global_position.z_mm))
+                        as f64 / tile_size) as f32,
+            ))
+        } else {
+            None
+        };
+        let Some(source_position) = source_position.filter(|position| {
+            local_position_is_inside_map(*position, &source_map)
+                && is_position_walkable(&source_map, *position)
+        }) else {
+            return;
+        };
+        state.position = source_position;
+        if let Some(session) = state.session.as_mut() {
+            session.position = GridPosition {
+                x: source_position.x.floor() as u16,
+                y: source_position.y.floor() as u16,
+            };
+        }
+        if state.surface.is_none() {
+            let tile_size_mm = state
+                .local_spatial_origin
+                .map(|origin| origin.tile_size_mm)
+                .unwrap_or(1_000);
+            state.local_spatial_origin = Some(LocalSpatialAreaOrigin {
+                global_position: global,
+                local_position: source_position,
+                tile_size_mm,
+            });
+        }
+        state.physics_global_position = Some(global);
         state.connector_traversal = None;
         state.connector_presentation_offset = traversal.source_presentation_offset;
         state.presentation_origin = traversal.source_presentation_origin;
-        state.position_valid_for_area = state
-            .session
-            .as_ref()
-            .and_then(|session| state.maps.get(&session.area_id))
-            .is_some_and(|map| local_position_is_inside_map(state.position, map));
-        state.camera_rebase_pending = true;
+        state.position_valid_for_area = true;
         state.message = Some("You step back into the previous area.".to_string());
         state.dirty = true;
         sync_spatial_to_game(state, lifecycle);
@@ -3763,19 +3810,19 @@ fn complete_spatial_connector_traversal(
     ) else {
         return;
     };
-    if global.y_mm.abs_diff(destination_global.y_mm) > 250 {
+    if global.y_mm.abs_diff(destination_global.y_mm) > 400 {
         return;
     }
     global.y_mm = destination_global.y_mm;
     let tile_size_mm = i64::from(destination_origin.tile_size_mm.max(1));
     let local_x = destination_origin.local_position.x
-        + (i128::from(global.x_mm) - i128::from(destination_origin.global_position.x_mm)) as f64
-            as f32
-            / tile_size_mm as f32;
+        + ((i128::from(global.x_mm)
+            - i128::from(destination_origin.global_position.x_mm)) as f64
+            / f64::from(tile_size_mm)) as f32;
     let local_y = destination_origin.local_position.y
-        + (i128::from(global.z_mm) - i128::from(destination_origin.global_position.z_mm)) as f64
-            as f32
-            / tile_size_mm as f32;
+        + ((i128::from(global.z_mm)
+            - i128::from(destination_origin.global_position.z_mm)) as f64
+            / f64::from(tile_size_mm)) as f32;
     let position = Vec2::new(local_x, local_y);
     if !position.is_finite()
         || !local_position_is_inside_map(position, &map)
@@ -3844,12 +3891,7 @@ fn complete_spatial_connector_traversal(
     };
     state.physics_global_position = Some(global);
     state.connector_traversal = None;
-    state.connector_presentation_offset = Vec2::ZERO;
-    state.presentation_origin = if state.surface.is_some() {
-        connector_spatial_origin(global)
-    } else {
-        None
-    };
+    state.presentation_origin = connector_spatial_origin(global);
     state.area_streaming_plan = None;
     state.area_streaming_center = None;
     state.surface_chunk_residency.clear();
@@ -3866,7 +3908,6 @@ fn complete_spatial_connector_traversal(
     if let Some(location) = game.world.location_by_id(game.character.location_id) {
         announce_location(state, &location.name);
     }
-    state.camera_rebase_pending = true;
     state.dirty = true;
     lifecycle.mark_dirty();
     sync_spatial_to_game(state, lifecycle);
@@ -4698,6 +4739,12 @@ fn use_map_exit(
         ) {
             state.message = Some(message.to_string());
             state.dirty = true;
+        } else if let Some(traversal) = state
+            .connector_traversal
+            .clone()
+            .filter(|traversal| traversal.path.len() == 1)
+        {
+            complete_spatial_connector_traversal(state, lifecycle, traversal, current_global);
         } else {
             sync_spatial_to_game(state, lifecycle);
         }
@@ -5771,6 +5818,64 @@ fn render_spatial_screen(
                         &mut geological_details_spawned,
                     );
                 }
+            }
+        }
+    }
+
+    if let (Some(traversal), Some(global), Some(origin)) = (
+        state.connector_traversal.as_ref(),
+        state.physics_global_position,
+        state.presentation_origin,
+    ) {
+        let nearby_segments = crate::spatial_connectors::nearby_path_segments(
+            &traversal.path,
+            global,
+            32_000,
+            1_500,
+        );
+        for (start, end) in nearby_segments {
+            let (Some(start), Some(end)) = (
+                project_global_surface_position(start, origin),
+                project_global_surface_position(end, origin),
+            ) else {
+                continue;
+            };
+            let start = start + state.connector_presentation_offset;
+            let end = end + state.connector_presentation_offset;
+            let delta = end - start;
+            let length = delta.length();
+            if !length.is_finite() || length < 1.0 {
+                continue;
+            }
+            let midpoint = (start + end) * 0.5;
+            let rotation = Quat::from_rotation_z(delta.y.atan2(delta.x));
+            let floor = Sprite::from_color(
+                Color::srgb(0.22, 0.20, 0.17),
+                Vec2::new(length + 2.0, 28.0),
+            );
+            commands.spawn((
+                SpatialWorldEntity,
+                floor,
+                Transform::from_xyz(midpoint.x, midpoint.y, GROUND_TERRAIN_DEPTH + 0.18)
+                    .with_rotation(rotation),
+            ));
+            let normal = Vec2::new(-delta.y, delta.x).normalize_or_zero();
+            for side in [-1.0_f32, 1.0_f32] {
+                let edge_position = midpoint + normal * side * 13.0;
+                let edge = Sprite::from_color(
+                    Color::srgb(0.38, 0.35, 0.30),
+                    Vec2::new(length + 1.0, 3.0),
+                );
+                commands.spawn((
+                    SpatialWorldEntity,
+                    edge,
+                    Transform::from_xyz(
+                        edge_position.x,
+                        edge_position.y,
+                        GROUND_TERRAIN_DEPTH + 0.22,
+                    )
+                    .with_rotation(rotation),
+                ));
             }
         }
     }
