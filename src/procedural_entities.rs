@@ -420,9 +420,8 @@ fn generate_npcs(
         .chain(authored_names.iter().cloned())
         .collect::<HashSet<_>>();
     let seed = world
-        .generation
-        .as_ref()
-        .map(|generation| generation.seed)
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|generation| generation.seed))
         .unwrap_or(world.id);
     let mut generated = 0;
 
