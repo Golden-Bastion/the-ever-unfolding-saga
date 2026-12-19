@@ -561,6 +561,10 @@ pub struct Character {
     /// Uncalibrated interiors and underground locations retain their local representation.
     #[serde(default)]
     pub global_spatial_position: Option<GlobalSpatialPosition>,
+    /// The active local-area connector when the character is physically between areas.
+    /// The global position and connection definition reconstruct its transient geometry.
+    #[serde(default)]
+    pub spatial_connector_travel: Option<crate::spatial::SpatialConnectorTravel>,
     pub inventory: Vec<Item>,
     pub alive: bool,
     pub turn: u32,
@@ -2167,6 +2171,7 @@ impl Character {
             max_hp: 10,
             location_id,
             global_spatial_position: None,
+            spatial_connector_travel: None,
             inventory: Vec::new(),
             alive: true,
             turn: 0,

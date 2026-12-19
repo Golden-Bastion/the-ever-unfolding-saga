@@ -843,6 +843,12 @@ pub struct SpatialAreaBlueprint {
 /// Stable physical passage connecting two independently loaded areas owned by
 /// the same world location. A reverse passage exists only when bidirectional.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialConnectorTravel {
+    pub connection_id: String,
+    pub reverse: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpatialAreaConnection {
     pub id: String,
     pub owner_location_id: u64,
