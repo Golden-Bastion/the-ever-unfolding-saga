@@ -321,6 +321,7 @@ impl CampaignContent {
                     destination_exit_id: connection.destination_exit_id.clone(),
                     destination_position: connection.destination_position,
                     bidirectional: connection.bidirectional,
+                    waypoints: connection.waypoints.clone(),
                 });
             }
         }

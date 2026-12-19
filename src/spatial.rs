@@ -840,6 +840,13 @@ pub struct SpatialAreaBlueprint {
     pub entry_position: Option<GridPosition>,
 }
 
+/// Persistent identity of a connector traversal saved between spatial sessions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialConnectorTravel {
+    pub connection_id: String,
+    pub reverse: bool,
+}
+
 /// Stable physical passage connecting two independently loaded areas owned by
 /// the same world location. A reverse passage exists only when bidirectional.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
