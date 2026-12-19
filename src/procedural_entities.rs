@@ -260,7 +260,7 @@ fn rename_generated_locations(
 
     let mut generated_ids = HashSet::new();
     let mut reserved = used_names;
-    for (index, location) in world.locations.iter_mut().enumerate() {
+    for location in world.locations.iter_mut() {
         if !location.name.starts_with("Generated Site ")
             || authored_names.contains(location.name.as_str())
         {
@@ -392,13 +392,21 @@ fn generate_npcs(
             continue;
         }
         let npc_count = npc_count_for(location);
-        let Some(faction_id) = factions
+        let faction_id = factions
             .iter()
             .find(|faction| faction_location_context(faction, world, location.region_id))
-            .map(|faction| faction.id)
-        else {
+            .map(|faction| faction.id);
+        if faction_id.is_none()
+            && !matches!(
+                location.kind,
+                LocationKind::Settlement
+                    | LocationKind::Crossroads
+                    | LocationKind::Mine
+                    | LocationKind::Shrine
+            )
+        {
             continue;
-        };
+        }
         for slot in 0..npc_count {
             let stable_key = world
                 .location_geography
@@ -428,7 +436,7 @@ fn generate_npcs(
                 name.clone(),
                 title,
                 location.location_id,
-                Some(faction_id),
+                faction_id,
             );
             npc.memory.push(format!(
                 "Lives in a {} shaped by {} conditions and local resources.",
@@ -711,7 +719,7 @@ fn generated_location_description(
     name: &str,
 ) -> String {
     format!(
-        "{name} lies in the {} {}. It is a {} place with {} local population and access to {}.",
+        "{name} lies in the {} {}. It is a {} place with {} local population; the surrounding region is known for {}.",
         climate_label(region.climate),
         theme_label(region.theme),
         location_kind_label(location.kind),
