@@ -64,7 +64,7 @@ pub struct WorldCharacteristics {
 }
 
 /// Derive context from stable geography identities rather than runtime IDs or
-/// vector positions. Adding a region or location does not reroll its neighbours.
+/// vector positions. Each region and location receives its own deterministic streams.
 pub fn generate_world_characteristics(world: &World) -> WorldCharacteristics {
     let regions = world
         .regions
