@@ -3564,9 +3564,13 @@ fn begin_spatial_connector_traversal(
     )
     .ok_or("This passage is too steep or malformed for ordinary walking.")?;
     if !resuming {
-        let first = path.get(1).copied().unwrap_or(destination_global);
-        let dx = (i128::from(first.x_mm) - i128::from(source_global.x_mm)) as f64;
-        let dz = (i128::from(first.z_mm) - i128::from(source_global.z_mm)) as f64;
+        let route_target = if current_global == source_global {
+            path.get(1).copied().unwrap_or(destination_global)
+        } else {
+            source_global
+        };
+        let dx = (i128::from(route_target.x_mm) - i128::from(current_global.x_mm)) as f64;
+        let dz = (i128::from(route_target.z_mm) - i128::from(current_global.z_mm)) as f64;
         let horizontal = dx.hypot(dz);
         if horizontal > 1.0 {
             let extension = i64::from(
@@ -3583,18 +3587,22 @@ fn begin_spatial_connector_traversal(
             )
             .saturating_mul(2);
             let start = GlobalSpatialPosition::from_millimetres(
-                source_global.x_mm
+                current_global.x_mm
                     .checked_sub((dx / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
-                source_global.y_mm,
-                source_global.z_mm
+                current_global.y_mm,
+                current_global.z_mm
                     .checked_sub((dz / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
             );
-            if !connector_segment_is_walkable(start, source_global) {
+            if !connector_segment_is_walkable(start, current_global)
+                || !connector_segment_is_walkable(current_global, source_global)
+            {
                 return Err("The passage needs a gentler approach at its source threshold.");
             }
+            path.insert(0, current_global);
             path.insert(0, start);
+            path.dedup();
         }
     }
     if path.windows(2).any(|pair| !connector_segment_is_walkable(pair[0], pair[1])) {
@@ -4721,11 +4729,11 @@ fn use_map_exit(
             state.dirty = true;
             return;
         };
-        let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
+        if lifecycle.session.is_none() {
             state.message = Some("The current world session is unavailable.".to_string());
             state.dirty = true;
             return;
-        };
+        }
         sync_spatial_to_game(state, lifecycle);
         let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
             return;
