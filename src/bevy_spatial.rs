@@ -7507,16 +7507,29 @@ fn advance_spatial_clock(
     }
     spatial.clock_elapsed_seconds -= f64::from(elapsed_minutes) * REAL_SECONDS_PER_WORLD_MINUTE;
     let previous_world_minute = crate::game::interactions::absolute_world_minute(&game.world);
-    let npc_travel_changed_area_ids =
-        crate::game::state_effects::advance_world_minutes(game, elapsed_minutes);
+    crate::game::state_effects::advance_world_minutes(game, elapsed_minutes);
     let current_world_minute = crate::game::interactions::absolute_world_minute(&game.world);
 
     let active_area = spatial
         .session
         .as_ref()
         .map(|session| (session.location_id.clone(), session.area_id.clone()));
-    let active_location_id = active_area.as_ref().map(|(location_id, _)| *location_id);
-    let mut affected_area_ids = npc_travel_changed_area_ids;
+    let active_area_id = spatial
+        .session
+        .as_ref()
+        .map(|session| session.area_id.clone());
+    let mut active_actor_placements_changed = false;
+    for (area_id, runtime_map) in &mut spatial.maps {
+        if let Some(saved_area) = game.world.spatial_area_by_id(area_id) {
+            if active_area_id.as_deref() == Some(area_id.as_str())
+                && runtime_map.interactables != saved_area.geometry.interactables
+            {
+                active_actor_placements_changed = true;
+            }
+            runtime_map.interactables = saved_area.geometry.interactables.clone();
+        }
+    }
+    let mut affected_area_ids = Vec::new();
     if let Some((_, area_id)) = active_area {
         let player_position = GridPosition {
             x: spatial.position.x.floor().max(0.0) as u16,
@@ -7548,10 +7561,6 @@ fn advance_spatial_clock(
 
     // Unloaded areas continue low-fidelity encounter movement through authored
     // area passages. The rotating area budget and per-area actor cap remain.
-    let active_area_id = spatial
-        .session
-        .as_ref()
-        .map(|session| session.area_id.as_str());
     affected_area_ids.extend(advance_inactive_spatial_areas(
         game,
         active_area_id,
@@ -7562,7 +7571,8 @@ fn advance_spatial_clock(
     affected_area_ids.dedup();
     if affected_area_ids
         .iter()
-        .any(|area_id| Some(area_id.as_str()) == active_area_id)
+        .any(|area_id| Some(area_id.as_str()) == active_area_id.as_deref())
+        || active_actor_placements_changed
     {
         spatial.dirty = true;
     }
@@ -7575,7 +7585,7 @@ fn advance_spatial_clock(
             continue;
         };
         if let Some(runtime_map) = spatial.maps.get_mut(&area_id) {
-            if Some(area_id.as_str()) == active_area_id {
+            if Some(area_id.as_str()) == active_area_id.as_deref() {
                 // Persistent actor ownership is authoritative for arrivals from
                 // background travel; encounters retain their separate merge path.
                 runtime_map.interactables = saved_map.interactables.clone();
