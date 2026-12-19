@@ -9,6 +9,7 @@ use crate::spatial_chunks::GlobalSpatialPosition;
 
 pub const MAX_AUTHORED_WAYPOINTS: usize = 256;
 pub const DEFAULT_CORRIDOR_HALF_WIDTH_MM: i64 = 1_250;
+pub const DEFAULT_CONNECTOR_RESIDENCY_RADIUS_MM: i64 = 24_000;
 pub const CORRIDOR_WALL_HEIGHT_MM: i64 = 1_800;
 pub const MAX_CORRIDOR_SLOPE_RISE_TO_RUN: f64 = 0.700_207_538_2; // tan(35 degrees)
 

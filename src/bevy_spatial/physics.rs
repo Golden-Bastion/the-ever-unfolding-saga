@@ -915,7 +915,7 @@ fn build_connector_collider(
     let segments = crate::spatial_connectors::nearby_path_segments(
         path,
         center,
-        PHYSICS_WINDOW_HALF_MM * 2,
+        crate::spatial_connectors::DEFAULT_CONNECTOR_RESIDENCY_RADIUS_MM,
         2_000,
     );
     if segments.is_empty() {

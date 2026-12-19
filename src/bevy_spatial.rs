@@ -5839,7 +5839,7 @@ fn render_spatial_screen(
         let nearby_segments = crate::spatial_connectors::nearby_path_segments(
             &traversal.path,
             global,
-            32_000,
+            crate::spatial_connectors::DEFAULT_CONNECTOR_RESIDENCY_RADIUS_MM,
             1_500,
         );
         for (start, end) in nearby_segments {
