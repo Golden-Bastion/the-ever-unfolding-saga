@@ -2,8 +2,14 @@ use crate::geography::{self, climate::Biome, MacroCoordinate, RegionCoordinate};
 use crate::model::{EntityId, Location, Region, World};
 use crate::rng::DeterministicRng;
 
-const REGION_PROFILE_CHANNEL: u64 = 0x5245_4749_4F4E_0002;
-const LOCATION_PROFILE_CHANNEL: u64 = 0x4C4F_4341_5445_0002;
+const REGION_IDENTITY_CHANNEL: u64 = 0x5245_4749_4F4E_0001;
+const REGION_THEME_CHANNEL: u64 = 0x5245_4749_4F4E_0002;
+const REGION_PROSPERITY_CHANNEL: u64 = 0x5245_4749_4F4E_0003;
+const REGION_DANGER_CHANNEL: u64 = 0x5245_4749_4F4E_0004;
+const REGION_POPULATION_CHANNEL: u64 = 0x5245_4749_4F4E_0005;
+const LOCATION_PROFILE_CHANNEL: u64 = 0x4C4F_4341_5445_0001;
+const LOCATION_ROLE_CHANNEL: u64 = 0x4C4F_4341_5445_0002;
+const LOCATION_POPULATION_CHANNEL: u64 = 0x4C4F_4341_5445_0003;
 const REGION_SAMPLE_OFFSETS: [u16; 4] = [24, 88, 152, 216];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,15 +166,15 @@ fn region_seed(world: &World, region: &Region) -> u64 {
                 seed,
                 world.geography_ruleset_version,
                 MacroCoordinate { x, y, stratum: coordinate.stratum },
-            ) ^ REGION_PROFILE_CHANNEL;
+            ) ^ REGION_IDENTITY_CHANNEL;
         }
     }
-    stable_key_seed(seed, &region_key(region), REGION_PROFILE_CHANNEL)
+    stable_key_seed(seed, &region_key(region), REGION_IDENTITY_CHANNEL)
 }
 
 fn generate_region_characteristics(world: &World, region: &Region) -> RegionCharacteristics {
     let seed = region_seed(world, region);
-    let mut rng = DeterministicRng::new(seed);
+    let mut theme_rng = DeterministicRng::new(mix64(seed ^ REGION_THEME_CHANNEL));
     let sample = sample_region_geography(world, region.coordinate);
     let (theme, climate, mountain_ratio, land_ratio) = match sample {
         Some(sample) if sample.land_samples > 0 => (
@@ -178,7 +184,7 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
             sample.land_samples,
         ),
         _ => {
-            let theme = match rng.gen_range(0..6) {
+            let theme = match theme_rng.gen_range(0..6) {
                 0 => RegionTheme::Frontier,
                 1 => RegionTheme::Woodland,
                 2 => RegionTheme::Highlands,
@@ -186,7 +192,7 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
                 4 => RegionTheme::Wastes,
                 _ => RegionTheme::Coast,
             };
-            (theme, climate_for(theme, &mut rng), 0, 0)
+            (theme, climate_for(theme, &mut theme_rng), 0, 0)
         }
     };
 
@@ -196,20 +202,23 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
     } else {
         0
     };
+    let mut prosperity_rng = DeterministicRng::new(mix64(seed ^ REGION_PROSPERITY_CHANNEL));
     let prosperity = base_prosperity(theme)
         .saturating_add(land_bonus)
-        .saturating_add(rng.gen_range(0..21) as u8)
+        .saturating_add(prosperity_rng.gen_range(0..21) as u8)
         .min(100);
     let rugged_bonus = if land_ratio > 0 {
         ((mountain_ratio.saturating_mul(12)) / land_ratio).min(12) as u8
     } else {
         0
     };
+    let mut danger_rng = DeterministicRng::new(mix64(seed ^ REGION_DANGER_CHANNEL));
     let danger = base_danger(theme)
         .saturating_add(rugged_bonus)
-        .saturating_add(rng.gen_range(0..21) as u8)
+        .saturating_add(danger_rng.gen_range(0..21) as u8)
         .min(100);
-    let population = 80 + rng.gen_range(0..421) as u32 + u32::from(prosperity) * 4;
+    let mut population_rng = DeterministicRng::new(mix64(seed ^ REGION_POPULATION_CHANNEL));
+    let population = 80 + population_rng.gen_range(0..421) as u32 + u32::from(prosperity) * 4;
     let resources = region_resources(theme, climate);
     let tags = region_tags(theme, climate, prosperity, danger);
 
@@ -353,7 +362,8 @@ fn generate_location_characteristics(
         &key,
         LOCATION_PROFILE_CHANNEL,
     );
-    let mut rng = DeterministicRng::new(seed);
+    let mut role_rng = DeterministicRng::new(mix64(seed ^ LOCATION_ROLE_CHANNEL));
+    let mut population_rng = DeterministicRng::new(mix64(seed ^ LOCATION_POPULATION_CHANNEL));
     let anchor = world
         .location_geography
         .iter()
@@ -380,7 +390,7 @@ fn generate_location_characteristics(
         region.danger,
         local_biome,
         route_degree,
-        &mut rng,
+        &mut role_rng,
     );
     let danger_modifier = match kind {
         LocationKind::Settlement => 0,
@@ -403,14 +413,14 @@ fn generate_location_characteristics(
         .min(100);
     let population = match kind {
         LocationKind::Settlement => {
-            20 + rng.gen_range(0..121) as u32 + u32::from(region.prosperity)
+            20 + population_rng.gen_range(0..121) as u32 + u32::from(region.prosperity)
         }
         LocationKind::Crossroads => {
-            8 + (route_degree.min(4) as u32 * 8) + rng.gen_range(0..41) as u32
+            8 + (route_degree.min(4) as u32 * 8) + population_rng.gen_range(0..41) as u32
         }
-        LocationKind::Mine => 8 + rng.gen_range(0..73) as u32,
-        LocationKind::Shrine => rng.gen_range(0..31) as u32,
-        LocationKind::Ruin | LocationKind::Wilderness => rng.gen_range(0..11) as u32,
+        LocationKind::Mine => 8 + population_rng.gen_range(0..73) as u32,
+        LocationKind::Shrine => population_rng.gen_range(0..31) as u32,
+        LocationKind::Ruin | LocationKind::Wilderness => population_rng.gen_range(0..11) as u32,
     };
     let resources = location_resources(kind, &region.resources);
     let tags = location_tags(kind, danger, population);
