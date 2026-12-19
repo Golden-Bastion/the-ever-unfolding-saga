@@ -2,7 +2,7 @@ use crate::model::{Condition, GameState};
 
 /// Advance canonical world time by minutes while retaining the existing two-hour
 /// unit used by action costs, conditions, and generated-world evolution.
-pub(crate) fn advance_world_minutes(state: &mut GameState, amount: u32) -> Vec<String> {
+pub(crate) fn advance_world_minutes(state: &mut GameState, amount: u32) {
     const MINUTES_PER_TIME_POINT: u64 = 120;
     let elapsed =
         u64::from(state.world.minutes_into_time_point.min(119)).saturating_add(u64::from(amount));
@@ -11,12 +11,15 @@ pub(crate) fn advance_world_minutes(state: &mut GameState, amount: u32) -> Vec<S
     if elapsed_points > 0 {
         advance_time_inner(state, elapsed_points, false);
     }
-    if amount == 0 {
-        return Vec::new();
+    if amount > 0 {
+        let active_location_id = state.character.location_id;
+        let world_minute = crate::game::interactions::absolute_world_minute(&state.world);
+        let _ = crate::game::npc_travel::advance_npc_travel(
+            state,
+            Some(active_location_id),
+            world_minute,
+        );
     }
-    let active_location_id = state.character.location_id;
-    let world_minute = crate::game::interactions::absolute_world_minute(&state.world);
-    crate::game::npc_travel::advance_npc_travel(state, Some(active_location_id), world_minute)
 }
 
 pub(crate) fn advance_time(state: &mut GameState, amount: u32) {
