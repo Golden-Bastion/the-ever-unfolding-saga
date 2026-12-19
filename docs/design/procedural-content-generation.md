@@ -65,13 +65,15 @@ Not every property needs to be a numeric statistic; categorical tags and structu
 
 Characteristics should reinforce one another. For example, resource-rich highlands could support mining settlements, dangerous mountain routes, and competition over ore or trade. Wet marshlands could emphasize waterways, scarce dry ground, medicinal plants, and difficult travel.
 
+Broad regional theme and climate should be derived from a fixed, deterministic sample set of the authoritative macro-geography within the region's stable coordinate. Local location roles should use the persistent location geography key and the environment at its global anchor. Runtime entity IDs and vector positions are not generation identities. Namespaced deterministic streams keep regional profile variation, location roles, names, and population from rerolling one another when a new content category is added.
+
 A region is more than a visual palette: its environment and society should influence what can be found there. Regions should be recognizable across their constituent locations.
 
 ## 2. Location identity and distribution
 
 Location types should be selected using the regional profile, graph connections, nearby location roles, and the kinds of places already present in the area.
 
-Use **weighted selection plus structural constraints**. Weights determine plausible outcomes; constraints prevent incoherent distributions such as a region with no viable destinations, every location serving the same role, or repeated adjacent sites with identical functions.
+Use **weighted selection plus structural constraints**. Weights determine plausible outcomes; constraints prevent incoherent distributions such as a region with no viable destinations, every location serving the same role, or repeated adjacent sites with identical functions. Local biome and route connectivity are useful first-order inputs; neighboring location roles and regional distribution should constrain later refinements without making every region obey a rigid quota.
 
 Generation should consider:
 

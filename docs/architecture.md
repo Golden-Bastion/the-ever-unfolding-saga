@@ -100,6 +100,10 @@ src/
 │   ├── diagnostics.rs      # content diagnostics
 │   ├── loader.rs            # base/mod loading and merging
 │   └── seeding.rs           # content-to-world translation
+├── procedural_characteristics.rs # stable geography-derived region and location profiles
+├── procedural_entities.rs   # generated location identity, faction/NPC creation, and frontier-scoped population
+├── procedural_relationships.rs # generated faction relationships from regional context
+├── procedural_opportunities.rs # generated quests, events, and world-evolution opportunities
 ├── events.rs                # event runtime
 ├── model.rs                 # shared game-state and entity models
 ├── geography.rs             # renderer-neutral macro-geography and persistent placement foundations
