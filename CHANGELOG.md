@@ -4,7 +4,7 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.95: Movement-triggered spatial thresholds
+### v0.53.95: Physical thresholds and multi-area surface travel
 
 - Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
 - Surface-area terrain projections, sampled elevations, and global transforms now share each area's authored metric offset from its owning location anchor, providing the spatial foundation for adjacent multi-area outdoor locations.
