@@ -293,7 +293,7 @@ fn sample_region_geography(
                 continue;
             }
             summary.land_samples += 1;
-            summary.mountain_samples += u32::from(terrain.is_mountain_barrier());
+            summary.mountain_samples += if terrain.is_mountain_barrier() { 1 } else { 0 };
             summary.temperature_total += i64::from(climate.temperature_q16());
             summary.moisture_total += u64::from(climate.moisture_q16());
             summary.elevation_total += i64::from(terrain.elevation_q16());

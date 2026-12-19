@@ -201,7 +201,32 @@ pub(crate) fn populate_frontier_location(
         &generated_location_ids,
         content,
     );
-    generated_npcs += ensure_generated_faction_representatives(state, content, &generated_factions);
+    let mut reserved_names = state
+        .npcs
+        .iter()
+        .map(|npc| npc.name.clone())
+        .collect::<HashSet<_>>();
+    for (faction_id, _) in &generated_factions {
+        if state.npcs.iter().any(|npc| npc.faction_id == Some(*faction_id)) {
+            continue;
+        }
+        let Some(faction_name) = state
+            .factions
+            .iter()
+            .find(|faction| faction.id == *faction_id)
+            .map(|faction| faction.name.clone())
+        else {
+            continue;
+        };
+        add_faction_representative(
+            state,
+            &mut reserved_names,
+            *faction_id,
+            faction_name,
+            location_id,
+        );
+        generated_npcs += 1;
+    }
 
     (generated_factions.len(), generated_npcs)
 }
