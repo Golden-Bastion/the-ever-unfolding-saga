@@ -479,7 +479,10 @@ pub(super) fn commit_character_position(
 
     let previous = state.position;
     let previous_global = state.physics_global_position;
-    let previous_area_id = state.session.as_ref().map(|session| session.area_id.clone());
+    let previous_area_id = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.clone());
     let mut next = if physics.outdoor {
         let Some(global) = global_position_from_transform(origin, transform.translation) else {
             return;
@@ -661,7 +664,10 @@ pub(super) fn commit_character_position(
 
         // Local area connections and cave thresholds are physical crossings,
         // unlike world-route exits, which remain deliberate travel choices.
-        let current_area_id = state.session.as_ref().map(|session| session.area_id.clone());
+        let current_area_id = state
+            .session
+            .as_ref()
+            .map(|session| session.area_id.clone());
         if previous_area_id == current_area_id {
             let previous_tile = crate::spatial::GridPosition {
                 x: previous.x.floor().max(0.0) as u16,
