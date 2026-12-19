@@ -472,8 +472,10 @@ pub struct SpatialSurfaceGeneration {
     pub world_seed: u64,
     pub ruleset_version: u32,
     pub anchor: MacroCoordinate,
+    /// Metric X offset from the owning location anchor, in millimetres.
     #[serde(default)]
     pub offset_x_mm: i64,
+    /// Metric Z offset from the owning location anchor, in millimetres.
     #[serde(default)]
     pub offset_z_mm: i64,
     #[serde(default)]
