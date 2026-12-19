@@ -3922,7 +3922,7 @@ fn complete_spatial_connector_traversal(
     sync_spatial_to_game(state, lifecycle);
 }
 
-fn transition_to_resident_area(fn transition_to_resident_area(
+fn transition_to_resident_area(
     state: &mut SpatialExplorationState,
     game: &GameState,
     global: GlobalSpatialPosition,
