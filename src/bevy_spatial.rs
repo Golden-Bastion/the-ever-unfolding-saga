@@ -476,13 +476,23 @@ fn global_position_at_area_tile(
     )?;
     if area_uses_continuous_surface_projection(game, area_id) {
         let (world_seed, ruleset_version) = world_surface_context(game);
-        position.y_mm =
-            crate::geography::local_surface::sample_surface_height_above_sea_level_mm(
-                world_seed,
-                ruleset_version,
-                position.x_mm,
-                position.z_mm,
-            )?;
+        let floor_level_offset_mm = game
+            .world
+            .spatial_area_by_id(area_id)
+            .map(|area| area.transform.floor_level_offset_mm)
+            .or_else(|| {
+                game.world
+                    .spatial_area_blueprint_by_id(area_id)
+                    .map(|blueprint| blueprint.floor_level_offset_mm)
+            })
+            .unwrap_or(0);
+        position.y_mm = crate::geography::local_surface::sample_surface_height_above_sea_level_mm(
+            world_seed,
+            ruleset_version,
+            position.x_mm,
+            position.z_mm,
+        )?
+        .checked_add(floor_level_offset_mm)?;
     }
     Some(position)
 }
