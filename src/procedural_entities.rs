@@ -25,6 +25,18 @@ const WILDERNESS_TERMS: &[&str] = &["Wilds", "Grove", "Reach", "Thicket", "Expan
 const MINE_TERMS: &[&str] = &["Mine", "Deep", "Pit", "Quarry", "Works"];
 const SHRINE_TERMS: &[&str] = &["Shrine", "Sanctum", "Chapel", "Wayside"];
 const CROSSROADS_TERMS: &[&str] = &["Fork", "Crossing", "Junction", "Ways", "Roadmeet"];
+const NAME_ADJECTIVES: &[&str] = &[
+    "Ashen", "Black", "Bleak", "Broken", "Cinder", "Drowned", "Fallen", "Frosted",
+    "Gloam", "Grey", "Harrowed", "Hollow", "Iron", "Last", "Lost", "Mournful",
+    "Pale", "Quiet", "Raven", "Red", "Sable", "Shattered", "Silent", "Sundered",
+    "Thorned", "Veiled", "Wandering", "Worn", "Winter", "Wyrd", "Grim", "Forgotten",
+];
+const NAME_NOUNS: &[&str] = &[
+    "Bastion", "Bell", "Briar", "Cairn", "Chapel", "Crown", "Cross", "Dusk",
+    "Ember", "Fallow", "Ferry", "Ford", "Gate", "Grave", "Hearth", "Lantern",
+    "March", "Mire", "Oath", "Pilgrim", "Raven", "Reach", "Saint", "Spire",
+    "Stone", "Thorn", "Veil", "Watch", "Warden", "Wolf", "Hollow", "Ash",
+];
 
 /// Populate a generated world with deterministic, context-driven locations,
 /// factions, and NPCs. Authored entities are left untouched and names are
@@ -173,17 +185,22 @@ pub(crate) fn populate_frontier_location(
         location_characteristics.kind,
         name_seed as usize % term_pool_len(location_characteristics.kind),
     );
-    let candidate = format!("{base} {term} {:04X}", (name_seed >> 32) as u16);
-    let candidate = if state
+    let epithet_seed = crate::procedural_characteristics::stable_key_seed(
+        world_seed,
+        &geography.stable_key,
+        LOCATION_EPITHET_CHANNEL,
+    );
+    let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+    let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+    let mut candidate = format!("{base} {term} of the {adjective} {noun}");
+    if state
         .world
         .locations
         .iter()
         .any(|existing| existing.id != location_id && existing.name == candidate)
     {
-        format!("{candidate} {:04X}", name_seed as u16)
-    } else {
-        candidate
-    };
+        candidate = format!("{candidate} {:04X}", name_seed as u16);
+    }
     let description = generated_location_description(
         &location_characteristics,
         &region_characteristics,
@@ -248,6 +265,8 @@ pub(crate) fn populate_frontier_location(
 const FRONTIER_REGION_NAME_CHANNEL: u64 = 0x4652_4F4E_5452_0001;
 const FRONTIER_LOCATION_NAME_CHANNEL: u64 = 0x4652_4F4E_544C_0001;
 const NPC_NAME_CHANNEL: u64 = 0x4E50_435F_4E41_4D45;
+const REGION_EPITHET_CHANNEL: u64 = 0x5245_4749_4F4E_4550;
+const LOCATION_EPITHET_CHANNEL: u64 = 0x4C4F_4341_5445_4550;
 
 fn frontier_region_name(
     region: &RegionCharacteristics,
@@ -258,10 +277,10 @@ fn frontier_region_name(
         "region.{}.{}.{}",
         coordinate.x, coordinate.y, coordinate.stratum
     );
-    let suffix = crate::procedural_characteristics::stable_key_seed(
+    let epithet_seed = crate::procedural_characteristics::stable_key_seed(
         world_seed,
         &key,
-        FRONTIER_REGION_NAME_CHANNEL,
+        REGION_EPITHET_CHANNEL,
     );
     let base = match region.theme {
         RegionTheme::Frontier => "Greyward March",
@@ -271,7 +290,9 @@ fn frontier_region_name(
         RegionTheme::Wastes => "Ashen Expanse",
         RegionTheme::Coast => "Saltmere Coast",
     };
-    format!("{base} {:04X}", (suffix >> 32) as u16)
+    let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+    let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+    format!("{base} of the {adjective} {noun}")
 }
 
 
@@ -333,10 +354,18 @@ fn rename_generated_locations(
             location_characteristics.kind,
             name_seed as usize % term_pool_len(location_characteristics.kind),
         );
+        let epithet_seed = crate::procedural_characteristics::stable_key_seed(
+            seed,
+            stable_key,
+            LOCATION_EPITHET_CHANNEL,
+        );
+        let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+        let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+        let base_candidate = format!("{base} {term} of the {adjective} {noun}");
         let mut suffix = name_seed as u16;
-        let mut candidate = format!("{base} {term} {:04X}", (name_seed >> 32) as u16);
+        let mut candidate = base_candidate.clone();
         while reserved.contains(&candidate) || authored_names.contains(candidate.as_str()) {
-            candidate = format!("{base} {term} {:04X}-{:04X}", (name_seed >> 32) as u16, suffix);
+            candidate = format!("{base_candidate} {:04X}", suffix);
             suffix = suffix.wrapping_add(1);
         }
         location.name = candidate.clone();
