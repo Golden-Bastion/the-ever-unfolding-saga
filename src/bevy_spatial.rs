@@ -4892,15 +4892,8 @@ fn use_map_exit(
 
         if materialized.created_location {
             if let Some(session) = lifecycle.session.as_mut() {
-                let content = session
-                    .state
-                    .campaign_content
-                    .clone()
-                    .unwrap_or_else(crate::content::load_campaign_content);
-                session.state.campaign_content.get_or_insert_with(|| content.clone());
-                crate::procedural_entities::populate_frontier_location(
+                crate::game::world::populate_materialized_frontier(
                     &mut session.state,
-                    &content,
                     materialized.location_id,
                 );
             }

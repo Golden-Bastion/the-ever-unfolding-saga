@@ -19,6 +19,15 @@ fn faction_id_by_name(state: &GameState, faction_name: &str) -> Option<crate::mo
         .map(|faction| faction.id)
 }
 
+pub(crate) fn populate_materialized_frontier(state: &mut GameState, location_id: u64) {
+    let content = state
+        .campaign_content
+        .clone()
+        .unwrap_or_else(load_campaign_content);
+    state.campaign_content = Some(content.clone());
+    crate::procedural_entities::populate_frontier_location(state, &content, location_id);
+}
+
 pub(crate) fn bootstrap_campaign_content(state: &mut GameState) -> CampaignSeedReport {
     let content = state
         .campaign_content
