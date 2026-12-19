@@ -42,10 +42,8 @@ pub(crate) fn advance_npc_travel(
     }
 
     let count = npc_ids.len().min(MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE);
-    let stride = u64::try_from(MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE).unwrap_or(u64::MAX);
     let start = usize::try_from(
-        (world_minute % u64::try_from(npc_ids.len()).unwrap_or(1)).wrapping_mul(stride)
-            % u64::try_from(npc_ids.len()).unwrap_or(1),
+        world_minute % u64::try_from(npc_ids.len()).unwrap_or(1),
     )
     .unwrap_or(0);
 
