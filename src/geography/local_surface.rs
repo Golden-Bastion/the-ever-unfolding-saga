@@ -393,7 +393,6 @@ pub fn sample_surface_height_above_sea_level_mm(
     terrain::surface_height_above_sea_level_mm(elevation_q16)
 }
 
-
 /// A broad macro sample grid plus a tile-resolution river footprint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalSurfaceMap {

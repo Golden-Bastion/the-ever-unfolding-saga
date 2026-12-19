@@ -497,7 +497,6 @@ fn global_position_at_area_tile(
     Some(position)
 }
 
-
 #[derive(Resource, Default)]
 pub(crate) struct SpatialExplorationState {
     /// Runtime copies of persistent authored maps selected by the area streamer.
@@ -1193,9 +1192,8 @@ fn location_entry_spatial_origin(
         |blueprint| Some(blueprint.tile_size_mm),
     )?;
 
-    let continuous_surface =
-        environment == SpatialEnvironment::Surface
-            && i64::from(tile_size_mm) == LOCAL_SURFACE_TILE_SIZE_MM;
+    let continuous_surface = environment == SpatialEnvironment::Surface
+        && i64::from(tile_size_mm) == LOCAL_SURFACE_TILE_SIZE_MM;
     let global_position = if continuous_surface {
         if map_width == 0
             || map_height == 0
@@ -1223,14 +1221,13 @@ fn location_entry_spatial_origin(
             .checked_add(blueprint.map_or(0, |value| value.horizontal_offset_z_mm))?
             .checked_add(entry_center_z_mm.checked_sub(height_mm / 2)?)?;
         let (_, ruleset_version) = world_surface_context(game);
-        let y_mm =
-            crate::geography::local_surface::sample_surface_height_above_sea_level_mm(
-                seed,
-                ruleset_version,
-                x_mm,
-                z_mm,
-            )?
-            .checked_add(blueprint.map_or(0, |value| value.floor_level_offset_mm))?;
+        let y_mm = crate::geography::local_surface::sample_surface_height_above_sea_level_mm(
+            seed,
+            ruleset_version,
+            x_mm,
+            z_mm,
+        )?
+        .checked_add(blueprint.map_or(0, |value| value.floor_level_offset_mm))?;
         GlobalSpatialPosition { x_mm, y_mm, z_mm }
     } else {
         let mut global_position = match environment {
@@ -1603,10 +1600,11 @@ pub(crate) fn enter(
                 map.width,
                 map.height,
                 map.entry,
-            ).and_then(
-                |origin| {
-                    let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
-                    let reference_global_position = crate::spatial_chunks::GlobalSpatialPosition {
+            )
+            .and_then(|origin| {
+                let blueprint = game.world.spatial_area_blueprint_by_id(&area_id);
+                let reference_global_position =
+                    crate::spatial_chunks::GlobalSpatialPosition {
                         x_mm: origin.global_position.x_mm.checked_sub(
                             blueprint.map_or(0, |value| value.horizontal_offset_x_mm),
                         )?,
@@ -1617,20 +1615,18 @@ pub(crate) fn enter(
                             blueprint.map_or(0, |value| value.horizontal_offset_z_mm),
                         )?,
                     };
-                    Some(SpatialAreaTransform {
-                        version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
-                        reference_tile: Some(map.entry),
-                        reference_global_position: Some(reference_global_position),
-                        tile_size_mm: origin.tile_size_mm,
-                        horizontal_offset_x_mm: blueprint
-                            .map_or(0, |value| value.horizontal_offset_x_mm),
-                        horizontal_offset_z_mm: blueprint
-                            .map_or(0, |value| value.horizontal_offset_z_mm),
-                        floor_level_offset_mm: blueprint
-                            .map_or(0, |value| value.floor_level_offset_mm),
-                    })
-                },
-            )
+                Some(SpatialAreaTransform {
+                    version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+                    reference_tile: Some(map.entry),
+                    reference_global_position: Some(reference_global_position),
+                    tile_size_mm: origin.tile_size_mm,
+                    horizontal_offset_x_mm: blueprint
+                        .map_or(0, |value| value.horizontal_offset_x_mm),
+                    horizontal_offset_z_mm: blueprint
+                        .map_or(0, |value| value.horizontal_offset_z_mm),
+                    floor_level_offset_mm: blueprint.map_or(0, |value| value.floor_level_offset_mm),
+                })
+            })
         });
     // Reconcile every authoritative route into an existing map. Established
     // passages retain their IDs and positions; newly added routes append exits.
@@ -1777,14 +1773,16 @@ pub(crate) fn enter(
             local_position: position,
             tile_size_mm: area_tile_size_mm,
         })
-        .or_else(|| location_entry_spatial_origin(
-            game,
-            location.id,
-            &area_id,
-            map.width,
-            map.height,
-            map.entry,
-        ));
+        .or_else(|| {
+            location_entry_spatial_origin(
+                game,
+                location.id,
+                &area_id,
+                map.width,
+                map.height,
+                map.entry,
+            )
+        });
     let local_floor_position =
         local_origin.and_then(|origin| global_position_from_local_area(origin, position));
     state.physics_global_position = if state.surface.is_some() {
@@ -2992,25 +2990,28 @@ fn refresh_spatial_area_residency(
             continue;
         }
         if blueprint_requires_surface_projection(blueprint) {
-            let Some(anchor) = geography_by_location.get(&blueprint.owner_location_id).copied()
+            let Some(anchor) = geography_by_location
+                .get(&blueprint.owner_location_id)
+                .copied()
             else {
                 continue;
             };
             let Some(surface_anchor) = anchor.surface_reference_position() else {
                 continue;
             };
-            let Some(center_x_mm) =
-                surface_anchor.x_mm.checked_add(blueprint.horizontal_offset_x_mm)
+            let Some(center_x_mm) = surface_anchor
+                .x_mm
+                .checked_add(blueprint.horizontal_offset_x_mm)
             else {
                 continue;
             };
-            let Some(center_z_mm) =
-                surface_anchor.z_mm.checked_add(blueprint.horizontal_offset_z_mm)
+            let Some(center_z_mm) = surface_anchor
+                .z_mm
+                .checked_add(blueprint.horizontal_offset_z_mm)
             else {
                 continue;
             };
-            let Some(width_mm) =
-                i64::from(blueprint.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)
+            let Some(width_mm) = i64::from(blueprint.width).checked_mul(LOCAL_SURFACE_TILE_SIZE_MM)
             else {
                 continue;
             };
@@ -3024,9 +3025,12 @@ fn refresh_spatial_area_residency(
                 y_mm: surface_anchor.y_mm,
                 z_mm: center_z_mm,
             };
-            if let Some(descriptor) =
-                SpatialAreaDescriptor::around_anchor(blueprint.id.clone(), center, width_mm, depth_mm)
-            {
+            if let Some(descriptor) = SpatialAreaDescriptor::around_anchor(
+                blueprint.id.clone(),
+                center,
+                width_mm,
+                depth_mm,
+            ) {
                 descriptors.push(descriptor);
             }
             continue;
@@ -7910,31 +7914,31 @@ fn generate_prefetched_blueprint_map(
         map.height,
         map.entry,
     )
-        .and_then(|origin| {
-            let reference_global_position = GlobalSpatialPosition {
-                x_mm: origin
-                    .global_position
-                    .x_mm
-                    .checked_sub(blueprint.horizontal_offset_x_mm)?,
-                y_mm: origin
-                    .global_position
-                    .y_mm
-                    .checked_sub(blueprint.floor_level_offset_mm)?,
-                z_mm: origin
-                    .global_position
-                    .z_mm
-                    .checked_sub(blueprint.horizontal_offset_z_mm)?,
-            };
-            Some(SpatialAreaTransform {
-                version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
-                reference_tile: Some(map.entry),
-                reference_global_position: Some(reference_global_position),
-                tile_size_mm: origin.tile_size_mm,
-                horizontal_offset_x_mm: blueprint.horizontal_offset_x_mm,
-                horizontal_offset_z_mm: blueprint.horizontal_offset_z_mm,
-                floor_level_offset_mm: blueprint.floor_level_offset_mm,
-            })
-        });
+    .and_then(|origin| {
+        let reference_global_position = GlobalSpatialPosition {
+            x_mm: origin
+                .global_position
+                .x_mm
+                .checked_sub(blueprint.horizontal_offset_x_mm)?,
+            y_mm: origin
+                .global_position
+                .y_mm
+                .checked_sub(blueprint.floor_level_offset_mm)?,
+            z_mm: origin
+                .global_position
+                .z_mm
+                .checked_sub(blueprint.horizontal_offset_z_mm)?,
+        };
+        Some(SpatialAreaTransform {
+            version: crate::spatial::SPATIAL_AREA_TRANSFORM_VERSION,
+            reference_tile: Some(map.entry),
+            reference_global_position: Some(reference_global_position),
+            tile_size_mm: origin.tile_size_mm,
+            horizontal_offset_x_mm: blueprint.horizontal_offset_x_mm,
+            horizontal_offset_z_mm: blueprint.horizontal_offset_z_mm,
+            floor_level_offset_mm: blueprint.floor_level_offset_mm,
+        })
+    });
 
     if game.world.primary_spatial_area_id(location.id) == blueprint.id {
         let mut routes = game
