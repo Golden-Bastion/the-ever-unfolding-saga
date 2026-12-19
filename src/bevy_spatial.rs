@@ -1019,7 +1019,11 @@ fn update_shaft_transit(
     let mut pending_transition = None;
     if let Some(transit) = state.shaft_transit.as_mut() {
         let delta = time.delta_secs();
-        transit.elapsed_seconds += if delta.is_finite() { delta.clamp(0.0, 0.1) } else { 0.0 };
+        transit.elapsed_seconds += if delta.is_finite() {
+            delta.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
         if !transit.transitioned && transit.elapsed_seconds >= SHAFT_TRANSITION_SECONDS {
             transit.transitioned = true;
             pending_transition = Some(transit.clone());
@@ -4073,12 +4077,9 @@ fn begin_shaft_transit(
         transitioned: false,
     });
     state.interaction_wheel = None;
-    state.player_animation.set_motion(
-        0.0,
-        if ascending { 1.0 } else { -1.0 },
-        true,
-        1.0,
-    );
+    state
+        .player_animation
+        .set_motion(0.0, if ascending { 1.0 } else { -1.0 }, true, 1.0);
     state.dirty = true;
 }
 
@@ -4512,7 +4513,10 @@ fn use_map_exit(
         return;
     }
 
-    if let Some(target) = cave_target.as_ref().filter(|target| target.id.starts_with("vertical.")) {
+    if let Some(target) = cave_target
+        .as_ref()
+        .filter(|target| target.id.starts_with("vertical."))
+    {
         let Some(route_id) = route_id.clone() else {
             state.message = Some("That shaft has no established route.".to_string());
             state.dirty = true;
@@ -6056,11 +6060,7 @@ fn render_spatial_screen(
     state.dirty = false;
 }
 
-fn spawn_shaft_transit_overlay(
-    commands: &mut Commands,
-    parent: Entity,
-    transit: &ShaftTransit,
-) {
+fn spawn_shaft_transit_overlay(commands: &mut Commands, parent: Entity, transit: &ShaftTransit) {
     let elapsed = transit.elapsed_seconds;
     let alpha = if elapsed < SHAFT_FADE_IN_SECONDS {
         (elapsed / SHAFT_FADE_IN_SECONDS).clamp(0.0, 1.0)
