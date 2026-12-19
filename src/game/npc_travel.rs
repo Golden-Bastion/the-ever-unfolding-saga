@@ -6,7 +6,7 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 
-use crate::model::{EntityId, GameState, Npc, NpcTravelState, WorldRoute};
+use crate::model::{EntityId, GameState, Npc, NpcTravelState};
 use crate::spatial::{GridPosition, SpatialActorOwnership, SpatialEntityKind};
 
 const NPC_TRAVEL_DECISION_INTERVAL_MINUTES: u64 = 120;
@@ -279,7 +279,7 @@ fn choose_exploration_route(
             if goal == TravelGoal::SeekSafety && dangerous {
                 return None;
             }
-            let time_points = route_time_points(state, route);
+            let time_points = crate::game::actions::route_travel_time_points(state, route);
             let preference = stable_mix(
                 seed ^ npc.id.wrapping_mul(0x9e37_79b9_7f4a_7c15)
                     ^ destination_id.wrapping_mul(0xbf58_476d_1ce4_e5b9),
@@ -377,25 +377,6 @@ fn travel_route_to_home(
         duration_minutes: u64::from(time_points.max(1)).saturating_mul(120),
         score: 0,
     })
-}
-
-fn route_time_points(state: &GameState, route: &WorldRoute) -> u32 {
-    let Some(geography) = route.geography.as_ref() else {
-        return 2;
-    };
-    let seed = state
-        .world
-        .geography_seed
-        .or_else(|| state.world.generation.map(|generation| generation.seed));
-    let ruleset = if state.world.geography_ruleset_version == 0 {
-        state
-            .world
-            .generation
-            .map_or(0, |generation| generation.geography_ruleset_version)
-    } else {
-        state.world.geography_ruleset_version
-    };
-    geography.travel_estimate(seed, ruleset).time_points
 }
 
 fn trip_limit(state: &GameState, npc_id: EntityId) -> u8 {
