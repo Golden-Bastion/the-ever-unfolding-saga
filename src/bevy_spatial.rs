@@ -3587,11 +3587,13 @@ fn begin_spatial_connector_traversal(
             )
             .saturating_mul(2);
             let start = GlobalSpatialPosition::from_millimetres(
-                current_global.x_mm
+                current_global
+                    .x_mm
                     .checked_sub((dx / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
                 current_global.y_mm,
-                current_global.z_mm
+                current_global
+                    .z_mm
                     .checked_sub((dz / horizontal * extension as f64).round() as i64)
                     .ok_or("The connector start is outside the supported world range.")?,
             );
@@ -3605,7 +3607,10 @@ fn begin_spatial_connector_traversal(
             path.dedup();
         }
     }
-    if path.windows(2).any(|pair| !connector_segment_is_walkable(pair[0], pair[1])) {
+    if path
+        .windows(2)
+        .any(|pair| !connector_segment_is_walkable(pair[0], pair[1]))
+    {
         return Err("This passage needs intermediate waypoints to provide a walkable slope.");
     }
     let projection = crate::spatial_connectors::project_onto_path(current_global, &path)
@@ -3653,7 +3658,11 @@ fn resume_spatial_connector_traversal(state: &mut SpatialExplorationState, game:
     let Some(saved) = game.character.spatial_connector_travel.as_ref() else {
         return;
     };
-    let Some(area_id) = state.session.as_ref().map(|session| session.area_id.as_str()) else {
+    let Some(area_id) = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.as_str())
+    else {
         return;
     };
     let Some(current_global) = game.character.global_spatial_position else {
@@ -3715,7 +3724,11 @@ pub(super) fn commit_spatial_connector_position(
         && projection.progress_mm <= 450.0
         && connector_distance_mm(global, start) <= 450.0
     {
-        let Some(source_area_id) = state.session.as_ref().map(|session| session.area_id.clone()) else {
+        let Some(source_area_id) = state
+            .session
+            .as_ref()
+            .map(|session| session.area_id.clone())
+        else {
             return;
         };
         let Some(source_map) = state.maps.get(&source_area_id).cloned() else {
@@ -3734,11 +3747,11 @@ pub(super) fn commit_spatial_connector_position(
             let tile_size = f64::from(origin.tile_size_mm.max(1));
             Some(Vec2::new(
                 origin.local_position.x
-                    + ((i128::from(global.x_mm) - i128::from(origin.global_position.x_mm))
-                        as f64 / tile_size) as f32,
+                    + ((i128::from(global.x_mm) - i128::from(origin.global_position.x_mm)) as f64
+                        / tile_size) as f32,
                 origin.local_position.y
-                    + ((i128::from(global.z_mm) - i128::from(origin.global_position.z_mm))
-                        as f64 / tile_size) as f32,
+                    + ((i128::from(global.z_mm) - i128::from(origin.global_position.z_mm)) as f64
+                        / tile_size) as f32,
             ))
         } else {
             None
@@ -3791,7 +3804,11 @@ fn complete_spatial_connector_traversal(
     traversal: SpatialConnectorTraversal,
     mut global: GlobalSpatialPosition,
 ) {
-    let Some(game) = lifecycle.session.as_ref().map(|session| session.state.clone()) else {
+    let Some(game) = lifecycle
+        .session
+        .as_ref()
+        .map(|session| session.state.clone())
+    else {
         return;
     };
     if !ensure_spatial_area_runtime_map(state, &game, &traversal.destination_area_id) {
@@ -3825,12 +3842,10 @@ fn complete_spatial_connector_traversal(
     global.y_mm = destination_global.y_mm;
     let tile_size_mm = i64::from(destination_origin.tile_size_mm.max(1));
     let local_x = destination_origin.local_position.x
-        + ((i128::from(global.x_mm)
-            - i128::from(destination_origin.global_position.x_mm)) as f64
+        + ((i128::from(global.x_mm) - i128::from(destination_origin.global_position.x_mm)) as f64
             / f64::from(tile_size_mm)) as f32;
     let local_y = destination_origin.local_position.y
-        + ((i128::from(global.z_mm)
-            - i128::from(destination_origin.global_position.z_mm)) as f64
+        + ((i128::from(global.z_mm) - i128::from(destination_origin.global_position.z_mm)) as f64
             / f64::from(tile_size_mm)) as f32;
     let position = Vec2::new(local_x, local_y);
     if !position.is_finite()
@@ -3853,7 +3868,10 @@ fn complete_spatial_connector_traversal(
             traversal.destination_position,
         );
     }
-    let surface = state.area_surfaces.get(&traversal.destination_area_id).cloned();
+    let surface = state
+        .area_surfaces
+        .get(&traversal.destination_area_id)
+        .cloned();
     let mut destination_map = map;
     sync_map_interactable_placements(
         &mut destination_map,
@@ -3863,7 +3881,9 @@ fn complete_spatial_connector_traversal(
         surface.as_ref(),
         Some(&destination_origin),
     );
-    state.maps.insert(traversal.destination_area_id.clone(), destination_map);
+    state
+        .maps
+        .insert(traversal.destination_area_id.clone(), destination_map);
 
     state.surface = surface;
     state.surface_sampler = state.surface.as_ref().map(|_| world_surface_sampler(&game));
@@ -4717,15 +4737,14 @@ fn use_map_exit(
             state.dirty = true;
             return;
         }
-        let current_global = state
-            .physics_global_position
-            .or_else(|| {
-                state.local_spatial_origin.and_then(|origin| {
-                    global_position_from_local_area(origin, state.position)
-                })
-            });
+        let current_global = state.physics_global_position.or_else(|| {
+            state
+                .local_spatial_origin
+                .and_then(|origin| global_position_from_local_area(origin, state.position))
+        });
         let Some(current_global) = current_global else {
-            state.message = Some("This passage has no calibrated physical starting position.".to_string());
+            state.message =
+                Some("This passage has no calibrated physical starting position.".to_string());
             state.dirty = true;
             return;
         };
@@ -5703,9 +5722,9 @@ fn render_spatial_screen(
         if let Some(origin) = state.presentation_origin {
             for coordinate in state.surface_chunk_residency.active_coordinates() {
                 if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
-                    let offset =
-                        surface_chunk_presentation_offset(coordinate, origin).unwrap_or(Vec2::ZERO)
-                            + state.connector_presentation_offset;
+                    let offset = surface_chunk_presentation_offset(coordinate, origin)
+                        .unwrap_or(Vec2::ZERO)
+                        + state.connector_presentation_offset;
                     commands.spawn((
                         SpatialWorldEntity,
                         Mesh2d(mesh),
@@ -5858,10 +5877,8 @@ fn render_spatial_screen(
             }
             let midpoint = (start + end) * 0.5;
             let rotation = Quat::from_rotation_z(delta.y.atan2(delta.x));
-            let floor = Sprite::from_color(
-                Color::srgb(0.22, 0.20, 0.17),
-                Vec2::new(length + 2.0, 28.0),
-            );
+            let floor =
+                Sprite::from_color(Color::srgb(0.22, 0.20, 0.17), Vec2::new(length + 2.0, 28.0));
             commands.spawn((
                 SpatialWorldEntity,
                 floor,
@@ -5871,10 +5888,8 @@ fn render_spatial_screen(
             let normal = Vec2::new(-delta.y, delta.x).normalize_or_zero();
             for side in [-1.0_f32, 1.0_f32] {
                 let edge_position = midpoint + normal * side * 13.0;
-                let edge = Sprite::from_color(
-                    Color::srgb(0.38, 0.35, 0.30),
-                    Vec2::new(length + 1.0, 3.0),
-                );
+                let edge =
+                    Sprite::from_color(Color::srgb(0.38, 0.35, 0.30), Vec2::new(length + 1.0, 3.0));
                 commands.spawn((
                     SpatialWorldEntity,
                     edge,

@@ -348,9 +348,8 @@ pub(super) fn prepare_physics_world(
             .collect::<Vec<_>>();
         resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
         let collider = if let Some(traversal) = connector_traversal {
-            global_player.and_then(|global| {
-                build_connector_collider(&traversal.path, global, origin)
-            })
+            global_player
+                .and_then(|global| build_connector_collider(&traversal.path, global, origin))
         } else if outdoor {
             match (state.surface.clone(), center_chunk) {
                 (Some(surface), Some(chunk)) => build_outdoor_collider(
@@ -490,10 +489,7 @@ pub(super) fn apply_character_input(
                 crate::spatial_connectors::project_onto_path(global, &traversal.path)
             })
             .map(|projection| {
-                let tangent = Vec2::new(
-                    projection.tangent_x as f32,
-                    projection.tangent_z as f32,
-                );
+                let tangent = Vec2::new(projection.tangent_x as f32, projection.tangent_z as f32);
                 tangent * world_direction.dot(tangent)
             })
             .unwrap_or(Vec2::ZERO);
@@ -929,9 +925,11 @@ fn build_connector_collider(
         if !horizontal.is_finite() || horizontal < 1.0 {
             continue;
         }
-        let normal_x = (-dz / horizontal * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
+        let normal_x = (-dz / horizontal
+            * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
             .round() as i64;
-        let normal_z = (dx / horizontal * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
+        let normal_z = (dx / horizontal
+            * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
             .round() as i64;
         let local_start = origin.to_local(start)?;
         let local_end = origin.to_local(end)?;
@@ -957,10 +955,26 @@ fn build_connector_collider(
         ];
         builder.quad(left_start, left_end, right_end, right_start)?;
         let wall_height = crate::spatial_connectors::CORRIDOR_WALL_HEIGHT_MM;
-        let left_start_top = [left_start[0], left_start[1].checked_add(wall_height)?, left_start[2]];
-        let left_end_top = [left_end[0], left_end[1].checked_add(wall_height)?, left_end[2]];
-        let right_start_top = [right_start[0], right_start[1].checked_add(wall_height)?, right_start[2]];
-        let right_end_top = [right_end[0], right_end[1].checked_add(wall_height)?, right_end[2]];
+        let left_start_top = [
+            left_start[0],
+            left_start[1].checked_add(wall_height)?,
+            left_start[2],
+        ];
+        let left_end_top = [
+            left_end[0],
+            left_end[1].checked_add(wall_height)?,
+            left_end[2],
+        ];
+        let right_start_top = [
+            right_start[0],
+            right_start[1].checked_add(wall_height)?,
+            right_start[2],
+        ];
+        let right_end_top = [
+            right_end[0],
+            right_end[1].checked_add(wall_height)?,
+            right_end[2],
+        ];
         builder.quad(left_start, left_start_top, left_end_top, left_end)?;
         builder.quad(right_start, right_end, right_end_top, right_start_top)?;
     }
