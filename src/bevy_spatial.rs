@@ -3697,10 +3697,11 @@ pub(super) fn commit_spatial_connector_position(
     let Some(destination) = traversal.path.last().copied() else {
         return;
     };
-    let moving_world = physics::screen_direction_to_world(input_direction);
-    let moving_back = moving_world.x * projection.tangent_x
-        + moving_world.y * projection.tangent_z
-        < -0.2;
+    let moving_world = screen_direction_to_world(input_direction);
+    let route_tangent = Vec2::new(projection.tangent_x as f32, projection.tangent_z as f32);
+    let moving_back = input_strength > 0.05
+        && moving_world.length_squared() > 0.0001
+        && moving_world.normalize().dot(route_tangent) < -0.5;
     if moving_back
         && input_strength > 0.05
         && projection.progress_mm <= 450.0
