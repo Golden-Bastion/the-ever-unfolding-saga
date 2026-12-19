@@ -694,6 +694,32 @@ pub struct Faction {
     pub memory: Vec<String>,
 }
 
+/// Persistent coarse travel intent and progress for an autonomous NPC.
+///
+/// A missing value on older records is initialized from the NPC's current
+/// location on its first eligible world-simulation decision.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct NpcTravelState {
+    #[serde(default)]
+    pub home_location_id: Option<EntityId>,
+    #[serde(default)]
+    pub target_location_id: Option<EntityId>,
+    #[serde(default)]
+    pub route_id: Option<String>,
+    #[serde(default)]
+    pub arrival_minute: u64,
+    #[serde(default)]
+    pub next_decision_minute: u64,
+    #[serde(default)]
+    pub previous_location_id: Option<EntityId>,
+    #[serde(default)]
+    pub journeys_since_home: u8,
+    #[serde(default)]
+    pub origin_area_id: Option<String>,
+    #[serde(default)]
+    pub origin_position: Option<GridPosition>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Npc {
     pub id: EntityId,
@@ -720,6 +746,9 @@ pub struct Npc {
     /// Last active local-world minute in which this NPC exchanged information.
     #[serde(default)]
     pub last_knowledge_exchange_minute: u64,
+    /// Persistent autonomous world-route travel state.
+    #[serde(default)]
+    pub travel: NpcTravelState,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -2374,6 +2403,7 @@ impl Npc {
             witness_reports: Vec::new(),
             knowledge_claims: Vec::new(),
             last_knowledge_exchange_minute: 0,
+            travel: NpcTravelState::default(),
         }
     }
 

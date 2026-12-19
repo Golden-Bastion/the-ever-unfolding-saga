@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.100: Autonomous cross-location NPC travel
+
+- Added persistent, deterministic NPC travel state and bounded world-time decisions. NPCs seek safe connected locations when their current location is dangerous, otherwise select exploratory journeys using stable per-NPC destination preferences, and periodically return home through the shortest available directed route.
+- Journeys respect route direction, route infrastructure availability, estimated travel time, and existing destination spatial-area blueprints. Departing NPCs leave their local placement; arrivals update narrative location and authoritative actor-to-area ownership, including for areas that have not yet been materialized.
+- The rotating scheduler runs on canonical world-time advancement and processes at most 32 due NPC decisions per update; large time skips do not replay missed decisions. NPCs in the player's active narrative location remain under detailed local simulation; background travel does not generate or materialize unvisited areas.
+- Added defaulted persistent state without changing the save envelope or introducing old-save migration. Bumped Rust and Android metadata to 0.53.100.
+
+
 ### v0.53.99: Cinematic vertical-shaft traversal
 
 - Added explicit contextual Climb up/down actions for calibrated vertical cave connections, including reciprocal traversal after a shaft has been materialized.

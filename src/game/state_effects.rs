@@ -9,11 +9,24 @@ pub(crate) fn advance_world_minutes(state: &mut GameState, amount: u32) {
     let elapsed_points = u32::try_from(elapsed / MINUTES_PER_TIME_POINT).unwrap_or(u32::MAX);
     state.world.minutes_into_time_point = (elapsed % MINUTES_PER_TIME_POINT) as u8;
     if elapsed_points > 0 {
-        advance_time(state, elapsed_points);
+        advance_time_inner(state, elapsed_points, false);
+    }
+    if amount > 0 {
+        let active_location_id = state.character.location_id;
+        let world_minute = crate::game::interactions::absolute_world_minute(&state.world);
+        let _ = crate::game::npc_travel::advance_npc_travel(
+            state,
+            Some(active_location_id),
+            world_minute,
+        );
     }
 }
 
 pub(crate) fn advance_time(state: &mut GameState, amount: u32) {
+    advance_time_inner(state, amount, true);
+}
+
+fn advance_time_inner(state: &mut GameState, amount: u32, advance_npc_travel: bool) {
     let total = u64::from(state.world.time_points) + u64::from(amount);
     let elapsed_days = u32::try_from(total / 12).unwrap_or(u32::MAX);
     state.world.day = state.world.day.saturating_add(elapsed_days);
@@ -33,6 +46,15 @@ pub(crate) fn advance_time(state: &mut GameState, amount: u32) {
     }
     if amount > 0 {
         crate::procedural_opportunities::evolve_generated_world(state);
+        if advance_npc_travel {
+            let active_location_id = state.character.location_id;
+            let world_minute = crate::game::interactions::absolute_world_minute(&state.world);
+            let _ = crate::game::npc_travel::advance_npc_travel(
+                state,
+                Some(active_location_id),
+                world_minute,
+            );
+        }
     }
 }
 
