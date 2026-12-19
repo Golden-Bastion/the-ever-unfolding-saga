@@ -1062,20 +1062,27 @@ impl SpatialArea {
             if anchor.stratum != 0 {
                 return None;
             }
-            if self.environment == SpatialEnvironment::Surface && layout_id.is_none() {
-                return LocalSurfaceMap::sample_location(
+            let effective_tile_size_mm = if self.transform.tile_size_mm == 0 {
+                default_tile_size_mm
+            } else {
+                self.transform.tile_size_mm
+            };
+            if self.environment == SpatialEnvironment::Surface
+                && i64::from(effective_tile_size_mm) == LOCAL_SURFACE_TILE_SIZE_MM
+            {
+                let mut reference = LocalSurfaceMap::sample_location_with_offset(
                     seed,
                     geography_ruleset_version,
                     anchor,
                     self.geometry.width,
                     self.geometry.height,
-                )
-                .and_then(|surface| {
-                    surface.global_position_at_tile_center(
-                        self.geometry.entry.x,
-                        self.geometry.entry.y,
-                    )
-                });
+                    self.transform.horizontal_offset_x_mm,
+                    self.transform.horizontal_offset_z_mm,
+                )?
+                .global_position_at_tile_center(self.geometry.entry.x, self.geometry.entry.y)?;
+                reference.x_mm = reference.x_mm.checked_sub(self.transform.horizontal_offset_x_mm)?;
+                reference.z_mm = reference.z_mm.checked_sub(self.transform.horizontal_offset_z_mm)?;
+                return Some(reference);
             }
             let surface =
                 crate::geography::terrain::sample_surface(seed, geography_ruleset_version, anchor)?;

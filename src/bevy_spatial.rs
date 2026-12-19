@@ -1329,7 +1329,7 @@ pub(crate) fn enter(
     let generic_outdoor = area_environment == SpatialEnvironment::Surface
         && area_tile_size_mm == LOCAL_SURFACE_TILE_SIZE_MM as u32;
     let surface = if generic_outdoor {
-        location_surface(game, location.id, map_config)
+        location_surface(game, location.id, &area_id, map_config)
     } else {
         None
     };
@@ -2982,12 +2982,14 @@ fn refresh_spatial_area_residency(
                 let Some(anchor) = geography_by_location.get(&location_id).copied() else {
                     continue;
                 };
-                let Some(surface) = LocalSurfaceMap::sample_location(
+                let Some(surface) = LocalSurfaceMap::sample_location_with_offset(
                     world_seed,
                     ruleset_version,
                     anchor,
                     map.width,
                     map.height,
+                    area.transform.horizontal_offset_x_mm,
+                    area.transform.horizontal_offset_z_mm,
                 ) else {
                     continue;
                 };
@@ -7621,6 +7623,7 @@ fn world_surface_sampler(game: &GameState) -> GlobalSurfaceSampler {
 fn location_surface(
     game: &GameState,
     location_id: EntityId,
+    area_id: &str,
     map_config: LocalMapConfig,
 ) -> Option<LocalSurfaceMap> {
     let geography = game
@@ -7630,12 +7633,25 @@ fn location_surface(
         .find(|record| record.location_id == location_id)?;
     let (world_seed, ruleset_version) = world_surface_context(game);
 
-    LocalSurfaceMap::sample_location(
+    let (offset_x_mm, offset_z_mm) = game
+        .world
+        .spatial_area_by_id(area_id)
+        .map(|area| (area.transform.horizontal_offset_x_mm, area.transform.horizontal_offset_z_mm))
+        .or_else(|| {
+            game.world.spatial_area_blueprint_by_id(area_id).map(|blueprint| {
+                (blueprint.horizontal_offset_x_mm, blueprint.horizontal_offset_z_mm)
+            })
+        })
+        .unwrap_or_default();
+
+    LocalSurfaceMap::sample_location_with_offset(
         world_seed,
         ruleset_version,
         geography.anchor,
         map_config.width,
         map_config.height,
+        offset_x_mm,
+        offset_z_mm,
     )
 }
 
@@ -7660,7 +7676,7 @@ fn generate_prefetched_blueprint_map(
         .as_deref()
         .or(location.spatial_layout.as_deref());
     let surface = if blueprint_requires_surface_projection(blueprint) {
-        location_surface(game, location.id, map_config)
+        location_surface(game, location.id, &blueprint.id, map_config)
     } else {
         None
     };

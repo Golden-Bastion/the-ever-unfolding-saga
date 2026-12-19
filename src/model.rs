@@ -1085,12 +1085,14 @@ impl World {
                 .map(|metadata| metadata.geography_ruleset_version)
                 .unwrap_or(0),
         );
-        let surface = LocalSurfaceMap::sample_location(
+        let surface = LocalSurfaceMap::sample_location_with_offset(
             world_seed,
             ruleset_version,
             anchor,
             area.geometry.width,
             area.geometry.height,
+            area.transform.horizontal_offset_x_mm,
+            area.transform.horizontal_offset_z_mm,
         )?;
         let mut preferred_river_crossings = routes
             .iter()
