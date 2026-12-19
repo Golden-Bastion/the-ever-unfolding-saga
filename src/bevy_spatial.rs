@@ -3037,6 +3037,92 @@ fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
         && position.y < f32::from(map.height)
 }
 
+/// Return whether an authored same-location connection joins two coincident
+/// physical threshold positions. Unaligned connections retain their explicit
+/// interaction path instead of silently teleporting during ordinary movement.
+fn spatial_area_connection_is_physically_aligned(
+    game: &GameState,
+    maps: &HashMap<String, LocalMap>,
+    active_area_id: &str,
+    exit_id: &str,
+) -> bool {
+    const MAX_THRESHOLD_MISMATCH_MM: u64 = 500;
+
+    let Some((connection, reverse)) = game
+        .world
+        .spatial_area_connections_from(active_area_id)
+        .find(|(connection, reverse)| {
+            let endpoint_exit_id = if *reverse {
+                connection.destination_exit_id.as_str()
+            } else {
+                connection.source_exit_id.as_str()
+            };
+            crate::spatial::spatial_area_connection_exit_id(
+                &connection.id,
+                *reverse,
+                endpoint_exit_id,
+            ) == exit_id
+        })
+    else {
+        return false;
+    };
+
+    let (active_tile, destination_area_id, destination_tile) = if reverse {
+        (
+            connection.destination_position,
+            connection.source_area_id.as_str(),
+            connection.source_position,
+        )
+    } else {
+        (
+            connection.source_position,
+            connection.destination_area_id.as_str(),
+            connection.destination_position,
+        )
+    };
+    let Some(active_map) = maps.get(active_area_id) else {
+        return false;
+    };
+    let Some(destination_map) = maps.get(destination_area_id) else {
+        return false;
+    };
+    let Some(active_origin) = location_entry_spatial_origin(
+        game,
+        connection.owner_location_id,
+        active_area_id,
+        active_map.entry,
+    ) else {
+        return false;
+    };
+    let Some(destination_origin) = location_entry_spatial_origin(
+        game,
+        connection.owner_location_id,
+        destination_area_id,
+        destination_map.entry,
+    ) else {
+        return false;
+    };
+    let Some(active_position) = global_position_from_local_area(
+        active_origin,
+        Vec2::new(f32::from(active_tile.x) + 0.5, f32::from(active_tile.y) + 0.5),
+    ) else {
+        return false;
+    };
+    let Some(destination_position) = global_position_from_local_area(
+        destination_origin,
+        Vec2::new(
+            f32::from(destination_tile.x) + 0.5,
+            f32::from(destination_tile.y) + 0.5,
+        ),
+    ) else {
+        return false;
+    };
+
+    active_position.x_mm.abs_diff(destination_position.x_mm) <= MAX_THRESHOLD_MISMATCH_MM
+        && active_position.y_mm.abs_diff(destination_position.y_mm) <= MAX_THRESHOLD_MISMATCH_MM
+        && active_position.z_mm.abs_diff(destination_position.z_mm) <= MAX_THRESHOLD_MISMATCH_MM
+}
+
 fn transition_to_resident_area(
     state: &mut SpatialExplorationState,
     game: &GameState,

@@ -687,14 +687,22 @@ pub(super) fn commit_character_position(
                         .iter()
                         .find(|exit| {
                             exit.position == current_tile
-                                && (exit.id.starts_with("spatial-area-connection.")
+                                && ((exit.id.starts_with("spatial-area-connection.")
+                                    && lifecycle.session.as_ref().is_some_and(|session| {
+                                        super::spatial_area_connection_is_physically_aligned(
+                                            &session.state,
+                                            &state.maps,
+                                            area_id,
+                                            &exit.id,
+                                        )
+                                    }))
                                     || exit.cave_target.as_ref().is_some_and(|target| {
                                         matches!(
                                             target.kind,
                                             crate::geography::caves::CaveConnectionKind::SurfaceEntrance
                                                 | crate::geography::caves::CaveConnectionKind::HorizontalPassage
                                         )
-                                    }))
+                                    })))
                         })
                         .map(|exit| (exit.id.clone(), exit.target_location_id))
                 })

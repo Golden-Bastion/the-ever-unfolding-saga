@@ -6,7 +6,7 @@ This file records completed work in the current unreleased development line. Old
 
 ### v0.53.95: Movement-triggered spatial thresholds
 
-- Authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection.
+- Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
 - Kept vertical shafts, ordinary world-route exits, and pending frontier passages interaction-driven; they still require deliberate interaction because vertical locomotion and journey transitions are not represented by these threshold handoffs.
 - No save-format or generator-version change. Bumped Rust and Android metadata to 0.53.95.
 
