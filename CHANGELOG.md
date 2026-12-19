@@ -9,7 +9,7 @@ This file records completed work in the current unreleased development line. Old
 - Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
 - Surface-area terrain projections, sampled elevations, and global transforms now share each area's authored metric offset from its owning location anchor, providing the spatial foundation for adjacent multi-area outdoor locations.
 - Kept vertical shafts, ordinary world-route exits, and pending frontier passages interaction-driven; they still require deliberate interaction because vertical locomotion and journey transitions are not represented by these threshold handoffs.
-- No save-format or generator-version change. Bumped Rust and Android metadata to 0.53.95.
+- Advanced LOCAL_MAP_GENERATOR_VERSION from 15 to 16 so surface-area metric offsets participate in deterministic projection and regeneration. Save format remains v11; older generator-version saves are rejected without migration. Bumped Rust and Android metadata to 0.53.95.
 
 ### v0.53.94: Integrate continuous surface travel into campaigns
 
@@ -34,7 +34,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.91: Unified spatial-world migration
 
 - Replaced persisted generated-terrain snapshots with compact `SpatialAreaGeneration` provenance. Area loads regenerate base terrain and room topology from the current pinned generator, then reapply mutable gameplay state and sparse terrain changes.
-- Stored the deterministic area seed, stable original generation key, current generator version, dimensions, layout, entry position, and the world-surface inputs required to reproduce geography-backed outdoor maps, including persisted route-derived river-crossing targets.
+- Stored the deterministic area seed, stable original generation key, current generator version, dimensions, layout, entry position, and the world-surface inputs required to reproduce geography-backed outdoor maps, including metric area offsets and persisted route-derived river-crossing targets.
 - Bumped the compressed save envelope to v11. The loader rejects older envelope versions and uncompressed legacy JSON before game-state deserialization; no flattened-map, actor-placement, cartography, route, or historical-generator migrations are retained.
 - Kept actor-to-area ownership in the world-level registry and runtime `LocalMap.interactables` as a rebuilt projection.
 - Completed calibrated cave-area floor collision using topology-derived triangulated meshes, the versioned cave-elevation datum, and persisted area transforms while retaining tile-based visual presentation.

@@ -17,7 +17,7 @@ use crate::geography::MacroCoordinate;
 use crate::rng::DeterministicRng;
 use crate::spatial_chunks::GlobalSpatialPosition;
 
-pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 15;
+pub const LOCAL_MAP_GENERATOR_VERSION: u32 = 16;
 pub const SPATIAL_AREA_TRANSFORM_VERSION: u32 = 1;
 pub const DEFAULT_MAP_WIDTH: u16 = 64;
 pub const DEFAULT_MAP_HEIGHT: u16 = 48;

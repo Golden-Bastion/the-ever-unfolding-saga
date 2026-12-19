@@ -382,7 +382,7 @@ impl LocalSurfaceMap {
     /// Sample the fixed-metric physical extent implied by the requested local-map dimensions.
     ///
     /// Every local tile represents exactly 4 × 4 metres. The map is centred on
-    /// its macro anchor; dimensions determine its physical extent independently
+    /// its macro anchor plus the area's metric X/Z offset; dimensions determine its physical extent independently
     /// of the location's separate placement/clearance footprint metadata.
     ///
     /// Broad terrain is sampled on the integer macro lattice covering that
@@ -575,7 +575,7 @@ impl LocalSurfaceMap {
 
     /// Resolve a signed map offset to global X/Z without restricting it to the
     /// original local-map rectangle. The origin remains the persisted location
-    /// anchor; callers must enforce a bounded runtime coordinate range.
+    /// anchor plus this area's metric offset; callers must enforce a bounded runtime coordinate range.
     pub fn unbounded_global_horizontal_position_at_map_offset_mm(
         &self,
         offset_x_mm: i64,
