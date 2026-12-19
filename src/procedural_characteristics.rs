@@ -2,8 +2,6 @@ use crate::geography::{self, climate::Biome, MacroCoordinate, RegionCoordinate};
 use crate::model::{EntityId, Location, Region, World};
 use crate::rng::DeterministicRng;
 
-const REGION_NAME_CHANNEL: u64 = 0x5245_4749_4F4E_0001;
-const LOCATION_NAME_CHANNEL: u64 = 0x4C4F_4341_5445_0001;
 const REGION_PROFILE_CHANNEL: u64 = 0x5245_4749_4F4E_0002;
 const LOCATION_PROFILE_CHANNEL: u64 = 0x4C4F_4341_5445_0002;
 const REGION_SAMPLE_OFFSETS: [u16; 4] = [24, 88, 152, 216];
@@ -149,18 +147,15 @@ fn location_key(world: &World, location: &Location) -> String {
 fn region_seed(world: &World, region: &Region) -> u64 {
     let seed = world_seed(world);
     if let Some(coordinate) = region.coordinate {
-        let macro_coordinate = MacroCoordinate {
-            x: coordinate
-                .x
-                .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
-                .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))),
-            y: coordinate
-                .y
-                .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
-                .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))),
-            stratum: coordinate.stratum,
-        };
-        if let (Some(x), Some(y)) = (macro_coordinate.x, macro_coordinate.y) {
+        let x = coordinate
+            .x
+            .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
+            .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2)));
+        let y = coordinate
+            .y
+            .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
+            .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2)));
+        if let (Some(x), Some(y)) = (x, y) {
             return geography::coordinate_seed(
                 seed,
                 world.geography_ruleset_version,
@@ -259,7 +254,6 @@ struct RegionGeographySummary {
     temperature_total: i64,
     moisture_total: u64,
     elevation_total: i64,
-    sample_count: u32,
     average_temperature_q16: i32,
     average_moisture_q16: u32,
     average_elevation_q16: i32,
@@ -295,7 +289,6 @@ fn sample_region_geography(
             ) else {
                 continue;
             };
-            summary.sample_count += 1;
             if !terrain.is_land() {
                 continue;
             }
