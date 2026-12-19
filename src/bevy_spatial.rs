@@ -7556,6 +7556,17 @@ fn advance_spatial_clock(
         current_world_minute,
     ));
 
+    // Ordinary NPCs use a separate coarse world-route decision processor.
+    // Actors in the active narrative location remain under detailed simulation.
+    let active_location_id = active_area
+        .as_ref()
+        .map(|(location_id, _)| *location_id);
+    affected_area_ids.extend(crate::game::npc_travel::advance_npc_travel(
+        game,
+        active_location_id,
+        current_world_minute,
+    ));
+
     affected_area_ids.sort_unstable();
     affected_area_ids.dedup();
     if affected_area_ids
@@ -7574,6 +7585,9 @@ fn advance_spatial_clock(
         };
         if let Some(runtime_map) = spatial.maps.get_mut(&area_id) {
             if Some(area_id.as_str()) == active_area_id {
+                // Persistent actor ownership is authoritative for arrivals from
+                // background travel; encounters retain their separate merge path.
+                runtime_map.interactables = saved_map.interactables.clone();
                 // The active map remains the live gameplay source. Merge only
                 // encounters that arrived from an inactive source area.
                 for encounter in saved_map.encounters {
