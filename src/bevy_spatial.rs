@@ -3106,7 +3106,10 @@ fn spatial_area_connection_is_physically_aligned(
     };
     let Some(active_position) = global_position_from_local_area(
         active_origin,
-        Vec2::new(f32::from(active_tile.x) + 0.5, f32::from(active_tile.y) + 0.5),
+        Vec2::new(
+            f32::from(active_tile.x) + 0.5,
+            f32::from(active_tile.y) + 0.5,
+        ),
     ) else {
         return false;
     };

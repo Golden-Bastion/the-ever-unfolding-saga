@@ -427,14 +427,12 @@ impl LocalSurfaceMap {
 
         let scale = i128::from(RIVER_POSITION_SCALE);
         let spacing = i128::from(MACRO_SAMPLE_SPACING_MM);
-        let center_x_q16 = i64::try_from(
-            i128::from(anchor.x) * scale + i128::from(offset_x_mm) * scale / spacing,
-        )
-        .ok()?;
-        let center_y_q16 = i64::try_from(
-            i128::from(anchor.y) * scale + i128::from(offset_z_mm) * scale / spacing,
-        )
-        .ok()?;
+        let center_x_q16 =
+            i64::try_from(i128::from(anchor.x) * scale + i128::from(offset_x_mm) * scale / spacing)
+                .ok()?;
+        let center_y_q16 =
+            i64::try_from(i128::from(anchor.y) * scale + i128::from(offset_z_mm) * scale / spacing)
+                .ok()?;
         let radius_x_q16 = i64::from(tile_width).checked_mul(RIVER_POSITION_SCALE)? / 16;
         let radius_y_q16 = i64::from(tile_height).checked_mul(RIVER_POSITION_SCALE)? / 16;
         let x_coordinates = sample_axis(center_x_q16, radius_x_q16)?;
@@ -587,15 +585,11 @@ impl LocalSurfaceMap {
         let delta_x_mm = offset_x_mm.checked_sub(width_mm / 2)?;
         let delta_z_mm = offset_z_mm.checked_sub(height_mm / 2)?;
         let x_mm = i64::try_from(
-            i128::from(anchor.x_mm)
-                + i128::from(self.offset_x_mm)
-                + i128::from(delta_x_mm),
+            i128::from(anchor.x_mm) + i128::from(self.offset_x_mm) + i128::from(delta_x_mm),
         )
         .ok()?;
         let z_mm = i64::try_from(
-            i128::from(anchor.z_mm)
-                + i128::from(self.offset_z_mm)
-                + i128::from(delta_z_mm),
+            i128::from(anchor.z_mm) + i128::from(self.offset_z_mm) + i128::from(delta_z_mm),
         )
         .ok()?;
         Some((x_mm, z_mm))
