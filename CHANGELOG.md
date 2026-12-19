@@ -2,7 +2,17 @@
 
 This file records completed work in the current unreleased development line. Older releases are preserved in [CHANGELOG-HISTORY.md](CHANGELOG-HISTORY.md), while unfinished work remains in [ROADMAP.md](ROADMAP.md). The concise, manually authored summary for the release being prepared or most recently published belongs in [RELEASE-NOTES.md](RELEASE-NOTES.md).
 
-## Unreleased — v0.53.x
+## Unreleased — v0.54.x
+
+### v0.54.0: Geography-driven regional and frontier identity
+
+- Replaced independently rolled regional themes/climates with profiles derived from a fixed 4×4 sample grid of authoritative macro-geography. Stable region coordinates and separate deterministic channels keep profiles independent of runtime IDs and generation order.
+- Location roles now use persistent location geography keys, the local anchor biome, regional suitability, and route connectivity. Generated location and NPC naming also use stable location keys.
+- Newly materialized frontier destinations receive a contextual persistent name, description, and danger profile, plus suitable faction presence and residents. Newly created frontier regions receive geography-shaped names and descriptions. Population is generated only for the new location; existing and authored locations are left untouched.
+- Kept resource profiles descriptive rather than inventing collectible resource entities. No save-envelope or geography-ruleset migration was introduced.
+- Bumped Rust and Android metadata to 0.54.0.
+
+## Previous unreleased development line — v0.53.x
 
 ### v0.53.101: Continuous authored area connectors
 
