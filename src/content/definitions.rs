@@ -553,12 +553,21 @@ impl CampaignContent {
         for location in &self.world.locations {
             let mut area_ids = HashSet::new();
             area_ids.insert("default".to_string());
+            let mut default_area_declared = false;
             for area in &location.spatial_areas {
                 if area.id.trim().is_empty() {
                     issues.push(format!(
                         "location {} has a spatial area with an empty id",
                         location.id
                     ));
+                } else if area.id == "default" {
+                    if default_area_declared {
+                        issues.push(format!(
+                            "location {} declares spatial area id default more than once",
+                            location.id
+                        ));
+                    }
+                    default_area_declared = true;
                 } else if !area_ids.insert(area.id.clone()) {
                     issues.push(format!(
                         "location {} declares spatial area id {} more than once",

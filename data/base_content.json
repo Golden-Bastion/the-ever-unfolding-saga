@@ -140,6 +140,38 @@
         "dangerous": true,
         "spatial_layout": "shrine_chamber",
         "spatial_environment": "interior",
+        "spatial_areas": [
+          {
+            "id": "default",
+            "environment": "interior",
+            "layout_id": "shrine_chamber",
+            "width": 32,
+            "height": 24,
+            "tile_size_mm": 1000,
+            "entry_position": { "x": 5, "y": 8 }
+          },
+          {
+            "id": "shrine_forecourt",
+            "environment": "surface",
+            "layout_id": "old_shrine_forecourt",
+            "width": 25,
+            "height": 17,
+            "tile_size_mm": 4000,
+            "entry_position": { "x": 12, "y": 8 }
+          }
+        ],
+        "spatial_area_connections": [
+          {
+            "id": "shrine_entrance",
+            "source_area_id": "default",
+            "source_exit_id": "shrine_threshold",
+            "source_position": { "x": 5, "y": 8 },
+            "destination_area_id": "shrine_forecourt",
+            "destination_exit_id": "forecourt_threshold",
+            "destination_position": { "x": 12, "y": 8 },
+            "bidirectional": true
+          }
+        ],
         "spatial_discoveries": [
           {
             "id": "poi.old_shrine.black_altar",
