@@ -349,7 +349,7 @@ fn travel_route_to_home(
             {
                 continue;
             }
-            let time_points = route_time_points(state, route);
+            let time_points = crate::game::actions::route_travel_time_points(state, route);
             let next_cost = cost.saturating_add(u64::from(time_points.max(1)));
             if next_cost < distances.get(&destination_id).copied().unwrap_or(u64::MAX) {
                 distances.insert(destination_id, next_cost);
