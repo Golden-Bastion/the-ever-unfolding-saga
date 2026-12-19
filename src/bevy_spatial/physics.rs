@@ -458,7 +458,7 @@ pub(super) fn commit_character_position(
     input: Res<SpatialPhysicsInput>,
     character: Query<&Transform, With<SpatialPhysicsCharacter>>,
     mut audio_events: ResMut<crate::bevy_audio_events::AudioEventQueue>,
-    navigation: Res<NavigationState>,
+    mut navigation: ResMut<NavigationState>,
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     interaction_state: Res<crate::bevy_interactions::BevyInteractionState>,
 ) {
@@ -479,6 +479,7 @@ pub(super) fn commit_character_position(
 
     let previous = state.position;
     let previous_global = state.physics_global_position;
+    let previous_area_id = state.session.as_ref().map(|session| session.area_id.clone());
     let mut next = if physics.outdoor {
         let Some(global) = global_position_from_transform(origin, transform.translation) else {
             return;
@@ -657,6 +658,53 @@ pub(super) fn commit_character_position(
     }
     if !state.sandbox_mode {
         sync_spatial_to_game(&mut state, &mut lifecycle);
+
+        // Local area connections and cave thresholds are physical crossings,
+        // unlike world-route exits, which remain deliberate travel choices.
+        let current_area_id = state.session.as_ref().map(|session| session.area_id.clone());
+        if previous_area_id == current_area_id {
+            let previous_tile = crate::spatial::GridPosition {
+                x: previous.x.floor().max(0.0) as u16,
+                y: previous.y.floor().max(0.0) as u16,
+            };
+            let current_tile = crate::spatial::GridPosition {
+                x: state.position.x.floor().max(0.0) as u16,
+                y: state.position.y.floor().max(0.0) as u16,
+            };
+            let automatic_exit = if previous_tile != current_tile {
+                current_area_id.as_deref().and_then(|area_id| {
+                    let map = state.maps.get(area_id)?;
+                    if !super::local_position_is_inside_map(state.position, map) {
+                        return None;
+                    }
+                    map.exits
+                        .iter()
+                        .find(|exit| {
+                            exit.position == current_tile
+                                && (exit.id.starts_with("spatial-area-connection.")
+                                    || exit.cave_target.as_ref().is_some_and(|target| {
+                                        matches!(
+                                            target.kind,
+                                            crate::geography::caves::CaveConnectionKind::SurfaceEntrance
+                                                | crate::geography::caves::CaveConnectionKind::HorizontalPassage
+                                        )
+                                    }))
+                        })
+                        .map(|exit| (exit.id.clone(), exit.target_location_id))
+                })
+            } else {
+                None
+            };
+            if let Some((exit_id, target_location_id)) = automatic_exit {
+                super::use_map_exit(
+                    &mut state,
+                    &mut lifecycle,
+                    &mut navigation,
+                    &exit_id,
+                    target_location_id,
+                );
+            }
+        }
     }
 }
 
