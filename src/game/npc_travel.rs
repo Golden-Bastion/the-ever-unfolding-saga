@@ -42,10 +42,8 @@ pub(crate) fn advance_npc_travel(
     }
 
     let count = npc_ids.len().min(MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE);
-    let start = usize::try_from(
-        world_minute % u64::try_from(npc_ids.len()).unwrap_or(1),
-    )
-    .unwrap_or(0);
+    let start = usize::try_from(world_minute % u64::try_from(npc_ids.len()).unwrap_or(1))
+        .unwrap_or(0);
 
     let mut changed_area_ids = Vec::new();
     let mut ownership_changed = false;
@@ -65,7 +63,9 @@ pub(crate) fn advance_npc_travel(
                 snapshot.location_id,
                 destination_id,
             ) {
-                if let Some(area_id) = restore_departing_npc(state, &snapshot, &mut travel, world_minute) {
+                if let Some(area_id) =
+                    restore_departing_npc(state, &snapshot, &mut travel, world_minute)
+                {
                     changed_area_ids.push(area_id);
                     ownership_changed = true;
                 }
@@ -75,7 +75,12 @@ pub(crate) fn advance_npc_travel(
             let Some((destination_area_id, destination_position)) =
                 destination_placement(state, destination_id)
             else {
-                restore_departing_npc(state, &snapshot, &mut travel, world_minute);
+                if let Some(area_id) =
+                    restore_departing_npc(state, &snapshot, &mut travel, world_minute)
+                {
+                    changed_area_ids.push(area_id);
+                    ownership_changed = true;
+                }
                 continue;
             };
 
@@ -138,8 +143,9 @@ pub(crate) fn advance_npc_travel(
         };
 
         let choice = match goal {
-            TravelGoal::ReturnHome => travel_route_to_home(state, &snapshot, &travel)
-                .or_else(|| choose_exploration_route(state, &snapshot, &travel, TravelGoal::Explore)),
+            TravelGoal::ReturnHome => travel_route_to_home(state, &snapshot, &travel).or_else(
+                || choose_exploration_route(state, &snapshot, &travel, TravelGoal::Explore),
+            ),
             TravelGoal::Explore | TravelGoal::SeekSafety => {
                 choose_exploration_route(state, &snapshot, &travel, goal)
             }
@@ -232,6 +238,9 @@ fn destination_placement(
     location_id: EntityId,
 ) -> Option<(String, GridPosition)> {
     let area_id = state.world.primary_spatial_area_id(location_id);
+    if let Some(area) = state.world.spatial_area_by_id(&area_id) {
+        return Some((area.id.clone(), area.geometry.entry));
+    }
     if let Some(blueprint) = state.world.spatial_area_blueprint_by_id(&area_id) {
         let position = blueprint.entry_position.unwrap_or(GridPosition {
             x: blueprint.width / 2,
@@ -239,10 +248,7 @@ fn destination_placement(
         });
         return Some((area_id, position));
     }
-    state
-        .world
-        .spatial_area_by_id(&area_id)
-        .map(|area| (area.id.clone(), area.geometry.entry))
+    None
 }
 
 fn choose_exploration_route(
