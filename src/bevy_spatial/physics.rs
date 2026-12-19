@@ -306,7 +306,7 @@ pub(super) fn prepare_physics_world(
             })
             .collect::<Vec<_>>();
         resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
-        if let Some(traversal) = connector_traversal {
+        if let Some(traversal) = connector_traversal.as_ref() {
             let mut hasher = std::collections::hash_map::DefaultHasher::new();
             traversal.connection_id.hash(&mut hasher);
             traversal.reverse.hash(&mut hasher);
@@ -347,7 +347,7 @@ pub(super) fn prepare_physics_world(
             })
             .collect::<Vec<_>>();
         resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
-        let collider = if let Some(traversal) = connector_traversal {
+        let collider = if let Some(traversal) = connector_traversal.as_ref() {
             global_player
                 .and_then(|global| build_connector_collider(&traversal.path, global, origin))
         } else if outdoor {
