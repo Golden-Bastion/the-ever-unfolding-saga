@@ -196,8 +196,8 @@ impl CampaignContent {
         location: &Location,
         authored: Option<&crate::content::definitions::LocationContent>,
     ) {
-        let default_area = authored
-            .and_then(|entry| entry.spatial_areas.iter().find(|area| area.id == "default"));
+        let default_area =
+            authored.and_then(|entry| entry.spatial_areas.iter().find(|area| area.id == "default"));
         let layout_id = default_area
             .and_then(|area| area.layout_id.clone())
             .or_else(|| authored.and_then(|entry| entry.spatial_layout.clone()))
@@ -301,10 +301,8 @@ impl CampaignContent {
             };
             let owner_key = format!("location.{owner_id}");
             for connection in &location.spatial_area_connections {
-                let source_area_id = SpatialArea::id_for_location_and_key(
-                    &owner_key,
-                    &connection.source_area_id,
-                );
+                let source_area_id =
+                    SpatialArea::id_for_location_and_key(&owner_key, &connection.source_area_id);
                 let destination_area_id = SpatialArea::id_for_location_and_key(
                     &owner_key,
                     &connection.destination_area_id,
@@ -323,7 +321,6 @@ impl CampaignContent {
             }
         }
     }
-
 }
 
 #[cfg(test)]

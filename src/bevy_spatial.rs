@@ -1290,7 +1290,9 @@ pub(crate) fn enter(
         map_routes.retain(|route| {
             game.world
                 .location_by_id(route.target_location_id)
-                .is_none_or(|target| target.spatial_environment != Some(SpatialEnvironment::Surface))
+                .is_none_or(|target| {
+                    target.spatial_environment != Some(SpatialEnvironment::Surface)
+                })
         });
     }
     let area_layout_id = blueprint
@@ -1395,9 +1397,8 @@ pub(crate) fn enter(
     );
     let expected_generation_seed = crate::spatial::local_map_seed(world_seed, &generation_key);
     let expected_layout_id = if surface.is_some() {
-        area_layout_id.filter(|layout| {
-            matches!(*layout, "ashen_gate_causeway" | "hollow_market_square")
-        })
+        area_layout_id
+            .filter(|layout| matches!(*layout, "ashen_gate_causeway" | "hollow_market_square"))
     } else {
         area_layout_id
     };
@@ -7773,7 +7774,9 @@ fn generate_prefetched_blueprint_map(
             routes.retain(|route| {
                 game.world
                     .location_by_id(route.target_location_id)
-                    .is_none_or(|target| target.spatial_environment != Some(SpatialEnvironment::Surface))
+                    .is_none_or(|target| {
+                        target.spatial_environment != Some(SpatialEnvironment::Surface)
+                    })
             });
         }
         configure_map_routes(&mut map, &routes);
