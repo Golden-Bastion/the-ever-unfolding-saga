@@ -127,7 +127,20 @@ pub(crate) fn populate_frontier_location(
         .unwrap_or(state.world.id);
     if region.name.starts_with("Frontier Region (") {
         if let Some(coordinate) = region.coordinate {
-            let name = frontier_region_name(&region_characteristics, coordinate, world_seed);
+            let mut name = frontier_region_name(&region_characteristics, coordinate, world_seed);
+            if state
+                .world
+                .regions
+                .iter()
+                .any(|existing| existing.id != region.id && existing.name == name)
+            {
+                let suffix = crate::procedural_characteristics::stable_key_seed(
+                    world_seed,
+                    &geography.stable_key,
+                    FRONTIER_REGION_NAME_CHANNEL,
+                );
+                name = format!("{name} {:04X}", suffix as u16);
+            }
             let description = format!(
                 "A {} {} region shaped by its terrain and climate. Its known regional resources include {}.",
                 climate_label(region_characteristics.climate),
@@ -205,6 +218,7 @@ pub(crate) fn populate_frontier_location(
         .npcs
         .iter()
         .map(|npc| npc.name.clone())
+        .chain(content.npcs.iter().map(|npc| npc.name.clone()))
         .collect::<HashSet<_>>();
     for (faction_id, _) in &generated_factions {
         if state.npcs.iter().any(|npc| npc.faction_id == Some(*faction_id)) {
