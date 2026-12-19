@@ -3226,6 +3226,26 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         .strip_prefix("location.")
         .and_then(|value| value.parse::<u64>().ok())
     {
+        let previous_location_id = game_session.state.character.location_id;
+        if previous_location_id != location_id {
+            let connecting_routes = game_session
+                .state
+                .world
+                .routes
+                .iter()
+                .filter(|route| {
+                    (route.location_a_id == previous_location_id
+                        && route.location_b_id == location_id)
+                        || (route.location_b_id == previous_location_id
+                            && route.location_a_id == location_id)
+                })
+                .map(|route| route.id.clone())
+                .collect::<Vec<_>>();
+            for route_id in connecting_routes {
+                game_session.state.world.mark_route_discovered(route_id);
+            }
+            game_session.state.character.location_id = location_id;
+        }
         if let Some(region_id) = game_session
             .state
             .world
