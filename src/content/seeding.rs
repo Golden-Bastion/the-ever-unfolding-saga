@@ -206,7 +206,7 @@ impl CampaignContent {
             .map(|area| area.environment)
             .or_else(|| authored.and_then(|entry| entry.spatial_environment))
             .or(location.spatial_environment)
-            .unwrap_or_else(|| match layout_id.as_deref() {
+            .unwrap_or(match layout_id.as_deref() {
                 Some("shrine_chamber") => SpatialEnvironment::Interior,
                 Some("ashen_gate_causeway" | "hollow_market_square") | None => {
                     SpatialEnvironment::Surface
