@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.99: Cinematic vertical-shaft traversal
+
+- Added explicit contextual Climb up/down actions for calibrated vertical cave connections, including reciprocal traversal after a shaft has been materialized.
+- Shaft activation displays a brief climbing cue, fades the scene to black, switches to the destination's calibrated global endpoint while hidden, then fades back in as the character emerges. Movement and world-time advancement pause during the transition; accidental proximity traversal remains disabled.
+- Kept the transition transient and renderer-owned. No save-format, local-map-generator, geography-ruleset, or old-save migration change.
+- Bumped Rust and Android metadata to 0.53.99.
+
 ### v0.53.98: Walking-driven frontier expansion
 
 - Pending cardinal frontier passages now materialize their deterministic adjacent region, destination location, and world route when the player physically steps onto the passage tile. The existing idempotent materialization and in-place passage upgrade are reused.
