@@ -7514,6 +7514,9 @@ fn advance_spatial_clock(
         .session
         .as_ref()
         .map(|session| (session.location_id.clone(), session.area_id.clone()));
+    let active_location_id = active_area
+        .as_ref()
+        .map(|(location_id, _)| *location_id);
     let mut affected_area_ids = Vec::new();
     if let Some((_, area_id)) = active_area {
         let player_position = GridPosition {
@@ -7558,9 +7561,6 @@ fn advance_spatial_clock(
 
     // Ordinary NPCs use a separate coarse world-route decision processor.
     // Actors in the active narrative location remain under detailed simulation.
-    let active_location_id = active_area
-        .as_ref()
-        .map(|(location_id, _)| *location_id);
     affected_area_ids.extend(crate::game::npc_travel::advance_npc_travel(
         game,
         active_location_id,
