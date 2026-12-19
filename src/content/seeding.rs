@@ -248,7 +248,10 @@ impl CampaignContent {
         let blueprint_layout = layout_id.filter(|layout| {
             matches!(
                 layout.as_str(),
-                "shrine_chamber" | "ashen_gate_causeway" | "hollow_market_square"
+                "shrine_chamber"
+                    | "ashen_gate_causeway"
+                    | "hollow_market_square"
+                    | "old_shrine_forecourt"
             )
         });
         let _ = world.upsert_spatial_area_blueprint(SpatialAreaBlueprint {

@@ -13,6 +13,14 @@ This file records completed work in the current unreleased development line. Old
 - No save-format or existing-save migration change. Full exterior-to-interior collision/navigation continuity and vertical-shaft traversal remain unfinished.
 - Bumped Rust and Android metadata to 0.53.97.
 
+### v0.53.97: Integrate Old Shrine's physical exterior threshold
+
+- Split Old Shrine into its existing 32 × 24 interior chamber and a new 25 × 17 outdoor forecourt, retaining one narrative location and its existing world routes.
+- Added a reciprocal authored area connection whose interior doorway and exterior threshold tile centres resolve to the same global position at the location anchor's sampled surface elevation. Crossing the threshold switches areas physically without a separate interaction.
+- Kept the Black Altar and Fresh Soot discoveries on the primary interior area, preventing location-wide clues from appearing again in secondary area previews.
+- Allowed one explicit `default` spatial-area blueprint in content validation, matching the existing default-area seeding contract. Made the shrine's inner threshold tile explicitly walkable.
+- No old-save migration or save-format change. New and inherited worlds receive the authored forecourt. Bumped Rust and Android metadata to 0.53.97.
+
 ### v0.53.96: Expand the Ashen Gate outdoor footprint
 
 - Expanded Ashen Gate's eastern approach from 64 × 48 to 96 × 64 tiles while retaining the fixed 4 m surface scale.

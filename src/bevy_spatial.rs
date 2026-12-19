@@ -1494,8 +1494,12 @@ pub(crate) fn enter(
     );
     let expected_generation_seed = crate::spatial::local_map_seed(world_seed, &generation_key);
     let expected_layout_id = if surface.is_some() {
-        area_layout_id
-            .filter(|layout| matches!(*layout, "ashen_gate_causeway" | "hollow_market_square"))
+        area_layout_id.filter(|layout| {
+            matches!(
+                *layout,
+                "ashen_gate_causeway" | "hollow_market_square" | "old_shrine_forecourt"
+            )
+        })
     } else {
         area_layout_id
     };
@@ -1568,7 +1572,9 @@ pub(crate) fn enter(
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        apply_authored_spatial_discoveries(&mut generated, &discoveries);
+        if area_is_primary {
+            apply_authored_spatial_discoveries(&mut generated, &discoveries);
+        }
         generated
     };
     state.biome = if matches!(
@@ -7904,7 +7910,9 @@ fn generate_prefetched_blueprint_map(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    apply_authored_spatial_discoveries(&mut map, &discoveries);
+    if game.world.primary_spatial_area_id(location.id) == blueprint.id {
+        apply_authored_spatial_discoveries(&mut map, &discoveries);
+    }
 
     let transform = location_entry_spatial_origin(
         game,

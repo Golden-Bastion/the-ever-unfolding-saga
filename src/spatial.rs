@@ -3055,6 +3055,17 @@ fn apply_shrine_chamber(map: &mut LocalMap) {
         }
     }
 
+    let approach_tile = GridPosition {
+        x: doorway_x,
+        y: bottom + 1,
+    };
+    if map.contains(approach_tile) {
+        map.props.retain(|prop| !prop.occupies(approach_tile));
+        let index =
+            usize::from(approach_tile.y) * usize::from(map.width) + usize::from(approach_tile.x);
+        map.terrain[index] = Terrain::Floor;
+    }
+
     map.props.push(SpatialProp {
         id: format!("{}.room.pillar", map.location_id),
         kind: SpatialPropKind::Pillar,
@@ -3314,6 +3325,60 @@ fn apply_hollow_market_square(map: &mut LocalMap) {
     }];
 }
 
+/// Build the roofless shrine's exterior forecourt around one open threshold.
+/// The threshold occupies the centre tile so its global position can coincide
+/// exactly with the interior chamber's authored doorway.
+fn apply_old_shrine_forecourt(map: &mut LocalMap) {
+    if map.width < 24 || map.height < 16 {
+        return;
+    }
+
+    let centre_x = map.width / 2;
+    let threshold_y = map.height / 2;
+    let facade_start = 3_u16;
+    let facade_end = map.width - 4;
+
+    map.props.clear();
+    map.rooms.clear();
+    map.doors.clear();
+
+    // Keep a clear, walkable approach through the roofless structure.
+    for y in 2..map.height - 1 {
+        let index = usize::from(y) * usize::from(map.width) + usize::from(centre_x);
+        map.terrain[index] = Terrain::Floor;
+    }
+
+    // The surviving facade frames one open doorway; side returns read as
+    // broken masonry without creating alternate passages through the wall.
+    for x in facade_start..=facade_end {
+        let index = usize::from(threshold_y) * usize::from(map.width) + usize::from(x);
+        map.terrain[index] = if x == centre_x {
+            Terrain::Floor
+        } else {
+            Terrain::Wall
+        };
+    }
+    for y in threshold_y.saturating_sub(2)..=(threshold_y + 3).min(map.height - 2) {
+        for x in [facade_start, facade_end] {
+            let index = usize::from(y) * usize::from(map.width) + usize::from(x);
+            map.terrain[index] = Terrain::Wall;
+        }
+    }
+
+    // The forecourt path widens outside the doorway while preserving a clear
+    // central crossing tile.
+    for y in threshold_y + 1..map.height - 1 {
+        for x in centre_x.saturating_sub(1)..=(centre_x + 1).min(map.width - 2) {
+            let index = usize::from(y) * usize::from(map.width) + usize::from(x);
+            map.terrain[index] = if x == centre_x {
+                Terrain::Floor
+            } else {
+                Terrain::Rubble
+            };
+        }
+    }
+}
+
 /// Overlay a supported authored layout onto a map whose terrain was generated
 /// from the global surface. The sampled surface remains the physical height and
 /// collision authority; this function supplies the authored local topology.
@@ -3328,6 +3393,9 @@ pub(crate) fn apply_local_map_layout(map: &mut LocalMap, layout: Option<&str>) -
         Some("hollow_market_square") if map.width >= DEFAULT_MAP_WIDTH && map.height >= 16 => {
             "hollow_market_square"
         }
+        Some("old_shrine_forecourt") if map.width >= 24 && map.height >= 16 => {
+            "old_shrine_forecourt"
+        }
         _ => return false,
     };
     map.layout_id = Some(layout_id.to_string());
@@ -3335,6 +3403,7 @@ pub(crate) fn apply_local_map_layout(map: &mut LocalMap, layout: Option<&str>) -
         "shrine_chamber" => apply_shrine_chamber(map),
         "ashen_gate_causeway" => apply_ashen_gate_causeway(map),
         "hollow_market_square" => apply_hollow_market_square(map),
+        "old_shrine_forecourt" => apply_old_shrine_forecourt(map),
         _ => return false,
     }
     true
