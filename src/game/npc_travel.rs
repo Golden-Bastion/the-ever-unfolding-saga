@@ -10,6 +10,7 @@ use crate::model::{EntityId, GameState, Npc, NpcTravelState};
 use crate::spatial::{GridPosition, SpatialActorOwnership, SpatialEntityKind};
 
 const NPC_TRAVEL_DECISION_INTERVAL_MINUTES: u64 = 120;
+// A time skip resolves one bounded batch rather than replaying every missed decision.
 const MAX_NPC_TRAVEL_DECISIONS_PER_UPDATE: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
