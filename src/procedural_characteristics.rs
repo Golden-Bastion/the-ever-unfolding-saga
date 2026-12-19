@@ -1,5 +1,12 @@
-use crate::model::{EntityId, World};
+use crate::geography::{self, climate::Biome, MacroCoordinate, RegionCoordinate};
+use crate::model::{EntityId, Location, Region, World};
 use crate::rng::DeterministicRng;
+
+const REGION_NAME_CHANNEL: u64 = 0x5245_4749_4F4E_0001;
+const LOCATION_NAME_CHANNEL: u64 = 0x4C4F_4341_5445_0001;
+const REGION_PROFILE_CHANNEL: u64 = 0x5245_4749_4F4E_0002;
+const LOCATION_PROFILE_CHANNEL: u64 = 0x4C4F_4341_5445_0002;
+const REGION_SAMPLE_OFFSETS: [u16; 4] = [24, 88, 152, 216];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegionTheme {
@@ -58,66 +65,182 @@ pub struct WorldCharacteristics {
     pub locations: Vec<LocationCharacteristics>,
 }
 
-/// Derive deterministic world characteristics from the persisted world seed
-/// and the generated region/location identities.
-///
-/// These characteristics are intentionally derived rather than stored as a
-/// second copy of world state. Rebuilding them from the same generated world
-/// therefore produces the same result after save/load without regenerating
-/// gameplay state.
+/// Derive context from stable geography identities rather than runtime IDs or
+/// vector positions. Adding a region or location does not reroll its neighbours.
 pub fn generate_world_characteristics(world: &World) -> WorldCharacteristics {
-    let seed = world
-        .generation
-        .as_ref()
-        .map(|generation| generation.seed)
-        .unwrap_or(world.id);
-
     let regions = world
         .regions
         .iter()
-        .enumerate()
-        .map(|(index, region)| generate_region_characteristics(seed, index, region.id))
+        .map(|region| generate_region_characteristics(world, region))
         .collect::<Vec<_>>();
 
     let locations = world
         .locations
         .iter()
-        .enumerate()
-        .map(|(index, location)| {
+        .filter_map(|location| {
             let region = regions
                 .iter()
-                .find(|region| region.region_id == location.region_id)
-                .expect("every generated location belongs to a generated region");
-            generate_location_characteristics(seed, index, location.id, region)
+                .find(|region| region.region_id == location.region_id)?;
+            Some(generate_location_characteristics(world, location, region))
         })
         .collect::<Vec<_>>();
 
     WorldCharacteristics { regions, locations }
 }
 
-fn generate_region_characteristics(
-    seed: u64,
-    index: usize,
+pub fn generate_region_characteristics_for(
+    world: &World,
     region_id: EntityId,
-) -> RegionCharacteristics {
-    let mut rng = DeterministicRng::new(seed ^ region_id.rotate_left(17) ^ index as u64);
-    let theme = match rng.gen_range(0..6) {
-        0 => RegionTheme::Frontier,
-        1 => RegionTheme::Woodland,
-        2 => RegionTheme::Highlands,
-        3 => RegionTheme::Marsh,
-        4 => RegionTheme::Wastes,
-        _ => RegionTheme::Coast,
+) -> Option<RegionCharacteristics> {
+    world
+        .regions
+        .iter()
+        .find(|region| region.id == region_id)
+        .map(|region| generate_region_characteristics(world, region))
+}
+
+pub fn generate_location_characteristics_for(
+    world: &World,
+    location_id: EntityId,
+    region: &RegionCharacteristics,
+) -> Option<LocationCharacteristics> {
+    world
+        .location_by_id(location_id)
+        .map(|location| generate_location_characteristics(world, location, region))
+}
+
+/// Derive a namespaced deterministic stream from a persistent content key.
+/// Separate channels keep adding one category from rerolling another.
+pub(crate) fn stable_key_seed(world_seed: u64, key: &str, channel: u64) -> u64 {
+    let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+    });
+    mix64(world_seed ^ hash ^ channel)
+}
+
+fn world_seed(world: &World) -> u64 {
+    world
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|generation| generation.seed))
+        .unwrap_or(world.id)
+}
+
+fn region_key(region: &Region) -> String {
+    region
+        .coordinate
+        .map(|coordinate| {
+            format!(
+                "region.{}.{}.{}",
+                coordinate.x, coordinate.y, coordinate.stratum
+            )
+        })
+        .unwrap_or_else(|| format!("region.runtime.{}", region.id))
+}
+
+fn location_key(world: &World, location: &Location) -> String {
+    world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location.id)
+        .map(|record| record.stable_key.clone())
+        .unwrap_or_else(|| format!("location.runtime.{}", location.id))
+}
+
+fn region_seed(world: &World, region: &Region) -> u64 {
+    let seed = world_seed(world);
+    if let Some(coordinate) = region.coordinate {
+        let macro_coordinate = MacroCoordinate {
+            x: coordinate
+                .x
+                .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
+                .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))),
+            y: coordinate
+                .y
+                .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
+                .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))),
+            stratum: coordinate.stratum,
+        };
+        if let (Some(x), Some(y)) = (macro_coordinate.x, macro_coordinate.y) {
+            return geography::coordinate_seed(
+                seed,
+                world.geography_ruleset_version,
+                MacroCoordinate { x, y, stratum: coordinate.stratum },
+            ) ^ REGION_PROFILE_CHANNEL;
+        }
+    }
+    stable_key_seed(seed, &region_key(region), REGION_PROFILE_CHANNEL)
+}
+
+fn generate_region_characteristics(world: &World, region: &Region) -> RegionCharacteristics {
+    let seed = region_seed(world, region);
+    let mut rng = DeterministicRng::new(seed);
+    let sample = sample_region_geography(world, region.coordinate);
+    let (theme, climate, mountain_ratio, land_ratio) = match sample {
+        Some(sample) if sample.land_samples > 0 => (
+            theme_from_samples(&sample),
+            climate_from_averages(sample.average_temperature_q16, sample.average_moisture_q16),
+            sample.mountain_samples,
+            sample.land_samples,
+        ),
+        _ => {
+            let theme = match rng.gen_range(0..6) {
+                0 => RegionTheme::Frontier,
+                1 => RegionTheme::Woodland,
+                2 => RegionTheme::Highlands,
+                3 => RegionTheme::Marsh,
+                4 => RegionTheme::Wastes,
+                _ => RegionTheme::Coast,
+            };
+            (theme, climate_for(theme, &mut rng), 0, 0)
+        }
     };
-    let climate = climate_for(theme, &mut rng);
-    let prosperity = base_prosperity(theme).saturating_add(rng.gen_range(0..21) as u8);
-    let danger = base_danger(theme).saturating_add(rng.gen_range(0..21) as u8);
-    let population = 80 + rng.gen_range(0..421) as u32 + (prosperity as u32 * 4);
+
+    let location_count = region.location_ids.len() as u32;
+    let internal_routes = world
+        .routes
+        .iter()
+        .filter(|route| {
+            world
+                .location_by_id(route.location_a_id)
+                .is_some_and(|location| location.region_id == region.id)
+                && world
+                    .location_by_id(route.location_b_id)
+                    .is_some_and(|location| location.region_id == region.id)
+        })
+        .count() as u32;
+    let access_bonus = location_count
+        .saturating_mul(2)
+        .saturating_add(internal_routes.saturating_mul(3))
+        .min(18) as u8;
+    let land_bonus = if land_ratio > 0 {
+        ((land_ratio.saturating_mul(8)) / (REGION_SAMPLE_OFFSETS.len() as u32).pow(2)).min(8)
+            as u8
+    } else {
+        0
+    };
+    let prosperity = base_prosperity(theme)
+        .saturating_add(access_bonus)
+        .saturating_add(land_bonus)
+        .saturating_add(rng.gen_range(0..13) as u8)
+        .min(100);
+    let rugged_bonus = if land_ratio > 0 {
+        ((mountain_ratio.saturating_mul(12)) / land_ratio).min(12) as u8
+    } else {
+        0
+    };
+    let danger = base_danger(theme)
+        .saturating_add(rugged_bonus)
+        .saturating_add(rng.gen_range(0..17) as u8)
+        .min(100);
+    let population = 40
+        + location_count.saturating_mul(24)
+        + u32::from(prosperity) * 3
+        + rng.gen_range(0..61) as u32;
     let resources = region_resources(theme, climate);
     let tags = region_tags(theme, climate, prosperity, danger);
 
     RegionCharacteristics {
-        region_id,
+        region_id: region.id,
         theme,
         climate,
         prosperity,
@@ -128,30 +251,185 @@ fn generate_region_characteristics(
     }
 }
 
+#[derive(Default)]
+struct RegionGeographySummary {
+    biome_counts: [u32; 8],
+    land_samples: u32,
+    mountain_samples: u32,
+    temperature_total: i64,
+    moisture_total: u64,
+    elevation_total: i64,
+    sample_count: u32,
+    average_temperature_q16: i32,
+    average_moisture_q16: u32,
+    average_elevation_q16: i32,
+}
+
+fn sample_region_geography(
+    world: &World,
+    coordinate: Option<RegionCoordinate>,
+) -> Option<RegionGeographySummary> {
+    let coordinate = coordinate?;
+    if coordinate.stratum != 0 {
+        return None;
+    }
+    let seed = world_seed(world);
+    let mut summary = RegionGeographySummary::default();
+
+    for local_x in REGION_SAMPLE_OFFSETS {
+        for local_y in REGION_SAMPLE_OFFSETS {
+            let Some(sample_coordinate) = coordinate.global_sample(local_x, local_y) else {
+                continue;
+            };
+            let Some(climate) = geography::climate::sample_surface(
+                seed,
+                world.geography_ruleset_version,
+                sample_coordinate,
+            ) else {
+                continue;
+            };
+            let Some(terrain) = geography::terrain::sample_surface(
+                seed,
+                world.geography_ruleset_version,
+                sample_coordinate,
+            ) else {
+                continue;
+            };
+            summary.sample_count += 1;
+            if !terrain.is_land() {
+                continue;
+            }
+            summary.land_samples += 1;
+            summary.mountain_samples += u32::from(terrain.is_mountain_barrier());
+            summary.temperature_total += i64::from(climate.temperature_q16());
+            summary.moisture_total += u64::from(climate.moisture_q16());
+            summary.elevation_total += i64::from(terrain.elevation_q16());
+            summary.biome_counts[biome_index(climate.biome())] += 1;
+        }
+    }
+
+    if summary.land_samples == 0 {
+        return Some(summary);
+    }
+    summary.average_temperature_q16 =
+        (summary.temperature_total / i64::from(summary.land_samples)) as i32;
+    summary.average_moisture_q16 =
+        (summary.moisture_total / u64::from(summary.land_samples)) as u32;
+    summary.average_elevation_q16 =
+        (summary.elevation_total / i64::from(summary.land_samples)) as i32;
+    Some(summary)
+}
+
+fn biome_index(biome: Biome) -> usize {
+    match biome {
+        Biome::Ocean => 0,
+        Biome::Coast => 1,
+        Biome::Desert => 2,
+        Biome::Grassland => 3,
+        Biome::TemperateForest => 4,
+        Biome::Taiga => 5,
+        Biome::Tundra => 6,
+        Biome::Alpine => 7,
+    }
+}
+
+fn theme_from_samples(sample: &RegionGeographySummary) -> RegionTheme {
+    let land = sample.land_samples.max(1);
+    let alpine = sample.biome_counts[biome_index(Biome::Alpine)];
+    let desert = sample.biome_counts[biome_index(Biome::Desert)];
+    let coast = sample.biome_counts[biome_index(Biome::Coast)];
+    let forest = sample.biome_counts[biome_index(Biome::TemperateForest)]
+        + sample.biome_counts[biome_index(Biome::Taiga)];
+
+    if sample.mountain_samples.saturating_mul(3) >= land || alpine.saturating_mul(3) >= land {
+        RegionTheme::Highlands
+    } else if desert.saturating_mul(3) >= land {
+        RegionTheme::Wastes
+    } else if coast.saturating_mul(3) >= land {
+        RegionTheme::Coast
+    } else if forest.saturating_mul(3) >= land {
+        RegionTheme::Woodland
+    } else if sample.average_moisture_q16 >= 46_000
+        && sample.average_elevation_q16 <= 18_000
+    {
+        RegionTheme::Marsh
+    } else {
+        RegionTheme::Frontier
+    }
+}
+
+fn climate_from_averages(temperature_q16: i32, moisture_q16: u32) -> Climate {
+    if temperature_q16 <= -10_000 {
+        Climate::Cold
+    } else if moisture_q16 <= 24_000 {
+        Climate::Arid
+    } else if moisture_q16 >= 45_000 {
+        Climate::Wet
+    } else {
+        Climate::Temperate
+    }
+}
+
 fn generate_location_characteristics(
-    seed: u64,
-    index: usize,
-    location_id: EntityId,
+    world: &World,
+    location: &Location,
     region: &RegionCharacteristics,
 ) -> LocationCharacteristics {
-    let mut rng = DeterministicRng::new(
-        seed ^ location_id.rotate_left(29) ^ (index as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93),
+    let key = location_key(world, location);
+    let seed = stable_key_seed(
+        world_seed(world),
+        &key,
+        LOCATION_PROFILE_CHANNEL,
     );
-    let kind = location_kind_for(region.theme, region.prosperity, region.danger, &mut rng);
+    let mut rng = DeterministicRng::new(seed);
+    let anchor = world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location.id)
+        .map(|record| record.anchor);
+    let local_biome = anchor.and_then(|coordinate| {
+        geography::climate::sample_surface(
+            world_seed(world),
+            world.geography_ruleset_version,
+            coordinate,
+        )
+        .map(|sample| sample.biome())
+    });
+    let route_degree = world.routes_from(location.id).count();
+    let kind = location_kind_for(
+        region.theme,
+        region.prosperity,
+        region.danger,
+        local_biome,
+        route_degree,
+        &mut rng,
+    );
+    let danger_modifier = match kind {
+        LocationKind::Settlement => 0,
+        LocationKind::Ruin => 12,
+        LocationKind::Wilderness => 8,
+        LocationKind::Mine => 4,
+        LocationKind::Shrine => 6,
+        LocationKind::Crossroads => 2,
+    };
+    let terrain_modifier = match local_biome {
+        Some(Biome::Alpine | Biome::Desert | Biome::Tundra) => 5,
+        Some(Biome::Coast | Biome::Grassland | Biome::TemperateForest) => 0,
+        Some(Biome::Taiga) => 3,
+        Some(Biome::Ocean) | None => 0,
+    };
     let danger = region
         .danger
-        .saturating_add(match kind {
-            LocationKind::Settlement => 0,
-            LocationKind::Ruin => 12,
-            LocationKind::Wilderness => 8,
-            LocationKind::Mine => 4,
-            LocationKind::Shrine => 6,
-            LocationKind::Crossroads => 2,
-        })
+        .saturating_add(danger_modifier)
+        .saturating_add(terrain_modifier)
         .min(100);
     let population = match kind {
-        LocationKind::Settlement => 20 + rng.gen_range(0..181) as u32,
-        LocationKind::Crossroads => 10 + rng.gen_range(0..81) as u32,
+        LocationKind::Settlement => {
+            20 + rng.gen_range(0..121) as u32 + u32::from(region.prosperity)
+        }
+        LocationKind::Crossroads => {
+            8 + (route_degree.min(4) as u32 * 8) + rng.gen_range(0..41) as u32
+        }
         LocationKind::Mine => 8 + rng.gen_range(0..73) as u32,
         LocationKind::Shrine => rng.gen_range(0..31) as u32,
         LocationKind::Ruin | LocationKind::Wilderness => rng.gen_range(0..11) as u32,
@@ -160,7 +438,7 @@ fn generate_location_characteristics(
     let tags = location_tags(kind, danger, population);
 
     LocationCharacteristics {
-        location_id,
+        location_id: location.id,
         region_id: region.region_id,
         kind,
         danger,
@@ -168,6 +446,96 @@ fn generate_location_characteristics(
         resources,
         tags,
     }
+}
+
+fn location_kind_for(
+    theme: RegionTheme,
+    prosperity: u8,
+    danger: u8,
+    biome: Option<Biome>,
+    route_degree: usize,
+    rng: &mut DeterministicRng,
+) -> LocationKind {
+    let mut weights = [12_u32, 12, 18, 5, 5, 8];
+    match theme {
+        RegionTheme::Frontier => {
+            weights[0] += 5;
+            weights[2] += 4;
+            weights[5] += 4;
+        }
+        RegionTheme::Woodland => {
+            weights[2] += 8;
+            weights[4] += 14;
+        }
+        RegionTheme::Highlands => {
+            weights[2] += 4;
+            weights[3] += 28;
+        }
+        RegionTheme::Marsh => {
+            weights[2] += 18;
+            weights[5] += 5;
+        }
+        RegionTheme::Wastes => {
+            weights[1] += 24;
+            weights[2] += 12;
+        }
+        RegionTheme::Coast => {
+            weights[0] += 7;
+            weights[5] += 18;
+        }
+    }
+    match biome {
+        Some(Biome::Coast) => {
+            weights[0] += 8;
+            weights[5] += 16;
+        }
+        Some(Biome::Desert) => {
+            weights[1] += 14;
+            weights[2] += 8;
+        }
+        Some(Biome::Grassland) => {
+            weights[0] += 10;
+            weights[5] += 8;
+        }
+        Some(Biome::TemperateForest) => {
+            weights[2] += 8;
+            weights[4] += 10;
+        }
+        Some(Biome::Taiga) => {
+            weights[2] += 12;
+            weights[3] += 6;
+        }
+        Some(Biome::Tundra) => {
+            weights[2] += 16;
+            weights[3] += 4;
+        }
+        Some(Biome::Alpine) => {
+            weights[3] += 18;
+            weights[2] += 8;
+        }
+        Some(Biome::Ocean) | None => {}
+    }
+    weights[0] = weights[0].saturating_add(u32::from(prosperity) / 3);
+    weights[5] = weights[5].saturating_add((route_degree.min(4) as u32) * 7);
+    weights[1] = weights[1].saturating_add(u32::from(danger) / 5);
+    weights[2] = weights[2].saturating_add(u32::from(danger) / 4);
+
+    let total = weights.iter().sum::<u32>().max(1);
+    let mut roll = rng.gen_range(0..total as usize) as u32;
+    for (index, weight) in weights.into_iter().enumerate() {
+        if roll < weight {
+            return match index {
+                0 => LocationKind::Settlement,
+                1 => LocationKind::Ruin,
+                2 => LocationKind::Wilderness,
+                3 => LocationKind::Mine,
+                4 => LocationKind::Shrine,
+                _ => LocationKind::Crossroads,
+            };
+        }
+        roll -= weight;
+    }
+    LocationKind::Wilderness
 }
 
 fn climate_for(theme: RegionTheme, rng: &mut DeterministicRng) -> Climate {
@@ -221,55 +589,10 @@ fn region_resources(theme: RegionTheme, climate: Climate) -> Vec<String> {
         RegionTheme::Wastes => vec!["scrap".to_string(), "salt".to_string()],
         RegionTheme::Coast => vec!["fish".to_string(), "salt".to_string()],
     };
-
     if matches!(climate, Climate::Wet) && !resources.iter().any(|resource| resource == "water") {
         resources.push("water".to_string());
     }
     resources
-}
-
-fn region_tags(theme: RegionTheme, climate: Climate, prosperity: u8, danger: u8) -> Vec<String> {
-    let mut tags = vec![
-        theme_tag(theme).to_string(),
-        climate_tag(climate).to_string(),
-    ];
-    if prosperity >= 65 {
-        tags.push("prosperous".to_string());
-    } else if prosperity <= 30 {
-        tags.push("impoverished".to_string());
-    }
-    if danger >= 65 {
-        tags.push("perilous".to_string());
-    } else if danger <= 30 {
-        tags.push("stable".to_string());
-    }
-    tags
-}
-
-fn location_kind_for(
-    theme: RegionTheme,
-    prosperity: u8,
-    danger: u8,
-    rng: &mut DeterministicRng,
-) -> LocationKind {
-    let roll = rng.gen_range(0..100);
-    if prosperity >= 60 && roll < 35 {
-        return LocationKind::Settlement;
-    }
-    if danger >= 65 && roll < 35 {
-        return LocationKind::Wilderness;
-    }
-    match theme {
-        RegionTheme::Highlands if roll < 45 => LocationKind::Mine,
-        RegionTheme::Woodland if roll < 55 => LocationKind::Shrine,
-        RegionTheme::Wastes if roll < 45 => LocationKind::Ruin,
-        RegionTheme::Coast if roll < 40 => LocationKind::Crossroads,
-        RegionTheme::Marsh if roll < 45 => LocationKind::Wilderness,
-        _ if roll < 25 => LocationKind::Ruin,
-        _ if roll < 50 => LocationKind::Wilderness,
-        _ if roll < 75 => LocationKind::Crossroads,
-        _ => LocationKind::Settlement,
-    }
 }
 
 fn location_resources(kind: LocationKind, region_resources: &[String]) -> Vec<String> {
@@ -284,6 +607,21 @@ fn location_resources(kind: LocationKind, region_resources: &[String]) -> Vec<St
     resources.sort();
     resources.dedup();
     resources
+}
+
+fn region_tags(theme: RegionTheme, climate: Climate, prosperity: u8, danger: u8) -> Vec<String> {
+    let mut tags = vec![theme_tag(theme).to_string(), climate_tag(climate).to_string()];
+    if prosperity >= 65 {
+        tags.push("prosperous".to_string());
+    } else if prosperity <= 30 {
+        tags.push("impoverished".to_string());
+    }
+    if danger >= 65 {
+        tags.push("perilous".to_string());
+    } else if danger <= 30 {
+        tags.push("stable".to_string());
+    }
+    tags
 }
 
 fn location_tags(kind: LocationKind, danger: u8, population: u32) -> Vec<String> {
@@ -326,6 +664,13 @@ fn kind_tag(kind: LocationKind) -> &'static str {
         LocationKind::Shrine => "shrine",
         LocationKind::Crossroads => "crossroads",
     }
+}
+
+fn mix64(value: u64) -> u64 {
+    let mut value = value;
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    value ^ (value >> 31)
 }
 
 #[cfg(test)]
