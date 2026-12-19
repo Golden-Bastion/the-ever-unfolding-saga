@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.96: Expand the Ashen Gate outdoor footprint
+
+- Expanded Ashen Gate's eastern approach from 64 × 48 to 96 × 64 tiles while retaining the fixed 4 m surface scale.
+- Shifted the approach centre to a 320 m eastward offset so its 384 × 256 m bounds meet the primary 256 × 192 m area edge-to-edge, creating a contiguous 640 × 256 m authored footprint.
+- Kept global chunk dimensions, the eight-area residency cap, deterministic area identity, and existing-save behavior unchanged. The larger blueprint applies to newly seeded worlds; existing saves are not migrated.
+- Bumped Rust and Android metadata to 0.53.96.
+
 ### v0.53.95: Physical thresholds and multi-area surface travel
 
 - Physically aligned authored same-location spatial-area connections and cave surface entrances/horizontal passages now activate when the player physically steps onto their reachable threshold tile, entering the connected area without a separate interaction-wheel selection. Unaligned area connections retain their explicit interaction path.
