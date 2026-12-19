@@ -117,6 +117,10 @@ const ROUTE_CROSSING_DURATION_SECONDS: f32 = 3.8;
 const ROUTE_JOURNEY_DURATION_SECONDS: f32 = 3.2;
 const ROUTE_APPROACH_SECONDS: f32 = 0.8;
 const ROUTE_EXIT_START_SECONDS: f32 = 3.0;
+const SHAFT_FADE_IN_SECONDS: f32 = 0.55;
+const SHAFT_TRANSITION_SECONDS: f32 = 0.70;
+const SHAFT_FADE_OUT_START_SECONDS: f32 = 0.82;
+const SHAFT_TRAVERSAL_DURATION_SECONDS: f32 = 1.35;
 const CAMERA_DEAD_ZONE_FRACTION: f32 = 0.15;
 #[cfg(test)]
 const MAX_MOVEMENT_FRAME_DELTA_SECONDS: f32 = 0.20;
@@ -275,6 +279,22 @@ struct RouteTransit {
     elapsed_seconds: f32,
     stage: RouteTransitStage,
 }
+
+#[derive(Debug, Clone)]
+struct ShaftTransit {
+    target_location_id: EntityId,
+    route_id: String,
+    destination_position: GlobalSpatialPosition,
+    ascending: bool,
+    elapsed_seconds: f32,
+    transitioned: bool,
+}
+
+#[derive(Component)]
+struct SpatialShaftTransitOverlay;
+
+#[derive(Component)]
+struct SpatialShaftTransitCaption;
 
 #[derive(Component)]
 struct SpatialTransitMarker(bool);
@@ -520,6 +540,7 @@ pub(crate) struct SpatialExplorationState {
     location_notice_remaining_seconds: f32,
     interaction_wheel: Option<SpatialInteractionWheel>,
     route_transit: Option<RouteTransit>,
+    shaft_transit: Option<ShaftTransit>,
     sandbox_map: Option<LocalMap>,
     sandbox_actor_entities: Vec<(EntityId, SpatialEntityKind)>,
     sandbox_mode: bool,
@@ -554,6 +575,7 @@ impl SpatialExplorationState {
             && !self.sandbox_mode
             && !self.benchmark_mode
             && self.route_transit.is_none()
+            && self.shaft_transit.is_none()
     }
 }
 
@@ -983,6 +1005,74 @@ fn update_spatial_location_notice(
     advance_location_notice(&mut state, time.delta_secs());
 }
 
+fn update_shaft_transit(
+    time: Res<Time>,
+    mut state: ResMut<SpatialExplorationState>,
+    mut lifecycle: ResMut<LifecycleState>,
+    mut navigation: ResMut<NavigationState>,
+    mut overlays: Query<&mut BackgroundColor, With<SpatialShaftTransitOverlay>>,
+    mut captions: Query<&mut Text, With<SpatialShaftTransitCaption>>,
+) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        return;
+    }
+    let mut pending_transition = None;
+    if let Some(transit) = state.shaft_transit.as_mut() {
+        let delta = time.delta_secs();
+        transit.elapsed_seconds += if delta.is_finite() { delta.clamp(0.0, 0.1) } else { 0.0 };
+        if !transit.transitioned && transit.elapsed_seconds >= SHAFT_TRANSITION_SECONDS {
+            transit.transitioned = true;
+            pending_transition = Some(transit.clone());
+            state.dirty = true;
+        }
+    }
+    if let Some(transit) = pending_transition {
+        if let Err(message) = travel_to_location(
+            &mut state,
+            &mut lifecycle,
+            &mut navigation,
+            transit.target_location_id,
+            Some(&transit.route_id),
+            Some(transit.destination_position),
+            "The vertical passage could not be traversed.",
+        ) {
+            state.message = Some(message.to_string());
+        }
+        state.dirty = true;
+    }
+
+    let Some(transit) = state.shaft_transit.as_ref() else {
+        return;
+    };
+    if transit.elapsed_seconds >= SHAFT_TRAVERSAL_DURATION_SECONDS {
+        state.shaft_transit = None;
+        state.dirty = true;
+        return;
+    }
+
+    let alpha = if transit.elapsed_seconds < SHAFT_FADE_IN_SECONDS {
+        (transit.elapsed_seconds / SHAFT_FADE_IN_SECONDS).clamp(0.0, 1.0)
+    } else if transit.elapsed_seconds < SHAFT_FADE_OUT_START_SECONDS {
+        1.0
+    } else {
+        1.0 - ((transit.elapsed_seconds - SHAFT_FADE_OUT_START_SECONDS)
+            / (SHAFT_TRAVERSAL_DURATION_SECONDS - SHAFT_FADE_OUT_START_SECONDS))
+            .clamp(0.0, 1.0)
+    };
+    if let Ok(mut background) = overlays.single_mut() {
+        *background = BackgroundColor(Color::srgba(0.0, 0.0, 0.0, alpha));
+    }
+    if let Ok(mut caption) = captions.single_mut() {
+        *caption = Text::new(if transit.transitioned {
+            "Emerging on the other side..."
+        } else if transit.ascending {
+            "Climbing out..."
+        } else {
+            "Climbing down..."
+        });
+    }
+}
+
 fn update_route_transit(
     time: Res<Time>,
     mut state: ResMut<SpatialExplorationState>,
@@ -1104,6 +1194,7 @@ pub(crate) fn install(app: &mut App) {
                     refresh_spatial_scene_on_reentry,
                     update_spatial_location_notice,
                     update_route_transit,
+                    update_shaft_transit,
                     physics::prepare_physics_world,
                     spatial_input,
                     physics::apply_character_input,
@@ -2534,7 +2625,7 @@ fn spatial_input(
         return;
     }
 
-    if state.route_transit.is_some() {
+    if state.route_transit.is_some() || state.shaft_transit.is_some() {
         let _ = activations.read().count();
         queue.0.clear();
         state.player_animation.stop();
@@ -3959,6 +4050,26 @@ fn update_spatial_wheel_animation(mut params: SpatialWheelAnimationParams<'_, '_
     }
 }
 
+fn begin_shaft_transit(
+    state: &mut SpatialExplorationState,
+    target_location_id: EntityId,
+    route_id: String,
+    destination_position: GlobalSpatialPosition,
+    ascending: bool,
+) {
+    state.shaft_transit = Some(ShaftTransit {
+        target_location_id,
+        route_id,
+        destination_position,
+        ascending,
+        elapsed_seconds: 0.0,
+        transitioned: false,
+    });
+    state.interaction_wheel = None;
+    state.player_animation.stop();
+    state.dirty = true;
+}
+
 fn use_map_exit(
     state: &mut SpatialExplorationState,
     lifecycle: &mut LifecycleState,
@@ -4170,7 +4281,15 @@ fn use_map_exit(
             exit.route_id = Some(materialized.route_id.clone());
             exit.target_location_id = materialized.location_id;
             sync_spatial_to_game(state, lifecycle);
-            if let Err(message) = travel_to_location(
+            if cave_target.id.starts_with("vertical.") {
+                begin_shaft_transit(
+                    state,
+                    materialized.location_id,
+                    materialized.route_id,
+                    cave_target.destination_position,
+                    cave_target.destination_position.y_mm > cave_target.source_position.y_mm,
+                );
+            } else if let Err(message) = travel_to_location(
                 state,
                 lifecycle,
                 navigation,
@@ -4378,6 +4497,22 @@ fn use_map_exit(
         state.interaction_wheel = None;
         state.player_animation.stop();
         state.dirty = true;
+        return;
+    }
+
+    if let Some(target) = cave_target.as_ref().filter(|target| target.id.starts_with("vertical.")) {
+        let Some(route_id) = route_id.clone() else {
+            state.message = Some("That shaft has no established route.".to_string());
+            state.dirty = true;
+            return;
+        };
+        begin_shaft_transit(
+            state,
+            target_location_id,
+            route_id,
+            target.destination_position,
+            target.destination_position.y_mm > target.source_position.y_mm,
+        );
         return;
     }
 
@@ -5903,7 +6038,61 @@ fn render_spatial_screen(
             spawn_route_transit_overlay(&mut commands, root, transit);
         }
     }
+    if let Some(transit) = state.shaft_transit.as_ref() {
+        spawn_shaft_transit_overlay(&mut commands, root, transit);
+    }
     state.dirty = false;
+}
+
+fn spawn_shaft_transit_overlay(
+    commands: &mut Commands,
+    parent: Entity,
+    transit: &ShaftTransit,
+) {
+    let elapsed = transit.elapsed_seconds;
+    let alpha = if elapsed < SHAFT_FADE_IN_SECONDS {
+        (elapsed / SHAFT_FADE_IN_SECONDS).clamp(0.0, 1.0)
+    } else if elapsed < SHAFT_FADE_OUT_START_SECONDS {
+        1.0
+    } else {
+        1.0 - ((elapsed - SHAFT_FADE_OUT_START_SECONDS)
+            / (SHAFT_TRAVERSAL_DURATION_SECONDS - SHAFT_FADE_OUT_START_SECONDS))
+            .clamp(0.0, 1.0)
+    };
+    let overlay = commands
+        .spawn((
+            SpatialShaftTransitOverlay,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                top: px(0),
+                width: percent(100),
+                height: percent(100),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.0, 0.0, 0.0, alpha)),
+            ZIndex(30),
+        ))
+        .id();
+    commands.entity(parent).add_child(overlay);
+    let caption = if transit.transitioned {
+        "Emerging on the other side..."
+    } else if transit.ascending {
+        "Climbing out..."
+    } else {
+        "Climbing down..."
+    };
+    let label = commands
+        .spawn((
+            SpatialShaftTransitCaption,
+            Text::new(caption),
+            TextFont::from_font_size(FontSize::Rem(0.95)),
+            TextColor(bevy_presentation::THEME_TEXT),
+        ))
+        .id();
+    commands.entity(overlay).add_child(label);
 }
 
 fn route_landscape_label(kind: RouteLandscapeKind) -> &'static str {
@@ -7270,6 +7459,7 @@ fn should_advance_spatial_clock(
     paused: bool,
     gameplay_menu_open: bool,
     route_transit: bool,
+    shaft_transit: bool,
     interaction_wheel_open: bool,
     overlay_open: bool,
 ) -> bool {
@@ -7280,6 +7470,7 @@ fn should_advance_spatial_clock(
         && !paused
         && !gameplay_menu_open
         && !route_transit
+        && !shaft_transit
         && !interaction_wheel_open
         && !overlay_open
 }
@@ -7466,6 +7657,7 @@ fn advance_spatial_world_clock(
         runtime_state.is_paused(),
         gameplay.screen != crate::bevy_gameplay::GameplayMenuScreen::Closed,
         spatial.route_transit.is_some(),
+        spatial.shaft_transit.is_some(),
         spatial.interaction_wheel.is_some(),
         crate::bevy_interactions::spatial_overlay_open(&interaction_state),
     ) {
