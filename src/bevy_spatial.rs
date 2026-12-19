@@ -7636,11 +7636,21 @@ fn location_surface(
     let (offset_x_mm, offset_z_mm) = game
         .world
         .spatial_area_by_id(area_id)
-        .map(|area| (area.transform.horizontal_offset_x_mm, area.transform.horizontal_offset_z_mm))
+        .map(|area| {
+            (
+                area.transform.horizontal_offset_x_mm,
+                area.transform.horizontal_offset_z_mm,
+            )
+        })
         .or_else(|| {
-            game.world.spatial_area_blueprint_by_id(area_id).map(|blueprint| {
-                (blueprint.horizontal_offset_x_mm, blueprint.horizontal_offset_z_mm)
-            })
+            game.world
+                .spatial_area_blueprint_by_id(area_id)
+                .map(|blueprint| {
+                    (
+                        blueprint.horizontal_offset_x_mm,
+                        blueprint.horizontal_offset_z_mm,
+                    )
+                })
         })
         .unwrap_or_default();
 

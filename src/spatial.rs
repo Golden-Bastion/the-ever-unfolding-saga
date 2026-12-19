@@ -1080,8 +1080,12 @@ impl SpatialArea {
                     self.transform.horizontal_offset_z_mm,
                 )?
                 .global_position_at_tile_center(self.geometry.entry.x, self.geometry.entry.y)?;
-                reference.x_mm = reference.x_mm.checked_sub(self.transform.horizontal_offset_x_mm)?;
-                reference.z_mm = reference.z_mm.checked_sub(self.transform.horizontal_offset_z_mm)?;
+                reference.x_mm = reference
+                    .x_mm
+                    .checked_sub(self.transform.horizontal_offset_x_mm)?;
+                reference.z_mm = reference
+                    .z_mm
+                    .checked_sub(self.transform.horizontal_offset_z_mm)?;
                 return Some(reference);
             }
             let surface =

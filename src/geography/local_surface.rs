@@ -395,7 +395,15 @@ impl LocalSurfaceMap {
         tile_width: u16,
         tile_height: u16,
     ) -> Option<Self> {
-        Self::sample_location_with_offset(world_seed, ruleset_version, anchor, tile_width, tile_height, 0, 0)
+        Self::sample_location_with_offset(
+            world_seed,
+            ruleset_version,
+            anchor,
+            tile_width,
+            tile_height,
+            0,
+            0,
+        )
     }
 
     /// Sample a local surface map at a metric offset from its owning location anchor.
@@ -419,8 +427,14 @@ impl LocalSurfaceMap {
 
         let scale = i128::from(RIVER_POSITION_SCALE);
         let spacing = i128::from(MACRO_SAMPLE_SPACING_MM);
-        let center_x_q16 = i64::try_from(i128::from(anchor.x) * scale + i128::from(offset_x_mm) * scale / spacing).ok()?;
-        let center_y_q16 = i64::try_from(i128::from(anchor.y) * scale + i128::from(offset_z_mm) * scale / spacing).ok()?;
+        let center_x_q16 = i64::try_from(
+            i128::from(anchor.x) * scale + i128::from(offset_x_mm) * scale / spacing,
+        )
+        .ok()?;
+        let center_y_q16 = i64::try_from(
+            i128::from(anchor.y) * scale + i128::from(offset_z_mm) * scale / spacing,
+        )
+        .ok()?;
         let radius_x_q16 = i64::from(tile_width).checked_mul(RIVER_POSITION_SCALE)? / 16;
         let radius_y_q16 = i64::from(tile_height).checked_mul(RIVER_POSITION_SCALE)? / 16;
         let x_coordinates = sample_axis(center_x_q16, radius_x_q16)?;
@@ -496,7 +510,14 @@ impl LocalSurfaceMap {
                     continue;
                 }
 
-                let position = tile_center_position(center_x_q16, center_y_q16, tile_x, tile_y, tile_width, tile_height)?;
+                let position = tile_center_position(
+                    center_x_q16,
+                    center_y_q16,
+                    tile_x,
+                    tile_y,
+                    tile_width,
+                    tile_height,
+                )?;
                 let segments = river_cache.segments_near(world_seed, ruleset_version, position);
                 let width = segments
                     .iter()
@@ -564,8 +585,18 @@ impl LocalSurfaceMap {
         let anchor = self.anchor.surface_reference_position()?;
         let delta_x_mm = offset_x_mm.checked_sub(width_mm / 2)?;
         let delta_z_mm = offset_z_mm.checked_sub(height_mm / 2)?;
-        let x_mm = i64::try_from(i128::from(anchor.x_mm) + i128::from(self.offset_x_mm) + i128::from(delta_x_mm)).ok()?;
-        let z_mm = i64::try_from(i128::from(anchor.z_mm) + i128::from(self.offset_z_mm) + i128::from(delta_z_mm)).ok()?;
+        let x_mm = i64::try_from(
+            i128::from(anchor.x_mm)
+                + i128::from(self.offset_x_mm)
+                + i128::from(delta_x_mm),
+        )
+        .ok()?;
+        let z_mm = i64::try_from(
+            i128::from(anchor.z_mm)
+                + i128::from(self.offset_z_mm)
+                + i128::from(delta_z_mm),
+        )
+        .ok()?;
         Some((x_mm, z_mm))
     }
 
@@ -692,8 +723,16 @@ impl LocalSurfaceMap {
     ) -> Option<(i64, i64)> {
         let (width_mm, height_mm) = self.physical_extent_mm();
         let anchor = self.anchor.surface_reference_position()?;
-        let offset_x_mm = position.x_mm.checked_sub(anchor.x_mm)?.checked_sub(self.offset_x_mm)?.checked_add(width_mm / 2)?;
-        let offset_z_mm = position.z_mm.checked_sub(anchor.z_mm)?.checked_sub(self.offset_z_mm)?.checked_add(height_mm / 2)?;
+        let offset_x_mm = position
+            .x_mm
+            .checked_sub(anchor.x_mm)?
+            .checked_sub(self.offset_x_mm)?
+            .checked_add(width_mm / 2)?;
+        let offset_z_mm = position
+            .z_mm
+            .checked_sub(anchor.z_mm)?
+            .checked_sub(self.offset_z_mm)?
+            .checked_add(height_mm / 2)?;
         Some((offset_x_mm, offset_z_mm))
     }
 
@@ -743,7 +782,11 @@ impl LocalSurfaceMap {
         path: &[MacroCoordinate],
         from_anchor_a: bool,
     ) -> Option<LocalSurfaceEdge> {
-        if self.radius_x_q16 == 0 || self.radius_y_q16 == 0 || self.offset_x_mm != 0 || self.offset_z_mm != 0 {
+        if self.radius_x_q16 == 0
+            || self.radius_y_q16 == 0
+            || self.offset_x_mm != 0
+            || self.offset_z_mm != 0
+        {
             return None;
         }
         let endpoint = if from_anchor_a {
@@ -800,8 +843,18 @@ impl LocalSurfaceMap {
     /// Positions outside the metric map bounds are rejected rather than clamped to an edge.
     pub fn tile_for_position(&self, position: RiverPosition) -> Option<LocalSurfaceTile> {
         Some(LocalSurfaceTile {
-            x: coordinate_to_tile(position.x_q16, self.center_x_q16, self.radius_x_q16, self.tile_width)?,
-            y: coordinate_to_tile(position.y_q16, self.center_y_q16, self.radius_y_q16, self.tile_height)?,
+            x: coordinate_to_tile(
+                position.x_q16,
+                self.center_x_q16,
+                self.radius_x_q16,
+                self.tile_width,
+            )?,
+            y: coordinate_to_tile(
+                position.y_q16,
+                self.center_y_q16,
+                self.radius_y_q16,
+                self.tile_height,
+            )?,
         })
     }
 
