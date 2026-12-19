@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.98: Walking-driven frontier expansion
+
+- Pending cardinal frontier passages now materialize their deterministic adjacent region, destination location, and world route when the player physically steps onto the passage tile. The existing idempotent materialization and in-place passage upgrade are reused.
+- Ordinary established world-route exits remain deliberate interactions; this only changes pending frontier thresholds. No save-format, local-map-generator, or geography-ruleset change.
+- Bumped Rust and Android metadata to 0.53.98.
+
 ### v0.53.97: Align surface blueprint and threshold coordinates
 
 - Corrected unmaterialized 4 m surface-area entry origins to use the owning location's metric surface projection, including map dimensions, authored offsets, and the actual entry tile.
