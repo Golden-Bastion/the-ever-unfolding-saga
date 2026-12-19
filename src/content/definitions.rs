@@ -149,6 +149,9 @@ pub struct SpatialAreaConnectionContent {
     pub destination_position: crate::spatial::GridPosition,
     #[serde(default)]
     pub bidirectional: bool,
+    /// Optional global millimetre centreline bends; omitted paths are generated directly.
+    #[serde(default)]
+    pub waypoints: Vec<crate::spatial_chunks::GlobalSpatialPosition>,
 }
 
 /// Optional authored macro-geographic placement for a location.

@@ -139,16 +139,35 @@ pub(super) fn prepare_physics_world(
         clear_physics_world(&mut commands, &mut physics);
         return;
     };
-    let outdoor = state.surface.is_some() && !state.sandbox_mode;
+    let connector_traversal = state.connector_traversal.clone();
+    let outdoor = state.surface.is_some() && !state.sandbox_mode && connector_traversal.is_none();
     let local_origin = state.local_spatial_origin;
-    let tile_size_m = local_origin
-        .map(|origin| origin.tile_size_mm as f32 / 1_000.0)
-        .filter(|size| size.is_finite() && *size > 0.0)
-        .unwrap_or_else(|| physics_tile_size(outdoor));
+    let tile_size_m = if connector_traversal.is_some() {
+        1.0
+    } else {
+        local_origin
+            .map(|origin| origin.tile_size_mm as f32 / 1_000.0)
+            .filter(|size| size.is_finite() && *size > 0.0)
+            .unwrap_or_else(|| physics_tile_size(outdoor))
+    };
 
     let mut global_player = None;
     let mut center_chunk = None;
-    let origin = if outdoor {
+    let origin = if connector_traversal.is_some() {
+        let Some(global) = state.physics_global_position else {
+            physics.ready = false;
+            warn!("Rapier connector physics is waiting for a calibrated player position");
+            return;
+        };
+        let chunk = SurfaceChunkCoordinate::from_global_position(global);
+        let Some(origin) = super::connector_spatial_origin(global) else {
+            physics.ready = false;
+            return;
+        };
+        global_player = Some(global);
+        center_chunk = Some(chunk);
+        origin
+    } else if outdoor {
         let global = if let Some(global) = state.physics_global_position {
             Some(global)
         } else {
@@ -206,23 +225,30 @@ pub(super) fn prepare_physics_world(
     };
 
     let area_key = area_id.as_str();
-    let space_key = format!(
-        "{}:{}:{}:{}",
-        location_id,
-        area_key,
-        if outdoor { "outdoor" } else { "local" },
-        if state.sandbox_mode {
-            "sandbox"
-        } else {
-            "campaign"
-        }
-    );
+    let space_key = if let Some(traversal) = connector_traversal.as_ref() {
+        format!(
+            "{}:{}:connector:{}:{}",
+            location_id, area_key, traversal.connection_id, traversal.reverse
+        )
+    } else {
+        format!(
+            "{}:{}:{}:{}",
+            location_id,
+            area_key,
+            if outdoor { "outdoor" } else { "local" },
+            if state.sandbox_mode {
+                "sandbox"
+            } else {
+                "campaign"
+            }
+        )
+    };
     let space_changed = physics.space_key.as_deref() != Some(space_key.as_str());
     let origin_changed = physics.origin != Some(origin);
     let chunk_changed = physics.chunk != center_chunk;
     let mut player_position =
         global_player.and_then(|global| local_player_position(origin, global));
-    if !outdoor {
+    if !outdoor && connector_traversal.is_none() {
         player_position = if let Some(local_origin) = local_origin {
             super::global_position_from_local_area(local_origin, state.position)
                 .and_then(|global| local_player_position(origin, global))
@@ -280,14 +306,24 @@ pub(super) fn prepare_physics_world(
             })
             .collect::<Vec<_>>();
         resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
-        collision_signature(
-            map,
-            outdoor,
-            center_chunk,
-            state.surface.as_ref(),
-            &resident_maps,
-            modification_revision,
-        )
+        if let Some(traversal) = connector_traversal.as_ref() {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            traversal.connection_id.hash(&mut hasher);
+            traversal.reverse.hash(&mut hasher);
+            traversal.path.hash(&mut hasher);
+            center_chunk.hash(&mut hasher);
+            modification_revision.hash(&mut hasher);
+            hasher.finish()
+        } else {
+            collision_signature(
+                map,
+                outdoor,
+                center_chunk,
+                state.surface.as_ref(),
+                &resident_maps,
+                modification_revision,
+            )
+        }
     };
     let rebuild_collider = physics.collider_signature != Some(signature)
         || origin_changed
@@ -311,7 +347,10 @@ pub(super) fn prepare_physics_world(
             })
             .collect::<Vec<_>>();
         resident_maps.sort_by(|(left, _), (right, _)| left.location_id.cmp(&right.location_id));
-        let collider = if outdoor {
+        let collider = if let Some(traversal) = connector_traversal.as_ref() {
+            global_player
+                .and_then(|global| build_connector_collider(&traversal.path, global, origin))
+        } else if outdoor {
             match (state.surface.clone(), center_chunk) {
                 (Some(surface), Some(chunk)) => build_outdoor_collider(
                     &mut state,
@@ -409,6 +448,7 @@ pub(super) fn prepare_physics_world(
 pub(super) fn apply_character_input(
     time: Res<Time>,
     input: Res<SpatialPhysicsInput>,
+    state: Res<SpatialExplorationState>,
     mut physics: ResMut<SpatialPhysicsRuntime>,
     mut characters: Query<
         (
@@ -441,7 +481,19 @@ pub(super) fn apply_character_input(
         physics.vertical_velocity -= PHYSICS_GRAVITY_MPS2 * delta;
     }
 
-    let world_direction = screen_direction_to_world(input.direction);
+    let mut world_direction = screen_direction_to_world(input.direction);
+    if let Some(traversal) = state.connector_traversal.as_ref() {
+        world_direction = state
+            .physics_global_position
+            .and_then(|global| {
+                crate::spatial_connectors::project_onto_path(global, &traversal.path)
+            })
+            .map(|projection| {
+                let tangent = Vec2::new(projection.tangent_x as f32, projection.tangent_z as f32);
+                tangent * world_direction.dot(tangent)
+            })
+            .unwrap_or(Vec2::ZERO);
+    }
     let tile_size = physics.tile_size_m;
     let horizontal = world_direction * PLAYER_SPEED * input.strength * delta * tile_size;
     controller.translation = Some(Vec3::new(
@@ -478,6 +530,19 @@ pub(super) fn commit_character_position(
     let Some(origin) = physics.origin else {
         return;
     };
+    if state.connector_traversal.is_some() {
+        let Some(global) = global_position_from_transform(origin, transform.translation) else {
+            return;
+        };
+        super::commit_spatial_connector_position(
+            &mut state,
+            &mut lifecycle,
+            global,
+            input.direction,
+            input.strength,
+        );
+        return;
+    }
 
     let previous = state.position;
     let previous_global = state.physics_global_position;
@@ -688,17 +753,8 @@ pub(super) fn commit_character_position(
                     map.exits
                         .iter()
                         .find(|exit| {
-                            let aligned_area_connection = exit
-                                .id
-                                .starts_with("spatial-area-connection.")
-                                && lifecycle.session.as_ref().is_some_and(|session| {
-                                    super::spatial_area_connection_is_physically_aligned(
-                                        &session.state,
-                                        &state.maps,
-                                        area_id,
-                                        &exit.id,
-                                    )
-                                });
+                            let spatial_area_connection =
+                                exit.id.starts_with("spatial-area-connection.");
                             let cave_threshold = exit.cave_target.as_ref().is_some_and(|target| {
                                 matches!(
                                     target.kind,
@@ -709,7 +765,7 @@ pub(super) fn commit_character_position(
                             let pending_frontier =
                                 exit.frontier.is_some() && exit.target_location_id == 0;
                             exit.position == current_tile
-                                && (aligned_area_connection || cave_threshold || pending_frontier)
+                                && (spatial_area_connection || cave_threshold || pending_frontier)
                         })
                         .map(|exit| (exit.id.clone(), exit.target_location_id))
                 })
@@ -845,6 +901,84 @@ fn collision_signature(
         surface.anchor().hash(&mut hasher);
     }
     hasher.finish()
+}
+
+fn build_connector_collider(
+    path: &[GlobalSpatialPosition],
+    center: GlobalSpatialPosition,
+    origin: SpatialOrigin,
+) -> Option<Vec<Collider>> {
+    let segments = crate::spatial_connectors::nearby_path_segments(
+        path,
+        center,
+        crate::spatial_connectors::DEFAULT_CONNECTOR_RESIDENCY_RADIUS_MM,
+        2_000,
+    );
+    if segments.is_empty() {
+        return None;
+    }
+    let mut builder = PhysicsMeshBuilder::default();
+    for (start, end) in segments {
+        let dx = (i128::from(end.x_mm) - i128::from(start.x_mm)) as f64;
+        let dz = (i128::from(end.z_mm) - i128::from(start.z_mm)) as f64;
+        let horizontal = dx.hypot(dz);
+        if !horizontal.is_finite() || horizontal < 1.0 {
+            continue;
+        }
+        let normal_x = (-dz / horizontal
+            * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
+            .round() as i64;
+        let normal_z = (dx / horizontal
+            * crate::spatial_connectors::DEFAULT_CORRIDOR_HALF_WIDTH_MM as f64)
+            .round() as i64;
+        let local_start = origin.to_local(start)?;
+        let local_end = origin.to_local(end)?;
+        let left_start = [
+            local_start.x_mm.checked_add(normal_x)?,
+            local_start.y_mm.checked_sub(20)?,
+            local_start.z_mm.checked_add(normal_z)?,
+        ];
+        let right_start = [
+            local_start.x_mm.checked_sub(normal_x)?,
+            local_start.y_mm.checked_sub(20)?,
+            local_start.z_mm.checked_sub(normal_z)?,
+        ];
+        let left_end = [
+            local_end.x_mm.checked_add(normal_x)?,
+            local_end.y_mm.checked_sub(20)?,
+            local_end.z_mm.checked_add(normal_z)?,
+        ];
+        let right_end = [
+            local_end.x_mm.checked_sub(normal_x)?,
+            local_end.y_mm.checked_sub(20)?,
+            local_end.z_mm.checked_sub(normal_z)?,
+        ];
+        builder.quad(left_start, left_end, right_end, right_start)?;
+        let wall_height = crate::spatial_connectors::CORRIDOR_WALL_HEIGHT_MM;
+        let left_start_top = [
+            left_start[0],
+            left_start[1].checked_add(wall_height)?,
+            left_start[2],
+        ];
+        let left_end_top = [
+            left_end[0],
+            left_end[1].checked_add(wall_height)?,
+            left_end[2],
+        ];
+        let right_start_top = [
+            right_start[0],
+            right_start[1].checked_add(wall_height)?,
+            right_start[2],
+        ];
+        let right_end_top = [
+            right_end[0],
+            right_end[1].checked_add(wall_height)?,
+            right_end[2],
+        ];
+        builder.quad(left_start, left_start_top, left_end_top, left_end)?;
+        builder.quad(right_start, right_end, right_end_top, right_start_top)?;
+    }
+    builder.finish()
 }
 
 #[derive(Default)]

@@ -840,6 +840,13 @@ pub struct SpatialAreaBlueprint {
     pub entry_position: Option<GridPosition>,
 }
 
+/// Persistent identity of a connector traversal saved between spatial sessions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpatialConnectorTravel {
+    pub connection_id: String,
+    pub reverse: bool,
+}
+
 /// Stable physical passage connecting two independently loaded areas owned by
 /// the same world location. A reverse passage exists only when bidirectional.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -854,6 +861,10 @@ pub struct SpatialAreaConnection {
     pub destination_position: GridPosition,
     #[serde(default)]
     pub bidirectional: bool,
+    /// Optional authored global-millimetre centreline bends between the two thresholds.
+    /// Empty paths resolve to a direct segment between the transformed area endpoints.
+    #[serde(default)]
+    pub waypoints: Vec<GlobalSpatialPosition>,
 }
 
 /// Persisted transform from local area tiles to the global millimetre lattice.

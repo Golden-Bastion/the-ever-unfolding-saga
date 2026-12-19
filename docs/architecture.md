@@ -121,6 +121,7 @@ src/
 │   ├── coast.rs             # shoreline adjacency and direction masks derived from elevation
 │   └── climate.rs           # deterministic surface climate and biome classification
 ├── spatial.rs               # renderer-neutral local-map model and deterministic generation
+├── spatial_connectors.rs    # global-millimetre connector paths, projection, and bounded segment sampling
 ├── spatial_chunks.rs        # global/local coordinate frames and 16 m cubic chunk addressing
 ├── spatial_streaming.rs     # transient one-metre surface heightfields, bounded plans, and active/prefetch geometry residency
 ├── spatial_animation.rs     # shared directional idle/walk animation contract and playback state

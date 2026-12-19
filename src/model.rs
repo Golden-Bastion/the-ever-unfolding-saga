@@ -561,6 +561,9 @@ pub struct Character {
     /// Uncalibrated interiors and underground locations retain their local representation.
     #[serde(default)]
     pub global_spatial_position: Option<GlobalSpatialPosition>,
+    /// Saved identity for a character currently travelling through a local-area connector.
+    #[serde(default)]
+    pub spatial_connector_travel: Option<crate::spatial::SpatialConnectorTravel>,
     pub inventory: Vec<Item>,
     pub alive: bool,
     pub turn: u32,
@@ -1374,6 +1377,7 @@ impl World {
         if connection.id.trim().is_empty()
             || connection.source_exit_id.trim().is_empty()
             || connection.destination_exit_id.trim().is_empty()
+            || connection.waypoints.len() > crate::spatial_connectors::MAX_AUTHORED_WAYPOINTS
             || connection.source_area_id == connection.destination_area_id
             || self.location_by_id(connection.owner_location_id).is_none()
             || !self.spatial_area_id_is_owned_by(
@@ -2166,6 +2170,7 @@ impl Character {
             max_hp: 10,
             location_id,
             global_spatial_position: None,
+            spatial_connector_travel: None,
             inventory: Vec::new(),
             alive: true,
             turn: 0,
