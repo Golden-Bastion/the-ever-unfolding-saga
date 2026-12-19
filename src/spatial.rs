@@ -854,6 +854,10 @@ pub struct SpatialAreaConnection {
     pub destination_position: GridPosition,
     #[serde(default)]
     pub bidirectional: bool,
+    /// Optional authored global-millimetre centreline bends between the two thresholds.
+    /// Empty paths resolve to a direct segment between the transformed area endpoints.
+    #[serde(default)]
+    pub waypoints: Vec<GlobalSpatialPosition>,
 }
 
 /// Persisted transform from local area tiles to the global millimetre lattice.

@@ -1374,6 +1374,7 @@ impl World {
         if connection.id.trim().is_empty()
             || connection.source_exit_id.trim().is_empty()
             || connection.destination_exit_id.trim().is_empty()
+            || connection.waypoints.len() > crate::spatial_connectors::MAX_AUTHORED_WAYPOINTS
             || connection.source_area_id == connection.destination_area_id
             || self.location_by_id(connection.owner_location_id).is_none()
             || !self.spatial_area_id_is_owned_by(

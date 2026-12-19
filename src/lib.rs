@@ -42,6 +42,7 @@ pub mod procedural_opportunities;
 pub mod procedural_relationships;
 pub mod rng;
 pub mod spatial;
+pub mod spatial_connectors;
 mod spatial_animation;
 mod spatial_character;
 pub mod spatial_chunks;
