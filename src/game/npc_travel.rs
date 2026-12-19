@@ -128,6 +128,9 @@ pub(crate) fn advance_npc_travel(
             TravelGoal::SeekSafety
         } else if travel.home_location_id != Some(snapshot.location_id)
             && travel.journeys_since_home >= trip_limit(state, npc_id)
+            && travel
+                .home_location_id
+                .is_some_and(|home_id| !state.world.location_is_dangerous(home_id))
         {
             TravelGoal::ReturnHome
         } else {
@@ -135,7 +138,8 @@ pub(crate) fn advance_npc_travel(
         };
 
         let choice = match goal {
-            TravelGoal::ReturnHome => travel_route_to_home(state, &snapshot, &travel),
+            TravelGoal::ReturnHome => travel_route_to_home(state, &snapshot, &travel)
+                .or_else(|| choose_exploration_route(state, &snapshot, &travel, TravelGoal::Explore)),
             TravelGoal::Explore | TravelGoal::SeekSafety => {
                 choose_exploration_route(state, &snapshot, &travel, goal)
             }
@@ -161,8 +165,8 @@ pub(crate) fn advance_npc_travel(
                 existing.entity_id != npc_id || existing.kind != SpatialEntityKind::Npc
             });
             changed_area_ids.push(ownership.area_id);
-            ownership_changed = true;
         }
+        ownership_changed = true;
 
         travel.target_location_id = Some(choice.destination_id);
         travel.route_id = Some(choice.route_id);
@@ -220,9 +224,6 @@ fn restore_departing_npc(
         npc.global_spatial_position = None;
         npc.travel = travel.clone();
     }
-    state
-        .world
-        .normalize_spatial_actor_ownership(&state.npcs, &state.corpses);
     restored
 }
 
