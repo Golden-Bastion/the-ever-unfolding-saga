@@ -156,16 +156,24 @@ fn region_seed(world: &World, region: &Region) -> u64 {
         let x = coordinate
             .x
             .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
-            .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2)));
+            .and_then(|value| {
+                value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))
+            });
         let y = coordinate
             .y
             .checked_mul(i64::from(geography::REGION_SAMPLE_RESOLUTION))
-            .and_then(|value| value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2)));
+            .and_then(|value| {
+                value.checked_add(i64::from(geography::REGION_SAMPLE_RESOLUTION / 2))
+            });
         if let (Some(x), Some(y)) = (x, y) {
             return geography::coordinate_seed(
                 seed,
                 world.geography_ruleset_version,
-                MacroCoordinate { x, y, stratum: coordinate.stratum },
+                MacroCoordinate {
+                    x,
+                    y,
+                    stratum: coordinate.stratum,
+                },
             ) ^ REGION_IDENTITY_CHANNEL;
         }
     }
@@ -197,8 +205,7 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
     };
 
     let land_bonus = if land_ratio > 0 {
-        ((land_ratio.saturating_mul(8)) / (REGION_SAMPLE_OFFSETS.len() as u32).pow(2)).min(8)
-            as u8
+        ((land_ratio.saturating_mul(8)) / (REGION_SAMPLE_OFFSETS.len() as u32).pow(2)).min(8) as u8
     } else {
         0
     };
@@ -330,9 +337,7 @@ fn theme_from_samples(sample: &RegionGeographySummary) -> RegionTheme {
         RegionTheme::Coast
     } else if forest.saturating_mul(3) >= land {
         RegionTheme::Woodland
-    } else if sample.average_moisture_q16 >= 46_000
-        && sample.average_elevation_q16 <= 18_000
-    {
+    } else if sample.average_moisture_q16 >= 46_000 && sample.average_elevation_q16 <= 18_000 {
         RegionTheme::Marsh
     } else {
         RegionTheme::Frontier
@@ -357,11 +362,7 @@ fn generate_location_characteristics(
     region: &RegionCharacteristics,
 ) -> LocationCharacteristics {
     let key = location_key(world, location);
-    let seed = stable_key_seed(
-        world_seed(world),
-        &key,
-        LOCATION_PROFILE_CHANNEL,
-    );
+    let seed = stable_key_seed(world_seed(world), &key, LOCATION_PROFILE_CHANNEL);
     let mut role_rng = DeterministicRng::new(mix64(seed ^ LOCATION_ROLE_CHANNEL));
     let mut population_rng = DeterministicRng::new(mix64(seed ^ LOCATION_POPULATION_CHANNEL));
     let anchor = world
@@ -380,9 +381,7 @@ fn generate_location_characteristics(
     let route_degree = world
         .routes
         .iter()
-        .filter(|route| {
-            route.location_a_id == location.id || route.location_b_id == location.id
-        })
+        .filter(|route| route.location_a_id == location.id || route.location_b_id == location.id)
         .count();
     let kind = location_kind_for(
         region.theme,
@@ -598,7 +597,10 @@ fn location_resources(kind: LocationKind, region_resources: &[String]) -> Vec<St
 }
 
 fn region_tags(theme: RegionTheme, climate: Climate, prosperity: u8, danger: u8) -> Vec<String> {
-    let mut tags = vec![theme_tag(theme).to_string(), climate_tag(climate).to_string()];
+    let mut tags = vec![
+        theme_tag(theme).to_string(),
+        climate_tag(climate).to_string(),
+    ];
     if prosperity >= 65 {
         tags.push("prosperous".to_string());
     } else if prosperity <= 30 {

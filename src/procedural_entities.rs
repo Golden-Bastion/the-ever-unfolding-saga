@@ -26,16 +26,44 @@ const MINE_TERMS: &[&str] = &["Mine", "Deep", "Pit", "Quarry", "Works"];
 const SHRINE_TERMS: &[&str] = &["Shrine", "Sanctum", "Chapel", "Wayside"];
 const CROSSROADS_TERMS: &[&str] = &["Fork", "Crossing", "Junction", "Ways", "Roadmeet"];
 const NAME_ADJECTIVES: &[&str] = &[
-    "Ashen", "Black", "Bleak", "Broken", "Cinder", "Drowned", "Fallen", "Frosted",
-    "Gloam", "Grey", "Harrowed", "Hollow", "Iron", "Last", "Lost", "Mournful",
-    "Pale", "Quiet", "Raven", "Red", "Sable", "Shattered", "Silent", "Sundered",
-    "Thorned", "Veiled", "Wandering", "Worn", "Winter", "Wyrd", "Grim", "Forgotten",
+    "Ashen",
+    "Black",
+    "Bleak",
+    "Broken",
+    "Cinder",
+    "Drowned",
+    "Fallen",
+    "Frosted",
+    "Gloam",
+    "Grey",
+    "Harrowed",
+    "Hollow",
+    "Iron",
+    "Last",
+    "Lost",
+    "Mournful",
+    "Pale",
+    "Quiet",
+    "Raven",
+    "Red",
+    "Sable",
+    "Shattered",
+    "Silent",
+    "Sundered",
+    "Thorned",
+    "Veiled",
+    "Wandering",
+    "Worn",
+    "Winter",
+    "Wyrd",
+    "Grim",
+    "Forgotten",
 ];
 const NAME_NOUNS: &[&str] = &[
-    "Bastion", "Bell", "Briar", "Cairn", "Chapel", "Crown", "Cross", "Dusk",
-    "Ember", "Fallow", "Ferry", "Ford", "Gate", "Grave", "Hearth", "Lantern",
-    "March", "Mire", "Oath", "Pilgrim", "Raven", "Reach", "Saint", "Spire",
-    "Stone", "Thorn", "Veil", "Watch", "Warden", "Wolf", "Hollow", "Ash",
+    "Bastion", "Bell", "Briar", "Cairn", "Chapel", "Crown", "Cross", "Dusk", "Ember", "Fallow",
+    "Ferry", "Ford", "Gate", "Grave", "Hearth", "Lantern", "March", "Mire", "Oath", "Pilgrim",
+    "Raven", "Reach", "Saint", "Spire", "Stone", "Thorn", "Veil", "Watch", "Warden", "Wolf",
+    "Hollow", "Ash",
 ];
 
 /// Populate a generated world with deterministic, context-driven locations,
@@ -76,7 +104,7 @@ pub fn populate_generated_entities(
     );
     (generated_factions.len(), generated_npcs)
 }
- 
+
 /// Populate only a newly materialized frontier location. Its region and location
 /// profiles use persistent geography keys, so frontier discovery order cannot
 /// reroll established neighbours or duplicate inhabitants on re-entry.
@@ -135,7 +163,13 @@ pub(crate) fn populate_frontier_location(
     let world_seed = state
         .world
         .geography_seed
-        .or_else(|| state.world.generation.as_ref().map(|generation| generation.seed))
+        .or_else(|| {
+            state
+                .world
+                .generation
+                .as_ref()
+                .map(|generation| generation.seed)
+        })
         .unwrap_or(state.world.id);
     if region.name.starts_with("Frontier Region (") {
         if let Some(coordinate) = region.coordinate {
@@ -238,7 +272,11 @@ pub(crate) fn populate_frontier_location(
         .chain(content.npcs.iter().map(|npc| npc.name.clone()))
         .collect::<HashSet<_>>();
     for (faction_id, _) in &generated_factions {
-        if state.npcs.iter().any(|npc| npc.faction_id == Some(*faction_id)) {
+        if state
+            .npcs
+            .iter()
+            .any(|npc| npc.faction_id == Some(*faction_id))
+        {
             continue;
         }
         let Some(faction_name) = state
@@ -294,7 +332,6 @@ fn frontier_region_name(
     let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
     format!("{base} of the {adjective} {noun}")
 }
-
 
 fn rename_generated_locations(
     world: &mut World,
@@ -487,8 +524,7 @@ fn generate_npcs(
                 stable_key,
                 NPC_NAME_CHANNEL,
             );
-            let index = location_seed
-                .wrapping_add((slot as u64).wrapping_mul(31)) as usize;
+            let index = location_seed.wrapping_add((slot as u64).wrapping_mul(31)) as usize;
             let given = GIVEN_NAMES[index % GIVEN_NAMES.len()];
             let family = FAMILY_NAMES[(index / GIVEN_NAMES.len()) % FAMILY_NAMES.len()];
             let mut name = format!("{given} {family}");
@@ -499,13 +535,7 @@ fn generate_npcs(
             }
             let title = npc_title(location.kind, slot);
             let id = world.allocate_id();
-            let mut npc = Npc::new(
-                id,
-                name.clone(),
-                title,
-                location.location_id,
-                faction_id,
-            );
+            let mut npc = Npc::new(id, name.clone(), title, location.location_id, faction_id);
             npc.memory.push(format!(
                 "Lives in a {} shaped by {} conditions and local resources.",
                 location_kind_label(location.kind),
