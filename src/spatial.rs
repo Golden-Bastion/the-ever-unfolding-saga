@@ -473,6 +473,10 @@ pub struct SpatialSurfaceGeneration {
     pub ruleset_version: u32,
     pub anchor: MacroCoordinate,
     #[serde(default)]
+    pub offset_x_mm: i64,
+    #[serde(default)]
+    pub offset_z_mm: i64,
+    #[serde(default)]
     pub preferred_river_crossings: Vec<GridPosition>,
 }
 
@@ -562,12 +566,14 @@ impl SpatialAreaGeneration {
             height: self.height,
         };
         let mut map = if let Some(surface_generation) = self.surface.as_ref() {
-            let surface = LocalSurfaceMap::sample_location(
+            let surface = LocalSurfaceMap::sample_location_with_offset(
                 surface_generation.world_seed,
                 surface_generation.ruleset_version,
                 surface_generation.anchor,
                 self.width,
                 self.height,
+                surface_generation.offset_x_mm,
+                surface_generation.offset_z_mm,
             )
             .ok_or_else(|| {
                 "Unable to reconstruct the area's world-surface projection".to_string()

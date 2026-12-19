@@ -1123,6 +1123,8 @@ impl World {
             world_seed,
             ruleset_version,
             anchor,
+            offset_x_mm: area.transform.horizontal_offset_x_mm,
+            offset_z_mm: area.transform.horizontal_offset_z_mm,
             preferred_river_crossings,
         })
     }
