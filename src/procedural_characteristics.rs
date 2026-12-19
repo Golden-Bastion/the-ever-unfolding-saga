@@ -190,23 +190,6 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
         }
     };
 
-    let location_count = region.location_ids.len() as u32;
-    let internal_routes = world
-        .routes
-        .iter()
-        .filter(|route| {
-            world
-                .location_by_id(route.location_a_id)
-                .is_some_and(|location| location.region_id == region.id)
-                && world
-                    .location_by_id(route.location_b_id)
-                    .is_some_and(|location| location.region_id == region.id)
-        })
-        .count() as u32;
-    let access_bonus = location_count
-        .saturating_mul(2)
-        .saturating_add(internal_routes.saturating_mul(3))
-        .min(18) as u8;
     let land_bonus = if land_ratio > 0 {
         ((land_ratio.saturating_mul(8)) / (REGION_SAMPLE_OFFSETS.len() as u32).pow(2)).min(8)
             as u8
@@ -214,9 +197,8 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
         0
     };
     let prosperity = base_prosperity(theme)
-        .saturating_add(access_bonus)
         .saturating_add(land_bonus)
-        .saturating_add(rng.gen_range(0..13) as u8)
+        .saturating_add(rng.gen_range(0..21) as u8)
         .min(100);
     let rugged_bonus = if land_ratio > 0 {
         ((mountain_ratio.saturating_mul(12)) / land_ratio).min(12) as u8
@@ -225,12 +207,9 @@ fn generate_region_characteristics(world: &World, region: &Region) -> RegionChar
     };
     let danger = base_danger(theme)
         .saturating_add(rugged_bonus)
-        .saturating_add(rng.gen_range(0..17) as u8)
+        .saturating_add(rng.gen_range(0..21) as u8)
         .min(100);
-    let population = 40
-        + location_count.saturating_mul(24)
-        + u32::from(prosperity) * 3
-        + rng.gen_range(0..61) as u32;
+    let population = 80 + rng.gen_range(0..421) as u32 + u32::from(prosperity) * 4;
     let resources = region_resources(theme, climate);
     let tags = region_tags(theme, climate, prosperity, danger);
 

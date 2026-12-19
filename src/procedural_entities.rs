@@ -304,12 +304,13 @@ fn rename_generated_locations(
             continue;
         };
         let base = location_base_name(location_characteristics.kind, region.theme, region.climate);
+        let fallback_key = format!("location.runtime.{}", location.id);
         let stable_key = world
             .location_geography
             .iter()
             .find(|record| record.location_id == location.id)
             .map(|record| record.stable_key.as_str())
-            .unwrap_or("");
+            .unwrap_or(fallback_key.as_str());
         let name_seed = crate::procedural_characteristics::stable_key_seed(
             seed,
             stable_key,
@@ -319,11 +320,11 @@ fn rename_generated_locations(
             location_characteristics.kind,
             name_seed as usize % term_pool_len(location_characteristics.kind),
         );
-        let mut candidate = format!("{base} {term}");
-        let mut suffix = 2;
+        let mut suffix = name_seed as u16;
+        let mut candidate = format!("{base} {term} {:04X}", (name_seed >> 32) as u16);
         while reserved.contains(&candidate) || authored_names.contains(candidate.as_str()) {
-            candidate = format!("{base} {term} {suffix}");
-            suffix += 1;
+            candidate = format!("{base} {term} {:04X}-{:04X}", (name_seed >> 32) as u16, suffix);
+            suffix = suffix.wrapping_add(1);
         }
         location.name = candidate.clone();
         if location.description == "An unexplored place shaped by the world seed." {
@@ -433,12 +434,13 @@ fn generate_npcs(
             continue;
         }
         for slot in 0..npc_count {
+            let fallback_key = format!("location.runtime.{}", location.location_id);
             let stable_key = world
                 .location_geography
                 .iter()
                 .find(|record| record.location_id == location.location_id)
                 .map(|record| record.stable_key.as_str())
-                .unwrap_or("");
+                .unwrap_or(fallback_key.as_str());
             let location_seed = crate::procedural_characteristics::stable_key_seed(
                 seed,
                 stable_key,
