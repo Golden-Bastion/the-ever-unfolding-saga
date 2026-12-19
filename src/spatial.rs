@@ -588,6 +588,9 @@ impl SpatialAreaGeneration {
             )
         };
         map.location_id = location_id.to_string();
+        if self.surface.is_some() {
+            apply_local_map_layout(&mut map, self.layout_id.as_deref());
+        }
         if !map.contains(self.entry_position) || !map.is_walkable(self.entry_position) {
             return Err(
                 "Saved spatial entry position is not walkable in the pinned generator".to_string(),
@@ -3290,6 +3293,37 @@ fn apply_hollow_market_square(map: &mut LocalMap) {
         room_b: market_room,
         state: DoorState::Open,
     }];
+}
+
+
+/// Overlay a supported authored layout onto a map whose terrain was generated
+/// from the global surface. The sampled surface remains the physical height and
+/// collision authority; this function supplies the authored local topology.
+pub(crate) fn apply_local_map_layout(map: &mut LocalMap, layout: Option<&str>) -> bool {
+    let layout_id = match layout {
+        Some("shrine_chamber") if map.width >= MIN_SHRINE_LAYOUT_WIDTH && map.height >= 12 => {
+            "shrine_chamber"
+        }
+        Some("ashen_gate_causeway")
+            if map.width >= DEFAULT_MAP_WIDTH && map.height >= 16 =>
+        {
+            "ashen_gate_causeway"
+        }
+        Some("hollow_market_square")
+            if map.width >= DEFAULT_MAP_WIDTH && map.height >= 16 =>
+        {
+            "hollow_market_square"
+        }
+        _ => return false,
+    };
+    map.layout_id = Some(layout_id.to_string());
+    match layout_id {
+        "shrine_chamber" => apply_shrine_chamber(map),
+        "ashen_gate_causeway" => apply_ashen_gate_causeway(map),
+        "hollow_market_square" => apply_hollow_market_square(map),
+        _ => return false,
+    }
+    true
 }
 
 fn authored_gate_barrier_x(map: &LocalMap) -> Option<u16> {

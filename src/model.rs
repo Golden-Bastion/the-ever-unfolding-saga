@@ -1066,7 +1066,6 @@ impl World {
         area: &SpatialArea,
     ) -> Option<SpatialSurfaceGeneration> {
         if area.environment != SpatialEnvironment::Surface
-            || area.geometry.layout_id.is_some()
             || area.transform.tile_size_mm
                 != u32::try_from(crate::geography::local_surface::LOCAL_SURFACE_TILE_SIZE_MM)
                     .unwrap_or(4_000)
@@ -2449,6 +2448,7 @@ pub fn create_new_state(
     world.geography_seed = Some(seed);
     world.geography_ruleset_version = GEOGRAPHY_RULESET_VERSION;
     crate::procedural::place_authored_content(&mut world, &content);
+    content.seed_spatial_areas(&mut world);
     world.record_history(0, "A new world stirs beneath ash and ruin.");
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts =
@@ -2483,6 +2483,7 @@ pub fn create_inherited_state(
         .clone()
         .unwrap_or_else(load_campaign_content);
     content.seed_world(&mut world);
+    content.seed_spatial_areas(&mut world);
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts = state.character.appearance_parts.clone();
     let turn = world.history.last().map(|entry| entry.turn).unwrap_or(0);

@@ -47,6 +47,7 @@
         "description": "A cracked iron gate hanging between broken towers, staring over a dead road.",
         "dangerous": false,
         "spatial_layout": "ashen_gate_causeway",
+        "spatial_environment": "surface",
         "spatial_discoveries": [
           {
             "id": "poi.ashen_gate.cracked_gate",
@@ -87,6 +88,7 @@
         "description": "Stalls without merchants, lanterns without flame, and the echo of old bargaining.",
         "dangerous": false,
         "spatial_layout": "hollow_market_square",
+        "spatial_environment": "surface",
         "spatial_discoveries": [
           {
             "id": "poi.hollow_market.abandoned_stall",
@@ -126,6 +128,7 @@
         "description": "A roofless shrine with a black altar and fresh soot on the floor.",
         "dangerous": true,
         "spatial_layout": "shrine_chamber",
+        "spatial_environment": "interior",
         "spatial_discoveries": [
           {
             "id": "poi.old_shrine.black_altar",

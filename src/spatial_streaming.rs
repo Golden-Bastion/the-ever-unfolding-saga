@@ -808,7 +808,6 @@ impl SpatialAreaDescriptor {
         let max_x_mm = min_x_mm.checked_add(width_mm)?;
         let max_z_mm = min_z_mm.checked_add(depth_mm)?;
         let is_continuous_surface = blueprint.environment == SpatialEnvironment::Surface
-            && blueprint.layout_id.is_none()
             && blueprint.tile_size_mm == 4_000;
         let vertical_range_mm = if is_continuous_surface {
             None
@@ -850,7 +849,6 @@ impl SpatialAreaDescriptor {
         let max_x_mm = min_x_mm.checked_add(width_mm)?;
         let max_z_mm = min_z_mm.checked_add(depth_mm)?;
         let is_continuous_surface = area.environment == SpatialEnvironment::Surface
-            && area.geometry.layout_id.is_none()
             && area.transform.tile_size_mm == 4_000;
         let vertical_range_mm = if is_continuous_surface {
             None
