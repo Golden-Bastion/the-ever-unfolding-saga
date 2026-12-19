@@ -290,6 +290,19 @@ struct ShaftTransit {
     transitioned: bool,
 }
 
+#[derive(Debug, Clone)]
+struct SpatialConnectorTraversal {
+    connection_id: String,
+    source_area_id: String,
+    destination_area_id: String,
+    source_position: GridPosition,
+    destination_position: GridPosition,
+    reverse: bool,
+    path: Vec<GlobalSpatialPosition>,
+    source_presentation_origin: Option<SpatialOrigin>,
+    source_presentation_offset: Vec2,
+}
+
 #[derive(Component)]
 struct SpatialShaftTransitOverlay;
 
@@ -541,6 +554,8 @@ pub(crate) struct SpatialExplorationState {
     interaction_wheel: Option<SpatialInteractionWheel>,
     route_transit: Option<RouteTransit>,
     shaft_transit: Option<ShaftTransit>,
+    connector_traversal: Option<SpatialConnectorTraversal>,
+    connector_presentation_offset: Vec2,
     sandbox_map: Option<LocalMap>,
     sandbox_actor_entities: Vec<(EntityId, SpatialEntityKind)>,
     sandbox_mode: bool,
@@ -1388,6 +1403,8 @@ pub(crate) fn enter(
     state.position_valid_for_area = false;
     state.physics_global_position = None;
     state.local_spatial_origin = None;
+    state.connector_traversal = None;
+    state.connector_presentation_offset = Vec2::ZERO;
     state.surface_sampler = None;
     state.sandbox_mode = false;
     state.route_transit = None;
@@ -1918,9 +1935,12 @@ pub(crate) fn enter(
                 .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
-    map_mark_discovered(state, position);
     state.message =
         Some("Explore the area. Move close to people or objects to interact.".to_string());
+    resume_spatial_connector_traversal(state, game);
+    if state.connector_traversal.is_none() {
+        map_mark_discovered(state, position);
+    }
     announce_location(state, &location.name);
     state.dirty = true;
     navigation.return_screen = Some(ScreenId::SpatialExploration);
@@ -3316,77 +3336,509 @@ fn local_position_is_inside_map(position: Vec2, map: &LocalMap) -> bool {
 /// Return whether an authored same-location connection joins two coincident
 /// physical threshold positions. Unaligned connections retain their explicit
 /// interaction path instead of silently teleporting during ordinary movement.
-fn spatial_area_connection_is_physically_aligned(
+fn connector_spatial_origin(global: GlobalSpatialPosition) -> Option<SpatialOrigin> {
+    let chunk = SurfaceChunkCoordinate::from_global_position(global);
+    let (chunk_x_mm, chunk_z_mm) = chunk.origin_xz_mm()?;
+    let origin_x_mm = chunk_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?;
+    let origin_z_mm = chunk_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?;
+    let origin_y_mm = global
+        .y_mm
+        .div_euclid(SPATIAL_CHUNK_EDGE_MM)
+        .checked_mul(SPATIAL_CHUNK_EDGE_MM)?
+        .checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?;
+    Some(SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm,
+        origin_y_mm,
+        origin_z_mm,
+    )))
+}
+
+fn connector_distance_mm(a: GlobalSpatialPosition, b: GlobalSpatialPosition) -> f64 {
+    let delta = |left: i64, right: i64| (i128::from(right) - i128::from(left)) as f64;
+    let x = delta(a.x_mm, b.x_mm);
+    let y = delta(a.y_mm, b.y_mm);
+    let z = delta(a.z_mm, b.z_mm);
+    (x * x + y * y + z * z).sqrt()
+}
+
+fn connector_segment_is_walkable(a: GlobalSpatialPosition, b: GlobalSpatialPosition) -> bool {
+    let delta = |left: i64, right: i64| (i128::from(right) - i128::from(left)) as f64;
+    let horizontal = delta(a.x_mm, b.x_mm).hypot(delta(a.z_mm, b.z_mm));
+    let rise = delta(a.y_mm, b.y_mm).abs();
+    if horizontal < 1.0 {
+        rise <= 100.0
+    } else {
+        rise / horizontal <= crate::spatial_connectors::MAX_CORRIDOR_SLOPE_RISE_TO_RUN
+    }
+}
+
+fn ensure_spatial_area_runtime_map(
+    state: &mut SpatialExplorationState,
     game: &GameState,
-    maps: &HashMap<String, LocalMap>,
-    active_area_id: &str,
-    exit_id: &str,
+    area_id: &str,
 ) -> bool {
-    const MAX_THRESHOLD_MISMATCH_MM: u64 = 500;
-
-    let Some((connection, reverse)) = game
-        .world
-        .spatial_area_connections_from(active_area_id)
-        .find(|(connection, reverse)| {
-            let endpoint_exit_id = if *reverse {
-                connection.destination_exit_id.as_str()
+    if !state.maps.contains_key(area_id) {
+        if let Some(area) = game.world.spatial_area_by_id(area_id) {
+            let map = area.geometry.clone();
+            let surface = if area_requires_surface_projection(area) {
+                area.owner_location_id.and_then(|owner| {
+                    location_surface(
+                        game,
+                        owner,
+                        area_id,
+                        LocalMapConfig {
+                            width: map.width,
+                            height: map.height,
+                        },
+                    )
+                })
             } else {
-                connection.source_exit_id.as_str()
+                None
             };
-            crate::spatial::spatial_area_connection_exit_id(
-                &connection.id,
-                *reverse,
-                endpoint_exit_id,
-            ) == exit_id
-        })
-    else {
-        return false;
-    };
+            if area_requires_surface_projection(area) && surface.is_none() {
+                return false;
+            }
+            state.maps.insert(area_id.to_owned(), map);
+            if let Some(surface) = surface {
+                state.area_surfaces.insert(area_id.to_owned(), surface);
+            }
+        } else if let Some(blueprint) = game.world.spatial_area_blueprint_by_id(area_id) {
+            let Some((map, surface)) = generate_prefetched_blueprint_map(game, blueprint) else {
+                return false;
+            };
+            state.maps.insert(area_id.to_owned(), map);
+            if let Some(surface) = surface {
+                state.area_surfaces.insert(area_id.to_owned(), surface);
+            }
+        } else {
+            return false;
+        }
+    }
 
-    let (active_tile, destination_area_id, destination_tile) = if reverse {
+    let requires_surface = game
+        .world
+        .spatial_area_by_id(area_id)
+        .is_some_and(area_requires_surface_projection)
+        || game
+            .world
+            .spatial_area_blueprint_by_id(area_id)
+            .is_some_and(blueprint_requires_surface_projection);
+    if requires_surface && !state.area_surfaces.contains_key(area_id) {
+        let Some(map) = state.maps.get(area_id) else {
+            return false;
+        };
+        let Some(owner) = game
+            .world
+            .spatial_area_by_id(area_id)
+            .and_then(|area| area.owner_location_id)
+            .or_else(|| {
+                game.world
+                    .spatial_area_blueprint_by_id(area_id)
+                    .map(|blueprint| blueprint.owner_location_id)
+            })
+        else {
+            return false;
+        };
+        let Some(surface) = location_surface(
+            game,
+            owner,
+            area_id,
+            LocalMapConfig {
+                width: map.width,
+                height: map.height,
+            },
+        ) else {
+            return false;
+        };
+        state.area_surfaces.insert(area_id.to_owned(), surface);
+    }
+    true
+}
+
+fn begin_spatial_connector_traversal(
+    state: &mut SpatialExplorationState,
+    game: &GameState,
+    connection: crate::spatial::SpatialAreaConnection,
+    reverse: bool,
+    current_global: GlobalSpatialPosition,
+    resuming: bool,
+) -> Result<(), &'static str> {
+    let active_area_id = state
+        .session
+        .as_ref()
+        .map(|session| session.area_id.clone())
+        .ok_or("The active spatial area is unavailable.")?;
+    let (source_area_id, source_position, destination_area_id, destination_position) = if reverse {
         (
+            connection.destination_area_id.clone(),
             connection.destination_position,
-            connection.source_area_id.as_str(),
+            connection.source_area_id.clone(),
             connection.source_position,
         )
     } else {
         (
+            connection.source_area_id.clone(),
             connection.source_position,
-            connection.destination_area_id.as_str(),
+            connection.destination_area_id.clone(),
             connection.destination_position,
         )
     };
-    let Some(active_map) = maps.get(active_area_id) else {
-        return false;
-    };
-    let Some(destination_map) = maps.get(destination_area_id) else {
-        return false;
-    };
-    let Some(active_position) = global_position_at_area_tile(
+    if active_area_id != source_area_id {
+        return Err("That passage does not begin in the active area.");
+    }
+    if !game
+        .world
+        .spatial_area_id_is_owned_by(&destination_area_id, connection.owner_location_id)
+    {
+        return Err("That passage leads to an unavailable area.");
+    }
+    if !ensure_spatial_area_runtime_map(state, game, &destination_area_id) {
+        return Err("The connected area's geometry could not be prepared.");
+    }
+    let source_map = state
+        .maps
+        .get(&source_area_id)
+        .cloned()
+        .ok_or("The source area's geometry is unavailable.")?;
+    let destination_map = state
+        .maps
+        .get(&destination_area_id)
+        .cloned()
+        .ok_or("The destination area's geometry is unavailable.")?;
+    let source_global = global_position_at_area_tile(
         game,
         connection.owner_location_id,
-        active_area_id,
-        active_map,
-        active_tile,
-    ) else {
-        return false;
-    };
-    let Some(destination_position) = global_position_at_area_tile(
+        &source_area_id,
+        &source_map,
+        source_position,
+    )
+    .ok_or("The source threshold has no calibrated global position.")?;
+    let destination_global = global_position_at_area_tile(
         game,
         connection.owner_location_id,
-        destination_area_id,
-        destination_map,
-        destination_tile,
-    ) else {
-        return false;
-    };
+        &destination_area_id,
+        &destination_map,
+        destination_position,
+    )
+    .ok_or("The destination threshold has no calibrated global position.")?;
 
-    active_position.x_mm.abs_diff(destination_position.x_mm) <= MAX_THRESHOLD_MISMATCH_MM
-        && active_position.y_mm.abs_diff(destination_position.y_mm) <= MAX_THRESHOLD_MISMATCH_MM
-        && active_position.z_mm.abs_diff(destination_position.z_mm) <= MAX_THRESHOLD_MISMATCH_MM
+    let mut path = crate::spatial_connectors::resolve_path(
+        &connection,
+        source_global,
+        destination_global,
+        reverse,
+    )
+    .ok_or("This passage is too steep or malformed for ordinary walking.")?;
+    if path.len() < 2 {
+        path.push(destination_global);
+    }
+
+    if !resuming && current_global != source_global {
+        let first = path.get(1).copied().unwrap_or(destination_global);
+        let dx = (i128::from(first.x_mm) - i128::from(source_global.x_mm)) as f64;
+        let dz = (i128::from(first.z_mm) - i128::from(source_global.z_mm)) as f64;
+        let horizontal = dx.hypot(dz);
+        if horizontal > 1.0 {
+            let extension = i64::from(
+                game.world
+                    .spatial_area_by_id(&source_area_id)
+                    .map(|area| area.transform.tile_size_mm)
+                    .or_else(|| {
+                        game.world
+                            .spatial_area_blueprint_by_id(&source_area_id)
+                            .map(|blueprint| blueprint.tile_size_mm)
+                    })
+                    .unwrap_or(1_000)
+                    .max(1),
+            )
+            .saturating_mul(2);
+            let start = GlobalSpatialPosition::from_millimetres(
+                current_global.x_mm
+                    .checked_sub((dx / horizontal * extension as f64).round() as i64)
+                    .ok_or("The connector start is outside the supported world range.")?,
+                current_global.y_mm,
+                current_global.z_mm
+                    .checked_sub((dz / horizontal * extension as f64).round() as i64)
+                    .ok_or("The connector start is outside the supported world range.")?,
+            );
+            if !connector_segment_is_walkable(start, current_global) {
+                return Err("The passage needs a gentler approach at its source threshold.");
+            }
+            path.insert(0, current_global);
+            path.insert(0, start);
+        }
+    }
+    if path.windows(2).any(|pair| !connector_segment_is_walkable(pair[0], pair[1])) {
+        return Err("This passage needs intermediate waypoints to provide a walkable slope.");
+    }
+    let projection = crate::spatial_connectors::project_onto_path(current_global, &path)
+        .ok_or("The passage has no usable route geometry.")?;
+    if projection.distance_mm > 2_500.0 {
+        return Err("Move closer to the passage before entering it.");
+    }
+    let origin = connector_spatial_origin(current_global)
+        .ok_or("The connector's spatial origin could not be calculated.")?;
+    let source_screen = state
+        .presentation_origin
+        .and_then(|old_origin| project_global_surface_position(current_global, old_origin))
+        .unwrap_or_else(|| map_to_world(state.position, Some(&source_map)));
+    let connector_screen =
+        project_global_surface_position(current_global, origin).unwrap_or(source_screen);
+    let source_offset = state.connector_presentation_offset;
+
+    state.connector_traversal = Some(SpatialConnectorTraversal {
+        connection_id: connection.id,
+        source_area_id,
+        destination_area_id,
+        source_position,
+        destination_position,
+        reverse,
+        path,
+        source_presentation_origin: state.presentation_origin,
+        source_presentation_offset: source_offset,
+    });
+    state.connector_presentation_offset = source_screen - connector_screen;
+    state.presentation_origin = Some(origin);
+    state.physics_global_position = Some(current_global);
+    state.position_valid_for_area = false;
+    state.interaction_wheel = None;
+    state.camera_rebase_pending = true;
+    state.message = Some("You enter the connecting passage.".to_string());
+    state.dirty = true;
+    Ok(())
 }
 
-fn transition_to_resident_area(
+fn resume_spatial_connector_traversal(state: &mut SpatialExplorationState, game: &GameState) {
+    let Some(saved) = game.character.spatial_connector_travel.as_ref() else {
+        return;
+    };
+    let Some(area_id) = state.session.as_ref().map(|session| session.area_id.as_str()) else {
+        return;
+    };
+    let Some(current_global) = game.character.global_spatial_position else {
+        return;
+    };
+    let connection = game
+        .world
+        .spatial_area_connections_from(area_id)
+        .find(|(connection, reverse)| {
+            connection.id == saved.connection_id && *reverse == saved.reverse
+        })
+        .map(|(connection, reverse)| (connection.clone(), reverse));
+    let Some((connection, reverse)) = connection else {
+        return;
+    };
+    if let Err(message) =
+        begin_spatial_connector_traversal(state, game, connection, reverse, current_global, true)
+    {
+        state.message = Some(message.to_string());
+    }
+}
+
+pub(super) fn commit_spatial_connector_position(
+    state: &mut SpatialExplorationState,
+    lifecycle: &mut LifecycleState,
+    global: GlobalSpatialPosition,
+    input_direction: Vec2,
+    input_strength: f32,
+) {
+    let Some(traversal) = state.connector_traversal.clone() else {
+        return;
+    };
+    state.physics_global_position = Some(global);
+    state.position_valid_for_area = false;
+    state.player_animation.set_motion(
+        input_direction.x,
+        input_direction.y,
+        input_strength > 0.05,
+        input_strength,
+    );
+
+    let Some(projection) = crate::spatial_connectors::project_onto_path(global, &traversal.path)
+    else {
+        return;
+    };
+    let Some(start) = traversal.path.first().copied() else {
+        return;
+    };
+    let Some(destination) = traversal.path.last().copied() else {
+        return;
+    };
+    let moving_world = physics::screen_direction_to_world(input_direction);
+    let moving_back = moving_world.x * projection.tangent_x
+        + moving_world.y * projection.tangent_z
+        < -0.2;
+    if moving_back
+        && input_strength > 0.05
+        && projection.progress_mm <= 450.0
+        && connector_distance_mm(global, start) <= 450.0
+    {
+        state.connector_traversal = None;
+        state.connector_presentation_offset = traversal.source_presentation_offset;
+        state.presentation_origin = traversal.source_presentation_origin;
+        state.position_valid_for_area = state
+            .session
+            .as_ref()
+            .and_then(|session| state.maps.get(&session.area_id))
+            .is_some_and(|map| local_position_is_inside_map(state.position, map));
+        state.camera_rebase_pending = true;
+        state.message = Some("You step back into the previous area.".to_string());
+        state.dirty = true;
+        sync_spatial_to_game(state, lifecycle);
+        return;
+    }
+
+    if connector_distance_mm(global, destination) <= 400.0 {
+        complete_spatial_connector_traversal(state, lifecycle, traversal, global);
+        return;
+    }
+    sync_spatial_to_game(state, lifecycle);
+}
+
+fn complete_spatial_connector_traversal(
+    state: &mut SpatialExplorationState,
+    lifecycle: &mut LifecycleState,
+    traversal: SpatialConnectorTraversal,
+    mut global: GlobalSpatialPosition,
+) {
+    let Some(game) = lifecycle.session.as_ref().map(|session| session.state.clone()) else {
+        return;
+    };
+    if !ensure_spatial_area_runtime_map(state, &game, &traversal.destination_area_id) {
+        return;
+    }
+    let Some(map) = state.maps.get(&traversal.destination_area_id).cloned() else {
+        return;
+    };
+    let Some(destination_origin) = location_entry_spatial_origin(
+        &game,
+        game.character.location_id,
+        &traversal.destination_area_id,
+        map.width,
+        map.height,
+        traversal.destination_position,
+    ) else {
+        return;
+    };
+    let Some(destination_global) = global_position_at_area_tile(
+        &game,
+        game.character.location_id,
+        &traversal.destination_area_id,
+        &map,
+        traversal.destination_position,
+    ) else {
+        return;
+    };
+    if global.y_mm.abs_diff(destination_global.y_mm) > 250 {
+        return;
+    }
+    global.y_mm = destination_global.y_mm;
+    let tile_size_mm = i64::from(destination_origin.tile_size_mm.max(1));
+    let local_x = destination_origin.local_position.x
+        + (i128::from(global.x_mm) - i128::from(destination_origin.global_position.x_mm)) as f64
+            as f32
+            / tile_size_mm as f32;
+    let local_y = destination_origin.local_position.y
+        + (i128::from(global.z_mm) - i128::from(destination_origin.global_position.z_mm)) as f64
+            as f32
+            / tile_size_mm as f32;
+    let position = Vec2::new(local_x, local_y);
+    if !position.is_finite()
+        || !local_position_is_inside_map(position, &map)
+        || !map.is_walkable(GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        })
+        || !is_position_walkable(&map, position)
+    {
+        return;
+    }
+
+    if let Some(source_map) = state.maps.get_mut(&traversal.source_area_id) {
+        crate::game::encounters::record_player_area_transition(
+            source_map,
+            &traversal.source_area_id,
+            &traversal.destination_area_id,
+            traversal.source_position,
+            traversal.destination_position,
+        );
+    }
+    let surface = state.area_surfaces.get(&traversal.destination_area_id).cloned();
+    let mut destination_map = map;
+    sync_map_interactable_placements(
+        &mut destination_map,
+        &game,
+        game.character.location_id,
+        &traversal.destination_area_id,
+        surface.as_ref(),
+        Some(&destination_origin),
+    );
+    state.maps.insert(traversal.destination_area_id.clone(), destination_map);
+
+    state.surface = surface;
+    state.surface_sampler = state.surface.as_ref().map(|_| world_surface_sampler(&game));
+    state.biome = if state.surface.is_some() {
+        location_biome(&game, game.character.location_id)
+    } else {
+        None
+    };
+    let underground = game
+        .world
+        .spatial_area_by_id(&traversal.destination_area_id)
+        .map(|area| area.environment == SpatialEnvironment::Underground)
+        .or_else(|| {
+            game.world
+                .spatial_area_blueprint_by_id(&traversal.destination_area_id)
+                .map(|area| area.environment == SpatialEnvironment::Underground)
+        })
+        .unwrap_or(false);
+    state.geology = if underground {
+        None
+    } else {
+        location_geology(&game, game.character.location_id)
+    };
+    state.position = position;
+    state.position_valid_for_area = true;
+    state.local_spatial_origin = if state.surface.is_none() {
+        Some(LocalSpatialAreaOrigin {
+            global_position: global,
+            local_position: position,
+            tile_size_mm: destination_origin.tile_size_mm,
+        })
+    } else {
+        None
+    };
+    state.physics_global_position = Some(global);
+    state.connector_traversal = None;
+    state.connector_presentation_offset = Vec2::ZERO;
+    state.presentation_origin = if state.surface.is_some() {
+        connector_spatial_origin(global)
+    } else {
+        None
+    };
+    state.area_streaming_plan = None;
+    state.area_streaming_center = None;
+    state.surface_chunk_residency.clear();
+    state.session = Some(ExplorationSession {
+        location_id: format!("location.{}", game.character.location_id),
+        area_id: traversal.destination_area_id,
+        position: GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        },
+    });
+    map_mark_discovered(state, position);
+    state.message = Some("You emerge into the connected area.".to_string());
+    if let Some(location) = game.world.location_by_id(game.character.location_id) {
+        announce_location(state, &location.name);
+    }
+    state.camera_rebase_pending = true;
+    state.dirty = true;
+    lifecycle.mark_dirty();
+    sync_spatial_to_game(state, lifecycle);
+}
+
+fn transition_to_resident_area(fn transition_to_resident_area(
     state: &mut SpatialExplorationState,
     game: &GameState,
     global: GlobalSpatialPosition,
@@ -3625,8 +4077,10 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         game_session.state.character.exploration_position = Some(position);
     }
 
-    if let Some(origin) = state.local_spatial_origin {
-        state.physics_global_position = global_position_from_local_area(origin, state.position);
+    if state.connector_traversal.is_none() {
+        if let Some(origin) = state.local_spatial_origin {
+            state.physics_global_position = global_position_from_local_area(origin, state.position);
+        }
     }
     let global_position = state.physics_global_position.or_else(|| {
         if let (Some(surface), Some(sampler)) =
@@ -3655,6 +4109,13 @@ fn sync_spatial_to_game(state: &mut SpatialExplorationState, lifecycle: &mut Lif
         .state
         .character
         .set_global_spatial_position(global_position);
+    game_session.state.character.spatial_connector_travel =
+        state.connector_traversal.as_ref().map(|traversal| {
+            crate::spatial::SpatialConnectorTravel {
+                connection_id: traversal.connection_id.clone(),
+                reverse: traversal.reverse,
+            }
+        });
 
     // Project area-owned actor placements back into their world records. Their
     // narrative location IDs are not spatial ownership keys.
@@ -4172,92 +4633,40 @@ fn use_map_exit(
             state.dirty = true;
             return;
         }
-        let (destination_area_id, destination_position) = if reverse {
-            (
-                connection.source_area_id.clone(),
-                connection.source_position,
-            )
-        } else {
-            (
-                connection.destination_area_id.clone(),
-                connection.destination_position,
-            )
+        let current_global = state
+            .physics_global_position
+            .or_else(|| {
+                state.local_spatial_origin.and_then(|origin| {
+                    global_position_from_local_area(origin, state.position)
+                })
+            });
+        let Some(current_global) = current_global else {
+            state.message = Some("This passage has no calibrated physical starting position.".to_string());
+            state.dirty = true;
+            return;
         };
         let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
             state.message = Some("The current world session is unavailable.".to_string());
             state.dirty = true;
             return;
         };
-        if !game_state
-            .world
-            .spatial_area_id_is_owned_by(&destination_area_id, source_location_id)
-        {
-            state.message = Some("That local passage leads to an unavailable area.".to_string());
-            state.dirty = true;
-            return;
-        }
-        let source_position = GridPosition {
-            x: state.position.x.floor().max(0.0) as u16,
-            y: state.position.y.floor().max(0.0) as u16,
-        };
-        if let Some(source_map) = state.maps.get_mut(&active_area_id) {
-            crate::game::encounters::record_player_area_transition(
-                source_map,
-                &active_area_id,
-                &destination_area_id,
-                source_position,
-                destination_position,
-            );
-        }
         sync_spatial_to_game(state, lifecycle);
-        let destination_global_position = lifecycle.session.as_ref().and_then(|session| {
-            state
-                .maps
-                .get(&destination_area_id)
-                .or_else(|| {
-                    session
-                        .state
-                        .world
-                        .spatial_area_by_id(&destination_area_id)
-                        .map(|area| &area.geometry)
-                })
-                .and_then(|map| {
-                    global_position_at_area_tile(
-                        &session.state,
-                        source_location_id,
-                        &destination_area_id,
-                        map,
-                        destination_position,
-                    )
-                })
-        });
-        if let Some(session) = lifecycle.session.as_mut() {
-            session.state.character.exploration_session = Some(ExplorationSession {
-                location_id: format!("location.{source_location_id}"),
-                area_id: destination_area_id,
-                position: destination_position,
-            });
-            session.state.character.exploration_position = Some(ExplorationPosition {
-                x: f32::from(destination_position.x) + 0.5,
-                y: f32::from(destination_position.y) + 0.5,
-            });
-            session
-                .state
-                .character
-                .set_global_spatial_position(destination_global_position);
-        } else {
-            state.message = Some("The current world session is unavailable.".to_string());
-            state.dirty = true;
-            return;
-        }
         let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
-            state.message = Some("The current world session is unavailable.".to_string());
-            state.dirty = true;
             return;
         };
-        enter(state, game_state, navigation);
-        lifecycle.mark_dirty();
-        sync_spatial_to_game(state, lifecycle);
+        if let Err(message) = begin_spatial_connector_traversal(
+            state,
+            game_state,
+            connection,
+            reverse,
+            current_global,
+            false,
+        ) {
+            state.message = Some(message.to_string());
+            state.dirty = true;
+        } else {
+            sync_spatial_to_game(state, lifecycle);
+        }
         return;
     }
 
