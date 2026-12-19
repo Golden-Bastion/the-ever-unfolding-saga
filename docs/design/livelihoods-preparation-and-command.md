@@ -28,19 +28,22 @@ The world should support a connected resource loop:
 
 The same resource should retain its identity and usefulness across these activities. For example, gathered herbs could be sold directly, used to produce potions, or carried on an expedition. Crafted goods could serve as equipment, supplies, or merchandise.
 
-### Infrastructure construction and upkeep
+### Infrastructure work and the hidden builders
 
-Roads, trails, bridges, docks, ferries, and other route infrastructure are consumers of this shared resource and work model, not a separate economy. The infrastructure records in the world-topology system already represent route association, construction state, condition, access, and optional ownership, but they do not yet provide player-facing construction, repair, or transfer workflows.
+Roads, trails, bridges, docks, ferries, and other route infrastructure are consumers of the shared resource and work model, not a separate economy. The world-topology system already represents route association, construction state, condition, access, and optional ownership. The missing work is the lifecycle behind those records, not a requirement to show the player a construction simulation.
+
+The builders are exceptionally shy and secretive. They do not work while the player watches: when observed, they hide, and their actual labour remains off-screen. Do not add visible worker crews, construction animations, or a player-facing construction mode merely to expose this process. A foremaster (or an equivalent representative) is the player's point of contact. The foremaster communicates available work, receives or relays commissions and instructions, and represents the builders while they carry out assigned tasks unseen. The fiction should remain consistent even when the player is physically present at the site.
 
 When infrastructure lifecycle gameplay is implemented in v0.55.x:
 
-- Construction and repair costs must draw from the same stackable resources and inventories/storage used by gathering, crafting, and trade.
-- Costs must be validated and deducted atomically; failed or interrupted work must not silently consume materials or duplicate completed work.
-- Work should account for time and plausible worker capability, tools, and assignments when those systems support them.
+- The foremaster is the player-facing interface for requesting, authorizing, and learning about infrastructure work; the builders themselves remain hidden.
+- Construction and repair costs draw from the same stackable resources and inventories/storage used by gathering, crafting, and trade.
+- Costs are validated and deducted atomically; failed or interrupted work must not silently consume materials or duplicate completed work.
+- Work accounts for world time and plausible worker capability, tools, and assignments where those systems support them. Results can become apparent through changed infrastructure state without showing the builders at work.
 - Infrastructure may be funded or operated by a player, settlement, faction, organization, or other supported actor, but construction and operation must not imply ownership.
-- Maintenance should respond to meaningful condition changes and consequences rather than impose arbitrary recurring chores.
+- Maintenance responds to meaningful condition changes and consequences rather than imposing arbitrary recurring chores.
 
-Do not implement a parallel infrastructure stockpile, resource catalogue, crafting recipe system, or worker simulator solely to make route construction playable. The shared resource/inventory and work foundations are prerequisites.
+Do not implement a parallel infrastructure stockpile, resource catalogue, crafting recipe system, visible worker simulation, or construction presentation solely to make route work playable. The shared resource/inventory and work foundations are prerequisites.
 
 ### Trade, crafting, and alchemy
 
