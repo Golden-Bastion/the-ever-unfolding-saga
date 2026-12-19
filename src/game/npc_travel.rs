@@ -10,7 +10,7 @@ use crate::model::{EntityId, GameState, Npc, NpcTravelState};
 use crate::spatial::{GridPosition, SpatialActorOwnership, SpatialEntityKind};
 
 const NPC_TRAVEL_DECISION_INTERVAL_MINUTES: u64 = 120;
-const MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE: usize = 32;
+const MAX_NPC_TRAVEL_DECISIONS_PER_UPDATE: usize = 32;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TravelGoal {
@@ -41,7 +41,7 @@ pub(crate) fn advance_npc_travel(
         return Vec::new();
     }
 
-    let count = npc_ids.len().min(MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE);
+    let count = npc_ids.len().min(MAX_NPC_TRAVEL_DECISIONS_PER_UPDATE);
     let start =
         usize::try_from(world_minute % u64::try_from(npc_ids.len()).unwrap_or(1)).unwrap_or(0);
 
