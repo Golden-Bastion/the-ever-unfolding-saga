@@ -50,6 +50,7 @@ pub(crate) fn advance_npc_travel(
     .unwrap_or(0);
 
     let mut changed_area_ids = Vec::new();
+    let mut ownership_changed = false;
     for offset in 0..count {
         let npc_id = npc_ids[(start + offset) % npc_ids.len()];
         let Some(snapshot) = state.npcs.iter().find(|npc| npc.id == npc_id).cloned() else {
@@ -66,7 +67,10 @@ pub(crate) fn advance_npc_travel(
                 snapshot.location_id,
                 destination_id,
             ) {
-                restore_departing_npc(state, &snapshot, &mut travel, world_minute);
+                if let Some(area_id) = restore_departing_npc(state, &snapshot, &mut travel, world_minute) {
+                    changed_area_ids.push(area_id);
+                    ownership_changed = true;
+                }
                 continue;
             }
 
@@ -103,6 +107,7 @@ pub(crate) fn advance_npc_travel(
                 position: destination_position,
             });
             changed_area_ids.push(destination_area_id);
+            ownership_changed = true;
             continue;
         }
 
@@ -158,6 +163,7 @@ pub(crate) fn advance_npc_travel(
                 existing.entity_id != npc_id || existing.kind != SpatialEntityKind::Npc
             });
             changed_area_ids.push(ownership.area_id);
+            ownership_changed = true;
         }
 
         travel.target_location_id = Some(choice.destination_id);
@@ -170,7 +176,7 @@ pub(crate) fn advance_npc_travel(
         }
     }
 
-    if !changed_area_ids.is_empty() {
+    if ownership_changed {
         state
             .world
             .normalize_spatial_actor_ownership(&state.npcs, &state.corpses);
@@ -185,24 +191,28 @@ fn restore_departing_npc(
     snapshot: &Npc,
     travel: &mut NpcTravelState,
     world_minute: u64,
-) {
-    if let (Some(area_id), Some(position)) =
+) -> Option<String> {
+    let restored = if let (Some(area_id), Some(position)) =
         (travel.origin_area_id.take(), travel.origin_position.take())
     {
         state.world.upsert_spatial_actor_ownership(SpatialActorOwnership {
             entity_id: snapshot.id,
             kind: SpatialEntityKind::Npc,
-            area_id,
+            area_id: area_id.clone(),
             position,
         });
+        Some(area_id)
     } else if let Some((area_id, position)) = destination_placement(state, snapshot.location_id) {
         state.world.upsert_spatial_actor_ownership(SpatialActorOwnership {
             entity_id: snapshot.id,
             kind: SpatialEntityKind::Npc,
-            area_id,
+            area_id: area_id.clone(),
             position,
         });
-    }
+        Some(area_id)
+    } else {
+        None
+    };
     travel.target_location_id = None;
     travel.route_id = None;
     travel.arrival_minute = 0;
@@ -215,6 +225,7 @@ fn restore_departing_npc(
     state
         .world
         .normalize_spatial_actor_ownership(&state.npcs, &state.corpses);
+    restored
 }
 
 fn destination_placement(
