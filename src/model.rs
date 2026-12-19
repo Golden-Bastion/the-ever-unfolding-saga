@@ -901,6 +901,13 @@ impl World {
                     .find(|record| record.location_id == location_id)
                     .map(|record| record.anchor)
             });
+            if let Some(blueprint) = blueprint {
+                area.transform.reference_tile = Some(area.geometry.entry);
+                area.transform.tile_size_mm = blueprint.tile_size_mm;
+                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
+                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
+                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
+            }
             area.normalize_metadata(
                 world_seed,
                 ruleset,
@@ -909,13 +916,6 @@ impl World {
                 layout_hint,
                 environment_hint,
             );
-            if let Some(blueprint) = blueprint {
-                area.transform.reference_tile = Some(area.geometry.entry);
-                area.transform.tile_size_mm = blueprint.tile_size_mm;
-                area.transform.horizontal_offset_x_mm = blueprint.horizontal_offset_x_mm;
-                area.transform.horizontal_offset_z_mm = blueprint.horizontal_offset_z_mm;
-                area.transform.floor_level_offset_mm = blueprint.floor_level_offset_mm;
-            }
         }
         self.spatial_areas
             .sort_by(|left, right| left.id.cmp(&right.id));
