@@ -139,7 +139,7 @@ pub(super) fn prepare_physics_world(
         clear_physics_world(&mut commands, &mut physics);
         return;
     };
-    let connector_traversal = state.connector_traversal.as_ref();
+    let connector_traversal = state.connector_traversal.clone();
     let outdoor = state.surface.is_some() && !state.sandbox_mode && connector_traversal.is_none();
     let local_origin = state.local_spatial_origin;
     let tile_size_m = if connector_traversal.is_some() {
@@ -225,7 +225,7 @@ pub(super) fn prepare_physics_world(
     };
 
     let area_key = area_id.as_str();
-    let space_key = if let Some(traversal) = connector_traversal {
+    let space_key = if let Some(traversal) = connector_traversal.as_ref() {
         format!(
             "{}:{}:connector:{}:{}",
             location_id, area_key, traversal.connection_id, traversal.reverse
