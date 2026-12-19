@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.101: Continuous authored area connectors
+
+- Added optional authored global-millimetre waypoints to same-location area connections. Endpoint positions are resolved independently through each area's transform; paths without waypoints use a deterministic direct segment, and reverse traversal is available only for bidirectional connections.
+- Replaced aligned-endpoint-only handoffs with physical connector traversal. The player walks a generated floor corridor with bounded side-wall collision geometry and matching local presentation; collision and visuals stream around the player rather than building a world-scale route mesh. The source area remains active until the destination threshold is physically reached.
+- Preserved one global character position and a continuous presentation frame across exterior/interior transitions, including chunk-origin rebasing. Saves retain the connector ID/direction and the character's global position so a mid-passage traversal can be reconstructed. No save-envelope migration was added.
+- Bumped Rust and Android metadata to 0.53.101.
+
 ### v0.53.100: Autonomous cross-location NPC travel
 
 - Added persistent, deterministic NPC travel state and bounded world-time decisions. NPCs seek safe connected locations when their current location is dangerous, otherwise select exploratory journeys using stable per-NPC destination preferences, and periodically return home through the shortest available directed route.

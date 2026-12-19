@@ -39,6 +39,14 @@ The geographical adjacency graph and travel connectivity remain distinct:
 
 A travel graph may support route discovery, journey estimation, navigation guidance, faction logistics, and fast travel. It must not be treated as a substitute for the continuous spatial world or as proof that an actor can physically pass through blocked geometry.
 
+### Authored area connectors
+
+An authored connection joins two independently placed spatial areas without changing either area's transform. Resolve each endpoint from its own area's local threshold and persisted global transform. Optional intermediate waypoints are absolute signed-millimetre global positions, ordered from the authored source to destination; when none are supplied, the resolved endpoint pair defines a deterministic direct path. Reverse traversal reverses the waypoint order and is exposed only for bidirectional connections.
+
+A connection is a physical spatial segment, not a render-only bridge or an instant area swap. Generate a continuous walkable floor and lateral collision boundaries along its polyline, including elevation-following ramps. Ordinary grounded traversal is limited by the controller's 35-degree maximum slope; routes that exceed it need authored bends or a different traversal capability such as a ladder or shaft. Keep geometry and collision resident only around the player, using the global millimetre path as source data and a nearby chunk-centred origin for local physics/presentation.
+
+The source area remains the active narrative/spatial area while the character is inside the connector. Change the active area only when the character reaches its destination threshold. Physics, camera, area sprites, terrain chunks, and the connector must retain one continuous global presentation frame through origin rebases. Persist only the stable connection identity/direction and authoritative character global position needed to reconstruct a traversal after re-entry; do not persist transient physics-engine state or introduce a save-envelope migration for this feature.
+
 ## 3. Three-dimensional gameplay, two-dimensional visual identity
 
 Gameplay uses actual three-dimensional positions and geometry. At minimum, authoritative spatial rules account for all three spatial axes.
