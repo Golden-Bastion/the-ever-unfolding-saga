@@ -1038,6 +1038,12 @@ fn update_shaft_transit(
         ) {
             state.message = Some(message.to_string());
         }
+        state.player_animation.set_motion(
+            0.0,
+            if transit.ascending { -1.0 } else { 1.0 },
+            true,
+            1.0,
+        );
         state.dirty = true;
     }
 
@@ -1046,6 +1052,7 @@ fn update_shaft_transit(
     };
     if transit.elapsed_seconds >= SHAFT_TRAVERSAL_DURATION_SECONDS {
         state.shaft_transit = None;
+        state.player_animation.stop();
         state.dirty = true;
         return;
     }
@@ -4066,7 +4073,12 @@ fn begin_shaft_transit(
         transitioned: false,
     });
     state.interaction_wheel = None;
-    state.player_animation.stop();
+    state.player_animation.set_motion(
+        0.0,
+        if ascending { 1.0 } else { -1.0 },
+        true,
+        1.0,
+    );
     state.dirty = true;
 }
 
