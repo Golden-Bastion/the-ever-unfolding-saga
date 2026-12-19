@@ -7514,9 +7514,7 @@ fn advance_spatial_clock(
         .session
         .as_ref()
         .map(|session| (session.location_id.clone(), session.area_id.clone()));
-    let active_location_id = active_area
-        .as_ref()
-        .map(|(location_id, _)| *location_id);
+    let active_location_id = active_area.as_ref().map(|(location_id, _)| *location_id);
     let mut affected_area_ids = Vec::new();
     if let Some((_, area_id)) = active_area {
         let player_position = GridPosition {

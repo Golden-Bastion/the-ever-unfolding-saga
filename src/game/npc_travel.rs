@@ -42,8 +42,8 @@ pub(crate) fn advance_npc_travel(
     }
 
     let count = npc_ids.len().min(MAX_NPC_TRAVEL_DECISIONS_PER_WORLD_MINUTE);
-    let start = usize::try_from(world_minute % u64::try_from(npc_ids.len()).unwrap_or(1))
-        .unwrap_or(0);
+    let start =
+        usize::try_from(world_minute % u64::try_from(npc_ids.len()).unwrap_or(1)).unwrap_or(0);
 
     let mut changed_area_ids = Vec::new();
     let mut ownership_changed = false;
@@ -103,12 +103,14 @@ pub(crate) fn advance_npc_travel(
                     world_minute.saturating_add(NPC_TRAVEL_DECISION_INTERVAL_MINUTES);
                 npc.travel = travel;
             }
-            state.world.upsert_spatial_actor_ownership(SpatialActorOwnership {
-                entity_id: npc_id,
-                kind: SpatialEntityKind::Npc,
-                area_id: destination_area_id.clone(),
-                position: destination_position,
-            });
+            state
+                .world
+                .upsert_spatial_actor_ownership(SpatialActorOwnership {
+                    entity_id: npc_id,
+                    kind: SpatialEntityKind::Npc,
+                    area_id: destination_area_id.clone(),
+                    position: destination_position,
+                });
             changed_area_ids.push(destination_area_id);
             ownership_changed = true;
             continue;
@@ -143,9 +145,11 @@ pub(crate) fn advance_npc_travel(
         };
 
         let choice = match goal {
-            TravelGoal::ReturnHome => travel_route_to_home(state, &snapshot, &travel).or_else(
-                || choose_exploration_route(state, &snapshot, &travel, TravelGoal::Explore),
-            ),
+            TravelGoal::ReturnHome => {
+                travel_route_to_home(state, &snapshot, &travel).or_else(|| {
+                    choose_exploration_route(state, &snapshot, &travel, TravelGoal::Explore)
+                })
+            }
             TravelGoal::Explore | TravelGoal::SeekSafety => {
                 choose_exploration_route(state, &snapshot, &travel, goal)
             }
@@ -203,20 +207,24 @@ fn restore_departing_npc(
     let restored = if let (Some(area_id), Some(position)) =
         (travel.origin_area_id.take(), travel.origin_position.take())
     {
-        state.world.upsert_spatial_actor_ownership(SpatialActorOwnership {
-            entity_id: snapshot.id,
-            kind: SpatialEntityKind::Npc,
-            area_id: area_id.clone(),
-            position,
-        });
+        state
+            .world
+            .upsert_spatial_actor_ownership(SpatialActorOwnership {
+                entity_id: snapshot.id,
+                kind: SpatialEntityKind::Npc,
+                area_id: area_id.clone(),
+                position,
+            });
         Some(area_id)
     } else if let Some((area_id, position)) = destination_placement(state, snapshot.location_id) {
-        state.world.upsert_spatial_actor_ownership(SpatialActorOwnership {
-            entity_id: snapshot.id,
-            kind: SpatialEntityKind::Npc,
-            area_id: area_id.clone(),
-            position,
-        });
+        state
+            .world
+            .upsert_spatial_actor_ownership(SpatialActorOwnership {
+                entity_id: snapshot.id,
+                kind: SpatialEntityKind::Npc,
+                area_id: area_id.clone(),
+                position,
+            });
         Some(area_id)
     } else {
         None
@@ -224,8 +232,7 @@ fn restore_departing_npc(
     travel.target_location_id = None;
     travel.route_id = None;
     travel.arrival_minute = 0;
-    travel.next_decision_minute =
-        world_minute.saturating_add(NPC_TRAVEL_DECISION_INTERVAL_MINUTES);
+    travel.next_decision_minute = world_minute.saturating_add(NPC_TRAVEL_DECISION_INTERVAL_MINUTES);
     if let Some(npc) = state.npcs.iter_mut().find(|npc| npc.id == snapshot.id) {
         npc.global_spatial_position = None;
         npc.travel = travel.clone();
@@ -301,9 +308,8 @@ fn choose_exploration_route(
         .collect::<Vec<_>>();
 
     if candidates.len() > 1 {
-        candidates.retain(|candidate| {
-            travel.previous_location_id != Some(candidate.destination_id)
-        });
+        candidates
+            .retain(|candidate| travel.previous_location_id != Some(candidate.destination_id));
     }
     candidates.sort_by(|left, right| {
         right
@@ -346,10 +352,7 @@ fn travel_route_to_home(
             let next_cost = cost.saturating_add(u64::from(time_points.max(1)));
             if next_cost < distances.get(&destination_id).copied().unwrap_or(u64::MAX) {
                 distances.insert(destination_id, next_cost);
-                previous.insert(
-                    destination_id,
-                    (location_id, route.id.clone(), time_points),
-                );
+                previous.insert(destination_id, (location_id, route.id.clone(), time_points));
                 queue.push(Reverse((next_cost, destination_id)));
             }
         }
