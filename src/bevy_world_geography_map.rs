@@ -91,13 +91,23 @@ impl Default for WorldGeographyMapTextureCache {
     }
 }
 
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct WorldGeographyMapRouteCacheKey {
+    id: String,
+    from_id: u64,
+    to_id: u64,
+    bidirectional: bool,
+    path: Vec<(i64, i64)>,
+    crossings: Vec<(i64, i64, u8)>,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct WorldGeographyMapCacheKey {
     geography_seed: Option<u64>,
     geography_ruleset_version: u32,
     regions: Vec<(u64, i64, i64, Vec<String>)>,
     anchors: Vec<(u64, i64, i64)>,
-    routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)>,
+    routes: Vec<WorldGeographyMapRouteCacheKey>,
 }
 
 /// A baked background texture plus the projection it was baked with, so
@@ -243,7 +253,7 @@ fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
         .collect();
     anchors.sort();
 
-    let mut routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)> = view
+    let mut routes = view
         .routes
         .iter()
         .map(|route| {
@@ -258,16 +268,16 @@ fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
                     )
                 })
                 .collect();
-            (
-                route.id.clone(),
-                route.from_id,
-                route.to_id,
-                route.bidirectional,
-                route.path.clone(),
+            WorldGeographyMapRouteCacheKey {
+                id: route.id.clone(),
+                from_id: route.from_id,
+                to_id: route.to_id,
+                bidirectional: route.bidirectional,
+                path: route.path.clone(),
                 crossings,
-            )
+            }
         })
-        .collect();
+        .collect::<Vec<_>>();
     routes.sort();
 
     WorldGeographyMapCacheKey {
