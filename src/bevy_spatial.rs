@@ -5659,25 +5659,12 @@ struct SpatialRenderScreenParams<'w, 's> {
     composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
     terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
     state: ResMut<'w, SpatialExplorationState>,
-    roots: Query<
-        'w,
-        's,
-        (Entity, Option<&'static SpatialSceneRoot>),
-        With<BevyScreenRoot>,
-    >,
+    roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,
-    cameras: Query<
-        'w,
-        's,
-        (&'static Camera, &'static Transform),
-        With<SpatialWorldCamera>,
-    >,
+    cameras: Query<'w, 's, (&'static Camera, &'static Transform), With<SpatialWorldCamera>>,
 }
 
-fn render_spatial_screen(
-    mut commands: Commands,
-    params: SpatialRenderScreenParams<'_, '_>,
-) {
+fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenParams<'_, '_>) {
     let SpatialRenderScreenParams {
         lifecycle,
         navigation,
