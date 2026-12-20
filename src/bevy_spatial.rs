@@ -323,6 +323,19 @@ struct SpatialJoystickState {
     direction: Vec2,
 }
 
+#[derive(Resource, Default)]
+struct SpatialControlTouchState {
+    active: Option<ActiveSpatialControlTouch>,
+}
+
+#[derive(Clone, Copy)]
+struct ActiveSpatialControlTouch {
+    id: u64,
+    button: Entity,
+    start: Vec2,
+    dragging: bool,
+}
+
 #[derive(Component)]
 struct SpatialInteractionPrompt;
 
@@ -353,6 +366,8 @@ struct SpatialRenderAssets {
     corpse_actor_image: Option<Handle<Image>>,
     prop_images: [Option<Handle<Image>>; 2],
     terrain_material: Handle<ColorMaterial>,
+    water_material: Handle<ColorMaterial>,
+    terrain_backdrop_material: Handle<ColorMaterial>,
     player_animation_image: Option<Handle<Image>>,
     player_animation_layout: Option<Handle<TextureAtlasLayout>>,
     player_animation_config: PlayerAnimationConfig,
@@ -385,6 +400,8 @@ impl SurfaceTerrainMeshCacheKey {
 struct SurfaceTerrainMeshCache {
     key: Option<SurfaceTerrainMeshCacheKey>,
     meshes: HashMap<SurfaceChunkCoordinate, Handle<Mesh>>,
+    water_meshes: HashMap<SurfaceChunkCoordinate, Handle<Mesh>>,
+    backdrop_meshes: HashMap<SurfaceChunkCoordinate, Handle<Mesh>>,
     modification_signatures: HashMap<SurfaceChunkCoordinate, u64>,
 }
 
@@ -1206,6 +1223,7 @@ pub(crate) fn install(app: &mut App) {
     app.add_message::<SpatialInteractionRequest>()
         .init_resource::<SpatialExplorationState>()
         .init_resource::<SpatialJoystickState>()
+        .init_resource::<SpatialControlTouchState>()
         .init_resource::<SpatialCharacterCompositionCache>()
         .init_resource::<SurfaceTerrainMeshCache>()
         .init_resource::<CelestialArtAssets>()
@@ -1248,7 +1266,12 @@ pub(crate) fn install(app: &mut App) {
             ),
         );
     #[cfg(target_os = "android")]
-    app.add_systems(Update, update_virtual_joystick.before(spatial_input));
+    app.add_systems(
+        Update,
+        (update_virtual_joystick, spatial_control_touch_input)
+            .chain()
+            .before(spatial_input),
+    );
 }
 
 fn location_entry_spatial_origin(
@@ -2198,9 +2221,17 @@ fn setup_spatial_render_assets(
         load_spatial_image(&mut images, "spatial/prop_pillar.png"),
         load_spatial_image(&mut images, "spatial/prop_table.png"),
     ];
-    // One shared translucent material avoids per-chunk material allocations.
+    // These shared materials give streamed terrain a complete ground layer.
+    // The land relief sits behind authored floor sprites; the sea-level water
+    // plane is presentation-only and does not imply known ocean bathymetry.
     let terrain_material = materials.add(ColorMaterial::from_color(Color::srgba(
-        0.52, 0.60, 0.47, 0.16,
+        0.31, 0.38, 0.27, 0.98,
+    )));
+    let water_material = materials.add(ColorMaterial::from_color(Color::srgba(
+        0.10, 0.18, 0.22, 0.98,
+    )));
+    let terrain_backdrop_material = materials.add(ColorMaterial::from_color(Color::srgba(
+        0.07, 0.09, 0.08, 1.0,
     )));
 
     commands.insert_resource(SpatialRenderAssets {
@@ -2218,6 +2249,8 @@ fn setup_spatial_render_assets(
         corpse_actor_image,
         prop_images,
         terrain_material,
+        water_material,
+        terrain_backdrop_material,
         player_animation_image,
         player_animation_layout,
         player_animation_config,
@@ -5597,6 +5630,16 @@ fn render_spatial_screen(
     mut commands: Commands,
     lifecycle: Res<LifecycleState>,
     navigation: Res<NavigationState>,
+    touches: Res<Touches>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    control_touch: Res<SpatialControlTouchState>,
+    interactive_buttons: Query<
+        (&ComputedNode, &UiGlobalTransform),
+        Or<(
+            With<SpatialControlButton>,
+            With<bevy_presentation::UiMenuButton>,
+        )>,
+    >,
     gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     assets: Res<SpatialRenderAssets>,
     celestial_art: Res<CelestialArtAssets>,
@@ -5664,6 +5707,25 @@ fn render_spatial_screen(
         })
     };
     if !state.dirty {
+        return;
+    }
+    // Keep live touch targets mounted until a tap/long-press/drag has finished.
+    // Time-driven actor and residency changes can mark the scene dirty while the
+    // player is pressing a control; rebuilding here would destroy that target
+    // before the completed gesture is routed.
+    let scale_factor = window.scale_factor();
+    let touch_is_over_control = touches.iter().any(|touch| {
+        let position = bevy_presentation::physical_touch_position(
+            touch.position(),
+            scale_factor,
+        );
+        interactive_buttons
+            .iter()
+            .any(|(computed, transform)| computed.contains_point(*transform, position))
+    });
+    if navigation.current_screen == Some(ScreenId::SpatialExploration)
+        && (control_touch.active.is_some() || touch_is_over_control)
+    {
         return;
     }
     composition_cache.profile = SpatialCharacterCompositionProfile::default();
@@ -5754,15 +5816,31 @@ fn render_spatial_screen(
         );
         if let Some(origin) = state.presentation_origin {
             for coordinate in state.surface_chunk_residency.active_coordinates() {
+                let offset = surface_chunk_presentation_offset(coordinate, origin)
+                    .unwrap_or(Vec2::ZERO)
+                    + state.connector_presentation_offset;
+                if let Some(mesh) = terrain_mesh_cache.backdrop_meshes.get(&coordinate).cloned() {
+                    commands.spawn((
+                        SpatialWorldEntity,
+                        Mesh2d(mesh),
+                        MeshMaterial2d(assets.terrain_backdrop_material.clone()),
+                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.02),
+                    ));
+                }
+                if let Some(mesh) = terrain_mesh_cache.water_meshes.get(&coordinate).cloned() {
+                    commands.spawn((
+                        SpatialWorldEntity,
+                        Mesh2d(mesh),
+                        MeshMaterial2d(assets.water_material.clone()),
+                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.01),
+                    ));
+                }
                 if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
-                    let offset = surface_chunk_presentation_offset(coordinate, origin)
-                        .unwrap_or(Vec2::ZERO)
-                        + state.connector_presentation_offset;
                     commands.spawn((
                         SpatialWorldEntity,
                         Mesh2d(mesh),
                         MeshMaterial2d(assets.terrain_material.clone()),
-                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH + 0.01),
+                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.005),
                     ));
                 }
             }
@@ -7460,6 +7538,94 @@ fn update_virtual_joystick(
     }
 }
 
+#[cfg(target_os = "android")]
+fn spatial_control_touch_input(
+    mut commands: Commands,
+    touches: Res<Touches>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    navigation: Res<NavigationState>,
+    spatial: Res<SpatialExplorationState>,
+    runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    mut touch_state: ResMut<SpatialControlTouchState>,
+    mut activations: MessageWriter<UiButtonActivation>,
+    controls: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        With<SpatialControlButton>,
+    >,
+) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration)
+        || spatial.interaction_wheel.is_some()
+        || runtime_state.is_paused()
+    {
+        if let Some(active) = touch_state.active.take() {
+            commands.entity(active.button).remove::<Pressed>();
+        }
+        return;
+    }
+
+    if touch_state.active.is_none() {
+        for touch in touches.iter_just_pressed() {
+            let physical_position = bevy_presentation::physical_touch_position(
+                touch.position(),
+                window.scale_factor(),
+            );
+            if let Some((button, _, _)) = controls
+                .iter()
+                .find(|(_, computed, transform)| {
+                    computed.contains_point(**transform, physical_position)
+                })
+            {
+                touch_state.active = Some(ActiveSpatialControlTouch {
+                    id: touch.id(),
+                    button,
+                    start: touch.position(),
+                    dragging: false,
+                });
+                commands.entity(button).insert(Pressed);
+                break;
+            }
+        }
+    }
+
+    let Some(mut active) = touch_state.active else {
+        return;
+    };
+    if let Some(touch) = touches.iter().find(|touch| touch.id() == active.id) {
+        if !active.dragging && touch.position().distance(active.start) > 12.0 {
+            active.dragging = true;
+            commands.entity(active.button).remove::<Pressed>();
+        }
+        touch_state.active = Some(active);
+        return;
+    }
+
+    if let Some(released) = touches
+        .iter_just_released()
+        .find(|touch| touch.id() == active.id)
+    {
+        touch_state.active = None;
+        commands.entity(active.button).remove::<Pressed>();
+        if !active.dragging {
+            let physical_position = bevy_presentation::physical_touch_position(
+                released.position(),
+                window.scale_factor(),
+            );
+            let still_over_button = controls
+                .iter()
+                .find(|(entity, _, _)| *entity == active.button)
+                .is_some_and(|(_, computed, transform)| {
+                    computed.contains_point(**transform, physical_position)
+                });
+            if still_over_button {
+                activations.write(UiButtonActivation(active.button));
+            }
+        }
+    } else if touches.just_canceled(active.id) || controls.get(active.button).is_err() {
+        touch_state.active = None;
+        commands.entity(active.button).remove::<Pressed>();
+    }
+}
+
 #[cfg(any(target_os = "android", test))]
 fn virtual_joystick_direction(screen_offset: Vec2) -> Vec2 {
     let normalized_distance = (screen_offset.length() / JOYSTICK_RADIUS_PX).clamp(0.0, 1.0);
@@ -7911,6 +8077,8 @@ fn spawn_control(
         BorderColor::all(bevy_presentation::THEME_BORDER),
         BackgroundColor(bevy_presentation::THEME_SURFACE_STRONG),
     ));
+    #[cfg(target_os = "android")]
+    entity.insert(bevy_presentation::UiManualActivation);
     if matches!(action, SpatialAction::Interact) {
         entity.insert(SpatialInteractionPrompt);
     }
@@ -9632,6 +9800,92 @@ fn map_to_world_on_global_surface(
 
 /// Build one projected surface mesh from the same authoritative samples used by
 /// the renderer-neutral heightfield. Shared global vertices remain coincident.
+fn surface_chunk_backdrop_mesh(coordinate: SurfaceChunkCoordinate) -> Option<Mesh> {
+    let (origin_x_mm, origin_z_mm) = coordinate.origin_xz_mm()?;
+    let chunk_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        origin_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    ));
+    let edge_mm = u16::try_from(SPATIAL_CHUNK_EDGE_MM).ok()?;
+    let mut positions = Vec::with_capacity(4);
+    for (x_mm, z_mm) in [(0, 0), (edge_mm, 0), (0, edge_mm), (edge_mm, edge_mm)] {
+        let global_x_mm = origin_x_mm.checked_add(i64::from(x_mm))?;
+        let global_z_mm = origin_z_mm.checked_add(i64::from(z_mm))?;
+        let projected = project_global_surface_position(
+            GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm),
+            chunk_origin,
+        )?;
+        positions.push([projected.x, projected.y, 0.0]);
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_indices(Indices::U16(vec![0, 2, 1, 1, 2, 3]));
+    Some(mesh)
+}
+
+/// Project water cells as a flat reference-level surface. This is a visual
+/// placeholder only: it does not invent ocean bathymetry or affect collision.
+fn surface_water_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
+    let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
+    let chunk_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
+        origin_x_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+        0,
+        origin_z_mm.checked_add(SPATIAL_CHUNK_EDGE_MM / 2)?,
+    ));
+    let mut positions = Vec::with_capacity(chunk.vertices.len());
+    for vertex in &chunk.vertices {
+        let global_x_mm = origin_x_mm.checked_add(i64::from(vertex.x_mm))?;
+        let global_z_mm = origin_z_mm.checked_add(i64::from(vertex.z_mm))?;
+        let projected = project_global_surface_position(
+            GlobalSpatialPosition::from_millimetres(global_x_mm, 0, global_z_mm),
+            chunk_origin,
+        )?;
+        positions.push([projected.x, projected.y, 0.0]);
+    }
+
+    let mut indices = Vec::new();
+    let edge = usize::from(crate::spatial_streaming::SURFACE_CHUNK_VERTICES_PER_EDGE);
+    for row in 0..usize::from(crate::spatial_streaming::SURFACE_CHUNK_INTERVALS) {
+        for column in 0..usize::from(crate::spatial_streaming::SURFACE_CHUNK_INTERVALS) {
+            let top_left = row * edge + column;
+            let top_right = top_left + 1;
+            let bottom_left = (row + 1) * edge + column;
+            let bottom_right = bottom_left + 1;
+            let corners = [top_left, top_right, bottom_left, bottom_right];
+            if corners.iter().all(|index| {
+                chunk.vertices[*index].water != SurfaceWaterFeature::Land
+            }) {
+                indices.extend([
+                    u16::try_from(top_left).ok()?,
+                    u16::try_from(bottom_left).ok()?,
+                    u16::try_from(top_right).ok()?,
+                    u16::try_from(top_right).ok()?,
+                    u16::try_from(bottom_left).ok()?,
+                    u16::try_from(bottom_right).ok()?,
+                ]);
+            }
+        }
+    }
+    if indices.is_empty() {
+        return None;
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_indices(Indices::U16(indices));
+    Some(mesh)
+}
+
+/// Build one projected land-relief mesh from the same authoritative samples used by
+/// the renderer-neutral heightfield. Shared global vertices remain coincident.
 fn surface_heightfield_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
     let (origin_x_mm, origin_z_mm) = chunk.coordinate.origin_xz_mm()?;
     let chunk_origin = SpatialOrigin::new(GlobalSpatialPosition::from_millimetres(
@@ -9696,6 +9950,12 @@ fn update_surface_terrain_mesh_cache(
         .meshes
         .retain(|coordinate, _handle| resident.contains(coordinate));
     cache
+        .water_meshes
+        .retain(|coordinate, _handle| resident.contains(coordinate));
+    cache
+        .backdrop_meshes
+        .retain(|coordinate, _handle| resident.contains(coordinate));
+    cache
         .modification_signatures
         .retain(|coordinate, _signature| resident.contains(coordinate));
 
@@ -9703,26 +9963,37 @@ fn update_surface_terrain_mesh_cache(
         let Some(resident_chunk) = residency.chunk(coordinate) else {
             continue;
         };
+
+        if !cache.backdrop_meshes.contains_key(&coordinate) {
+            if let Some(mesh) = surface_chunk_backdrop_mesh(coordinate) {
+                cache.backdrop_meshes.insert(coordinate, meshes.add(mesh));
+            }
+        }
+
         let signature = resident_chunk.modification_signature;
-        if cache.modification_signatures.get(&coordinate) == Some(&signature)
-            && cache.meshes.contains_key(&coordinate)
-        {
+        if cache.modification_signatures.get(&coordinate) == Some(&signature) {
             continue;
         }
         cache.meshes.remove(&coordinate);
+        cache.water_meshes.remove(&coordinate);
         cache.modification_signatures.remove(&coordinate);
         let Some(chunk) = resident_chunk.geometry.as_ref() else {
             continue;
         };
         if let Some(mesh) = surface_heightfield_mesh(chunk) {
             cache.meshes.insert(coordinate, meshes.add(mesh));
-            cache.modification_signatures.insert(coordinate, signature);
         }
+        if let Some(mesh) = surface_water_mesh(chunk) {
+            cache.water_meshes.insert(coordinate, meshes.add(mesh));
+        }
+        cache.modification_signatures.insert(coordinate, signature);
     }
 }
 
 fn clear_surface_terrain_mesh_cache(cache: &mut SurfaceTerrainMeshCache) {
     cache.meshes.clear();
+    cache.water_meshes.clear();
+    cache.backdrop_meshes.clear();
     cache.modification_signatures.clear();
     cache.key = None;
 }
