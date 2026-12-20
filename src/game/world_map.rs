@@ -106,7 +106,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
                 anchor: location_anchor(state, location.id),
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
 
     let mut routes = state
         .world
