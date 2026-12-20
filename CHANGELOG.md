@@ -4,6 +4,11 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.103: Android touch hit-test build compatibility
+
+- Converted the Android touch-release hit-test transform to Bevy 0.20's `UiGlobalTransform` input type, restoring native Android library compilation.
+- Bumped Rust and Android version metadata to 0.53.103.
+
 ### v0.53.102: Continuous surface ground and reliable interaction
 
 - Added an opaque, chunk-sized outdoor ground backing surface so active global chunks remain visually covered beyond the former local-map rectangle.

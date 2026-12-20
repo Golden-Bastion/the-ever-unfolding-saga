@@ -7619,7 +7619,7 @@ fn spatial_control_touch_input(
             if let Some((button, _, _, _)) =
                 controls.iter().find(|(_, computed, transform, action)| {
                     control_is_active(**action)
-                        && computed.contains_point(**transform, physical_position)
+                        && computed.contains_point((**transform).into(), physical_position)
                 })
             {
                 touch_state.active = Some(ActiveSpatialControlTouch {
