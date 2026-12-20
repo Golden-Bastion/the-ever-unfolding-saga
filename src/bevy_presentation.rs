@@ -696,11 +696,6 @@ pub fn spawn_screen_with_right_detail(
     commands
         .spawn((
             BevyScreenRoot,
-            UiTransform {
-                scale: Vec2::splat(0.96),
-                ..default()
-            },
-            PresentationTransition::entering(),
             Node {
                 width: percent(100),
                 height: percent(100),
