@@ -7540,6 +7540,7 @@ fn update_virtual_joystick(
 }
 
 #[cfg(target_os = "android")]
+#[allow(clippy::too_many_arguments)] // Bevy needs the active screen, touch, and UI target state together.
 fn spatial_control_touch_input(
     mut commands: Commands,
     touches: Res<Touches>,
