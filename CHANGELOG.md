@@ -4,13 +4,32 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.102: Geography-backed World/Region Map
+### v0.53.105: Geography-backed World/Region Map
 
-- Replaced the interim graph-style World Map presentation with a geography-backed map for any currently visible location whose macro-geography anchor is resolved. A single procedural texture is baked from the existing `geography::terrain`, `geography::climate`, and `geography::hydrology` fields, with location markers and discovered-route paths/crossings drawn on top at their true relative positions.
-- Discovery boundaries are enforced through a new `WorldMapView::surveyed_regions` allowlist (surveyed regions containing a currently visible node): the renderer samples macro-geography for no coordinate outside that set, and a route's path/crossings render only when the route is discovered and its planning status is `Planned`.
-- Retained the previous route-graph presentation as an automatic fallback when no visible location has a resolved anchor yet (for example, mid-migration legacy saves), so the screen stays usable either way.
-- Presentation-only: no new persisted world state, no change to travel, discovery, or survey authority. Level-of-detail zoom density, a distance/scale legend, and dedicated underground presentation remain outstanding (tracked in [#548](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/548)).
-- Bumped Rust and Android metadata to 0.53.102.
+- Added a geography-backed surface-map presentation using persisted location anchors, discovered route paths/crossings, and the existing bounded regional terrain survey summary. The renderer keeps surveyed-region disclosure coarse rather than resampling detailed terrain, climate, or hydrology.
+- Preserved individual route identities and directions, and retained the graph presentation whenever visible locations lack complete geography anchors.
+- Added no new unit tests; existing test fixtures were updated only for the expanded renderer-neutral view data.
+- Bumped Rust and Android version metadata to 0.53.105. Desktop/Android visual verification remains with the owner.
+
+### v0.53.104: Complete Android touch hit-test transform compatibility
+
+- Converted the remaining Android spatial-control release hit-test to Bevy 0.20's `UiGlobalTransform` input type. The initial fix covered the corresponding press hit-test but left this release hit-test call site unchanged.
+- Bumped Rust and Android version metadata to 0.53.104.
+
+### v0.53.103: Android touch hit-test build compatibility
+
+- Converted the Android touch-release hit-test transform to Bevy 0.20's `UiGlobalTransform` input type, restoring native Android library compilation.
+- Bumped Rust and Android version metadata to 0.53.103.
+
+### v0.53.102: Continuous surface ground and reliable interaction
+
+- Added an opaque, chunk-sized outdoor ground backing surface so active global chunks remain visually covered beyond the former local-map rectangle.
+- Added a flat sea-level water presentation for classified water cells without inventing ocean bathymetry or changing collision/navigation authority; calibrated land relief remains derived from the shared global surface samples.
+- Routed Android spatial action and radial interaction-wheel taps through an explicit completed-touch adapter, distinguishing taps from drags and keeping live spatial controls mounted until an in-progress touch ends.
+- Corrected Gothic scrollbar range calculation to match Bevy's computed content/viewport dimensions, clamped wheel and touch scrolling to the same range, and prevented the Options rows host from shrinking its scroll content to the viewport.
+- Removed the generic 96%-to-100% scale-in animation from screens and contextual overlays; their presentation now appears at its intended size immediately. Kept the short overlay exit transition and the separate cave-shaft fade traversal intact.
+- Moved UI-scale reconciliation to `PostUpdate` before Bevy UI preparation, so viewport-relative spacing and Android touch-target compensation are applied to newly spawned nodes before their first layout rather than correcting them a frame later.
+- Updated the spatial streaming and UI presentation references, roadmap, and Rust/Android version metadata to 0.53.102. Physical-device verification remains with the owner.
 
 ### v0.53.101: Continuous authored area connectors
 

@@ -1,25 +1,18 @@
-//! Geography-backed World/Region Map presentation.
+//! Geography-backed World Map presentation built from the renderer-neutral map view.
 //!
-//! This module turns the renderer-neutral [`WorldMapView`] produced by
-//! `game::world_map::build_view` into an illustrated map: a single procedural
-//! terrain/water texture (reusing the same `Image` composition pattern already
-//! used for animated character sprites) with location markers and route
-//! geometry drawn on top inside the existing pan/zoom viewport.
+//! The background is a bounded illustration of existing broad-terrain summaries
+//! for surveyed visible regions. This module does not resample detailed terrain,
+//! climate, or hydrology at map texture resolution. It projects persisted
+//! location anchors and discovered route geometry into a transient canvas.
 //!
-//! This is presentation only. It never computes world topology, travel
-//! eligibility, or discovery state; it only draws the state the authoritative
-//! view already carries, and the view itself only exposes geography that
-//! `game::world_map::build_view` has already confirmed is surveyed and
-//! currently visible. In particular, `WorldMapView::surveyed_regions` is the
-//! complete allowlist of regions this module may sample macro-geography for;
-//! any sample outside that allowlist renders as undifferentiated fog.
+//! This is presentation only. It never computes topology, travel eligibility,
+//! or discovery state. Unsurveyed regions remain undifferentiated fog, and route
+//! geometry is drawn only for discovered route records exposed by the view.
 //!
-//! When no visible location has a resolved geography anchor yet, the caller
-//! (`bevy_gameplay::render_world_map_content`) uses the older graph-style
-//! presentation instead; this module is never responsible for that fallback
-//! decision.
+//! If any visible location lacks a resolved geography anchor, the gameplay
+//! adapter chooses the graph-style fallback; this module does not decide that.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
@@ -58,9 +51,6 @@ const TEXTURE_CACHE_CAPACITY: usize = 4;
 
 const FOG_COLOR: [u8; 4] = [26, 24, 22, 255];
 const OCEAN_COLOR: [u8; 4] = [16, 26, 36, 255];
-const LAKE_COLOR: [u8; 4] = [26, 44, 58, 255];
-const RIVER_COLOR: [u8; 4] = [40, 70, 90, 255];
-const UNRESOLVED_WATER_COLOR: [u8; 4] = [46, 56, 62, 255];
 const COAST_COLOR: [u8; 4] = [146, 128, 98, 255];
 const DESERT_COLOR: [u8; 4] = [124, 104, 72, 255];
 const GRASSLAND_COLOR: [u8; 4] = [72, 84, 50, 255];
@@ -86,9 +76,8 @@ pub(crate) fn install(app: &mut App) {
     app.init_resource::<WorldGeographyMapTextureCache>();
 }
 
-/// Bounded cache of baked map textures, keyed by everything that affects the
-/// baked picture (geography seed/ruleset, the surveyed-region allowlist,
-/// visible anchors, and discovered route geometry). Rebuilding is already
+/// Bounded cache of baked map textures, keyed by bounded regional survey
+/// summaries, stable location identities/anchors, and discovered route geometry. Rebuilding is already
 /// gated by `state.dirty` upstream; this additionally avoids re-baking when a
 /// dirty rebuild was triggered by something unrelated to the map itself.
 #[derive(Resource)]
@@ -108,9 +97,9 @@ impl Default for WorldGeographyMapTextureCache {
 struct WorldGeographyMapCacheKey {
     geography_seed: Option<u64>,
     geography_ruleset_version: u32,
-    regions: Vec<(u64, i64, i64)>,
-    anchors: Vec<(i64, i64)>,
-    routes: Vec<(Vec<(i64, i64)>, Vec<(i64, i64, u8)>)>,
+    regions: Vec<(u64, i64, i64, Vec<String>)>,
+    anchors: Vec<(u64, i64, i64)>,
+    routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)>,
 }
 
 /// A baked background texture plus the projection it was baked with, so
@@ -171,13 +160,7 @@ pub(crate) fn render_world_geography_map(
         .as_ref()
         .and_then(|current| view.nodes.iter().find(|node| node.location.id == current.id))
         .and_then(|node| node.anchor)
-        .map(|anchor| {
-            let center = project(anchor);
-            Vec2::new(
-                center.x + WORLD_MAP_NODE_WIDTH * 0.5,
-                center.y + WORLD_MAP_NODE_HEIGHT * 0.5,
-            )
-        })
+        .map(project)
         .unwrap_or_else(|| canvas_size * 0.5);
 
     let canvas = bevy_world_map_viewport::spawn_world_map_viewport(
@@ -237,34 +220,28 @@ fn cached_or_built_frame(
 }
 
 fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
-    let mut regions: Vec<(u64, i64, i64)> = view
-        .surveyed_regions
-        .iter()
-        .map(|region| (region.region_id, region.origin_x, region.origin_y))
+    let mut regions: Vec<(u64, i64, i64, Vec<String>)> = view.surveyed_regions.iter()
+        .map(|region| (
+            region.region_id, region.origin_x, region.origin_y, region.broad_terrain.clone()
+        ))
         .collect();
     regions.sort();
 
-    let mut anchors: Vec<(i64, i64)> = view.nodes.iter().filter_map(|node| node.anchor).collect();
+    let mut anchors: Vec<(u64, i64, i64)> = view.nodes.iter()
+        .filter_map(|node| node.anchor.map(|(x, y)| (node.location.id, x, y)))
+        .collect();
     anchors.sort();
 
-    let mut routes: Vec<(Vec<(i64, i64)>, Vec<(i64, i64, u8)>)> = view
-        .routes
-        .iter()
-        .map(|route| {
-            let crossings = route
-                .crossings
-                .iter()
-                .map(|crossing| {
-                    (
-                        crossing.x,
-                        crossing.y,
-                        crossing_kind_discriminant(crossing.kind),
-                    )
-                })
-                .collect();
-            (route.path.clone(), crossings)
-        })
-        .collect();
+    let mut routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)> =
+        view.routes.iter().map(|route| {
+            let crossings = route.crossings.iter().map(|crossing| (
+                crossing.x, crossing.y, crossing_kind_discriminant(crossing.kind)
+            )).collect();
+            (
+                route.id.clone(), route.from_id, route.to_id, route.bidirectional,
+                route.path.clone(), crossings
+            )
+        }).collect();
     routes.sort();
 
     WorldGeographyMapCacheKey {
@@ -286,8 +263,8 @@ fn crossing_kind_discriminant(kind: WorldMapCrossingKind) -> u8 {
     }
 }
 
-/// Bake the terrain/water/route texture for the current view. Returns `None`
-/// only when no visible node has an anchor to project a canvas around.
+/// Bake the bounded regional-summary background and discovered route geometry.
+/// Returns `None` only when no visible node has an anchor to project around.
 fn build_geography_texture(view: &WorldMapView, images: &mut Assets<Image>) -> Option<GeographyMapFrame> {
     let anchors: Vec<(i64, i64)> = view.nodes.iter().filter_map(|node| node.anchor).collect();
     if anchors.is_empty() {
@@ -336,26 +313,22 @@ fn build_geography_texture(view: &WorldMapView, images: &mut Assets<Image>) -> O
     let width = ((span_x / stride).max(1) as u32).clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
     let height = ((span_y / stride).max(1) as u32).clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
 
-    let surveyed: HashSet<(i64, i64)> = view
-        .surveyed_regions
-        .iter()
-        .map(|region| {
+    let region_colors: HashMap<(i64, i64), [u8; 4]> = view.surveyed_regions.iter()
+        .map(|region| (
             (
                 region.origin_x.div_euclid(region_span),
                 region.origin_y.div_euclid(region_span),
-            )
-        })
+            ),
+            broad_terrain_color(&region.broad_terrain),
+        ))
         .collect();
-    let seed_ruleset = view
-        .geography_seed
-        .map(|seed| (seed, view.geography_ruleset_version));
 
     let mut pixels = vec![0u8; width as usize * height as usize * 4];
     for py in 0..height {
         for px_index in 0..width {
             let sample_x = min_x + i64::from(px_index) * stride;
             let sample_y = min_y + i64::from(py) * stride;
-            let color = sample_pixel_color(seed_ruleset, &surveyed, sample_x, sample_y);
+            let color = sample_pixel_color(&region_colors, sample_x, sample_y);
             write_pixel(&mut pixels, width, height, px_index as i32, py as i32, color);
         }
     }
@@ -418,63 +391,30 @@ fn anchor_for(view: &WorldMapView, location_id: u64) -> Option<(i64, i64)> {
         .and_then(|node| node.anchor)
 }
 
-/// Classify one macro-geography sample into a flat color, honoring the
-/// surveyed-region allowlist. This is the single gate between map rendering
-/// and the authoritative geography samplers: a coordinate whose region is not
-/// in `surveyed` always returns fog, regardless of what the deterministic
-/// samplers would otherwise report for it.
+/// Resolve the existing bounded summary for one surveyed region. No detailed
+/// terrain, climate, or hydrology resampling occurs at map texture resolution.
 fn sample_pixel_color(
-    seed_ruleset: Option<(u64, u32)>,
-    surveyed: &HashSet<(i64, i64)>,
+    regions: &HashMap<(i64, i64), [u8; 4]>,
     sample_x: i64,
     sample_y: i64,
 ) -> [u8; 4] {
-    let region_span = i64::from(geography::REGION_SAMPLE_RESOLUTION);
-    let region_key = (
-        sample_x.div_euclid(region_span),
-        sample_y.div_euclid(region_span),
-    );
-    if !surveyed.contains(&region_key) {
-        return FOG_COLOR;
-    }
-    let Some((seed, ruleset)) = seed_ruleset else {
-        return FOG_COLOR;
-    };
+    let span = i64::from(geography::REGION_SAMPLE_RESOLUTION);
+    let key = (sample_x.div_euclid(span), sample_y.div_euclid(span));
+    regions.get(&key).copied().unwrap_or(FOG_COLOR)
+}
 
-    let coordinate = geography::MacroCoordinate::new(sample_x, sample_y);
-    let Some(terrain_sample) = geography::terrain::sample_surface(seed, ruleset, coordinate) else {
-        return FOG_COLOR;
-    };
-
-    if let Some(water) = geography::hydrology::sample_surface(seed, ruleset, coordinate) {
-        return match water.kind() {
-            geography::hydrology::SurfaceWaterKind::Ocean => OCEAN_COLOR,
-            geography::hydrology::SurfaceWaterKind::Lake(_) => LAKE_COLOR,
-            geography::hydrology::SurfaceWaterKind::River(_) => RIVER_COLOR,
-            geography::hydrology::SurfaceWaterKind::UnresolvedRiver(_) => UNRESOLVED_WATER_COLOR,
-        };
-    }
-
-    let Some(climate_sample) = geography::climate::sample_surface(seed, ruleset, coordinate) else {
-        return FOG_COLOR;
-    };
-    let base = match climate_sample.biome() {
-        geography::climate::Biome::Ocean => OCEAN_COLOR,
-        geography::climate::Biome::Coast => COAST_COLOR,
-        geography::climate::Biome::Desert => DESERT_COLOR,
-        geography::climate::Biome::Grassland => GRASSLAND_COLOR,
-        geography::climate::Biome::TemperateForest => TEMPERATE_FOREST_COLOR,
-        geography::climate::Biome::Taiga => TAIGA_COLOR,
-        geography::climate::Biome::Tundra => TUNDRA_COLOR,
-        geography::climate::Biome::Alpine => ALPINE_COLOR,
-    };
-
-    let elevation_fraction = terrain_sample.elevation().clamp(0.0, 1.0);
-    let shaded = scale_color(base, 0.85 + 0.3 * elevation_fraction);
-    if terrain_sample.is_mountain_barrier() {
-        scale_color(shaded, MOUNTAIN_SHADE_FACTOR)
-    } else {
-        shaded
+fn broad_terrain_color(summary: &[String]) -> [u8; 4] {
+    match summary.first().map(String::as_str) {
+        Some("Ocean") => OCEAN_COLOR,
+        Some("Coast") => COAST_COLOR,
+        Some("Desert") => DESERT_COLOR,
+        Some("Open country") => GRASSLAND_COLOR,
+        Some("Forest") => TEMPERATE_FOREST_COLOR,
+        Some("Taiga") => TAIGA_COLOR,
+        Some("Tundra") => TUNDRA_COLOR,
+        Some("Highlands") => ALPINE_COLOR,
+        Some("Mountain ridges") => scale_color(ALPINE_COLOR, MOUNTAIN_SHADE_FACTOR),
+        _ => FOG_COLOR,
     }
 }
 

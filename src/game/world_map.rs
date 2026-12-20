@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::model::{GameState, Location, QuestObjectiveKind};
+use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
     LocationView, WorldMapCrossingKind, WorldMapCrossingView, WorldMapDestinationView,
     WorldMapNodeView, WorldMapRegionView, WorldMapRouteView, WorldMapView,
@@ -108,44 +108,35 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         })
         .collect();
 
-    let mut route_directions = std::collections::BTreeMap::<(u64, u64), (bool, bool)>::new();
-    for route in &state.world.routes {
-        if !state.world.is_route_discovered(&route.id) {
-            continue;
-        }
-        let a = route.location_a_id;
-        let b = route.location_b_id;
-        let directions = route_directions.entry((a, b)).or_insert((false, false));
-        directions.0 |= route.allows_travel(a, b);
-        directions.1 |= route.allows_travel(b, a);
-    }
-
-    let routes: Vec<WorldMapRouteView> = route_directions
-        .into_iter()
-        .filter_map(|((a, b), (a_to_b, b_to_a))| {
-            if a_to_b {
-                let (path, crossings) = route_geometry(state, a, b);
-                Some(WorldMapRouteView {
-                    from_id: a,
-                    to_id: b,
-                    bidirectional: b_to_a,
-                    path,
-                    crossings,
-                })
+    let mut routes = state
+        .world
+        .routes
+        .iter()
+        .filter(|route| state.world.is_route_discovered(&route.id))
+        .filter_map(|route| {
+            let a = route.location_a_id;
+            let b = route.location_b_id;
+            let a_to_b = route.allows_travel(a, b);
+            let b_to_a = route.allows_travel(b, a);
+            let (from_id, to_id, reverse) = if a_to_b {
+                (a, b, false)
             } else if b_to_a {
-                let (path, crossings) = route_geometry(state, b, a);
-                Some(WorldMapRouteView {
-                    from_id: b,
-                    to_id: a,
-                    bidirectional: false,
-                    path,
-                    crossings,
-                })
+                (b, a, true)
             } else {
-                None
-            }
+                return None;
+            };
+            let (path, crossings) = route_geometry(route, reverse);
+            Some(WorldMapRouteView {
+                id: route.id.clone(),
+                from_id,
+                to_id,
+                bidirectional: a_to_b && b_to_a,
+                path,
+                crossings,
+            })
         })
-        .collect();
+        .collect::<Vec<_>>();
+    routes.sort_by(|left, right| left.id.cmp(&right.id));
 
     let current_location = Some(location_view(state, current, &campaign));
     let (geography_seed, geography_ruleset_version) =
@@ -198,21 +189,11 @@ fn location_anchor(state: &GameState, location_id: u64) -> Option<(i64, i64)> {
         .map(|record| (record.anchor.x, record.anchor.y))
 }
 
-/// Persisted path and crossings for the one discovered route between two
-/// locations, in global macro-coordinate pairs. Returns empty data when no
-/// route record carries a successfully planned path; presentation falls back
-/// to a straight line between endpoint anchors in that case.
+/// Persisted path and crossings for one authoritative discovered route record.
 fn route_geometry(
-    state: &GameState,
-    from_id: u64,
-    to_id: u64,
+    route: &WorldRoute,
+    reverse: bool,
 ) -> (Vec<(i64, i64)>, Vec<WorldMapCrossingView>) {
-    let Some(route) = state.world.routes.iter().find(|route| {
-        (route.location_a_id == from_id && route.location_b_id == to_id)
-            || (route.location_a_id == to_id && route.location_b_id == from_id)
-    }) else {
-        return (Vec::new(), Vec::new());
-    };
     let Some(geography) = route.geography.as_ref() else {
         return (Vec::new(), Vec::new());
     };
@@ -220,20 +201,20 @@ fn route_geometry(
         return (Vec::new(), Vec::new());
     }
 
-    let path = geography
-        .path
-        .iter()
+    let mut path = geography.path.iter()
         .map(|coordinate| (coordinate.x, coordinate.y))
-        .collect();
-    let crossings = geography
-        .crossings
-        .iter()
+        .collect::<Vec<_>>();
+    let mut crossings = geography.crossings.iter()
         .map(|crossing| WorldMapCrossingView {
             x: crossing.coordinate.x,
             y: crossing.coordinate.y,
             kind: map_crossing_kind(crossing.kind),
         })
-        .collect();
+        .collect::<Vec<_>>();
+    if reverse {
+        path.reverse();
+        crossings.reverse();
+    }
     (path, crossings)
 }
 
@@ -279,6 +260,7 @@ fn surveyed_regions_for_nodes(
                 region_id,
                 origin_x: coordinate.x * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
                 origin_y: coordinate.y * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
+                broad_terrain: region_overview(state, region_id),
             })
         })
         .collect::<Vec<_>>();

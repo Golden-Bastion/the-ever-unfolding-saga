@@ -262,6 +262,8 @@ pub(crate) struct WorldMapCrossingView {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRouteView {
+    /// Stable identity of the authoritative route record.
+    pub id: String,
     pub from_id: u64,
     pub to_id: u64,
     pub bidirectional: bool,
@@ -277,12 +279,14 @@ pub(crate) struct WorldMapRouteView {
 /// A surveyed region whose macro-geography may be sampled for map terrain.
 /// Only regions containing at least one currently visible node are included,
 /// so terrain is never drawn for geography the player has no reason to see.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRegionView {
     pub region_id: u64,
     /// Global macro-coordinate of this region's local (0, 0) sample.
     pub origin_x: i64,
     pub origin_y: i64,
+    /// Existing bounded regional survey summary; never detailed local samples.
+    pub broad_terrain: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

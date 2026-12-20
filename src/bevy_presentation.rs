@@ -474,13 +474,11 @@ pub(crate) fn menu_button_screen_active(screen: Option<ScreenId>) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PresentationTransitionPhase {
-    Entering,
-    Active,
     Exiting,
     Finished,
 }
 
-/// A reusable scale transition for scene roots and contextual views.
+/// A short exit transition for contextual overlays. Screen and overlay entry is immediate.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct PresentationTransition {
     phase: PresentationTransitionPhase,
@@ -491,16 +489,6 @@ pub(crate) struct PresentationTransition {
 }
 
 impl PresentationTransition {
-    pub(crate) fn entering() -> Self {
-        Self {
-            phase: PresentationTransitionPhase::Entering,
-            elapsed: 0.0,
-            duration: 0.18,
-            start_scale: 0.96,
-            end_scale: 1.0,
-        }
-    }
-
     pub(crate) fn begin_exit(&mut self, current_scale: f32) {
         if matches!(
             self.phase,
@@ -531,10 +519,7 @@ pub(crate) fn update_presentation_transitions(
     mut transitions: Query<(&mut PresentationTransition, &mut UiTransform)>,
 ) {
     for (mut transition, mut transform) in &mut transitions {
-        if matches!(
-            transition.phase,
-            PresentationTransitionPhase::Active | PresentationTransitionPhase::Finished
-        ) {
+        if transition.phase == PresentationTransitionPhase::Finished {
             continue;
         }
         transition.elapsed += time.delta_secs();
@@ -545,16 +530,7 @@ pub(crate) fn update_presentation_transitions(
             progress,
         ));
         if progress >= 1.0 {
-            match transition.phase {
-                PresentationTransitionPhase::Entering => {
-                    transition.phase = PresentationTransitionPhase::Active;
-                    transform.scale = Vec2::ONE;
-                }
-                PresentationTransitionPhase::Exiting => {
-                    transition.phase = PresentationTransitionPhase::Finished
-                }
-                PresentationTransitionPhase::Active | PresentationTransitionPhase::Finished => {}
-            }
+            transition.phase = PresentationTransitionPhase::Finished;
         }
     }
 }
@@ -675,11 +651,6 @@ pub fn spawn_screen(commands: &mut Commands, title: impl Into<String>) -> Entity
     commands
         .spawn((
             BevyScreenRoot,
-            UiTransform {
-                scale: Vec2::splat(0.96),
-                ..default()
-            },
-            PresentationTransition::entering(),
             Node {
                 width: percent(100),
                 height: percent(100),
@@ -725,11 +696,6 @@ pub fn spawn_screen_with_right_detail(
     commands
         .spawn((
             BevyScreenRoot,
-            UiTransform {
-                scale: Vec2::splat(0.96),
-                ..default()
-            },
-            PresentationTransition::entering(),
             Node {
                 width: percent(100),
                 height: percent(100),
@@ -3108,10 +3074,10 @@ const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
 const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
 
 fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
-    let inverse_scale = panel.inverse_scale_factor;
-    let visible_height = (panel.size.y - panel.scrollbar_size.y).max(0.0) * inverse_scale;
-    let content_height = panel.content_size.y * inverse_scale;
-    (content_height - visible_height).max(0.0)
+    // ComputedNode sizes are physical pixels; ScrollPosition is logical pixels.
+    // Match Bevy's own scroll-range calculation rather than subtracting the
+    // allocated scrollbar gutter from the visible viewport a second time.
+    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor).max(0.0)
 }
 
 fn gothic_scrollbar_pointer_progress(
@@ -3461,7 +3427,8 @@ fn touch_scroll(
             for (entity, computed, transform) in &queries.panels {
                 if computed.contains_point(*transform, physical_cursor) {
                     if let Ok(mut scroll) = queries.scroll_positions.get_mut(entity) {
-                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0).max(0.0);
+                        let max_scroll = gothic_scrollbar_max_scroll(computed);
+                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0).clamp(0.0, max_scroll);
                     }
                     break;
                 }
@@ -3531,8 +3498,12 @@ fn touch_scroll(
             } else {
                 position - active.last
             };
-            if let Ok(mut scroll) = queries.scroll_positions.get_mut(active.panel) {
-                scroll.0.y = (scroll.0.y - delta.y).max(0.0);
+            if let (Ok(mut scroll), Ok((_, panel, _))) = (
+                queries.scroll_positions.get_mut(active.panel),
+                queries.panels.get(active.panel),
+            ) {
+                let max_scroll = gothic_scrollbar_max_scroll(panel);
+                scroll.0.y = (scroll.0.y - delta.y).clamp(0.0, max_scroll);
             }
         }
         active.last = position;

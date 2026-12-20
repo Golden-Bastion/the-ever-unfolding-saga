@@ -4,25 +4,25 @@ The World Map is the focused surface for understanding the current region, curre
 
 ## Geography-backed presentation
 
-The map is now a geography-backed illustration rather than a generic diagram. A single procedural terrain/water texture is sampled from the existing macro-geography fields (`geography::terrain`, `geography::climate`, `geography::hydrology`) and baked once per content change; location markers, discovered-route paths, and physical crossings (mountain passes, fords, ferries) are drawn on top at their true relative positions, derived from each location's persisted geography anchor (`World.location_geography`) and each discovered route's persisted planned path (`WorldRoute.geography`).
+The map is now a geography-backed presentation rather than a generic diagram. It projects persisted location anchors and discovered route geometry into a bounded canvas, and builds the backdrop from the existing bounded broad-terrain summary for each surveyed visible surface region. Each region is represented by its dominant summary category; the renderer does not resample detailed terrain, climate, or hydrology across the region. This keeps map information within the existing survey contract rather than turning a survey into full-resolution cartographic knowledge.
 
-Discovery boundaries are enforced at the data layer, not the renderer: `game::world_map::build_view` exposes a `surveyed_regions` allowlist containing only regions that are both surveyed (`World.is_region_surveyed`) and contain a currently visible node, and the renderer samples macro-geography for no coordinate outside that allowlist — unsurveyed ground, wherever it falls on the canvas, is undifferentiated fog regardless of what the deterministic generators would otherwise report there. A route's path and crossings are only ever drawn when that route is already discovered and its planning status is `Planned`; an undiscovered or unplanned route contributes nothing to the picture.
+Discovery boundaries are enforced at the data layer: `game::world_map::build_view` exposes a region summary only for regions that are both surveyed (`World.is_region_surveyed`) and contain a currently visible node. The summary is the same bounded regional overview already used by gameplay. Other regions remain undifferentiated fog. A route's persisted path and crossings are drawn only when that specific stable route ID is discovered and its planning status is `Planned`; undiscovered routes never contribute to the picture.
 
 Known limitations of this first pass:
 
-- The texture is baked once at a single resolution for the whole visible area; zoom is the existing transient pan/zoom scale, not a level-of-detail system that reveals more sampled detail as you zoom in.
+- Surveyed regions currently use one dominant broad-terrain category, not a detailed distribution or vector shoreline. Zoom is the existing transient pan/zoom scale, not a level-of-detail system that reveals additional information as you zoom in.
 - Underground locations are placed at their shared horizontal coordinate as plain markers with no cave-topology backdrop; this screen remains a surface map.
-- A discovered route with no persisted planned path (geography planning failed or has not run) still renders as a straight, visually muted line between its two endpoints rather than being omitted, so the connection stays legible.
-- Coastline is communicated through the existing `Coast` biome classification rather than a separately computed vector shoreline.
+- A discovered route with no persisted planned path (geography planning failed or has not run) renders as a straight, visually muted line between its two endpoint anchors so the connection remains legible.
+- Water bodies and mountain ranges are not rendered as detailed local shapes: the map displays only the broad categories already disclosed by the regional survey. Dedicated underground presentation is also outstanding.
 
 ## Fallback: topological route graph
 
-When no currently visible location has a resolved macro-geography anchor yet (for example, a legacy save before geography embedding has run), the map falls back to the original automatically arranged route diagram described below, with the same broad terrain summary for surveyed regions. This keeps the screen usable even when geography data is incomplete, and nothing about discovery, fast travel, or route identity differs between the two presentations.
+When any currently visible location lacks a resolved macro-geography anchor (for example, a legacy save before geography embedding has run), the map falls back to the original automatically arranged route diagram described below, with the same broad terrain summary for surveyed regions. This keeps the screen usable even when geography data is incomplete, and nothing about discovery, fast travel, or route identity differs between the two presentations.
 
 - The current location is always visible and marked as the current position.
 - Locations with established persistent spatial areas are shown as explored.
 - A route and its destination appear only after the corresponding local passage tile has been physically uncovered. Merely visiting a location does not reveal every exit or the locations beyond them.
-- Connections are derived from authoritative `World.routes` records and filtered through persistent route-discovery state. Each route has a stable identity, two canonical location endpoints, and explicit bidirectional or one-way direction; separate routes may connect the same pair of locations. `Location.exits` is only a transient adjacency projection and is not saved.
+- Connections are derived from authoritative `World.routes` records and filtered through persistent route-discovery state. Each displayed route retains its stable route ID, two canonical location endpoints, and explicit bidirectional or one-way direction; separate route records remain separate even when they connect the same pair of locations. `Location.exits` is only a transient adjacency projection and is not saved.
 - Node positions are a temporary graph layout, not geographical distance, direction, terrain, or scale; unrelated unvisited locations remain hidden.
 - The current region and current location are shown explicitly above the graph. Region names are also attached to their location nodes.
 - Locations with established local maps are previously visited places. These are the only destinations eligible for fast travel.

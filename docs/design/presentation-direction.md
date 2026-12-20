@@ -56,7 +56,7 @@ The current turn-based encounter interface is transitional and is not a target f
 - Use a readable regional map to present known locations, routes or connections, points of interest, and concise location context. Make travel a deliberate action from this view.
 - Let map annotations reflect what the character knows. A location summary may surface services, danger, or useful opportunities when that information is available.
 - The map supports travel between local spatial areas; it is not a replacement for spatial exploration or a remote grand-strategy control surface.
-- The current interim World Map is a topological graph and is not required to imitate a geographic map until the world-topology foundations support one.
+- Present known locations and discovered routes on the geography-backed surface map. Keep the graph layout as a compatibility fallback when visible locations lack geography anchors; map information must remain bounded by the character's survey and discovery knowledge.
 
 ## Shared feedback and mobile adaptation
 
@@ -74,4 +74,4 @@ Spatial exploration uses an 88-logical-pixel header with a 64-pixel primary row.
 
 ## Boundaries
 
-These are information-hierarchy and visual-direction goals, not a specification for the current screen layout or a claim that every listed control already exists. Current screen behavior is described in [system documentation](../systems/); future gameplay mechanics are described in their respective design specifications. The interim World Map's implemented behavior remains documented in [World Map](../systems/world-map.md).
+These are information-hierarchy and visual-direction goals, not a specification for the current screen layout or a claim that every listed control already exists. Current screen behavior is described in [system documentation](../systems/); future gameplay mechanics are described in their respective design specifications. The World Map's implemented behavior and survey/discovery information boundary remain documented in [World Map](../systems/world-map.md).

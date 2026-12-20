@@ -156,6 +156,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
         ],
         routes: vec![
             crate::presentation::WorldMapRouteView {
+                id: "test.route.10-11".to_string(),
                 from_id: 10,
                 to_id: 11,
                 bidirectional: true,
@@ -163,6 +164,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 crossings: Vec::new(),
             },
             crate::presentation::WorldMapRouteView {
+                id: "test.route.10-12".to_string(),
                 from_id: 10,
                 to_id: 12,
                 bidirectional: true,
@@ -170,6 +172,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 crossings: Vec::new(),
             },
             crate::presentation::WorldMapRouteView {
+                id: "test.route.11-13".to_string(),
                 from_id: 11,
                 to_id: 13,
                 bidirectional: false,

@@ -836,7 +836,8 @@ fn render_world_map_content(
     // resolved macro-geography anchor to place anything on a terrain canvas.
     // When none is available (for example a legacy save mid-migration), fall
     // back to the graph-style presentation so the World Map stays usable.
-    let can_present_geography = view.nodes.iter().any(|node| node.anchor.is_some());
+    let can_present_geography =
+        !view.nodes.is_empty() && view.nodes.iter().all(|node| node.anchor.is_some());
     if can_present_geography {
         bevy_world_geography_map::render_world_geography_map(
             commands,
