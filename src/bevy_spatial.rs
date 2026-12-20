@@ -5652,12 +5652,8 @@ struct SpatialRenderScreenParams<'w, 's> {
     touches: Res<'w, Touches>,
     window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     control_touch: Res<'w, SpatialControlTouchState>,
-    interactive_buttons: Query<
-        'w,
-        's,
-        SpatialInteractiveButtonData,
-        SpatialInteractiveButtonFilter,
-    >,
+    interactive_buttons:
+        Query<'w, 's, SpatialInteractiveButtonData, SpatialInteractiveButtonFilter>,
     gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
     assets: Res<'w, SpatialRenderAssets>,
     celestial_art: Res<'w, CelestialArtAssets>,
