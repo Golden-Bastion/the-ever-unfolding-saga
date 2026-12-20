@@ -700,11 +700,6 @@ fn spawn_interaction_screen(commands: &mut Commands, screen: InteractionScreen) 
                 .spawn((
                     BevyScreenRoot,
                     InteractionRoot { screen },
-                    PresentationTransition::entering(),
-                    UiTransform {
-                        scale: Vec2::splat(0.96),
-                        ..default()
-                    },
                     Node {
                         width: percent(100),
                         height: percent(100),
@@ -829,11 +824,7 @@ fn render_spatial_interaction_overlay(
     let overlay = commands
         .spawn((
             SpatialInteractionOverlayRoot,
-            PresentationTransition::entering(),
-            UiTransform {
-                scale: Vec2::splat(0.96),
-                ..default()
-            },
+            UiTransform::default(),
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0),

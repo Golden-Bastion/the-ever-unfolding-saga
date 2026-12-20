@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use atomic_write_file::AtomicWriteFile;
 use bevy::prelude::*;
 use bevy::ui::prelude::{EmSize, RemSize};
-use bevy::ui::UiScale;
+use bevy::ui::{UiScale, UiSystems};
 use serde::{Deserialize, Serialize};
 
 const SETTINGS_FILE_NAME: &str = "ui_settings.json";
@@ -133,7 +133,9 @@ fn settings_path() -> std::path::PathBuf {
 
 pub(crate) fn install(app: &mut App) {
     app.insert_resource(UiSettings::load())
-        .add_systems(Update, apply_ui_settings);
+        // Apply sizing after screen systems have spawned their nodes, but before
+        // Bevy computes this frame's UI layout.
+        .add_systems(PostUpdate, apply_ui_settings.before(UiSystems::Prepare));
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]

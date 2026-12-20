@@ -649,6 +649,7 @@ fn spawn_options_rows_host(commands: &mut Commands, parent: Entity) -> Entity {
             width: percent(100),
             min_width: px(0),
             flex_direction: FlexDirection::Column,
+            flex_shrink: 0.0,
             row_gap: responsive_option_row_gap(),
             ..default()
         })

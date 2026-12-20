@@ -709,7 +709,7 @@ fn button_colour_interpolation_reaches_target_without_overshooting() {
 }
 
 #[test]
-fn shared_screen_roots_receive_the_standard_entry_transition() {
+fn shared_screen_roots_start_at_their_final_presentation_scale() {
     #[derive(Resource)]
     struct Fixture(Entity);
 
@@ -725,11 +725,8 @@ fn shared_screen_roots_receive_the_standard_entry_transition() {
 
     let root = world.resource::<Fixture>().0;
     assert!(world.get::<BevyScreenRoot>(root).is_some());
-    assert_eq!(
-        world.get::<UiTransform>(root).unwrap().scale,
-        Vec2::splat(0.96)
-    );
-    assert!(world.get::<PresentationTransition>(root).is_some());
+    assert!(world.get::<UiTransform>(root).is_none());
+    assert!(world.get::<PresentationTransition>(root).is_none());
 }
 
 #[derive(Resource, Clone, Copy)]
