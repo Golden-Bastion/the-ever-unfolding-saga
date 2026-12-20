@@ -25,6 +25,46 @@ const WILDERNESS_TERMS: &[&str] = &["Wilds", "Grove", "Reach", "Thicket", "Expan
 const MINE_TERMS: &[&str] = &["Mine", "Deep", "Pit", "Quarry", "Works"];
 const SHRINE_TERMS: &[&str] = &["Shrine", "Sanctum", "Chapel", "Wayside"];
 const CROSSROADS_TERMS: &[&str] = &["Fork", "Crossing", "Junction", "Ways", "Roadmeet"];
+const NAME_ADJECTIVES: &[&str] = &[
+    "Ashen",
+    "Black",
+    "Bleak",
+    "Broken",
+    "Cinder",
+    "Drowned",
+    "Fallen",
+    "Frosted",
+    "Gloam",
+    "Grey",
+    "Harrowed",
+    "Hollow",
+    "Iron",
+    "Last",
+    "Lost",
+    "Mournful",
+    "Pale",
+    "Quiet",
+    "Raven",
+    "Red",
+    "Sable",
+    "Shattered",
+    "Silent",
+    "Sundered",
+    "Thorned",
+    "Veiled",
+    "Wandering",
+    "Worn",
+    "Winter",
+    "Wyrd",
+    "Grim",
+    "Forgotten",
+];
+const NAME_NOUNS: &[&str] = &[
+    "Bastion", "Bell", "Briar", "Cairn", "Chapel", "Crown", "Cross", "Dusk", "Ember", "Fallow",
+    "Ferry", "Ford", "Gate", "Grave", "Hearth", "Lantern", "March", "Mire", "Oath", "Pilgrim",
+    "Raven", "Reach", "Saint", "Spire", "Stone", "Thorn", "Veil", "Watch", "Warden", "Wolf",
+    "Hollow", "Ash",
+];
 
 /// Populate a generated world with deterministic, context-driven locations,
 /// factions, and NPCs. Authored entities are left untouched and names are
@@ -65,6 +105,234 @@ pub fn populate_generated_entities(
     (generated_factions.len(), generated_npcs)
 }
 
+/// Populate only a newly materialized frontier location. Its region and location
+/// profiles use persistent geography keys, so frontier discovery order cannot
+/// reroll established neighbours or duplicate inhabitants on re-entry.
+pub(crate) fn populate_frontier_location(
+    state: &mut GameState,
+    content: &CampaignContent,
+    location_id: EntityId,
+) -> (usize, usize) {
+    if state.world.generation.is_none() {
+        return (0, 0);
+    }
+    let Some(location) = state.world.location_by_id(location_id).cloned() else {
+        return (0, 0);
+    };
+    let Some(geography) = state
+        .world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location_id)
+        .cloned()
+    else {
+        return (0, 0);
+    };
+    if !geography.stable_key.starts_with("location.frontier.")
+        || !location.name.ends_with("Frontier Approach")
+    {
+        return (0, 0);
+    }
+    let Some(region) = state
+        .world
+        .regions
+        .iter()
+        .find(|region| region.id == location.region_id)
+        .cloned()
+    else {
+        return (0, 0);
+    };
+    let Some(region_characteristics) =
+        crate::procedural_characteristics::generate_region_characteristics_for(
+            &state.world,
+            region.id,
+        )
+    else {
+        return (0, 0);
+    };
+    let Some(location_characteristics) =
+        crate::procedural_characteristics::generate_location_characteristics_for(
+            &state.world,
+            location_id,
+            &region_characteristics,
+        )
+    else {
+        return (0, 0);
+    };
+
+    let world_seed = state
+        .world
+        .geography_seed
+        .or_else(|| {
+            state
+                .world
+                .generation
+                .as_ref()
+                .map(|generation| generation.seed)
+        })
+        .unwrap_or(state.world.id);
+    if region.name.starts_with("Frontier Region (") {
+        if let Some(coordinate) = region.coordinate {
+            let mut name = frontier_region_name(&region_characteristics, coordinate, world_seed);
+            if state
+                .world
+                .regions
+                .iter()
+                .any(|existing| existing.id != region.id && existing.name == name)
+            {
+                let suffix = crate::procedural_characteristics::stable_key_seed(
+                    world_seed,
+                    &geography.stable_key,
+                    FRONTIER_REGION_NAME_CHANNEL,
+                );
+                name = format!("{name} {:04X}", suffix as u16);
+            }
+            let description = format!(
+                "A {} {} region shaped by its terrain and climate. Its known regional resources include {}.",
+                climate_label(region_characteristics.climate),
+                theme_label(region_characteristics.theme),
+                region_characteristics.resources.join(", ")
+            );
+            if let Some(runtime_region) = state
+                .world
+                .regions
+                .iter_mut()
+                .find(|candidate| candidate.id == region.id)
+            {
+                runtime_region.name = name;
+                runtime_region.description = description;
+            }
+        }
+    }
+
+    let name_seed = crate::procedural_characteristics::stable_key_seed(
+        world_seed,
+        &geography.stable_key,
+        FRONTIER_LOCATION_NAME_CHANNEL,
+    );
+    let base = location_base_name(
+        location_characteristics.kind,
+        region_characteristics.theme,
+        region_characteristics.climate,
+    );
+    let term = term_for(
+        location_characteristics.kind,
+        name_seed as usize % term_pool_len(location_characteristics.kind),
+    );
+    let epithet_seed = crate::procedural_characteristics::stable_key_seed(
+        world_seed,
+        &geography.stable_key,
+        LOCATION_EPITHET_CHANNEL,
+    );
+    let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+    let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+    let mut candidate = format!("{base} {term} of the {adjective} {noun}");
+    if state
+        .world
+        .locations
+        .iter()
+        .any(|existing| existing.id != location_id && existing.name == candidate)
+    {
+        candidate = format!("{candidate} {:04X}", name_seed as u16);
+    }
+    let description = generated_location_description(
+        &location_characteristics,
+        &region_characteristics,
+        &candidate,
+    );
+    if let Some(runtime_location) = state.world.location_by_id_mut(location_id) {
+        runtime_location.name = candidate;
+        runtime_location.description = description;
+        runtime_location.dangerous = location_characteristics.danger >= 60;
+    }
+
+    let region_profiles = crate::procedural_characteristics::WorldCharacteristics {
+        regions: vec![region_characteristics],
+        locations: vec![location_characteristics.clone()],
+    };
+    let generated_factions = generate_factions(
+        &mut state.world,
+        &mut state.factions,
+        &region_profiles,
+        content,
+    );
+    let generated_location_ids = HashSet::from([location_id]);
+    let mut generated_npcs = generate_npcs(
+        &mut state.world,
+        &state.factions,
+        &mut state.npcs,
+        &region_profiles,
+        &generated_location_ids,
+        content,
+    );
+    let mut reserved_names = state
+        .npcs
+        .iter()
+        .map(|npc| npc.name.clone())
+        .chain(content.npcs.iter().map(|npc| npc.name.clone()))
+        .collect::<HashSet<_>>();
+    for (faction_id, _) in &generated_factions {
+        if state
+            .npcs
+            .iter()
+            .any(|npc| npc.faction_id == Some(*faction_id))
+        {
+            continue;
+        }
+        let Some(faction_name) = state
+            .factions
+            .iter()
+            .find(|faction| faction.id == *faction_id)
+            .map(|faction| faction.name.clone())
+        else {
+            continue;
+        };
+        add_faction_representative(
+            state,
+            &mut reserved_names,
+            *faction_id,
+            faction_name,
+            location_id,
+        );
+        generated_npcs += 1;
+    }
+
+    (generated_factions.len(), generated_npcs)
+}
+
+const FRONTIER_REGION_NAME_CHANNEL: u64 = 0x4652_4F4E_5452_0001;
+const FRONTIER_LOCATION_NAME_CHANNEL: u64 = 0x4652_4F4E_544C_0001;
+const NPC_NAME_CHANNEL: u64 = 0x4E50_435F_4E41_4D45;
+const REGION_EPITHET_CHANNEL: u64 = 0x5245_4749_4F4E_4550;
+const LOCATION_EPITHET_CHANNEL: u64 = 0x4C4F_4341_5445_4550;
+
+fn frontier_region_name(
+    region: &RegionCharacteristics,
+    coordinate: crate::geography::RegionCoordinate,
+    world_seed: u64,
+) -> String {
+    let key = format!(
+        "region.{}.{}.{}",
+        coordinate.x, coordinate.y, coordinate.stratum
+    );
+    let epithet_seed = crate::procedural_characteristics::stable_key_seed(
+        world_seed,
+        &key,
+        REGION_EPITHET_CHANNEL,
+    );
+    let base = match region.theme {
+        RegionTheme::Frontier => "Greyward March",
+        RegionTheme::Woodland => "Blackroot Reach",
+        RegionTheme::Highlands => "Stonevein Heights",
+        RegionTheme::Marsh => "Fenward Mire",
+        RegionTheme::Wastes => "Ashen Expanse",
+        RegionTheme::Coast => "Saltmere Coast",
+    };
+    let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+    let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+    format!("{base} of the {adjective} {noun}")
+}
+
 fn rename_generated_locations(
     world: &mut World,
     characteristics: &crate::procedural_characteristics::WorldCharacteristics,
@@ -82,14 +350,13 @@ fn rename_generated_locations(
         .map(|location| location.name.clone())
         .collect::<HashSet<_>>();
     let seed = world
-        .generation
-        .as_ref()
-        .map(|generation| generation.seed)
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|generation| generation.seed))
         .unwrap_or(world.id);
 
     let mut generated_ids = HashSet::new();
     let mut reserved = used_names;
-    for (index, location) in world.locations.iter_mut().enumerate() {
+    for location in world.locations.iter_mut() {
         if !location.name.starts_with("Generated Site ")
             || authored_names.contains(location.name.as_str())
         {
@@ -108,15 +375,35 @@ fn rename_generated_locations(
             continue;
         };
         let base = location_base_name(location_characteristics.kind, region.theme, region.climate);
+        let fallback_key = format!("location.runtime.{}", location.id);
+        let stable_key = world
+            .location_geography
+            .iter()
+            .find(|record| record.location_id == location.id)
+            .map(|record| record.stable_key.as_str())
+            .unwrap_or(fallback_key.as_str());
+        let name_seed = crate::procedural_characteristics::stable_key_seed(
+            seed,
+            stable_key,
+            FRONTIER_LOCATION_NAME_CHANNEL,
+        );
         let term = term_for(
             location_characteristics.kind,
-            (seed as usize + index) % term_pool_len(location_characteristics.kind),
+            name_seed as usize % term_pool_len(location_characteristics.kind),
         );
-        let mut candidate = format!("{base} {term}");
-        let mut suffix = 2;
+        let epithet_seed = crate::procedural_characteristics::stable_key_seed(
+            seed,
+            stable_key,
+            LOCATION_EPITHET_CHANNEL,
+        );
+        let adjective = NAME_ADJECTIVES[epithet_seed as usize % NAME_ADJECTIVES.len()];
+        let noun = NAME_NOUNS[(epithet_seed >> 32) as usize % NAME_NOUNS.len()];
+        let base_candidate = format!("{base} {term} of the {adjective} {noun}");
+        let mut suffix = name_seed as u16;
+        let mut candidate = base_candidate.clone();
         while reserved.contains(&candidate) || authored_names.contains(candidate.as_str()) {
-            candidate = format!("{base} {term} {suffix}");
-            suffix += 1;
+            candidate = format!("{base_candidate} {:04X}", suffix);
+            suffix = suffix.wrapping_add(1);
         }
         location.name = candidate.clone();
         if location.description == "An unexplored place shaped by the world seed." {
@@ -199,9 +486,8 @@ fn generate_npcs(
         .chain(authored_names.iter().cloned())
         .collect::<HashSet<_>>();
     let seed = world
-        .generation
-        .as_ref()
-        .map(|generation| generation.seed)
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|generation| generation.seed))
         .unwrap_or(world.id);
     let mut generated = 0;
 
@@ -210,17 +496,35 @@ fn generate_npcs(
             continue;
         }
         let npc_count = npc_count_for(location);
-        let Some(faction_id) = factions
+        let faction_id = factions
             .iter()
             .find(|faction| faction_location_context(faction, world, location.region_id))
-            .map(|faction| faction.id)
-        else {
+            .map(|faction| faction.id);
+        if faction_id.is_none()
+            && !matches!(
+                location.kind,
+                LocationKind::Settlement
+                    | LocationKind::Crossroads
+                    | LocationKind::Mine
+                    | LocationKind::Shrine
+            )
+        {
             continue;
-        };
+        }
         for slot in 0..npc_count {
-            let index = seed
-                .wrapping_add(location.location_id)
-                .wrapping_add((slot as u64).wrapping_mul(31)) as usize;
+            let fallback_key = format!("location.runtime.{}", location.location_id);
+            let stable_key = world
+                .location_geography
+                .iter()
+                .find(|record| record.location_id == location.location_id)
+                .map(|record| record.stable_key.as_str())
+                .unwrap_or(fallback_key.as_str());
+            let location_seed = crate::procedural_characteristics::stable_key_seed(
+                seed,
+                stable_key,
+                NPC_NAME_CHANNEL,
+            );
+            let index = location_seed.wrapping_add((slot as u64).wrapping_mul(31)) as usize;
             let given = GIVEN_NAMES[index % GIVEN_NAMES.len()];
             let family = FAMILY_NAMES[(index / GIVEN_NAMES.len()) % FAMILY_NAMES.len()];
             let mut name = format!("{given} {family}");
@@ -231,13 +535,7 @@ fn generate_npcs(
             }
             let title = npc_title(location.kind, slot);
             let id = world.allocate_id();
-            let mut npc = Npc::new(
-                id,
-                name.clone(),
-                title,
-                location.location_id,
-                Some(faction_id),
-            );
+            let mut npc = Npc::new(id, name.clone(), title, location.location_id, faction_id);
             npc.memory.push(format!(
                 "Lives in a {} shaped by {} conditions and local resources.",
                 location_kind_label(location.kind),
@@ -519,7 +817,7 @@ fn generated_location_description(
     name: &str,
 ) -> String {
     format!(
-        "{name} lies in the {} {}. It is a {} place with {} local population and access to {}.",
+        "{name} lies in the {} {}. It is a {} place with {} local population; the surrounding region is known for {}.",
         climate_label(region.climate),
         theme_label(region.theme),
         location_kind_label(location.kind),

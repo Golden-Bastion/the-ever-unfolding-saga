@@ -4890,6 +4890,15 @@ fn use_map_exit(
             return;
         };
 
+        if materialized.created_location {
+            if let Some(session) = lifecycle.session.as_mut() {
+                crate::game::world::populate_materialized_frontier(
+                    &mut session.state,
+                    materialized.location_id,
+                );
+            }
+        }
+
         let route = lifecycle
             .session
             .as_ref()

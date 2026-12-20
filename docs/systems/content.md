@@ -26,6 +26,16 @@ Broken mod files produce load warnings instead of crashing the game. Mod validat
 
 Content loading validates duplicate IDs, broken references, event definitions, faction references, reputation ranges, and other cross-content dependencies. Invalid definitions are rejected while valid content continues loading when possible.
 
+## Generated regional and frontier content
+
+Generated-world bootstrap derives region profiles from the shared macro-geography rather than selecting themes independently of the environment. Each surface region samples a fixed 4×4 grid within its stable region coordinate. Biome distribution, average temperature and moisture, elevation, and mountain-ridge coverage determine the broad theme and climate; prosperity, danger, population, and resource descriptors use separate deterministic variation. Regions without usable surface samples retain a stable seeded fallback.
+
+Location profiles use the persistent location-geography stable key, the biome at the location's global anchor, and its current route degree. The key namespaces the location-role and naming streams, so adding another location does not shift the random sequence for existing identities. Generated NPC names use the same location identity with a separate stream. These profiles remain derived data; meaningful generated names, descriptions, danger flags, factions, and NPC records are written to the existing persistent world/actor state.
+
+When a frontier route first materializes a new location, only that location is populated. A newly created frontier region receives a geography-shaped name and description; the destination receives a context-sensitive identity and residents/faction presence where its profile supports them. Repeated discovery reuses the stable location record and does not repopulate it. Authored locations and already-materialized destinations are not rewritten. The initial new-world bootstrap still uses its existing world-wide generation pass.
+
+The resource list is currently regional context for naming and description, not a set of spawned or collectible resource nodes. Procedural location plans, physical landmarks, hazards, discoveries, generated quests/events, and neighbor-role distribution constraints remain future work.
+
 ## Authored NPC knowledge claims
 
 An NPC definition may include an optional `knowledge_claims` array. Each claim has a globally stable `id`, a shared `subject_id` and `subject_title`, a statement, and a basis (`direct_observation`, `hearsay`, or `inference`). Hearsay requires a non-empty attribution. Claims with the same subject ID must use the same subject title so the Casebook can compare them consistently. Claim IDs are unique across all NPCs and mods. Mod content extends or replaces claims by stable ID while preserving other claims on that NPC.
