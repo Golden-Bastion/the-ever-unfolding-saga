@@ -330,9 +330,13 @@ struct SpatialControlTouchState {
 
 #[derive(Clone, Copy)]
 struct ActiveSpatialControlTouch {
+    #[cfg(any(target_os = "android", test))]
     id: u64,
+    #[cfg(any(target_os = "android", test))]
     button: Entity,
+    #[cfg(any(target_os = "android", test))]
     start: Vec2,
+    #[cfg(any(target_os = "android", test))]
     dragging: bool,
 }
 
@@ -5635,6 +5639,12 @@ fn update_spatial_world(
     }
 }
 
+type SpatialInteractiveButtonData = (&'static ComputedNode, &'static UiGlobalTransform);
+type SpatialInteractiveButtonFilter = Or<(
+    With<SpatialControlButton>,
+    With<bevy_presentation::UiMenuButton>,
+)>;
+
 #[derive(SystemParam)]
 struct SpatialRenderScreenParams<'w, 's> {
     lifecycle: Res<'w, LifecycleState>,
@@ -5645,11 +5655,8 @@ struct SpatialRenderScreenParams<'w, 's> {
     interactive_buttons: Query<
         'w,
         's,
-        (&'static ComputedNode, &'static UiGlobalTransform),
-        Or<(
-            With<SpatialControlButton>,
-            With<bevy_presentation::UiMenuButton>,
-        )>,
+        SpatialInteractiveButtonData,
+        SpatialInteractiveButtonFilter,
     >,
     gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
     assets: Res<'w, SpatialRenderAssets>,
@@ -10023,9 +10030,11 @@ fn update_surface_terrain_mesh_cache(
             continue;
         };
 
-        if !cache.backdrop_meshes.contains_key(&coordinate) {
+        if let std::collections::hash_map::Entry::Vacant(entry) =
+            cache.backdrop_meshes.entry(coordinate)
+        {
             if let Some(mesh) = surface_chunk_backdrop_mesh(coordinate) {
-                cache.backdrop_meshes.insert(coordinate, meshes.add(mesh));
+                entry.insert(meshes.add(mesh));
             }
         }
 
