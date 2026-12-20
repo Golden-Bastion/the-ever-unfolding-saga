@@ -3464,7 +3464,7 @@ fn touch_scroll(
                         queries.scroll_positions.get_mut(entity),
                         queries.panels.get(entity),
                     ) {
-                        let max_scroll = gothic_scrollbar_max_scroll(panel);
+                        let max_scroll = gothic_scrollbar_max_scroll(computed);
                         scroll.0.y = (scroll.0.y - wheel_delta * 48.0).clamp(0.0, max_scroll);
                     }
                     break;
