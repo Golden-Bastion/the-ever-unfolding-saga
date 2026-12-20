@@ -25,10 +25,9 @@ use crate::geography;
 use crate::presentation::{WorldMapCrossingKind, WorldMapView};
 use crate::spatial_character::BoundedLruCache;
 
-/// Upper bound on the baked map texture's longer edge, in pixels/samples.
-/// Chosen to stay well below the per-tile sampling cost already accepted for
-/// local outdoor maps (tens of thousands of macro-geography samples) while
-/// giving a visually detailed backdrop for the typical discovered area.
+/// Upper bound on the baked map texture's longer edge, in pixels.
+/// Texture generation is limited to a small fill pass and route rasterization;
+/// it never samples detailed macro-geography.
 const MAX_MAP_TEXTURE_DIMENSION: u32 = 192;
 /// Lower bound, so a single freshly surveyed region (or a map with very few
 /// visible locations) doesn't collapse to a handful of oversized pixels.
@@ -41,7 +40,7 @@ const MIN_SPAN_SAMPLES: i64 = 192;
 const MAP_PADDING_SAMPLES: i64 = 24;
 /// On-screen logical pixels per baked texture pixel. The texture is
 /// deliberately low-resolution (see above); this scales it back up for a
-/// legible canvas without increasing sampling cost.
+/// legible canvas without increasing texture-generation work.
 const MAP_DISPLAY_SCALE: f32 = 6.0;
 /// Bounded number of distinct baked textures retained at once. The World Map
 /// is only rebuilt on navigation/state changes (see `render_spatial_screen`'s
@@ -58,9 +57,8 @@ const TEMPERATE_FOREST_COLOR: [u8; 4] = [36, 58, 40, 255];
 const TAIGA_COLOR: [u8; 4] = [34, 50, 54, 255];
 const TUNDRA_COLOR: [u8; 4] = [94, 98, 88, 255];
 const ALPINE_COLOR: [u8; 4] = [112, 106, 114, 255];
-/// Multiplier applied on top of biome/elevation shading inside a mountain
-/// barrier, so ranges read as a distinct dark band across whatever biome they
-/// cross rather than needing separate ridge artwork.
+/// Multiplier used to distinguish a broad mountain-ridge survey category
+/// from ordinary highlands without implying detailed ridge geometry.
 const MOUNTAIN_SHADE_FACTOR: f32 = 0.68;
 
 const ROUTE_KNOWN_COLOR: [u8; 4] = [190, 150, 84, 255];
@@ -76,10 +74,10 @@ pub(crate) fn install(app: &mut App) {
     app.init_resource::<WorldGeographyMapTextureCache>();
 }
 
-/// Bounded cache of baked map textures, keyed by bounded regional survey
-/// summaries, stable location identities/anchors, and discovered route geometry. Rebuilding is already
-/// gated by `state.dirty` upstream; this additionally avoids re-baking when a
-/// dirty rebuild was triggered by something unrelated to the map itself.
+/// Bounded cache of map textures, keyed by bounded regional survey summaries,
+/// stable location identities/anchors, and discovered route geometry.
+/// Rebuilding is gated by `state.dirty` upstream; this additionally avoids
+/// re-baking when a dirty rebuild was triggered by an unrelated state change.
 #[derive(Resource)]
 pub(crate) struct WorldGeographyMapTextureCache {
     entries: BoundedLruCache<WorldGeographyMapCacheKey, GeographyMapFrame>,
@@ -114,13 +112,13 @@ struct GeographyMapFrame {
     height: u32,
 }
 
-/// Render the geography-backed World/Region Map: a baked terrain/water/route
-/// texture inside the shared pan/zoom viewport, with location markers drawn
-/// on top at positions projected from their macro-geography anchors.
+/// Render the geography-backed World/Region Map: a baked broad-region survey
+/// illustration with discovered route strokes and location markers inside the
+/// shared pan/zoom viewport.
 ///
-/// Callers must only invoke this when at least one node in `view.nodes` has a
-/// resolved `anchor`; `render_world_map_content` enforces that and falls back
-/// to the graph-style map otherwise.
+/// Callers must only invoke this when every visible node has a resolved
+/// `anchor`; `render_world_map_content` enforces that and falls back to the
+/// graph-style map otherwise.
 pub(crate) fn render_world_geography_map(
     commands: &mut Commands,
     parent: Entity,
@@ -220,28 +218,52 @@ fn cached_or_built_frame(
 }
 
 fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
-    let mut regions: Vec<(u64, i64, i64, Vec<String>)> = view.surveyed_regions.iter()
-        .map(|region| (
-            region.region_id, region.origin_x, region.origin_y, region.broad_terrain.clone()
-        ))
+    let mut regions: Vec<(u64, i64, i64, Vec<String>)> = view
+        .surveyed_regions
+        .iter()
+        .map(|region| {
+            (
+                region.region_id,
+                region.origin_x,
+                region.origin_y,
+                region.broad_terrain.clone(),
+            )
+        })
         .collect();
     regions.sort();
 
-    let mut anchors: Vec<(u64, i64, i64)> = view.nodes.iter()
+    let mut anchors: Vec<(u64, i64, i64)> = view
+        .nodes
+        .iter()
         .filter_map(|node| node.anchor.map(|(x, y)| (node.location.id, x, y)))
         .collect();
     anchors.sort();
 
-    let mut routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)> =
-        view.routes.iter().map(|route| {
-            let crossings = route.crossings.iter().map(|crossing| (
-                crossing.x, crossing.y, crossing_kind_discriminant(crossing.kind)
-            )).collect();
+    let mut routes: Vec<(String, u64, u64, bool, Vec<(i64, i64)>, Vec<(i64, i64, u8)>)> = view
+        .routes
+        .iter()
+        .map(|route| {
+            let crossings = route
+                .crossings
+                .iter()
+                .map(|crossing| {
+                    (
+                        crossing.x,
+                        crossing.y,
+                        crossing_kind_discriminant(crossing.kind),
+                    )
+                })
+                .collect();
             (
-                route.id.clone(), route.from_id, route.to_id, route.bidirectional,
-                route.path.clone(), crossings
+                route.id.clone(),
+                route.from_id,
+                route.to_id,
+                route.bidirectional,
+                route.path.clone(),
+                crossings,
             )
-        }).collect();
+        })
+        .collect();
     routes.sort();
 
     WorldGeographyMapCacheKey {
@@ -265,7 +287,10 @@ fn crossing_kind_discriminant(kind: WorldMapCrossingKind) -> u8 {
 
 /// Bake the bounded regional-summary background and discovered route geometry.
 /// Returns `None` only when no visible node has an anchor to project around.
-fn build_geography_texture(view: &WorldMapView, images: &mut Assets<Image>) -> Option<GeographyMapFrame> {
+fn build_geography_texture(
+    view: &WorldMapView,
+    images: &mut Assets<Image>,
+) -> Option<GeographyMapFrame> {
     let anchors: Vec<(i64, i64)> = view.nodes.iter().filter_map(|node| node.anchor).collect();
     if anchors.is_empty() {
         return None;
@@ -310,17 +335,23 @@ fn build_geography_texture(view: &WorldMapView, images: &mut Assets<Image>) -> O
     let stride = (span_x.max(span_y) as f64 / f64::from(MAX_MAP_TEXTURE_DIMENSION))
         .ceil()
         .max(1.0) as i64;
-    let width = ((span_x / stride).max(1) as u32).clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
-    let height = ((span_y / stride).max(1) as u32).clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
+    let width = ((span_x / stride).max(1) as u32)
+        .clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
+    let height = ((span_y / stride).max(1) as u32)
+        .clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
 
-    let region_colors: HashMap<(i64, i64), [u8; 4]> = view.surveyed_regions.iter()
-        .map(|region| (
+    let region_colors: HashMap<(i64, i64), [u8; 4]> = view
+        .surveyed_regions
+        .iter()
+        .map(|region| {
             (
-                region.origin_x.div_euclid(region_span),
-                region.origin_y.div_euclid(region_span),
-            ),
-            broad_terrain_color(&region.broad_terrain),
-        ))
+                (
+                    region.origin_x.div_euclid(region_span),
+                    region.origin_y.div_euclid(region_span),
+                ),
+                broad_terrain_color(&region.broad_terrain),
+            )
+        })
         .collect();
 
     let mut pixels = vec![0u8; width as usize * height as usize * 4];
