@@ -1257,18 +1257,19 @@ pub(crate) fn install(app: &mut App) {
                         refresh_spatial_investigation_control,
                     )
                         .chain(),
-                    (
+                    ((
                         (
+                            (cleanup_benchmark_spatial_scene, render_spatial_screen).chain(),
                             (
-                                (cleanup_benchmark_spatial_scene, render_spatial_screen).chain(),
-                                (advance_spatial_actor_animations, sync_spatial_time_presentation)
-                                    .chain(),
+                                advance_spatial_actor_animations,
+                                sync_spatial_time_presentation,
                             )
                                 .chain(),
-                            (sync_spatial_interaction_wheel, update_spatial_wheel_anchor).chain(),
                         )
                             .chain(),
+                        (sync_spatial_interaction_wheel, update_spatial_wheel_anchor).chain(),
                     )
+                        .chain(),)
                         .chain()
                         .after(physics::commit_character_position),
                 ),
