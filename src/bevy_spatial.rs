@@ -5714,12 +5714,18 @@ fn render_spatial_screen(
     // player is pressing a control; rebuilding here would destroy that target
     // before the completed gesture is routed.
     let scale_factor = window.scale_factor();
-    let touch_is_over_control = touches.iter().any(|touch| {
-        let position = bevy_presentation::physical_touch_position(touch.position(), scale_factor);
-        interactive_buttons
-            .iter()
-            .any(|(computed, transform)| computed.contains_point(*transform, position))
-    });
+    let touch_is_over_control = touches
+        .iter()
+        .chain(touches.iter_just_released())
+        .any(|touch| {
+            let position = bevy_presentation::physical_touch_position(
+                touch.position(),
+                scale_factor,
+            );
+            interactive_buttons
+                .iter()
+                .any(|(computed, transform)| computed.contains_point(*transform, position))
+        });
     if navigation.current_screen == Some(ScreenId::SpatialExploration)
         && (control_touch.active.is_some() || touch_is_over_control)
     {
