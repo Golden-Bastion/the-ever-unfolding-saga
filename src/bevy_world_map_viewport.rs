@@ -1,7 +1,8 @@
-//! Presentation-only pan, zoom, and gesture handling for the interim world map.
+//! Presentation-only pan, zoom, and gesture handling for the World Map.
 //!
-//! The map graph and travel model remain owned by the gameplay/presentation
-//! layers. This module only controls the clipped viewport and its canvas transform.
+//! Geography-backed and graph-fallback layouts plus the travel model remain
+//! owned by gameplay/presentation layers. This module controls only the clipped
+//! viewport and its transient canvas transform.
 
 use bevy::input::mouse::{MouseScrollPixelsPerLine, MouseScrollUnit, MouseWheel};
 use bevy::picking::hover::Hovered;

@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.105: Geography-backed World/Region Map
+
+- Added a geography-backed surface-map presentation using persisted location anchors, discovered route paths/crossings, and the existing bounded regional terrain survey summary. The renderer keeps surveyed-region disclosure coarse rather than resampling detailed terrain, climate, or hydrology.
+- Preserved individual route identities and directions, and retained the graph presentation whenever visible locations lack complete geography anchors.
+- Added no new unit tests; existing test fixtures were updated only for the expanded renderer-neutral view data.
+- Bumped Rust and Android version metadata to 0.53.105. Desktop/Android visual verification remains with the owner.
+
 ### v0.53.104: Complete Android touch hit-test transform compatibility
 
 - Converted the remaining Android spatial-control release hit-test to Bevy 0.20's `UiGlobalTransform` input type. The initial fix covered the corresponding press hit-test but left this release hit-test call site unchanged.

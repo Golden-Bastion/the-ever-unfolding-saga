@@ -67,7 +67,9 @@ src/
 ├── bevy_presentation.rs     # shared Bevy UI primitives and semantic input routing
 ├── bevy_lifecycle.rs        # start/load/creation/quit/death lifecycle orchestration
 ├── bevy_navigation_bridge.rs # lifecycle completion and spatial exploration hand-off
-├── bevy_gameplay.rs         # spatial pause/navigation overlay and interim World Map
+├── bevy_gameplay.rs         # spatial pause/navigation overlay and World Map interaction/fallback
+├── bevy_world_geography_map.rs # transient geography-backed map and route presentation
+├── bevy_world_map_viewport.rs # transient World Map pan, zoom, and gesture controls
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
@@ -155,7 +157,7 @@ The detailed target contract is maintained in [3D Spatial World and Presentation
 
 ## Game flow
 
-`main.rs` starts the Bevy application. Bevy lifecycle systems own start/load/creation/quit/death presentation and navigation. The gameplay-menu adapter owns the spatial pause/navigation overlay and interim World Map, while dedicated Bevy adapters own records, interaction, combat, and console screens.
+`main.rs` starts the Bevy application. Bevy lifecycle systems own start/load/creation/quit/death presentation and navigation. The gameplay-menu adapter owns the spatial pause/navigation overlay, renderer-neutral World Map interaction and graph fallback; `bevy_world_geography_map.rs` renders its geography-backed surface presentation, while `bevy_world_map_viewport.rs` owns transient pan/zoom controls. Dedicated Bevy adapters own records, interaction, combat, and console screens.
 
 Gameplay systems operate on the authoritative model and expose renderer-neutral view data where a frontend needs it. Character progression owns experience gain, level advancement, and character-sheet data. Gameplay interactions own NPC dialogue, quest offering/turn-in, faction memory/reputation updates, NPC availability, and remains recovery. Legacy gameplay owns character death, corpse creation, corpse recovery, and previous-life item recovery. Combat is isolated from general action handling. World/bootstrap logic owns world initialization and validation. Persistence serializes and restores state. The developer console owns command/session state while Bevy owns its rendering and input presentation.
 

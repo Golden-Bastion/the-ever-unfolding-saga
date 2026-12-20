@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
 use crate::bevy_lifecycle::{LifecyclePhase, LifecycleState};
 use crate::bevy_presentation::{self, GameplayInputQueue, NavigationState, ScreenId};
+use crate::bevy_world_geography_map::{self, WorldGeographyMapTextureCache};
 use crate::bevy_world_map_viewport;
 use crate::game::{actions, world_map};
 use crate::input::InputEvent;
@@ -532,8 +533,8 @@ struct WorldMapLayout {
     height: f32,
 }
 
-const WORLD_MAP_NODE_WIDTH: f32 = 204.0;
-const WORLD_MAP_NODE_HEIGHT: f32 = 84.0;
+pub(crate) const WORLD_MAP_NODE_WIDTH: f32 = 204.0;
+pub(crate) const WORLD_MAP_NODE_HEIGHT: f32 = 84.0;
 const WORLD_MAP_COLUMN_GAP: f32 = 104.0;
 const WORLD_MAP_ROW_GAP: f32 = 30.0;
 const WORLD_MAP_PADDING: f32 = 28.0;
@@ -686,6 +687,8 @@ pub(crate) fn render_spatial_world_map_overlay(
     view: &WorldMapView,
     selected: usize,
     message: Option<&str>,
+    images: &mut Assets<Image>,
+    texture_cache: &mut WorldGeographyMapTextureCache,
 ) {
     let overlay = bevy_presentation::spawn_overlay(commands, parent);
 
@@ -710,7 +713,15 @@ pub(crate) fn render_spatial_world_map_overlay(
         .id();
     commands.entity(overlay).add_child(surface);
 
-    render_world_map_content(commands, surface, view, selected, message);
+    render_world_map_content(
+        commands,
+        surface,
+        view,
+        selected,
+        message,
+        images,
+        texture_cache,
+    );
 }
 
 fn render_world_map_content(
@@ -719,6 +730,8 @@ fn render_world_map_content(
     view: &WorldMapView,
     selected: usize,
     message: Option<&str>,
+    images: &mut Assets<Image>,
+    texture_cache: &mut WorldGeographyMapTextureCache,
 ) {
     let header = commands
         .spawn(Node {
@@ -818,7 +831,25 @@ fn render_world_map_content(
 
     // Keep the map viewport as the final, expanding child. All actions that
     // would otherwise sit below it live in the header so they remain visible.
-    render_world_map_graph(commands, panel, view, selected);
+    //
+    // The geography-backed map needs at least one visible location with a
+    // resolved macro-geography anchor to place anything on a terrain canvas.
+    // When none is available (for example a legacy save mid-migration), fall
+    // back to the graph-style presentation so the World Map stays usable.
+    let can_present_geography =
+        !view.nodes.is_empty() && view.nodes.iter().all(|node| node.anchor.is_some());
+    if can_present_geography {
+        bevy_world_geography_map::render_world_geography_map(
+            commands,
+            panel,
+            view,
+            selected,
+            images,
+            texture_cache,
+        );
+    } else {
+        render_world_map_graph(commands, panel, view, selected);
+    }
 }
 
 fn render_world_map_graph(
@@ -960,106 +991,129 @@ fn render_world_map_graph(
         let Some(node) = node_by_id.get(&placement.location_id) else {
             continue;
         };
-        if let (Some(index), Some(steps)) = (node.fast_travel_index, node.fast_travel_steps) {
-            let route_label = if steps == 1 {
-                "route step"
-            } else {
-                "route steps"
-            };
-            let duration = format_world_travel_duration(node.fast_travel_time_points.unwrap_or(2));
-            let detail = format!(
-                "{} | FAST TRAVEL | {} {} | {}",
-                node.location.region_name, steps, route_label, duration
-            );
-            let button = bevy_presentation::spawn_positioned_action_button_with_detail(
-                commands,
-                canvas,
-                index,
-                "travel",
-                node.location.name.clone(),
-                detail,
-            );
-            commands.entity(button).insert((
-                bevy_world_map_viewport::WorldMapMapNode,
-                bevy_presentation::UiWarmButton,
-                bevy_presentation::UiManualActivation,
-                Node {
-                    width: px(WORLD_MAP_NODE_WIDTH),
-                    height: px(WORLD_MAP_NODE_HEIGHT),
-                    position_type: PositionType::Absolute,
-                    left: px(placement.left),
-                    top: px(placement.top),
-                    padding: UiRect::all(px(8)),
-                    border: UiRect::all(px(1)),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                GameplayMenuChoice {
-                    screen: GameplayMenuScreen::WorldMap,
-                    index,
-                },
-            ));
-            if node.tracked_objective {
-                spawn_world_map_tracked_quest_marker(commands, button);
-            }
-            if selected == index {
-                commands
-                    .entity(button)
-                    .insert(bevy_presentation::UiSelected);
-            }
-            continue;
-        }
+        spawn_world_map_node_card(
+            commands,
+            canvas,
+            node,
+            selected,
+            placement.left,
+            placement.top,
+        );
+    }
+}
 
-        let (border, background, status) = if node.current {
-            (
-                bevy_presentation::THEME_ACCENT,
-                bevy_presentation::THEME_SELECTED,
-                "CURRENT LOCATION",
-            )
-        } else if node.explored {
-            (
-                bevy_presentation::THEME_ACCENT,
-                bevy_presentation::THEME_SURFACE,
-                "VISITED | NO ROUTE",
-            )
+/// Spawn one location marker (a fast-travel button, or a plain informational
+/// card for the current/visited/frontier cases) at an absolute pixel position
+/// inside `canvas`. Shared by the graph-layout map and the geography-backed
+/// map so both present identical, independently-tested node behavior; only
+/// the position source differs between the two callers.
+pub(crate) fn spawn_world_map_node_card(
+    commands: &mut Commands,
+    canvas: Entity,
+    node: &crate::presentation::WorldMapNodeView,
+    selected: usize,
+    left: f32,
+    top: f32,
+) {
+    if let (Some(index), Some(steps)) = (node.fast_travel_index, node.fast_travel_steps) {
+        let route_label = if steps == 1 {
+            "route step"
         } else {
-            (
-                bevy_presentation::THEME_BORDER,
-                bevy_presentation::THEME_SURFACE_STRONG,
-                "UNEXPLORED",
-            )
+            "route steps"
         };
-        let card = commands
-            .spawn((
-                Node {
-                    width: px(WORLD_MAP_NODE_WIDTH),
-                    height: px(WORLD_MAP_NODE_HEIGHT),
-                    position_type: PositionType::Absolute,
-                    left: px(placement.left),
-                    top: px(placement.top),
-                    padding: UiRect::all(px(8)),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(2),
-                    border: UiRect::all(px(1)),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                BorderColor::all(border),
-                BackgroundColor(background),
-            ))
-            .id();
-        commands.entity(canvas).add_child(card);
-        bevy_presentation::spawn_muted_label(commands, card, node.location.region_name.clone());
-        bevy_presentation::spawn_label(commands, card, node.location.name.clone());
-        let detail = if node.location.dangerous {
-            format!("{status} | DANGER")
-        } else {
-            status.to_string()
-        };
-        bevy_presentation::spawn_muted_label(commands, card, detail);
+        let duration = format_world_travel_duration(node.fast_travel_time_points.unwrap_or(2));
+        let detail = format!(
+            "{} | FAST TRAVEL | {} {} | {}",
+            node.location.region_name, steps, route_label, duration
+        );
+        let button = bevy_presentation::spawn_positioned_action_button_with_detail(
+            commands,
+            canvas,
+            index,
+            "travel",
+            node.location.name.clone(),
+            detail,
+        );
+        commands.entity(button).insert((
+            bevy_world_map_viewport::WorldMapMapNode,
+            bevy_presentation::UiWarmButton,
+            bevy_presentation::UiManualActivation,
+            Node {
+                width: px(WORLD_MAP_NODE_WIDTH),
+                height: px(WORLD_MAP_NODE_HEIGHT),
+                position_type: PositionType::Absolute,
+                left: px(left),
+                top: px(top),
+                padding: UiRect::all(px(8)),
+                border: UiRect::all(px(1)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            GameplayMenuChoice {
+                screen: GameplayMenuScreen::WorldMap,
+                index,
+            },
+        ));
         if node.tracked_objective {
-            spawn_world_map_tracked_quest_marker(commands, card);
+            spawn_world_map_tracked_quest_marker(commands, button);
         }
+        if selected == index {
+            commands
+                .entity(button)
+                .insert(bevy_presentation::UiSelected);
+        }
+        return;
+    }
+
+    let (border, background, status) = if node.current {
+        (
+            bevy_presentation::THEME_ACCENT,
+            bevy_presentation::THEME_SELECTED,
+            "CURRENT LOCATION",
+        )
+    } else if node.explored {
+        (
+            bevy_presentation::THEME_ACCENT,
+            bevy_presentation::THEME_SURFACE,
+            "VISITED | NO ROUTE",
+        )
+    } else {
+        (
+            bevy_presentation::THEME_BORDER,
+            bevy_presentation::THEME_SURFACE_STRONG,
+            "UNEXPLORED",
+        )
+    };
+    let card = commands
+        .spawn((
+            Node {
+                width: px(WORLD_MAP_NODE_WIDTH),
+                height: px(WORLD_MAP_NODE_HEIGHT),
+                position_type: PositionType::Absolute,
+                left: px(left),
+                top: px(top),
+                padding: UiRect::all(px(8)),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(2),
+                border: UiRect::all(px(1)),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BorderColor::all(border),
+            BackgroundColor(background),
+        ))
+        .id();
+    commands.entity(canvas).add_child(card);
+    bevy_presentation::spawn_muted_label(commands, card, node.location.region_name.clone());
+    bevy_presentation::spawn_label(commands, card, node.location.name.clone());
+    let detail = if node.location.dangerous {
+        format!("{status} | DANGER")
+    } else {
+        status.to_string()
+    };
+    bevy_presentation::spawn_muted_label(commands, card, detail);
+    if node.tracked_objective {
+        spawn_world_map_tracked_quest_marker(commands, card);
     }
 }
 

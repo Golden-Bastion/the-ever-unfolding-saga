@@ -6,11 +6,12 @@
 //! are derived from surveyed macro-geography without exposing local detail.
 //! Presentation code arranges these stable identities.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::model::{GameState, Location, QuestObjectiveKind};
+use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
-    LocationView, WorldMapDestinationView, WorldMapNodeView, WorldMapRouteView, WorldMapView,
+    LocationView, WorldMapCrossingKind, WorldMapCrossingView, WorldMapDestinationView,
+    WorldMapNodeView, WorldMapRegionView, WorldMapRouteView, WorldMapView,
 };
 
 pub(crate) fn build_view(state: &GameState) -> WorldMapView {
@@ -102,52 +103,171 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
                 fast_travel_index: fast_travel.map(|(index, _, _)| index),
                 fast_travel_steps: fast_travel.map(|(_, steps, _)| steps),
                 fast_travel_time_points: fast_travel.map(|(_, _, time)| time),
+                anchor: location_anchor(state, location.id),
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
 
-    let mut route_directions = std::collections::BTreeMap::<(u64, u64), (bool, bool)>::new();
-    for route in &state.world.routes {
-        if !state.world.is_route_discovered(&route.id) {
-            continue;
-        }
-        let a = route.location_a_id;
-        let b = route.location_b_id;
-        let directions = route_directions.entry((a, b)).or_insert((false, false));
-        directions.0 |= route.allows_travel(a, b);
-        directions.1 |= route.allows_travel(b, a);
-    }
-
-    let routes: Vec<WorldMapRouteView> = route_directions
-        .into_iter()
-        .filter_map(|((a, b), (a_to_b, b_to_a))| {
-            if a_to_b {
-                Some(WorldMapRouteView {
-                    from_id: a,
-                    to_id: b,
-                    bidirectional: b_to_a,
-                })
+    let mut routes = state
+        .world
+        .routes
+        .iter()
+        .filter(|route| state.world.is_route_discovered(&route.id))
+        .filter_map(|route| {
+            let a = route.location_a_id;
+            let b = route.location_b_id;
+            let a_to_b = route.allows_travel(a, b);
+            let b_to_a = route.allows_travel(b, a);
+            let (from_id, to_id, reverse) = if a_to_b {
+                (a, b, false)
             } else if b_to_a {
-                Some(WorldMapRouteView {
-                    from_id: b,
-                    to_id: a,
-                    bidirectional: false,
-                })
+                (b, a, true)
             } else {
-                None
-            }
+                return None;
+            };
+            let (path, crossings) = route_geometry(route, reverse);
+            Some(WorldMapRouteView {
+                id: route.id.clone(),
+                from_id,
+                to_id,
+                bidirectional: a_to_b && b_to_a,
+                path,
+                crossings,
+            })
         })
-        .collect();
+        .collect::<Vec<_>>();
+    routes.sort_by(|left, right| left.id.cmp(&right.id));
 
     let current_location = Some(location_view(state, current, &campaign));
+    let (geography_seed, geography_ruleset_version) =
+        match resolve_geography_seed_and_ruleset(state) {
+            Some((seed, ruleset)) => (Some(seed), ruleset),
+            None => (None, 0),
+        };
 
     WorldMapView {
         current_location,
         current_region_overview: region_overview(state, current.region_id),
+        surveyed_regions: surveyed_regions_for_nodes(state, &nodes),
         nodes,
         routes,
         fast_travel_destinations,
+        geography_seed,
+        geography_ruleset_version,
     }
+}
+
+/// Resolve the world's geography seed and ruleset version using the same
+/// compatibility fallback as region surveying: prefer the explicit persisted
+/// seed/ruleset, falling back to the original world-generation record for
+/// older saves that predate the dedicated geography fields.
+fn resolve_geography_seed_and_ruleset(state: &GameState) -> Option<(u64, u32)> {
+    let seed = state
+        .world
+        .geography_seed
+        .or_else(|| state.world.generation.map(|generation| generation.seed))?;
+    let ruleset = if state.world.geography_ruleset_version == 0 {
+        state
+            .world
+            .generation
+            .map_or(0, |generation| generation.geography_ruleset_version)
+    } else {
+        state.world.geography_ruleset_version
+    };
+    Some((seed, ruleset))
+}
+
+/// Persistent global macro-geography anchor for a location, if its geography
+/// has already been embedded. Reads only the existing authoritative record;
+/// never computes or guesses a position.
+fn location_anchor(state: &GameState, location_id: u64) -> Option<(i64, i64)> {
+    state
+        .world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location_id)
+        .map(|record| (record.anchor.x, record.anchor.y))
+}
+
+/// Persisted path and crossings for one authoritative discovered route record.
+fn route_geometry(
+    route: &WorldRoute,
+    reverse: bool,
+) -> (Vec<(i64, i64)>, Vec<WorldMapCrossingView>) {
+    let Some(geography) = route.geography.as_ref() else {
+        return (Vec::new(), Vec::new());
+    };
+    if geography.status != crate::geography::routes::RoutePlanningStatus::Planned {
+        return (Vec::new(), Vec::new());
+    }
+
+    let mut path = geography
+        .path
+        .iter()
+        .map(|coordinate| (coordinate.x, coordinate.y))
+        .collect::<Vec<_>>();
+    let mut crossings = geography
+        .crossings
+        .iter()
+        .map(|crossing| WorldMapCrossingView {
+            x: crossing.coordinate.x,
+            y: crossing.coordinate.y,
+            kind: map_crossing_kind(crossing.kind),
+        })
+        .collect::<Vec<_>>();
+    if reverse {
+        path.reverse();
+        crossings.reverse();
+    }
+    (path, crossings)
+}
+
+fn map_crossing_kind(kind: crate::geography::routes::RouteCrossingKind) -> WorldMapCrossingKind {
+    use crate::geography::routes::RouteCrossingKind as SourceKind;
+    match kind {
+        SourceKind::MountainPass => WorldMapCrossingKind::MountainPass,
+        SourceKind::River => WorldMapCrossingKind::River,
+        SourceKind::Lake => WorldMapCrossingKind::Lake,
+        SourceKind::Ocean => WorldMapCrossingKind::Ocean,
+        SourceKind::UnresolvedWater => WorldMapCrossingKind::UnresolvedWater,
+    }
+}
+
+/// Surveyed surface regions containing at least one currently visible node.
+///
+/// This is the complete allowlist for geography-backed map terrain: presentation
+/// must never sample macro-geography for a region outside this set, so an
+/// unsurveyed or unrelated region can never be drawn even indirectly.
+fn surveyed_regions_for_nodes(
+    state: &GameState,
+    nodes: &[WorldMapNodeView],
+) -> Vec<WorldMapRegionView> {
+    let region_ids: BTreeSet<u64> = nodes.iter().map(|node| node.region_id).collect();
+    let mut regions = region_ids
+        .into_iter()
+        .filter(|region_id| state.world.is_region_surveyed(*region_id))
+        .filter_map(|region_id| {
+            let region = state
+                .world
+                .regions
+                .iter()
+                .find(|region| region.id == region_id)?;
+            let coordinate = region.coordinate?;
+            if coordinate.stratum != 0 {
+                // Underground regions have no surface terrain to sample here;
+                // their locations still appear as plain markers on the map.
+                return None;
+            }
+            Some(WorldMapRegionView {
+                region_id,
+                origin_x: coordinate.x * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
+                origin_y: coordinate.y * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
+                broad_terrain: region_overview(state, region_id),
+            })
+        })
+        .collect::<Vec<_>>();
+    regions.sort_by_key(|region| region.region_id);
+    regions
 }
 
 fn region_overview(state: &GameState, region_id: u64) -> Vec<String> {
@@ -168,20 +288,8 @@ fn region_overview(state: &GameState, region_id: u64) -> Vec<String> {
     if coordinate.stratum != 0 {
         return vec!["Underground".to_string()];
     }
-    let seed = state
-        .world
-        .geography_seed
-        .or_else(|| state.world.generation.map(|generation| generation.seed));
-    let Some(seed) = seed else {
+    let Some((seed, ruleset)) = resolve_geography_seed_and_ruleset(state) else {
         return Vec::new();
-    };
-    let ruleset = if state.world.geography_ruleset_version == 0 {
-        state
-            .world
-            .generation
-            .map_or(0, |generation| generation.geography_ruleset_version)
-    } else {
-        state.world.geography_ruleset_version
     };
 
     let mut features = BTreeMap::<&'static str, usize>::new();

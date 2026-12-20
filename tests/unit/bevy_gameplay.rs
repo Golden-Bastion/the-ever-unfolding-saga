@@ -100,6 +100,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 fast_travel_index: None,
                 fast_travel_steps: None,
                 fast_travel_time_points: None,
+                anchor: None,
             },
             crate::presentation::WorldMapNodeView {
                 location: crate::presentation::LocationView {
@@ -116,6 +117,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 fast_travel_index: Some(0),
                 fast_travel_steps: Some(1),
                 fast_travel_time_points: Some(2),
+                anchor: None,
             },
             crate::presentation::WorldMapNodeView {
                 location: crate::presentation::LocationView {
@@ -132,6 +134,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 fast_travel_index: Some(1),
                 fast_travel_steps: Some(1),
                 fast_travel_time_points: Some(2),
+                anchor: None,
             },
             crate::presentation::WorldMapNodeView {
                 location: crate::presentation::LocationView {
@@ -148,23 +151,33 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 fast_travel_index: None,
                 fast_travel_steps: None,
                 fast_travel_time_points: None,
+                anchor: None,
             },
         ],
         routes: vec![
             crate::presentation::WorldMapRouteView {
+                id: "test.route.10-11".to_string(),
                 from_id: 10,
                 to_id: 11,
                 bidirectional: true,
+                path: Vec::new(),
+                crossings: Vec::new(),
             },
             crate::presentation::WorldMapRouteView {
+                id: "test.route.10-12".to_string(),
                 from_id: 10,
                 to_id: 12,
                 bidirectional: true,
+                path: Vec::new(),
+                crossings: Vec::new(),
             },
             crate::presentation::WorldMapRouteView {
+                id: "test.route.11-13".to_string(),
                 from_id: 11,
                 to_id: 13,
                 bidirectional: false,
+                path: Vec::new(),
+                crossings: Vec::new(),
             },
         ],
         fast_travel_destinations: vec![
@@ -189,6 +202,9 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 travel_time_points: 2,
             },
         ],
+        surveyed_regions: Vec::new(),
+        geography_seed: None,
+        geography_ruleset_version: 0,
     };
 
     let first = build_world_map_layout(&view);

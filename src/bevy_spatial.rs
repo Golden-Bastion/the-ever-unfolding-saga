@@ -5661,6 +5661,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     meshes: ResMut<'w, Assets<Mesh>>,
     composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
     terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
+    geography_map_cache: ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,
@@ -5682,6 +5683,7 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         mut meshes,
         mut composition_cache,
         mut terrain_mesh_cache,
+        mut geography_map_cache,
         mut state,
         roots,
         world_entities,
@@ -6788,6 +6790,8 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                     &view,
                     gameplay.selected,
                     gameplay.message.as_deref(),
+                    &mut images,
+                    &mut geography_map_cache,
                 );
             }
         }

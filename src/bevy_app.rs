@@ -15,7 +15,8 @@ use crate::{
     audio_settings, bevy_audio_events, bevy_audio_manager, bevy_combat, bevy_console,
     bevy_dev_tools, bevy_feedback, bevy_gameplay, bevy_interactions, bevy_lifecycle,
     bevy_navigation_bridge, bevy_options, bevy_presentation, bevy_records, bevy_runtime,
-    bevy_spatial, bevy_touch, bevy_world_map_viewport, ui_settings, ui_text_outline,
+    bevy_spatial, bevy_touch, bevy_world_geography_map, bevy_world_map_viewport, ui_settings,
+    ui_text_outline,
 };
 
 const WINDOW_TITLE: &str = "The Ever-Unfolding Saga";
@@ -59,6 +60,7 @@ pub fn run() {
     bevy_lifecycle::install(&mut app);
     bevy_gameplay::install(&mut app);
     bevy_world_map_viewport::install(&mut app);
+    bevy_world_geography_map::install(&mut app);
     bevy_spatial::install(&mut app);
     bevy_combat::install(&mut app);
     bevy_console::install(&mut app);
