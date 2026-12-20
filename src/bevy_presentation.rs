@@ -474,13 +474,11 @@ pub(crate) fn menu_button_screen_active(screen: Option<ScreenId>) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PresentationTransitionPhase {
-    Entering,
-    Active,
     Exiting,
     Finished,
 }
 
-/// A reusable scale transition for scene roots and contextual views.
+/// A short exit transition for contextual overlays. Screen and overlay entry is immediate.
 #[derive(Component, Debug, Clone, Copy)]
 pub(crate) struct PresentationTransition {
     phase: PresentationTransitionPhase,
@@ -491,16 +489,6 @@ pub(crate) struct PresentationTransition {
 }
 
 impl PresentationTransition {
-    pub(crate) fn entering() -> Self {
-        Self {
-            phase: PresentationTransitionPhase::Entering,
-            elapsed: 0.0,
-            duration: 0.18,
-            start_scale: 0.96,
-            end_scale: 1.0,
-        }
-    }
-
     pub(crate) fn begin_exit(&mut self, current_scale: f32) {
         if matches!(
             self.phase,
@@ -531,10 +519,7 @@ pub(crate) fn update_presentation_transitions(
     mut transitions: Query<(&mut PresentationTransition, &mut UiTransform)>,
 ) {
     for (mut transition, mut transform) in &mut transitions {
-        if matches!(
-            transition.phase,
-            PresentationTransitionPhase::Active | PresentationTransitionPhase::Finished
-        ) {
+        if transition.phase == PresentationTransitionPhase::Finished {
             continue;
         }
         transition.elapsed += time.delta_secs();
@@ -545,16 +530,7 @@ pub(crate) fn update_presentation_transitions(
             progress,
         ));
         if progress >= 1.0 {
-            match transition.phase {
-                PresentationTransitionPhase::Entering => {
-                    transition.phase = PresentationTransitionPhase::Active;
-                    transform.scale = Vec2::ONE;
-                }
-                PresentationTransitionPhase::Exiting => {
-                    transition.phase = PresentationTransitionPhase::Finished
-                }
-                PresentationTransitionPhase::Active | PresentationTransitionPhase::Finished => {}
-            }
+            transition.phase = PresentationTransitionPhase::Finished;
         }
     }
 }
@@ -675,11 +651,6 @@ pub fn spawn_screen(commands: &mut Commands, title: impl Into<String>) -> Entity
     commands
         .spawn((
             BevyScreenRoot,
-            UiTransform {
-                scale: Vec2::splat(0.96),
-                ..default()
-            },
-            PresentationTransition::entering(),
             Node {
                 width: percent(100),
                 height: percent(100),
