@@ -14,7 +14,7 @@ Lifecycle screens are owned by `bevy_lifecycle.rs`. The spatial pause/navigation
 
 Bevy presentation adapters turn those views into UI nodes. Shared node construction, semantic visual theme tokens, screen roots, surfaces, overlays, labels, action/menu controls, health gauges, condition indicators, contextual messages, navigation state, and semantic input routing live in `bevy_presentation.rs`.
 
-Tabbed screens keep their frame and shared tab strip stable after their first render. Tab changes replace only the active tab-content subtree, leaving the title, panel, and tab buttons intact. UI-scale reconciliation updates existing layout and touch-target dimensions only when interface preferences or viewport size changes; newly added nodes receive the current EmSize and touch-target values through an incremental pass.
+Tabbed screens keep their frame and shared tab strip stable after their first render. Tab changes replace only the active tab-content subtree, leaving the title, panel, and tab buttons intact. UI-scale reconciliation runs in PostUpdate before Bevy's UI preparation/layout stage. This lets it update newly spawned nodes in the same frame they are created, before their first layout is computed; existing layout and touch-target dimensions are revisited only when interface preferences or viewport size changes. New nodes receive the current EmSize and touch-target values through an incremental pass.
 
 The Options screen has Mods, Interface, and Audio tabs. Audio preferences are stored independently from campaign saves; the Audio tab controls music and SFX/ambience gain, with the latter prepared for asset-backed cues that are not installed yet.
 
