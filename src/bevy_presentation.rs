@@ -3186,7 +3186,7 @@ fn apply_gothic_scrollbar_drag(
     thumb: &ComputedNode,
     scroll: &mut ScrollPosition,
 ) {
-    let max_scroll = gothic_scrollbar_max_scroll(panel);
+    let max_scroll = gothic_scrollbar_max_scroll(computed);
     let track_height = track.size.y * track.inverse_scale_factor;
     let thumb_height = thumb.size.y * thumb.inverse_scale_factor;
     let thumb_travel = track_height - thumb_height;
