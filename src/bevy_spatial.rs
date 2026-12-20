@@ -1255,7 +1255,8 @@ pub(crate) fn install(app: &mut App) {
                         update_spatial_context_prompt,
                         update_spatial_control_feedback,
                         refresh_spatial_investigation_control,
-                    ),
+                    )
+                        .chain(),
                     (
                         cleanup_benchmark_spatial_scene,
                         render_spatial_screen,
@@ -1263,7 +1264,8 @@ pub(crate) fn install(app: &mut App) {
                         sync_spatial_time_presentation,
                         sync_spatial_interaction_wheel,
                         update_spatial_wheel_anchor,
-                    ),
+                    )
+                        .chain(),
                 )
                     .chain()
                     .after(physics::commit_character_position),
