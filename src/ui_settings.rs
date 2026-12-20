@@ -135,10 +135,7 @@ pub(crate) fn install(app: &mut App) {
     app.insert_resource(UiSettings::load())
         // Apply sizing after screen systems have spawned their nodes, but before
         // Bevy computes this frame's UI layout.
-        .add_systems(
-            PostUpdate,
-            apply_ui_settings.before(UiSystems::Prepare),
-        );
+        .add_systems(PostUpdate, apply_ui_settings.before(UiSystems::Prepare));
 }
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
