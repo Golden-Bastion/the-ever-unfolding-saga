@@ -5635,33 +5635,68 @@ fn update_spatial_world(
     }
 }
 
-#[allow(clippy::too_many_arguments)] // Bevy screen systems need independent resources and queries.
-fn render_spatial_screen(
-    mut commands: Commands,
-    lifecycle: Res<LifecycleState>,
-    navigation: Res<NavigationState>,
-    touches: Res<Touches>,
-    window: Single<&Window, With<PrimaryWindow>>,
-    control_touch: Res<SpatialControlTouchState>,
+#[derive(SystemParam)]
+struct SpatialRenderScreenParams<'w, 's> {
+    lifecycle: Res<'w, LifecycleState>,
+    navigation: Res<'w, NavigationState>,
+    touches: Res<'w, Touches>,
+    window: Single<'w, &'static Window, With<PrimaryWindow>>,
+    control_touch: Res<'w, SpatialControlTouchState>,
     interactive_buttons: Query<
-        (&ComputedNode, &UiGlobalTransform),
+        'w,
+        's,
+        (&'static ComputedNode, &'static UiGlobalTransform),
         Or<(
             With<SpatialControlButton>,
             With<bevy_presentation::UiMenuButton>,
         )>,
     >,
-    gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
-    assets: Res<SpatialRenderAssets>,
-    celestial_art: Res<CelestialArtAssets>,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
-    mut terrain_mesh_cache: ResMut<SurfaceTerrainMeshCache>,
-    mut state: ResMut<SpatialExplorationState>,
-    roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
-    world_entities: Query<Entity, With<SpatialWorldEntity>>,
-    cameras: Query<(&Camera, &Transform), With<SpatialWorldCamera>>,
+    gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
+    assets: Res<'w, SpatialRenderAssets>,
+    celestial_art: Res<'w, CelestialArtAssets>,
+    images: ResMut<'w, Assets<Image>>,
+    meshes: ResMut<'w, Assets<Mesh>>,
+    composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
+    terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
+    state: ResMut<'w, SpatialExplorationState>,
+    roots: Query<
+        'w,
+        's,
+        (Entity, Option<&'static SpatialSceneRoot>),
+        With<BevyScreenRoot>,
+    >,
+    world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,
+    cameras: Query<
+        'w,
+        's,
+        (&'static Camera, &'static Transform),
+        With<SpatialWorldCamera>,
+    >,
+}
+
+fn render_spatial_screen(
+    mut commands: Commands,
+    params: SpatialRenderScreenParams<'_, '_>,
 ) {
+    let SpatialRenderScreenParams {
+        lifecycle,
+        navigation,
+        touches,
+        window,
+        control_touch,
+        interactive_buttons,
+        gameplay,
+        assets,
+        celestial_art,
+        mut images,
+        mut meshes,
+        mut composition_cache,
+        mut terrain_mesh_cache,
+        mut state,
+        roots,
+        world_entities,
+        cameras,
+    } = params;
     let benchmark_active =
         state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
     if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
