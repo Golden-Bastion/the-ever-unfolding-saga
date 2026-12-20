@@ -5718,10 +5718,8 @@ fn render_spatial_screen(
         .iter()
         .chain(touches.iter_just_released())
         .any(|touch| {
-            let position = bevy_presentation::physical_touch_position(
-                touch.position(),
-                scale_factor,
-            );
+            let position =
+                bevy_presentation::physical_touch_position(touch.position(), scale_factor);
             interactive_buttons
                 .iter()
                 .any(|(computed, transform)| computed.contains_point(*transform, position))
