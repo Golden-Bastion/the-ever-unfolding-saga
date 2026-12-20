@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.102: Continuous surface ground and reliable interaction
+
+- Added an opaque, chunk-sized outdoor ground backing surface so active global chunks remain visually covered beyond the former local-map rectangle.
+- Added a flat sea-level water presentation for classified water cells without inventing ocean bathymetry or changing collision/navigation authority; calibrated land relief remains derived from the shared global surface samples.
+- Routed Android spatial action taps through an explicit completed-touch adapter, distinguishing taps from drags and keeping live spatial controls mounted until an in-progress touch ends.
+- Corrected Gothic scrollbar range calculation to match Bevy's computed content/viewport dimensions, clamped wheel and touch scrolling to the same range, and prevented the Options rows host from shrinking its scroll content to the viewport.
+- Updated the spatial streaming and UI presentation references, roadmap, and Rust/Android version metadata to 0.53.102. Physical-device verification remains with the owner.
+
 ### v0.53.101: Continuous authored area connectors
 
 - Added optional authored global-millimetre waypoints to same-location area connections. Endpoint positions are resolved independently through each area's transform; paths without waypoints use a deterministic direct segment, and reverse traversal is available only for bidirectional connections.
