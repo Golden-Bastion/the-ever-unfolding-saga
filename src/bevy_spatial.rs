@@ -1268,9 +1268,9 @@ pub(crate) fn install(app: &mut App) {
                             (sync_spatial_interaction_wheel, update_spatial_wheel_anchor).chain(),
                         )
                             .chain(),
-                )
-                    .chain()
-                    .after(physics::commit_character_position),
+                    )
+                        .chain()
+                        .after(physics::commit_character_position),
             ),
         );
     #[cfg(target_os = "android")]
