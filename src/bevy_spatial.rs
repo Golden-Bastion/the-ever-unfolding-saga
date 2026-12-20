@@ -5715,10 +5715,7 @@ fn render_spatial_screen(
     // before the completed gesture is routed.
     let scale_factor = window.scale_factor();
     let touch_is_over_control = touches.iter().any(|touch| {
-        let position = bevy_presentation::physical_touch_position(
-            touch.position(),
-            scale_factor,
-        );
+        let position = bevy_presentation::physical_touch_position(touch.position(), scale_factor);
         interactive_buttons
             .iter()
             .any(|(computed, transform)| computed.contains_point(*transform, position))
@@ -7548,10 +7545,7 @@ fn spatial_control_touch_input(
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
     mut activations: MessageWriter<UiButtonActivation>,
-    controls: Query<
-        (Entity, &ComputedNode, &UiGlobalTransform),
-        With<SpatialControlButton>,
-    >,
+    controls: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<SpatialControlButton>>,
 ) {
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
         || spatial.interaction_wheel.is_some()
@@ -7565,16 +7559,11 @@ fn spatial_control_touch_input(
 
     if touch_state.active.is_none() {
         for touch in touches.iter_just_pressed() {
-            let physical_position = bevy_presentation::physical_touch_position(
-                touch.position(),
-                window.scale_factor(),
-            );
-            if let Some((button, _, _)) = controls
-                .iter()
-                .find(|(_, computed, transform)| {
-                    computed.contains_point(**transform, physical_position)
-                })
-            {
+            let physical_position =
+                bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
+            if let Some((button, _, _)) = controls.iter().find(|(_, computed, transform)| {
+                computed.contains_point(**transform, physical_position)
+            }) {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
@@ -9862,9 +9851,7 @@ fn surface_water_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
             ] {
                 let water_vertices = triangle
                     .iter()
-                    .filter(|index| {
-                        chunk.vertices[**index].water != SurfaceWaterFeature::Land
-                    })
+                    .filter(|index| chunk.vertices[**index].water != SurfaceWaterFeature::Land)
                     .count();
                 // Classify each half-cell independently so mixed shoreline cells
                 // do not expose a one-metre strip of the neutral backing surface.

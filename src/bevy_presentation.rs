@@ -3111,8 +3111,7 @@ fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
     // ComputedNode sizes are physical pixels; ScrollPosition is logical pixels.
     // Match Bevy's own scroll-range calculation rather than subtracting the
     // allocated scrollbar gutter from the visible viewport a second time.
-    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor)
-        .max(0.0)
+    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor).max(0.0)
 }
 
 fn gothic_scrollbar_pointer_progress(
@@ -3466,8 +3465,7 @@ fn touch_scroll(
                         queries.panels.get(entity),
                     ) {
                         let max_scroll = gothic_scrollbar_max_scroll(panel);
-                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0)
-                            .clamp(0.0, max_scroll);
+                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0).clamp(0.0, max_scroll);
                     }
                     break;
                 }
