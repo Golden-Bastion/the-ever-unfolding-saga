@@ -5640,7 +5640,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     lifecycle: Res<'w, LifecycleState>,
     navigation: Res<'w, NavigationState>,
     touches: Res<'w, Touches>,
-    window: Single<'w, &'static Window, With<PrimaryWindow>>,
+    window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     control_touch: Res<'w, SpatialControlTouchState>,
     interactive_buttons: Query<
         'w,
