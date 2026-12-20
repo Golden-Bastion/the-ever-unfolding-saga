@@ -3108,10 +3108,11 @@ const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
 const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
 
 fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
-    let inverse_scale = panel.inverse_scale_factor;
-    let visible_height = (panel.size.y - panel.scrollbar_size.y).max(0.0) * inverse_scale;
-    let content_height = panel.content_size.y * inverse_scale;
-    (content_height - visible_height).max(0.0)
+    // ComputedNode sizes are physical pixels; ScrollPosition is logical pixels.
+    // Match Bevy's own scroll-range calculation rather than subtracting the
+    // allocated scrollbar gutter from the visible viewport a second time.
+    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor)
+        .max(0.0)
 }
 
 fn gothic_scrollbar_pointer_progress(
@@ -3460,8 +3461,13 @@ fn touch_scroll(
         if wheel_delta != 0.0 {
             for (entity, computed, transform) in &queries.panels {
                 if computed.contains_point(*transform, physical_cursor) {
-                    if let Ok(mut scroll) = queries.scroll_positions.get_mut(entity) {
-                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0).max(0.0);
+                    if let (Ok(mut scroll), Ok(panel)) = (
+                        queries.scroll_positions.get_mut(entity),
+                        queries.panels.get(entity),
+                    ) {
+                        let max_scroll = gothic_scrollbar_max_scroll(panel);
+                        scroll.0.y = (scroll.0.y - wheel_delta * 48.0)
+                            .clamp(0.0, max_scroll);
                     }
                     break;
                 }
@@ -3531,8 +3537,12 @@ fn touch_scroll(
             } else {
                 position - active.last
             };
-            if let Ok(mut scroll) = queries.scroll_positions.get_mut(active.panel) {
-                scroll.0.y = (scroll.0.y - delta.y).max(0.0);
+            if let (Ok(mut scroll), Ok((_, panel, _))) = (
+                queries.scroll_positions.get_mut(active.panel),
+                queries.panels.get(active.panel),
+            ) {
+                let max_scroll = gothic_scrollbar_max_scroll(panel);
+                scroll.0.y = (scroll.0.y - delta.y).clamp(0.0, max_scroll);
             }
         }
         active.last = position;
