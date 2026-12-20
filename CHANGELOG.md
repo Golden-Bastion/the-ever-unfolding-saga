@@ -4,6 +4,11 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.104: Complete Android touch hit-test transform compatibility
+
+- Converted the remaining Android spatial-control release hit-test to Bevy 0.20's `UiGlobalTransform` input type. The initial fix covered the corresponding press hit-test but left this release hit-test call site unchanged.
+- Bumped Rust and Android version metadata to 0.53.104.
+
 ### v0.53.103: Android touch hit-test build compatibility
 
 - Converted the Android touch-release hit-test transform to Bevy 0.20's `UiGlobalTransform` input type, restoring native Android library compilation.

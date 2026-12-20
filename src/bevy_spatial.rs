@@ -7663,7 +7663,7 @@ fn spatial_control_touch_input(
                     *entity == active.button && control_is_active(**action)
                 })
                 .is_some_and(|(_, computed, transform, _)| {
-                    computed.contains_point(**transform, physical_position)
+                    computed.contains_point((**transform).into(), physical_position)
                 });
             if still_over_button {
                 activations.write(UiButtonActivation(active.button));

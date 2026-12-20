@@ -14,7 +14,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.102.**
+**Repository version at this roadmap revision: 0.53.104.**
 
 **Added in v0.53.102:** active outdoor chunks now render a continuous opaque base surface beyond the legacy local-map footprint, with flat reference-level water presentation and calibrated land relief kept separate from gameplay collision. Android spatial action controls use completed-touch activation and defer destructive scene refreshes while a control gesture is active. Gothic scrollbars now use Bevy's content-minus-viewport scroll range, the Options rows host preserves its natural content height, and wheel/touch movement is clamped to that same range. Owner desktop/Android visual and interaction playtesting remains required.
 
