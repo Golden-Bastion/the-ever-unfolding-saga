@@ -201,10 +201,14 @@ fn route_geometry(
         return (Vec::new(), Vec::new());
     }
 
-    let mut path = geography.path.iter()
+    let mut path = geography
+        .path
+        .iter()
         .map(|coordinate| (coordinate.x, coordinate.y))
         .collect::<Vec<_>>();
-    let mut crossings = geography.crossings.iter()
+    let mut crossings = geography
+        .crossings
+        .iter()
         .map(|crossing| WorldMapCrossingView {
             x: crossing.coordinate.x,
             y: crossing.coordinate.y,
@@ -218,9 +222,7 @@ fn route_geometry(
     (path, crossings)
 }
 
-fn map_crossing_kind(
-    kind: crate::geography::routes::RouteCrossingKind,
-) -> WorldMapCrossingKind {
+fn map_crossing_kind(kind: crate::geography::routes::RouteCrossingKind) -> WorldMapCrossingKind {
     use crate::geography::routes::RouteCrossingKind as SourceKind;
     match kind {
         SourceKind::MountainPass => WorldMapCrossingKind::MountainPass,

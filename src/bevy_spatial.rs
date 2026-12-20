@@ -5661,8 +5661,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     meshes: ResMut<'w, Assets<Mesh>>,
     composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
     terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
-    geography_map_cache:
-        ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
+    geography_map_cache: ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,

@@ -156,7 +156,11 @@ pub(crate) fn render_world_geography_map(
     let current_location_center = view
         .current_location
         .as_ref()
-        .and_then(|current| view.nodes.iter().find(|node| node.location.id == current.id))
+        .and_then(|current| {
+            view.nodes
+                .iter()
+                .find(|node| node.location.id == current.id)
+        })
         .and_then(|node| node.anchor)
         .map(project)
         .unwrap_or_else(|| canvas_size * 0.5);
@@ -360,7 +364,14 @@ fn build_geography_texture(
             let sample_x = min_x + i64::from(px_index) * stride;
             let sample_y = min_y + i64::from(py) * stride;
             let color = sample_pixel_color(&region_colors, sample_x, sample_y);
-            write_pixel(&mut pixels, width, height, px_index as i32, py as i32, color);
+            write_pixel(
+                &mut pixels,
+                width,
+                height,
+                px_index as i32,
+                py as i32,
+                color,
+            );
         }
     }
 
@@ -376,7 +387,15 @@ fn build_geography_texture(
             (route.path.clone(), ROUTE_KNOWN_COLOR, false)
         };
         draw_polyline(
-            &mut pixels, width, height, min_x, min_y, stride, &points, color, dashed,
+            &mut pixels,
+            width,
+            height,
+            min_x,
+            min_y,
+            stride,
+            &points,
+            color,
+            dashed,
         );
         for crossing in &route.crossings {
             let (cx, cy) = to_pixel(min_x, min_y, stride, crossing.x, crossing.y);
