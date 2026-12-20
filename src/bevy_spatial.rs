@@ -1258,12 +1258,18 @@ pub(crate) fn install(app: &mut App) {
                     )
                         .chain(),
                     (
-                        cleanup_benchmark_spatial_scene,
-                        render_spatial_screen,
-                        advance_spatial_actor_animations,
-                        sync_spatial_time_presentation,
-                        sync_spatial_interaction_wheel,
-                        update_spatial_wheel_anchor,
+                        (
+                            cleanup_benchmark_spatial_scene,
+                            render_spatial_screen,
+                            advance_spatial_actor_animations,
+                        )
+                            .chain(),
+                        (
+                            sync_spatial_time_presentation,
+                            sync_spatial_interaction_wheel,
+                            update_spatial_wheel_anchor,
+                        )
+                            .chain(),
                     )
                         .chain(),
                 )
