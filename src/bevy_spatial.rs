@@ -7554,8 +7554,7 @@ fn spatial_control_touch_input(
         With<SpatialControlButton>,
     >,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || runtime_state.is_paused()
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) || runtime_state.is_paused()
     {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
@@ -7581,9 +7580,8 @@ fn spatial_control_touch_input(
         for touch in touches.iter_just_pressed() {
             let physical_position =
                 bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
-            if let Some((button, _, _, _)) = controls
-                .iter()
-                .find(|(_, computed, transform, action)| {
+            if let Some((button, _, _, _)) =
+                controls.iter().find(|(_, computed, transform, action)| {
                     control_is_active(**action)
                         && computed.contains_point(**transform, physical_position)
                 })
@@ -7990,7 +7988,9 @@ fn spawn_interaction_wheel_entry(
         ))
         .id();
     #[cfg(target_os = "android")]
-    commands.entity(button).insert(bevy_presentation::UiManualActivation);
+    commands
+        .entity(button)
+        .insert(bevy_presentation::UiManualActivation);
     let font_size = if width < 56.0 {
         0.56
     } else if width < 70.0 {
@@ -8045,7 +8045,9 @@ fn spawn_interaction_wheel_close_button(commands: &mut Commands, parent: Entity,
         ))
         .id();
     #[cfg(target_os = "android")]
-    commands.entity(close).insert(bevy_presentation::UiManualActivation);
+    commands
+        .entity(close)
+        .insert(bevy_presentation::UiManualActivation);
     let label = commands
         .spawn((
             Text::new("X"),
