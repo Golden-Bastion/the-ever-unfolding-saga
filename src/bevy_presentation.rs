@@ -3152,7 +3152,7 @@ fn apply_gothic_scrollbar_drag(
     thumb: &ComputedNode,
     scroll: &mut ScrollPosition,
 ) {
-    let max_scroll = gothic_scrollbar_max_scroll(computed);
+    let max_scroll = gothic_scrollbar_max_scroll(panel);
     let track_height = track.size.y * track.inverse_scale_factor;
     let thumb_height = thumb.size.y * thumb.inverse_scale_factor;
     let thumb_travel = track_height - thumb_height;
@@ -3426,10 +3426,7 @@ fn touch_scroll(
         if wheel_delta != 0.0 {
             for (entity, computed, transform) in &queries.panels {
                 if computed.contains_point(*transform, physical_cursor) {
-                    if let (Ok(mut scroll), Ok(panel)) = (
-                        queries.scroll_positions.get_mut(entity),
-                        queries.panels.get(entity),
-                    ) {
+                    if let Ok(mut scroll) = queries.scroll_positions.get_mut(entity) {
                         let max_scroll = gothic_scrollbar_max_scroll(computed);
                         scroll.0.y = (scroll.0.y - wheel_delta * 48.0).clamp(0.0, max_scroll);
                     }
