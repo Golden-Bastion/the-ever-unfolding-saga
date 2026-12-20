@@ -1271,6 +1271,7 @@ pub(crate) fn install(app: &mut App) {
                     )
                         .chain()
                         .after(physics::commit_character_position),
+                ),
             ),
         );
     #[cfg(target_os = "android")]
