@@ -9856,18 +9856,25 @@ fn surface_water_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
             let top_right = top_left + 1;
             let bottom_left = (row + 1) * edge + column;
             let bottom_right = bottom_left + 1;
-            let corners = [top_left, top_right, bottom_left, bottom_right];
-            if corners.iter().all(|index| {
-                chunk.vertices[*index].water != SurfaceWaterFeature::Land
-            }) {
-                indices.extend([
-                    u16::try_from(top_left).ok()?,
-                    u16::try_from(bottom_left).ok()?,
-                    u16::try_from(top_right).ok()?,
-                    u16::try_from(top_right).ok()?,
-                    u16::try_from(bottom_left).ok()?,
-                    u16::try_from(bottom_right).ok()?,
-                ]);
+            for triangle in [
+                [top_left, bottom_left, top_right],
+                [top_right, bottom_left, bottom_right],
+            ] {
+                let water_vertices = triangle
+                    .iter()
+                    .filter(|index| {
+                        chunk.vertices[**index].water != SurfaceWaterFeature::Land
+                    })
+                    .count();
+                // Classify each half-cell independently so mixed shoreline cells
+                // do not expose a one-metre strip of the neutral backing surface.
+                if water_vertices >= 2 {
+                    indices.extend([
+                        u16::try_from(triangle[0]).ok()?,
+                        u16::try_from(triangle[1]).ok()?,
+                        u16::try_from(triangle[2]).ok()?,
+                    ]);
+                }
             }
         }
     }
