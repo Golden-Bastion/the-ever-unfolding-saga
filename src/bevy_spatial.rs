@@ -7549,10 +7549,12 @@ fn spatial_control_touch_input(
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
     mut activations: MessageWriter<UiButtonActivation>,
-    controls: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<SpatialControlButton>>,
+    controls: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
+        With<SpatialControlButton>,
+    >,
 ) {
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || spatial.interaction_wheel.is_some()
         || runtime_state.is_paused()
     {
         if let Some(active) = touch_state.active.take() {
@@ -7561,13 +7563,31 @@ fn spatial_control_touch_input(
         return;
     }
 
+    let interaction_wheel_open = spatial.interaction_wheel.is_some();
+    let control_is_active = |action: SpatialAction| {
+        matches!(
+            (interaction_wheel_open, action),
+            (
+                false,
+                SpatialAction::Interact | SpatialAction::Investigate | SpatialAction::Exit
+            ) | (
+                true,
+                SpatialAction::SelectInteraction(_) | SpatialAction::CloseWheel
+            )
+        )
+    };
+
     if touch_state.active.is_none() {
         for touch in touches.iter_just_pressed() {
             let physical_position =
                 bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
-            if let Some((button, _, _)) = controls.iter().find(|(_, computed, transform)| {
-                computed.contains_point(**transform, physical_position)
-            }) {
+            if let Some((button, _, _, _)) = controls
+                .iter()
+                .find(|(_, computed, transform, action)| {
+                    control_is_active(**action)
+                        && computed.contains_point(**transform, physical_position)
+                })
+            {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
@@ -7605,8 +7625,10 @@ fn spatial_control_touch_input(
             );
             let still_over_button = controls
                 .iter()
-                .find(|(entity, _, _)| *entity == active.button)
-                .is_some_and(|(_, computed, transform)| {
+                .find(|(entity, _, _, action)| {
+                    *entity == active.button && control_is_active(**action)
+                })
+                .is_some_and(|(_, computed, transform, _)| {
                     computed.contains_point(**transform, physical_position)
                 });
             if still_over_button {
@@ -7967,6 +7989,8 @@ fn spawn_interaction_wheel_entry(
             }),
         ))
         .id();
+    #[cfg(target_os = "android")]
+    commands.entity(button).insert(bevy_presentation::UiManualActivation);
     let font_size = if width < 56.0 {
         0.56
     } else if width < 70.0 {
@@ -8020,6 +8044,8 @@ fn spawn_interaction_wheel_close_button(commands: &mut Commands, parent: Entity,
             BackgroundColor(bevy_presentation::THEME_SURFACE_STRONG),
         ))
         .id();
+    #[cfg(target_os = "android")]
+    commands.entity(close).insert(bevy_presentation::UiManualActivation);
     let label = commands
         .spawn((
             Text::new("X"),
