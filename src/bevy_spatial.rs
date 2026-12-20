@@ -5604,6 +5604,7 @@ fn render_spatial_screen(
     mut meshes: ResMut<Assets<Mesh>>,
     mut composition_cache: ResMut<SpatialCharacterCompositionCache>,
     mut terrain_mesh_cache: ResMut<SurfaceTerrainMeshCache>,
+    mut geography_map_cache: ResMut<crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     mut state: ResMut<SpatialExplorationState>,
     roots: Query<(Entity, Option<&SpatialSceneRoot>), With<BevyScreenRoot>>,
     world_entities: Query<Entity, With<SpatialWorldEntity>>,
@@ -6674,6 +6675,8 @@ fn render_spatial_screen(
                     &view,
                     gameplay.selected,
                     gameplay.message.as_deref(),
+                    &mut images,
+                    &mut geography_map_cache,
                 );
             }
         }

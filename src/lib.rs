@@ -19,6 +19,7 @@ mod bevy_records;
 mod bevy_runtime;
 mod bevy_spatial;
 mod bevy_touch;
+mod bevy_world_geography_map;
 mod bevy_world_map_viewport;
 mod character_appearance;
 mod content;

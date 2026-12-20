@@ -2,9 +2,22 @@
 
 The World Map is the focused surface for understanding the current region, current location, previously visited places, and established travel connections. It is opened from the spatial pause menu. It provides fast travel between known locations without replacing ordinary physical exploration or creating a second travel ruleset.
 
-## Interim implementation: topological route graph
+## Geography-backed presentation
 
-The first version intentionally avoids a geographic map projection. It visualizes the authoritative world-location graph using an automatically arranged route diagram, with a separate broad terrain summary for surveyed regions.
+The map is now a geography-backed illustration rather than a generic diagram. A single procedural terrain/water texture is sampled from the existing macro-geography fields (`geography::terrain`, `geography::climate`, `geography::hydrology`) and baked once per content change; location markers, discovered-route paths, and physical crossings (mountain passes, fords, ferries) are drawn on top at their true relative positions, derived from each location's persisted geography anchor (`World.location_geography`) and each discovered route's persisted planned path (`WorldRoute.geography`).
+
+Discovery boundaries are enforced at the data layer, not the renderer: `game::world_map::build_view` exposes a `surveyed_regions` allowlist containing only regions that are both surveyed (`World.is_region_surveyed`) and contain a currently visible node, and the renderer samples macro-geography for no coordinate outside that allowlist — unsurveyed ground, wherever it falls on the canvas, is undifferentiated fog regardless of what the deterministic generators would otherwise report there. A route's path and crossings are only ever drawn when that route is already discovered and its planning status is `Planned`; an undiscovered or unplanned route contributes nothing to the picture.
+
+Known limitations of this first pass:
+
+- The texture is baked once at a single resolution for the whole visible area; zoom is the existing transient pan/zoom scale, not a level-of-detail system that reveals more sampled detail as you zoom in.
+- Underground locations are placed at their shared horizontal coordinate as plain markers with no cave-topology backdrop; this screen remains a surface map.
+- A discovered route with no persisted planned path (geography planning failed or has not run) still renders as a straight, visually muted line between its two endpoints rather than being omitted, so the connection stays legible.
+- Coastline is communicated through the existing `Coast` biome classification rather than a separately computed vector shoreline.
+
+## Fallback: topological route graph
+
+When no currently visible location has a resolved macro-geography anchor yet (for example, a legacy save before geography embedding has run), the map falls back to the original automatically arranged route diagram described below, with the same broad terrain summary for surveyed regions. This keeps the screen usable even when geography data is incomplete, and nothing about discovery, fast travel, or route identity differs between the two presentations.
 
 - The current location is always visible and marked as the current position.
 - Locations with established persistent spatial areas are shown as explored.
@@ -38,28 +51,28 @@ Visibility and visit eligibility primarily use `World.spatial_areas`: creating o
 
 ## Presentation-only layout contract
 
-The graph layout is computed when the map is rendered. A breadth-first traversal from the current location places nodes in columns by graph distance; nodes within a column are ordered deterministically by region name and stable location ID. The resulting pixel positions exist only in the presentation layer.
+Both presentations compute their layout fresh when the map is rendered, and neither persists it. The geography-backed map projects each visible location's existing macro-geography anchor into a bounded pixel space chosen to fit the currently relevant area (visible anchors, discovered-route paths, and surveyed-region extents, padded and clamped to a minimum and maximum texture size); the graph fallback instead places nodes in columns by a breadth-first graph distance from the current location, ordered deterministically by region name and stable location ID. The resulting pixel positions exist only in the presentation layer in both cases.
 
-The world model must not receive temporary x/y coordinates, route bends, visual grouping offsets, map zoom, or other renderer-specific layout state. The renderer consumes stable location identities, region identities/names, exploration flags, fast-travel eligibility, and route endpoints. It must never make a displayed line authoritative for travel.
+The world model must not receive temporary x/y coordinates, route bends, visual grouping offsets, map zoom, baked texture pixels, or other renderer-specific layout state. The renderer consumes stable location identities, region identities/names, exploration flags, fast-travel eligibility, route endpoints, persisted geography anchors, and persisted route geometry; it must never make a displayed line or texture authoritative for travel, reachability, or discovery.
 
-This boundary allows the interim graph layout to be discarded or replaced without migrating saves or changing the authoritative travel model.
+This boundary allows either presentation layout to be discarded or replaced without migrating saves or changing the authoritative travel model.
 
 The graph is presented inside a clipped two-dimensional viewport. Its pan and zoom are transient presentation state held by the Bevy viewport controller; they are not written to campaign data or saves. Map destination buttons are canvas-positioned controls, not members of the shared vertically stacked menu-action group; the group organizer must leave absolute-positioned controls under their owning canvas. Previously visited fast-travel destinations use the map's warm accent treatment at rest and retain hover, pressed, and selected feedback. Opening the map starts at the base zoom centered on the current location. **Fit** frames the complete currently displayed graph, and **Reset** restores the opening view. Android supports one-finger drag-to-pan and two-finger pinch-to-zoom. Desktop supports pointer drag-to-pan and mouse-wheel zoom centered on the cursor. Destination nodes use release-based manual activation: a press must begin on a destination and finish as a tap over that same node. Dragging or pinching cancels destination activation, even when the gesture ends over the original node. The toolbar and surrounding map information stay outside the transformed canvas so they remain at normal UI scale. When the viewport changes size, pan bounds and the reset position are recalculated without changing graph layout or world data.
 
 ## Final geography boundary
 
-The current screen remains an interim topological route graph with a broad regional terrain summary. The persistent macro-geography foundation now drives terrain projection for new outdoor local maps and terrain-aware route planning, but a geography-backed world/region map is still future work: it needs an explicit map-scale projection and cartographic presentation derived from coherent geography, location placement, and route data. It is not a visual reskin of the current graph. Its requirements and boundaries are specified in [World Topology, Local Exploration, and Hybrid Travel](../design/world-topology-and-travel.md), and the root [roadmap](../../ROADMAP.md) sequences the remaining work.
+The map screen now has a geography-backed presentation derived from the same coherent geography, location placement, and route data described in [World Topology, Local Exploration, and Hybrid Travel](../design/world-topology-and-travel.md); it is not a visual reskin of the graph, and it falls back to the graph rather than replacing it outright. The map-scale projection (bounding box, padding, and resolution bounds) lives entirely in presentation and is described above. Remaining geography-map work — level-of-detail zoom, a distance/scale legend, and any dedicated underground presentation — is tracked in the root [roadmap](../../ROADMAP.md).
 
 ## Replacement strategy
 
 Keep the current division between:
 
-1. **World data:** stable region/location identities, local-map persistence, and authoritative route records with stable IDs and explicit direction.
-2. **World-map view:** a renderer-neutral summary of visible locations, their region context, exploration state, and route endpoints.
-3. **Presentation:** temporary graph layout, line routing, visual states, and controls.
+1. **World data:** stable region/location identities, local-map persistence, persisted geography anchors and route planning geometry, and authoritative route records with stable IDs and explicit direction.
+2. **World-map view:** a renderer-neutral summary of visible locations (with their geography anchors), region context, exploration state, route endpoints and paths, and the surveyed-region allowlist terrain may be sampled within.
+3. **Presentation:** the baked geography texture, location-marker and route-line placement, graph layout, visual states, and controls — all transient, all recomputed on render.
 4. **Travel:** ordinary movement and physical-passage transitions remain authoritative in spatial gameplay; fast travel finds a path through previously visited locations and invokes the normal travel action for each hop.
 
-As the macro-geography foundation matures, derive a geography-aware world/region map presentation from its terrain, location placement, and route data. The current map screen entry point, stable route/location identities, fast-travel eligibility, and travel action should remain reusable. Replace the temporary graph layout only when the geography-backed representation can supply a coherent map; do not migrate interim pixel positions into world saves.
+Both presentations share the same screen entry point, stable route/location identities, fast-travel eligibility, and travel action. Do not migrate either presentation's pixel positions, baked texture, or layout state into world saves.
 
 
 An empty fast-travel destination list does not add a separate explanatory notice to the map. The graph and its Back action remain visible, avoiding a redundant empty-state message while preserving navigation.

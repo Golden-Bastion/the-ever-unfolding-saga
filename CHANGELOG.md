@@ -4,6 +4,14 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.102: Geography-backed World/Region Map
+
+- Replaced the interim graph-style World Map presentation with a geography-backed map for any currently visible location whose macro-geography anchor is resolved. A single procedural texture is baked from the existing `geography::terrain`, `geography::climate`, and `geography::hydrology` fields, with location markers and discovered-route paths/crossings drawn on top at their true relative positions.
+- Discovery boundaries are enforced through a new `WorldMapView::surveyed_regions` allowlist (surveyed regions containing a currently visible node): the renderer samples macro-geography for no coordinate outside that set, and a route's path/crossings render only when the route is discovered and its planning status is `Planned`.
+- Retained the previous route-graph presentation as an automatic fallback when no visible location has a resolved anchor yet (for example, mid-migration legacy saves), so the screen stays usable either way.
+- Presentation-only: no new persisted world state, no change to travel, discovery, or survey authority. Level-of-detail zoom density, a distance/scale legend, and dedicated underground presentation remain outstanding (tracked in [#548](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/548)).
+- Bumped Rust and Android metadata to 0.53.102.
+
 ### v0.53.101: Continuous authored area connectors
 
 - Added optional authored global-millimetre waypoints to same-location area connections. Endpoint positions are resolved independently through each area's transform; paths without waypoints use a deterministic direct segment, and reverse traversal is available only for bidirectional connections.

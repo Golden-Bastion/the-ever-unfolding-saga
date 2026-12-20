@@ -226,6 +226,11 @@ pub(crate) struct WorldMapNodeView {
     pub fast_travel_steps: Option<usize>,
     /// Estimated journey duration in two-hour world-time points.
     pub fast_travel_time_points: Option<u32>,
+    /// Persistent global macro-geography anchor (`MacroCoordinate.x, .y`), when
+    /// this location's geography has already been embedded. Presentation-only
+    /// placement data derived from the authoritative anchor; never a second
+    /// source of position truth.
+    pub anchor: Option<(i64, i64)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -236,11 +241,48 @@ pub(crate) struct WorldMapDestinationView {
     pub travel_time_points: u32,
 }
 
+/// Broad physical feature a discovered route crosses, for map iconography only.
+/// Mirrors `geography::routes::RouteCrossingKind`; never recomputed independently.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum WorldMapCrossingKind {
+    #[default]
+    MountainPass,
+    River,
+    Lake,
+    Ocean,
+    UnresolvedWater,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct WorldMapCrossingView {
+    pub x: i64,
+    pub y: i64,
+    pub kind: WorldMapCrossingKind,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRouteView {
     pub from_id: u64,
     pub to_id: u64,
     pub bidirectional: bool,
+    /// Persisted macro-geography path for this discovered route, as global
+    /// `(MacroCoordinate.x, .y)` pairs in travel order. Empty when the route
+    /// has no planned geometry yet; presentation falls back to a straight
+    /// line between the two endpoint anchors.
+    pub path: Vec<(i64, i64)>,
+    /// Physical crossings along this route's persisted path, for map markers.
+    pub crossings: Vec<WorldMapCrossingView>,
+}
+
+/// A surveyed region whose macro-geography may be sampled for map terrain.
+/// Only regions containing at least one currently visible node are included,
+/// so terrain is never drawn for geography the player has no reason to see.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct WorldMapRegionView {
+    pub region_id: u64,
+    /// Global macro-coordinate of this region's local (0, 0) sample.
+    pub origin_x: i64,
+    pub origin_y: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -252,6 +294,14 @@ pub(crate) struct WorldMapView {
     pub routes: Vec<WorldMapRouteView>,
     /// Previously visited destinations reachable through the explored reciprocal route graph.
     pub fast_travel_destinations: Vec<WorldMapDestinationView>,
+    /// Surveyed regions eligible for geography-backed terrain presentation.
+    /// Presentation must not sample macro-geography outside this set.
+    pub surveyed_regions: Vec<WorldMapRegionView>,
+    /// World generation seed/ruleset, for sampling geography within
+    /// `surveyed_regions` only. `None` when no world generation seed is
+    /// available yet (for example a freshly authored sandbox world).
+    pub geography_seed: Option<u64>,
+    pub geography_ruleset_version: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
