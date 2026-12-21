@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.107: Stabilize Gothic scrollbars and Android spatial controls
+
+- Resolve Gothic scrollbar images and text/layout-affecting UI changes before Bevy's layout pass. Base custom scrollbar visibility on the actual computed scroll range rather than requiring Bevy to expose optional native gutter bounds; size the thumb from visible-content proportions and remove opaque flat-colour underlays so the bundled ornate artwork remains visible.
+- Route the World Map zoom, zoom-out, Fit, and Reset toolbar controls through a dedicated Android completed-touch adapter, separate from map-canvas pan/pinch gestures.
+- Preserve joystick touch ownership by ID until explicit release/cancellation, tolerate transient missing touch samples, and defer spatial-scene rebuilds throughout an active joystick gesture even when the finger moves beyond the joystick base.
+- Bumped Rust and Android version metadata to 0.53.107 / 5300107. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
+
 ### v0.53.106: Stabilize spatial entry, live controls, and Gothic scrolling
 
 - Retry up to eight deterministic world seeds when a new campaign's authored starting area has no land in its continuous-surface projection, preventing the generic local-map fallback from being used over an all-water start. Validate the player's complete collision footprint before activating the spatial controller; if the generated entry is obstructed or too close to water, choose the nearest safe walkable tile. Report and log any area that still has no safe spawn.
