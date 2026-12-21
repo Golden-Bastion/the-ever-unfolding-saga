@@ -27,6 +27,7 @@ This directory contains the detailed design contracts for TEUS. These documents 
 ## Presentation and content
 
 - [Presentation direction](presentation-direction.md) — visual language, HUD hierarchy, character hub, map presentation, feedback, and desktop/Android adaptation.
+- [World Map and Exploration Map](world-map-and-exploration-map.md) — complete cartographic world/region view, separate fogged player-navigation map, discovery boundaries, and shared geography.
 - [Pixel-art direction](pixel-art-direction.md) — artistic identity, perspective, composition, asset consistency, and production constraints.
 - [Audio system](audio-system.md) — audio responsibilities, Verdandi integration, music/ambience/effects, sourcing, and provenance.
 - [Startup recovery and safe mode](startup-recovery-and-safe-mode.md) — startup diagnostics, failure reports, safe-mode entry, and recovery limits.
