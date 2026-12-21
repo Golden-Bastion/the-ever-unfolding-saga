@@ -100,6 +100,14 @@ impl ActiveWorldMapGesture {
 }
 
 #[derive(Clone, Copy)]
+struct ActiveWorldMapControlTouch {
+    id: u64,
+    button: Entity,
+    start: Vec2,
+    dragging: bool,
+}
+
+#[derive(Clone, Copy)]
 struct ActiveWorldMapPinch {
     ids: [u64; 2],
     last_distance: f32,
@@ -115,6 +123,7 @@ struct WorldMapViewportState {
     default_pan: Vec2,
     viewport_size: Vec2,
     requested_action: Option<WorldMapViewAction>,
+    control_touch: Option<ActiveWorldMapControlTouch>,
     touches: HashMap<u64, ActiveWorldMapGesture>,
     pinch: Option<ActiveWorldMapPinch>,
     mouse: Option<ActiveWorldMapGesture>,
@@ -124,6 +133,7 @@ impl WorldMapViewportState {
     fn reset(&mut self) {
         self.viewport = None;
         self.viewport_size = Vec2::ZERO;
+        self.control_touch = None;
         self.touches.clear();
         self.pinch = None;
         self.mouse = None;
@@ -231,6 +241,10 @@ fn world_map_viewport_input(
     mut activations: MessageWriter<bevy_presentation::UiButtonActivation>,
     viewports: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<WorldMapViewport>>,
     mut canvases: Query<(&mut UiTransform, &WorldMapCanvas), With<WorldMapCanvas>>,
+    controls: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        With<WorldMapViewControl>,
+    >,
     map_buttons: Query<
         (Entity, &ComputedNode, &UiGlobalTransform),
         (With<Button>, With<WorldMapMapNode>),
@@ -239,6 +253,70 @@ fn world_map_viewport_input(
     if navigation.current_screen != Some(ScreenId::SpatialExploration) {
         viewport_state.reset();
         return;
+    }
+
+    // The four map-view controls sit above/outside the clipped map viewport,
+    // so they need their own Android completed-touch path. Keep this gesture
+    // independent of map panning and route it through the shared activation
+    // message consumed by world_map_control_input.
+    if viewport_state.control_touch.is_none() {
+        for touch in touches.iter_just_pressed() {
+            let physical = bevy_presentation::physical_touch_position(
+                touch.position(),
+                window.scale_factor(),
+            );
+            if let Some((button, _, _)) = controls
+                .iter()
+                .find(|(_, computed, transform)| {
+                    computed.contains_point(**transform, physical)
+                })
+            {
+                viewport_state.control_touch = Some(ActiveWorldMapControlTouch {
+                    id: touch.id(),
+                    button,
+                    start: touch.position(),
+                    dragging: false,
+                });
+                commands.entity(button).insert(Pressed);
+                break;
+            }
+        }
+    }
+
+    if let Some(mut active) = viewport_state.control_touch {
+        let target_exists = controls.get(active.button).is_ok();
+        if let Some(touch) = touches.iter().find(|touch| touch.id() == active.id) {
+            if !active.dragging
+                && touch.position().distance(active.start) > WORLD_MAP_GESTURE_THRESHOLD
+            {
+                active.dragging = true;
+                commands.entity(active.button).remove::<Pressed>();
+            }
+            viewport_state.control_touch = Some(active);
+        } else if let Some(released) = touches
+            .iter_just_released()
+            .find(|touch| touch.id() == active.id)
+        {
+            viewport_state.control_touch = None;
+            commands.entity(active.button).remove::<Pressed>();
+            if !active.dragging {
+                let physical = bevy_presentation::physical_touch_position(
+                    released.position(),
+                    window.scale_factor(),
+                );
+                let released_over_button = controls
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform)| {
+                        computed.contains_point(*transform, physical)
+                    });
+                if released_over_button {
+                    activations.write(bevy_presentation::UiButtonActivation(active.button));
+                }
+            }
+        } else if touches.just_canceled(active.id) || !target_exists {
+            viewport_state.control_touch = None;
+            commands.entity(active.button).remove::<Pressed>();
+        }
     }
 
     let Some((viewport_entity, viewport_node, viewport_transform)) = viewports.iter().next() else {
@@ -632,6 +710,10 @@ pub(crate) fn spawn_world_map_view_controls(commands: &mut Commands, parent: Ent
                 )],
             ))
             .id();
+        #[cfg(target_os = "android")]
+        commands
+            .entity(button)
+            .insert(bevy_presentation::UiManualActivation);
         commands.entity(row).add_child(button);
     }
 }
