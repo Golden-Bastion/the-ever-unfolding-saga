@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.108: Keep overflowing panels and World Map camera state visible and stable
+
+- Match the custom scrollbar's reachable range to Bevy/Taffy's scroll-height calculation, including border and scrollbar contributions, so the indicator is shown whenever the panel has scrollable overflow. Keep the Gothic rail and bronze thumb visible at idle rather than requiring a drag or scroll, and retain a restrained themed fallback underneath the bundled sprites in case image resolution is unavailable.
+- Preserve World Map zoom, pan, and reset baseline while its entire overlay tree is temporarily absent during spatial presentation refreshes. Track both viewport and canvas replacement, and clear the saved camera state only when the World Map closes or navigation leaves spatial exploration. The Android joystick and completed World Map toolbar controls are unchanged.
+- Bumped Rust and Android version metadata to 0.53.108 / 5300108. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
+
 ### v0.53.107: Stabilize Gothic scrollbars and Android spatial controls
 
 - Resolve Gothic scrollbar images and text/layout-affecting UI changes before Bevy's layout pass. Base custom scrollbar visibility on the actual computed scroll range rather than requiring Bevy to expose optional native gutter bounds; size the thumb from visible-content proportions and remove opaque flat-colour underlays so the bundled ornate artwork remains visible. Reconcile mounted tracks against live child entities so stable-host content clears cannot permanently despawn a scrollbar.
