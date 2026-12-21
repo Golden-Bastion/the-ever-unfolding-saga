@@ -326,6 +326,19 @@ struct SpatialJoystickState {
     direction: Vec2,
 }
 
+impl SpatialJoystickState {
+    fn has_active_touch(&self) -> bool {
+        #[cfg(target_os = "android")]
+        {
+            self.active_touch.is_some()
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            false
+        }
+    }
+}
+
 #[derive(Resource, Default)]
 struct SpatialControlTouchState {
     active: Option<ActiveSpatialControlTouch>,
@@ -5725,6 +5738,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     touches: Res<'w, Touches>,
     window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     control_touch: Res<'w, SpatialControlTouchState>,
+    joystick: Res<'w, SpatialJoystickState>,
     interactive_buttons:
         Query<'w, 's, SpatialInteractiveButtonData, SpatialInteractiveButtonFilter>,
     gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
@@ -5748,6 +5762,7 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         touches,
         window,
         control_touch,
+        joystick,
         interactive_buttons,
         gameplay,
         assets,
@@ -5835,7 +5850,9 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                 .any(|(computed, transform)| computed.contains_point(*transform, position))
         });
     if navigation.current_screen == Some(ScreenId::SpatialExploration)
-        && (control_touch.active.is_some() || touch_is_over_control)
+        && (control_touch.active.is_some()
+            || joystick.has_active_touch()
+            || touch_is_over_control)
     {
         return;
     }
@@ -7608,19 +7625,23 @@ fn update_virtual_joystick(
     mut joystick: ResMut<SpatialJoystickState>,
     mut thumbs: Query<&mut Node, With<SpatialJoystickThumb>>,
 ) {
+    let center = Vec2::new(
+        JOYSTICK_MARGIN_PX + JOYSTICK_RADIUS_PX,
+        window.height() - JOYSTICK_MARGIN_PX - JOYSTICK_RADIUS_PX,
+    );
+
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
         || spatial.interaction_wheel.is_some()
         || runtime_state.is_paused()
     {
         joystick.active_touch = None;
         joystick.direction = Vec2::ZERO;
+        for mut node in &mut thumbs {
+            node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+            node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+        }
         return;
     }
-
-    let center = Vec2::new(
-        JOYSTICK_MARGIN_PX + JOYSTICK_RADIUS_PX,
-        window.height() - JOYSTICK_MARGIN_PX - JOYSTICK_RADIUS_PX,
-    );
 
     if joystick.active_touch.is_none() {
         joystick.active_touch = touches
@@ -7629,20 +7650,29 @@ fn update_virtual_joystick(
             .map(|touch| touch.id());
     }
 
-    let offset = joystick.active_touch.and_then(|id| {
-        touches
-            .iter()
-            .find(|touch| touch.id() == id)
-            .map(|touch| touch.position() - center)
-    });
-    if let Some(offset) = offset {
+    let Some(active_touch) = joystick.active_touch else {
+        joystick.direction = Vec2::ZERO;
+        for mut node in &mut thumbs {
+            node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+            node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+        }
+        return;
+    };
+
+    if let Some(touch) = touches.iter().find(|touch| touch.id() == active_touch) {
+        let offset = touch.position() - center;
         joystick.direction = virtual_joystick_direction(offset);
         let thumb_offset = offset.clamp_length_max(JOYSTICK_THUMB_TRAVEL_PX);
         for mut node in &mut thumbs {
             node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.x);
             node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.y);
         }
-    } else {
+    } else if touches.iter_just_released().any(|touch| touch.id() == active_touch)
+        || touches.just_canceled(active_touch)
+    {
+        // Only a confirmed release/cancel ends joystick ownership. A missing
+        // sample from Touches::iter() is transient on some Android input frames
+        // and must not cancel a continuous hold.
         joystick.active_touch = None;
         joystick.direction = Vec2::ZERO;
         for mut node in &mut thumbs {
