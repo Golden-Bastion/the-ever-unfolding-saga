@@ -7823,13 +7823,7 @@ fn spatial_control_touch_input(
                 released.position(),
                 window.scale_factor(),
             );
-            let still_over_button = if active.choice_button {
-                choice_buttons
-                    .get(active.button)
-                    .is_ok_and(|(_, computed, transform)| {
-                        computed.contains_point((**transform).into(), physical_position)
-                    })
-            } else if active.world_map_button {
+            if active.world_map_button {
                 if let Ok((_, computed, transform, control)) =
                     world_map_buttons.get(active.button)
                 {
@@ -7837,17 +7831,24 @@ fn spatial_control_touch_input(
                         world_map_viewport.activate_control(control);
                     }
                 }
-                false
             } else {
-                controls
-                    .get(active.button)
-                    .is_ok_and(|(_, computed, transform, action)| {
-                        control_is_active(*action)
-                            && computed.contains_point((**transform).into(), physical_position)
-                    })
-            };
-            if still_over_button {
-                activations.write(UiButtonActivation(active.button));
+                let still_over_button = if active.choice_button {
+                    choice_buttons
+                        .get(active.button)
+                        .is_ok_and(|(_, computed, transform)| {
+                            computed.contains_point((**transform).into(), physical_position)
+                        })
+                } else {
+                    controls
+                        .get(active.button)
+                        .is_ok_and(|(_, computed, transform, action)| {
+                            control_is_active(*action)
+                                && computed.contains_point((**transform).into(), physical_position)
+                        })
+                };
+                if still_over_button {
+                    activations.write(UiButtonActivation(active.button));
+                }
             }
         }
     } else if touches.just_canceled(active.id) || !target_exists {
