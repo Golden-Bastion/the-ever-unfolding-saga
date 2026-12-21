@@ -3388,8 +3388,7 @@ fn sync_gothic_scrollbars(
             0.0
         };
         let minimum_thumb_height = UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX.min(track_height);
-        let thumb_height = (track_height * thumb_ratio)
-            .clamp(minimum_thumb_height, track_height);
+        let thumb_height = (track_height * thumb_ratio).clamp(minimum_thumb_height, track_height);
         let thumb_height_physical = thumb_height / thumb_node.inverse_scale_factor;
         thumb_node.size.y = thumb_height_physical;
         thumb_node.unrounded_size.y = thumb_height_physical;

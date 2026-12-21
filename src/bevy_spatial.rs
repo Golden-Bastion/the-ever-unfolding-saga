@@ -1462,9 +1462,8 @@ pub(crate) fn enter(
         state.surface = None;
         state.surface_sampler = None;
         state.geology = None;
-        state.message = Some(
-            "The character's starting location is missing from this world.".to_string(),
-        );
+        state.message =
+            Some("The character's starting location is missing from this world.".to_string());
         state.dirty = true;
         return;
     };
@@ -1979,8 +1978,8 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
-    state.position_valid_for_area = safe_spawn.is_some()
-        && local_position_is_inside_map(position, map);
+    state.position_valid_for_area =
+        safe_spawn.is_some() && local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
     let area_tile_size_mm = existing_area
         .map(|area| area.transform.tile_size_mm)

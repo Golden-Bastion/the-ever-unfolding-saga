@@ -2477,9 +2477,7 @@ pub fn create_new_state(
     let mut selected_world = None;
 
     for attempt in 0..MAX_START_SURFACE_ATTEMPTS {
-        let seed = base_seed.wrapping_add(
-            u64::from(attempt).wrapping_mul(0x9E37_79B9_7F4A_7C15),
-        );
+        let seed = base_seed.wrapping_add(u64::from(attempt).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let config = crate::procedural::WorldGenerationConfig::default();
         let mut world = crate::procedural::generate_world(world_name, seed, config);
         world.mode = mode;
@@ -2501,8 +2499,8 @@ pub fn create_new_state(
         }
     }
 
-    let (selected_seed, mut world) = selected_world
-        .expect("at least one world-generation attempt is performed");
+    let (selected_seed, mut world) =
+        selected_world.expect("at least one world-generation attempt is performed");
     world.record_history(0, "A new world stirs beneath ash and ruin.");
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts =
@@ -2520,10 +2518,7 @@ pub fn create_new_state(
         npcs: Vec::new(),
         quests: Vec::new(),
         last_announced_location_id: None,
-        rng_state: crate::rng::DeterministicRng::new(
-            selected_seed ^ 0xA5A5_5A5A_1234_5678,
-        )
-        .state(),
+        rng_state: crate::rng::DeterministicRng::new(selected_seed ^ 0xA5A5_5A5A_1234_5678).state(),
         campaign_content: Some(content),
     }
 }
@@ -2576,11 +2571,9 @@ fn start_area_has_land(world: &World) -> bool {
 
     (0..blueprint.height).any(|y| {
         (0..blueprint.width).any(|x| {
-            surface
-                .sample_at_tile(x, y)
-                .is_some_and(|sample| {
-                    sample.water() == crate::geography::local_surface::SurfaceWaterFeature::Land
-                })
+            surface.sample_at_tile(x, y).is_some_and(|sample| {
+                sample.water() == crate::geography::local_surface::SurfaceWaterFeature::Land
+            })
         })
     })
 }
