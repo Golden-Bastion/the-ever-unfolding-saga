@@ -7680,7 +7680,9 @@ fn update_virtual_joystick(
             node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.x);
             node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.y);
         }
-    } else if touches.iter_just_released().any(|touch| touch.id() == active_touch)
+    } else if touches
+        .iter_just_released()
+        .any(|touch| touch.id() == active_touch)
         || touches.just_canceled(active_touch)
     {
         // Only a confirmed release/cancel ends joystick ownership. A missing
@@ -7716,14 +7718,12 @@ fn spatial_control_touch_input(
         (Entity, &ComputedNode, &UiGlobalTransform),
         With<bevy_presentation::ChoiceButton>,
     >,
-    world_map_buttons: Query<
-        (
-            Entity,
-            &ComputedNode,
-            &UiGlobalTransform,
-            &crate::bevy_world_map_viewport::WorldMapViewControl,
-        ),
-    >,
+    world_map_buttons: Query<(
+        Entity,
+        &ComputedNode,
+        &UiGlobalTransform,
+        &crate::bevy_world_map_viewport::WorldMapViewControl,
+    )>,
 ) {
     let pause_menu_active = runtime_state.is_paused()
         && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
@@ -7824,8 +7824,7 @@ fn spatial_control_touch_input(
                 window.scale_factor(),
             );
             if active.world_map_button {
-                if let Ok((_, computed, transform, control)) =
-                    world_map_buttons.get(active.button)
+                if let Ok((_, computed, transform, control)) = world_map_buttons.get(active.button)
                 {
                     if computed.contains_point((**transform).into(), physical_position) {
                         world_map_viewport.activate_control(control);

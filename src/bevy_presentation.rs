@@ -616,10 +616,7 @@ pub fn install(app: &mut App) {
                 .after(mount_gothic_scrollbars)
                 .before(UiSystems::Layout),
         )
-        .add_systems(
-            PostUpdate,
-            sync_gothic_scrollbars.after(UiSystems::Layout),
-        )
+        .add_systems(PostUpdate, sync_gothic_scrollbars.after(UiSystems::Layout))
         .add_systems(
             PostUpdate,
             resolve_ui_gothic_font
