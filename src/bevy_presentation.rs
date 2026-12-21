@@ -3078,13 +3078,9 @@ const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
 const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
 
 fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
-    // The visible viewport is the scrollbar gutter's height, not the node's
-    // full border-box height. The latter includes padding and borders and
-    // underestimates the available scroll range on padded panels.
-    let Some((gutter, _)) = panel.vertical_scrollbar() else {
-        return 0.0;
-    };
-    ((panel.content_size.y - gutter.size().y).max(0.0) * panel.inverse_scale_factor).max(0.0)
+    // Match Bevy's ScrollPosition range: content height minus the node's
+    // computed viewport size, converted from physical to logical pixels.
+    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor).max(0.0)
 }
 
 fn gothic_scrollbar_pointer_progress(
