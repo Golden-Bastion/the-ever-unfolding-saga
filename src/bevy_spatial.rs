@@ -1866,6 +1866,25 @@ pub(crate) fn enter(
         state.surface.as_ref(),
         placement_transform.as_ref(),
     );
+    let surface_land_tiles = state.surface.as_ref().map(|surface| {
+        (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                surface
+                    .sample_at_tile(*x, *y)
+                    .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
+            })
+            .count()
+    });
+    if surface_land_tiles == Some(0) {
+        warn!(
+            location = %location.name,
+            location_id = location.id,
+            area_id = %area_id,
+            world_seed,
+            "The active outdoor surface contains no land tiles; the generic local-map fallback may be in use"
+        );
+    }
     let preferred_entry = map.entry;
     let safe_spawn = if let (Some(surface), Some(sampler)) =
         (state.surface.as_ref(), state.surface_sampler.as_mut())
@@ -1884,16 +1903,6 @@ pub(crate) fn enter(
             y: position.y.floor() as u16,
         };
     } else {
-        let surface_land_tiles = state.surface.as_ref().map(|surface| {
-            (0..map.height)
-                .flat_map(|y| (0..map.width).map(move |x| (x, y)))
-                .filter(|(x, y)| {
-                    surface
-                        .sample_at_tile(*x, *y)
-                        .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
-                })
-                .count()
-        });
         warn!(
             location = %location.name,
             location_id = location.id,
@@ -2026,12 +2035,16 @@ pub(crate) fn enter(
                 .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
-    state.message = Some(if safe_spawn.is_some() {
-        "Explore the area. Move close to people or objects to interact.".to_string()
-    } else {
+    state.message = Some(if safe_spawn.is_none() {
         format!(
             "This area has no safe starting ground. Movement is disabled. World seed: {world_seed}. Please report this issue."
         )
+    } else if surface_land_tiles == Some(0) {
+        format!(
+            "This area's continuous surface has no land; a local-map fallback may be active. World seed: {world_seed}."
+        )
+    } else {
+        "Explore the area. Move close to people or objects to interact.".to_string()
     });
     resume_spatial_connector_traversal(state, game);
     if state.connector_traversal.is_none() {
@@ -7656,7 +7669,10 @@ fn spatial_control_touch_input(
         (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
         With<SpatialControlButton>,
     >,
-    choice_buttons: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<bevy_presentation::ChoiceButton>>,
+    choice_buttons: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        With<bevy_presentation::ChoiceButton>,
+    >,
 ) {
     let pause_menu_active = runtime_state.is_paused()
         && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
