@@ -341,6 +341,8 @@ struct ActiveSpatialControlTouch {
     start: Vec2,
     #[cfg(any(target_os = "android", test))]
     dragging: bool,
+    #[cfg(any(target_os = "android", test))]
+    choice_button: bool,
 }
 
 #[derive(Component)]
@@ -7653,15 +7655,16 @@ fn spatial_control_touch_input(
         (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
         With<SpatialControlButton>,
     >,
+    choice_buttons: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<bevy_presentation::ChoiceButton>>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) || runtime_state.is_paused()
-    {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
         }
         return;
     }
 
+    let pause_menu_active = runtime_state.is_paused();
     let interaction_wheel_open = spatial.interaction_wheel.is_some();
     let control_is_active = |action: SpatialAction| {
         matches!(
@@ -7680,17 +7683,29 @@ fn spatial_control_touch_input(
         for touch in touches.iter_just_pressed() {
             let physical_position =
                 bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
-            if let Some((button, _, _, _)) =
-                controls.iter().find(|(_, computed, transform, action)| {
-                    control_is_active(**action)
-                        && computed.contains_point((**transform).into(), physical_position)
-                })
-            {
+            let target = if pause_menu_active {
+                choice_buttons
+                    .iter()
+                    .find(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _)| (button, true))
+            } else {
+                controls
+                    .iter()
+                    .find(|(_, computed, transform, action)| {
+                        control_is_active(**action)
+                            && computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _, _)| (button, false))
+            };
+            if let Some((button, choice_button)) = target {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
                     start: touch.position(),
                     dragging: false,
+                    choice_button,
                 });
                 commands.entity(button).insert(Pressed);
                 break;
@@ -7700,6 +7715,11 @@ fn spatial_control_touch_input(
 
     let Some(mut active) = touch_state.active else {
         return;
+    };
+    let target_exists = if active.choice_button {
+        choice_buttons.get(active.button).is_ok()
+    } else {
+        controls.get(active.button).is_ok()
     };
     if let Some(touch) = touches.iter().find(|touch| touch.id() == active.id) {
         if !active.dragging && touch.position().distance(active.start) > 12.0 {
@@ -7721,19 +7741,25 @@ fn spatial_control_touch_input(
                 released.position(),
                 window.scale_factor(),
             );
-            let still_over_button = controls
-                .iter()
-                .find(|(entity, _, _, action)| {
-                    *entity == active.button && control_is_active(**action)
-                })
-                .is_some_and(|(_, computed, transform, _)| {
-                    computed.contains_point((**transform).into(), physical_position)
-                });
+            let still_over_button = if active.choice_button {
+                choice_buttons
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+            } else {
+                controls
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform, action)| {
+                        control_is_active(*action)
+                            && computed.contains_point((**transform).into(), physical_position)
+                    })
+            };
             if still_over_button {
                 activations.write(UiButtonActivation(active.button));
             }
         }
-    } else if touches.just_canceled(active.id) || controls.get(active.button).is_err() {
+    } else if touches.just_canceled(active.id) || !target_exists {
         touch_state.active = None;
         commands.entity(active.button).remove::<Pressed>();
     }
