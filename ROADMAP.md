@@ -14,9 +14,11 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
+**Added in v0.53.107:** Gothic scrollbar sprites are resolved before UI layout, custom scrollbar visibility is driven by the actual scroll range even when Bevy omits native gutter bounds, and tracks are remounted after stable-host content clears. The World Map Zoom In, Zoom Out, Fit, and Reset toolbar uses the shared spatial completed-touch adapter, retains its target through the full gesture, and preserves zoom/pan across viewport entity replacement. The virtual joystick lives outside the streamed scene rebuild boundary, retains touch ownership through transient missing samples, and remains mounted while chunk-residency refreshes continue during a drag.
+
 **Added in v0.53.106:** new campaigns retry deterministic world seeds when the authored starting area's continuous-surface projection contains no land. Spatial entry also validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Android pause-menu choices use completed-touch activation, while dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter, follow Bevy's content-minus-node-size scroll limit, and use computed vertical-scrollbar bounds for thumb geometry.
 
-**Repository version at this roadmap revision: 0.53.106.**
+**Repository version at this roadmap revision: 0.53.107.**
 
 **Added in v0.53.105:** the first geography-backed World/Region Map surface presentation now uses persisted location anchors, discovered route geometry, and only the existing bounded broad-terrain summaries for surveyed visible regions. The renderer retains the graph fallback when any visible location lacks an anchor. Detailed terrain/shoreline display, zoom-level-of-detail, a scale legend, and dedicated underground presentation remain future work.
 

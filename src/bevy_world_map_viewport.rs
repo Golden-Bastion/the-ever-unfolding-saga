@@ -44,7 +44,7 @@ enum WorldMapViewAction {
 }
 
 #[derive(Component)]
-struct WorldMapViewControl(WorldMapViewAction);
+pub(crate) struct WorldMapViewControl(WorldMapViewAction);
 
 #[derive(Clone, Copy)]
 struct ActiveWorldMapGesture {
@@ -107,7 +107,7 @@ struct ActiveWorldMapPinch {
 }
 
 #[derive(Resource, Default)]
-struct WorldMapViewportState {
+pub(crate) struct WorldMapViewportState {
     viewport: Option<Entity>,
     zoom: f32,
     pan: Vec2,
@@ -121,6 +121,11 @@ struct WorldMapViewportState {
 }
 
 impl WorldMapViewportState {
+    #[cfg(target_os = "android")]
+    pub(crate) fn activate_control(&mut self, control: &WorldMapViewControl) {
+        self.requested_action = Some(control.0);
+    }
+
     fn reset(&mut self) {
         self.viewport = None;
         self.viewport_size = Vec2::ZERO;
@@ -259,6 +264,7 @@ fn world_map_viewport_input(
     }
 
     if viewport_state.viewport != Some(viewport_entity) {
+        let previous_viewport = viewport_state.viewport;
         let default_zoom = 1.0;
         let default_pan = world_map_initial_pan(
             canvas_size,
@@ -267,11 +273,23 @@ fn world_map_viewport_input(
             default_zoom,
         );
         viewport_state.viewport = Some(viewport_entity);
-        viewport_state.zoom = default_zoom;
-        viewport_state.pan = default_pan;
         viewport_state.default_zoom = default_zoom;
         viewport_state.default_pan = default_pan;
         viewport_state.viewport_size = viewport_size;
+        if previous_viewport.is_none() {
+            viewport_state.zoom = default_zoom;
+            viewport_state.pan = default_pan;
+        } else {
+            // A dirty spatial presentation can replace the viewport while the
+            // World Map remains open. Keep the user's view instead of resetting
+            // a just-completed zoom action along with the old entity tree.
+            viewport_state.pan = world_map_clamp_pan(
+                viewport_state.pan,
+                viewport_state.zoom,
+                canvas_size,
+                viewport_size,
+            );
+        }
         viewport_state.touches.clear();
         viewport_state.pinch = None;
         viewport_state.mouse = None;
@@ -632,6 +650,10 @@ pub(crate) fn spawn_world_map_view_controls(commands: &mut Commands, parent: Ent
                 )],
             ))
             .id();
+        #[cfg(target_os = "android")]
+        commands
+            .entity(button)
+            .insert(bevy_presentation::UiManualActivation);
         commands.entity(row).add_child(button);
     }
 }

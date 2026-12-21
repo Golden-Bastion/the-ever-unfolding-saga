@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.107: Stabilize Gothic scrollbars and Android spatial controls
+
+- Resolve Gothic scrollbar images and text/layout-affecting UI changes before Bevy's layout pass. Base custom scrollbar visibility on the actual computed scroll range rather than requiring Bevy to expose optional native gutter bounds; size the thumb from visible-content proportions and remove opaque flat-colour underlays so the bundled ornate artwork remains visible. Reconcile mounted tracks against live child entities so stable-host content clears cannot permanently despawn a scrollbar.
+- Route the World Map Zoom In, Zoom Out, Fit, and Reset toolbar controls through the shared spatial completed-touch adapter, separate from map-canvas pan/pinch gestures. Keep the toolbar target alive for the full touch gesture, commit its action directly to viewport state on release, and preserve map zoom/pan when the spatial presentation replaces the viewport entity tree.
+- Move the Android joystick into a persistent overlay root outside the streamed spatial scene, preserve touch ownership by ID until explicit release/cancellation, and tolerate transient missing touch samples. Chunk-residency rebuilds can continue without destroying the joystick or interrupting its active gesture.
+- Bumped Rust and Android version metadata to 0.53.107 / 5300107. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
+
 ### v0.53.106: Stabilize spatial entry, live controls, and Gothic scrolling
 
 - Retry up to eight deterministic world seeds when a new campaign's authored starting area has no land in its continuous-surface projection, preventing the generic local-map fallback from being used over an all-water start. Validate the player's complete collision footprint before activating the spatial controller; if the generated entry is obstructed or too close to water, choose the nearest safe walkable tile. Report and log any area that still has no safe spawn.

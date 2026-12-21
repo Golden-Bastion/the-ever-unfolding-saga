@@ -313,7 +313,7 @@ struct SpatialShaftTransitCaption;
 struct SpatialTransitMarker(bool);
 
 #[derive(Component)]
-struct SpatialJoystickBase;
+struct SpatialJoystickRoot;
 
 #[cfg(target_os = "android")]
 #[derive(Component)]
@@ -343,6 +343,8 @@ struct ActiveSpatialControlTouch {
     dragging: bool,
     #[cfg(any(target_os = "android", test))]
     choice_button: bool,
+    #[cfg(any(target_os = "android", test))]
+    world_map_button: bool,
 }
 
 #[derive(Component)]
@@ -5715,7 +5717,7 @@ type SpatialInteractiveButtonFilter = Or<(
     With<SpatialControlButton>,
     With<bevy_presentation::UiMenuButton>,
     With<bevy_presentation::ChoiceButton>,
-    With<SpatialJoystickBase>,
+    With<bevy_presentation::UiManualActivation>,
 )>;
 
 #[derive(SystemParam)]
@@ -5737,6 +5739,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     geography_map_cache: ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
+    joystick_roots: Query<'w, 's, Entity, With<SpatialJoystickRoot>>,
     world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,
     cameras: Query<'w, 's, (&'static Camera, &'static Transform), With<SpatialWorldCamera>>,
 }
@@ -5759,9 +5762,12 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         mut geography_map_cache,
         mut state,
         roots,
+        joystick_roots,
         world_entities,
         cameras,
     } = params;
+    #[cfg(not(target_os = "android"))]
+    let _ = &joystick_roots;
     let benchmark_active =
         state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
     if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
@@ -6838,8 +6844,24 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
     );
 
     #[cfg(target_os = "android")]
-    if !benchmark_active {
-        spawn_virtual_joystick(&mut commands, root);
+    if !benchmark_active && joystick_roots.is_empty() {
+        let joystick_root = commands
+            .spawn((
+                SpatialJoystickRoot,
+                bevy::picking::Pickable::IGNORE,
+                GlobalZIndex(5),
+                Visibility::Inherited,
+                Node {
+                    width: percent(100),
+                    height: percent(100),
+                    min_width: px(0.0),
+                    min_height: px(0.0),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+            ))
+            .id();
+        spawn_virtual_joystick(&mut commands, joystick_root);
     }
 
     match gameplay.screen {
@@ -7559,7 +7581,6 @@ fn spawn_route_transit_overlay(commands: &mut Commands, parent: Entity, transit:
 fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
     let base = commands
         .spawn((
-            SpatialJoystickBase,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(JOYSTICK_MARGIN_PX),
@@ -7599,6 +7620,7 @@ fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
 }
 
 #[cfg(target_os = "android")]
+#[allow(clippy::too_many_arguments)] // Bevy requires separate touch, navigation, joystick, and UI queries.
 fn update_virtual_joystick(
     touches: Res<Touches>,
     window: Single<&Window, With<PrimaryWindow>>,
@@ -7606,21 +7628,33 @@ fn update_virtual_joystick(
     spatial: Res<SpatialExplorationState>,
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     mut joystick: ResMut<SpatialJoystickState>,
+    mut roots: Query<&mut Visibility, With<SpatialJoystickRoot>>,
     mut thumbs: Query<&mut Node, With<SpatialJoystickThumb>>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || spatial.interaction_wheel.is_some()
-        || runtime_state.is_paused()
-    {
-        joystick.active_touch = None;
-        joystick.direction = Vec2::ZERO;
-        return;
-    }
-
     let center = Vec2::new(
         JOYSTICK_MARGIN_PX + JOYSTICK_RADIUS_PX,
         window.height() - JOYSTICK_MARGIN_PX - JOYSTICK_RADIUS_PX,
     );
+    let controls_visible = navigation.current_screen == Some(ScreenId::SpatialExploration)
+        && spatial.interaction_wheel.is_none()
+        && !runtime_state.is_paused();
+    for mut visibility in &mut roots {
+        *visibility = if controls_visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+
+    if !controls_visible {
+        joystick.active_touch = None;
+        joystick.direction = Vec2::ZERO;
+        for mut node in &mut thumbs {
+            node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+            node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+        }
+        return;
+    }
 
     if joystick.active_touch.is_none() {
         joystick.active_touch = touches
@@ -7629,20 +7663,31 @@ fn update_virtual_joystick(
             .map(|touch| touch.id());
     }
 
-    let offset = joystick.active_touch.and_then(|id| {
-        touches
-            .iter()
-            .find(|touch| touch.id() == id)
-            .map(|touch| touch.position() - center)
-    });
-    if let Some(offset) = offset {
+    let Some(active_touch) = joystick.active_touch else {
+        joystick.direction = Vec2::ZERO;
+        for mut node in &mut thumbs {
+            node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+            node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX);
+        }
+        return;
+    };
+
+    if let Some(touch) = touches.iter().find(|touch| touch.id() == active_touch) {
+        let offset = touch.position() - center;
         joystick.direction = virtual_joystick_direction(offset);
         let thumb_offset = offset.clamp_length_max(JOYSTICK_THUMB_TRAVEL_PX);
         for mut node in &mut thumbs {
             node.left = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.x);
             node.top = px(JOYSTICK_RADIUS_PX - JOYSTICK_THUMB_RADIUS_PX + thumb_offset.y);
         }
-    } else {
+    } else if touches
+        .iter_just_released()
+        .any(|touch| touch.id() == active_touch)
+        || touches.just_canceled(active_touch)
+    {
+        // Only a confirmed release/cancel ends joystick ownership. A missing
+        // sample from Touches::iter() is transient on some Android input frames
+        // and must not cancel a continuous hold.
         joystick.active_touch = None;
         joystick.direction = Vec2::ZERO;
         for mut node in &mut thumbs {
@@ -7653,7 +7698,7 @@ fn update_virtual_joystick(
 }
 
 #[cfg(target_os = "android")]
-#[allow(clippy::too_many_arguments)] // Bevy needs the active screen, touch, and UI target state together.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)] // Bevy needs the active screen, touch, and UI target state together.
 fn spatial_control_touch_input(
     mut commands: Commands,
     touches: Res<Touches>,
@@ -7663,6 +7708,7 @@ fn spatial_control_touch_input(
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
+    mut world_map_viewport: ResMut<crate::bevy_world_map_viewport::WorldMapViewportState>,
     mut activations: MessageWriter<UiButtonActivation>,
     controls: Query<
         (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
@@ -7672,11 +7718,19 @@ fn spatial_control_touch_input(
         (Entity, &ComputedNode, &UiGlobalTransform),
         With<bevy_presentation::ChoiceButton>,
     >,
+    world_map_buttons: Query<(
+        Entity,
+        &ComputedNode,
+        &UiGlobalTransform,
+        &crate::bevy_world_map_viewport::WorldMapViewControl,
+    )>,
 ) {
     let pause_menu_active = runtime_state.is_paused()
         && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
+    let world_map_active = runtime_state.is_paused()
+        && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::WorldMap;
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || (runtime_state.is_paused() && !pause_menu_active)
+        || (runtime_state.is_paused() && !pause_menu_active && !world_map_active)
     {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
@@ -7707,7 +7761,14 @@ fn spatial_control_touch_input(
                     .find(|(_, computed, transform)| {
                         computed.contains_point((**transform).into(), physical_position)
                     })
-                    .map(|(button, _, _)| (button, true))
+                    .map(|(button, _, _)| (button, true, false))
+            } else if world_map_active {
+                world_map_buttons
+                    .iter()
+                    .find(|(_, computed, transform, _)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _, _)| (button, false, true))
             } else {
                 controls
                     .iter()
@@ -7715,15 +7776,16 @@ fn spatial_control_touch_input(
                         control_is_active(**action)
                             && computed.contains_point((**transform).into(), physical_position)
                     })
-                    .map(|(button, _, _, _)| (button, false))
+                    .map(|(button, _, _, _)| (button, false, false))
             };
-            if let Some((button, choice_button)) = target {
+            if let Some((button, choice_button, world_map_button)) = target {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
                     start: touch.position(),
                     dragging: false,
                     choice_button,
+                    world_map_button,
                 });
                 commands.entity(button).insert(Pressed);
                 break;
@@ -7736,6 +7798,8 @@ fn spatial_control_touch_input(
     };
     let target_exists = if active.choice_button {
         choice_buttons.get(active.button).is_ok()
+    } else if active.world_map_button {
+        world_map_buttons.get(active.button).is_ok()
     } else {
         controls.get(active.button).is_ok()
     };
@@ -7759,22 +7823,31 @@ fn spatial_control_touch_input(
                 released.position(),
                 window.scale_factor(),
             );
-            let still_over_button = if active.choice_button {
-                choice_buttons
-                    .get(active.button)
-                    .is_ok_and(|(_, computed, transform)| {
-                        computed.contains_point((**transform).into(), physical_position)
-                    })
+            if active.world_map_button {
+                if let Ok((_, computed, transform, control)) = world_map_buttons.get(active.button)
+                {
+                    if computed.contains_point((**transform).into(), physical_position) {
+                        world_map_viewport.activate_control(control);
+                    }
+                }
             } else {
-                controls
-                    .get(active.button)
-                    .is_ok_and(|(_, computed, transform, action)| {
-                        control_is_active(*action)
-                            && computed.contains_point((**transform).into(), physical_position)
-                    })
-            };
-            if still_over_button {
-                activations.write(UiButtonActivation(active.button));
+                let still_over_button = if active.choice_button {
+                    choice_buttons
+                        .get(active.button)
+                        .is_ok_and(|(_, computed, transform)| {
+                            computed.contains_point((**transform).into(), physical_position)
+                        })
+                } else {
+                    controls
+                        .get(active.button)
+                        .is_ok_and(|(_, computed, transform, action)| {
+                            control_is_active(*action)
+                                && computed.contains_point((**transform).into(), physical_position)
+                        })
+                };
+                if still_over_button {
+                    activations.write(UiButtonActivation(active.button));
+                }
             }
         }
     } else if touches.just_canceled(active.id) || !target_exists {
