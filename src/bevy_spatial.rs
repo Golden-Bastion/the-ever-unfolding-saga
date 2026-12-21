@@ -5768,6 +5768,8 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         world_entities,
         cameras,
     } = params;
+    #[cfg(not(target_os = "android"))]
+    let _ = &joystick_roots;
     let benchmark_active =
         state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
     if (!state.sandbox_mode && !benchmark_active && lifecycle.phase != LifecyclePhase::Complete)
