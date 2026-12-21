@@ -498,6 +498,10 @@ fn render_pause(commands: &mut Commands, parent: Entity, actions: &[PauseAction]
             screen: GameplayMenuScreen::Pause,
             index,
         });
+        #[cfg(target_os = "android")]
+        commands
+            .entity(button)
+            .insert(bevy_presentation::UiManualActivation);
         if index == selected {
             commands
                 .entity(button)
