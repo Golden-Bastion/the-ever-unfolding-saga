@@ -161,9 +161,6 @@ pub struct TextContent;
 #[derive(Component)]
 pub(crate) struct TouchScrollablePanel;
 
-#[derive(Component)]
-struct UiGothicScrollbarMounted;
-
 #[derive(Component, Clone, Copy)]
 struct UiGothicScrollbarTrack {
     panel: Entity,
@@ -3115,15 +3112,17 @@ fn gothic_scrollbar_pointer_progress(
 
 fn mount_gothic_scrollbars(
     mut commands: Commands,
-    panels: Query<
-        Entity,
-        (
-            With<TouchScrollablePanel>,
-            Without<UiGothicScrollbarMounted>,
-        ),
-    >,
+    panels: Query<Entity, With<TouchScrollablePanel>>,
+    tracks: Query<&UiGothicScrollbarTrack>,
 ) {
     for panel in &panels {
+        // Content refreshes intentionally despawn every direct child of some
+        // retained scroll panels. Reconcile against the actual track entity,
+        // not a marker on the panel that can outlive the track it once owned.
+        if tracks.iter().any(|track| track.panel == panel) {
+            continue;
+        }
+
         // Artwork is attached by resolve_ui_gothic_assets before UI layout.
         // Do not add opaque fallback colours: they obscure the transparent
         // detail and ornamental edging in the bundled Gothic scrollbar images.
@@ -3156,10 +3155,7 @@ fn mount_gothic_scrollbars(
             .entity(thumb)
             .insert(UiGothicScrollbarThumb { track });
         commands.entity(track).add_child(thumb);
-        commands
-            .entity(panel)
-            .insert(UiGothicScrollbarMounted)
-            .add_child(track);
+        commands.entity(panel).add_child(track);
     }
 }
 
