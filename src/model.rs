@@ -2475,7 +2475,6 @@ pub fn create_new_state(
     let content = load_campaign_content();
     let base_seed = new_world_seed();
     let mut selected_world = None;
-    let mut selected_seed = base_seed;
 
     for attempt in 0..MAX_START_SURFACE_ATTEMPTS {
         let seed = base_seed.wrapping_add(
@@ -2497,13 +2496,13 @@ pub fn create_new_state(
         content.seed_spatial_areas(&mut world);
 
         if start_area_has_land(&world) || attempt + 1 == MAX_START_SURFACE_ATTEMPTS {
-            selected_seed = seed;
-            selected_world = Some(world);
+            selected_world = Some((seed, world));
             break;
         }
     }
 
-    let mut world = selected_world.expect("at least one world-generation attempt is performed");
+    let (selected_seed, mut world) = selected_world
+        .expect("at least one world-generation attempt is performed");
     world.record_history(0, "A new world stirs beneath ash and ruin.");
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts =
