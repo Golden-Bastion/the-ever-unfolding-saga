@@ -12,6 +12,7 @@ use bevy::ui_widgets::Button;
 use bevy::window::PrimaryWindow;
 use std::collections::HashMap;
 
+use crate::bevy_gameplay::{GameplayMenuScreen, GameplayMenuState};
 use crate::bevy_presentation::{self, NavigationState, ScreenId};
 
 pub(crate) fn install(app: &mut App) {
@@ -109,6 +110,7 @@ struct ActiveWorldMapPinch {
 #[derive(Resource, Default)]
 pub(crate) struct WorldMapViewportState {
     viewport: Option<Entity>,
+    canvas: Option<Entity>,
     zoom: f32,
     pan: Vec2,
     default_zoom: f32,
@@ -128,6 +130,7 @@ impl WorldMapViewportState {
 
     fn reset(&mut self) {
         self.viewport = None;
+        self.canvas = None;
         self.viewport_size = Vec2::ZERO;
         self.touches.clear();
         self.pinch = None;
@@ -232,26 +235,35 @@ fn world_map_viewport_input(
     scroll_pixels_per_line: Res<MouseScrollPixelsPerLine>,
     window: Single<&Window, With<PrimaryWindow>>,
     navigation: Res<NavigationState>,
+    gameplay: Res<GameplayMenuState>,
     mut viewport_state: ResMut<WorldMapViewportState>,
     mut activations: MessageWriter<bevy_presentation::UiButtonActivation>,
     viewports: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<WorldMapViewport>>,
-    mut canvases: Query<(&mut UiTransform, &WorldMapCanvas), With<WorldMapCanvas>>,
+    mut canvases: Query<(Entity, &mut UiTransform, &WorldMapCanvas), With<WorldMapCanvas>>,
     map_buttons: Query<
         (Entity, &ComputedNode, &UiGlobalTransform),
         (With<Button>, With<WorldMapMapNode>),
     >,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration)
+        || gameplay.screen != GameplayMenuScreen::WorldMap
+    {
         viewport_state.reset();
         return;
     }
 
     let Some((viewport_entity, viewport_node, viewport_transform)) = viewports.iter().next() else {
-        viewport_state.reset();
+        // The spatial presentation may replace the complete overlay tree while
+        // the map is still open. Keep camera state through the empty frame.
+        viewport_state.touches.clear();
+        viewport_state.pinch = None;
+        viewport_state.mouse = None;
         return;
     };
-    let Some((mut canvas_transform, canvas)) = canvases.iter_mut().next() else {
-        viewport_state.reset();
+    let Some((canvas_entity, mut canvas_transform, canvas)) = canvases.iter_mut().next() else {
+        viewport_state.touches.clear();
+        viewport_state.pinch = None;
+        viewport_state.mouse = None;
         return;
     };
 
@@ -263,8 +275,10 @@ fn world_map_viewport_input(
         return;
     }
 
-    if viewport_state.viewport != Some(viewport_entity) {
-        let previous_viewport = viewport_state.viewport;
+    if viewport_state.viewport != Some(viewport_entity)
+        || viewport_state.canvas != Some(canvas_entity)
+    {
+        let had_previous_view = viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
         let default_zoom = 1.0;
         let default_pan = world_map_initial_pan(
             canvas_size,
@@ -273,16 +287,16 @@ fn world_map_viewport_input(
             default_zoom,
         );
         viewport_state.viewport = Some(viewport_entity);
+        viewport_state.canvas = Some(canvas_entity);
         viewport_state.default_zoom = default_zoom;
         viewport_state.default_pan = default_pan;
         viewport_state.viewport_size = viewport_size;
-        if previous_viewport.is_none() {
+        if !had_previous_view {
             viewport_state.zoom = default_zoom;
             viewport_state.pan = default_pan;
         } else {
-            // A dirty spatial presentation can replace the viewport while the
-            // World Map remains open. Keep the user's view instead of resetting
-            // a just-completed zoom action along with the old entity tree.
+            // Keep the selected zoom/pan when either half of the map view tree
+            // is replaced. Only the valid pan range changes with new geometry.
             viewport_state.pan = world_map_clamp_pan(
                 viewport_state.pan,
                 viewport_state.zoom,
