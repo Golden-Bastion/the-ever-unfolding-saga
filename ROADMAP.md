@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.105.**
+**Added in v0.53.106:** spatial entry now validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter and use the actual viewport height for range and thumb geometry.
+
+**Repository version at this roadmap revision: 0.53.106.**
 
 **Added in v0.53.105:** the first geography-backed World/Region Map surface presentation now uses persisted location anchors, discovered route geometry, and only the existing bounded broad-terrain summaries for surveyed visible regions. The renderer retains the graph fallback when any visible location lacks an anchor. Detailed terrain/shoreline display, zoom-level-of-detail, a scale legend, and dedicated underground presentation remain future work.
 
