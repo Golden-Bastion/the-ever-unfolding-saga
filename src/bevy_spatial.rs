@@ -312,7 +312,6 @@ struct SpatialShaftTransitCaption;
 #[derive(Component)]
 struct SpatialTransitMarker(bool);
 
-#[cfg(target_os = "android")]
 #[derive(Component)]
 struct SpatialJoystickBase;
 
