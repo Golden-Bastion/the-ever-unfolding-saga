@@ -7649,6 +7649,7 @@ fn spatial_control_touch_input(
     navigation: Res<NavigationState>,
     spatial: Res<SpatialExplorationState>,
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
     mut activations: MessageWriter<UiButtonActivation>,
     controls: Query<
@@ -7657,14 +7658,16 @@ fn spatial_control_touch_input(
     >,
     choice_buttons: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<bevy_presentation::ChoiceButton>>,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+    let pause_menu_active = runtime_state.is_paused()
+        && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
+    if navigation.current_screen != Some(ScreenId::SpatialExploration)
+        || (runtime_state.is_paused() && !pause_menu_active)
+    {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
         }
         return;
     }
-
-    let pause_menu_active = runtime_state.is_paused();
     let interaction_wheel_open = spatial.interaction_wheel.is_some();
     let control_is_active = |action: SpatialAction| {
         matches!(
