@@ -1896,6 +1896,7 @@ pub(crate) fn enter(
             location = %location.name,
             location_id = location.id,
             area_id = %area_id,
+            world_seed,
             surface_land_tiles = ?surface_land_tiles,
             "No safe player spawn position exists in the active spatial area"
         );
@@ -2026,7 +2027,9 @@ pub(crate) fn enter(
     state.message = Some(if safe_spawn.is_some() {
         "Explore the area. Move close to people or objects to interact.".to_string()
     } else {
-        "This area has no safe starting ground. Movement is disabled; regenerate the world and report this seed.".to_string()
+        format!(
+            "This area has no safe starting ground. Movement is disabled. World seed: {world_seed}. Please report this issue."
+        )
     });
     resume_spatial_connector_traversal(state, game);
     if state.connector_traversal.is_none() {
