@@ -3363,11 +3363,14 @@ fn gothic_scrollbar_pointer_input(
     }
 }
 
+type GothicScrollbarPanelData = (&'static ComputedNode, &'static ScrollPosition);
+type GothicScrollbarPanelFilter = (
+    With<TouchScrollablePanel>,
+    Without<UiGothicScrollbarThumb>,
+);
+
 fn sync_gothic_scrollbars(
-    panels: Query<
-        (&ComputedNode, &ScrollPosition),
-        (With<TouchScrollablePanel>, Without<UiGothicScrollbarThumb>),
-    >,
+    panels: Query<GothicScrollbarPanelData, GothicScrollbarPanelFilter>,
     mut tracks: Query<
         (&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility),
         Without<UiGothicScrollbarThumb>,
