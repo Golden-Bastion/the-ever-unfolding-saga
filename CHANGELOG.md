@@ -7,7 +7,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.106: Stabilize spatial entry, live controls, and Gothic scrolling
 
 - Retry up to eight deterministic world seeds when a new campaign's authored starting area has no land in its continuous-surface projection, preventing the generic local-map fallback from being used over an all-water start. Validate the player's complete collision footprint before activating the spatial controller; if the generated entry is obstructed or too close to water, choose the nearest safe walkable tile. Report and log any area that still has no safe spawn.
-- Defer destructive spatial-scene refreshes while the virtual joystick base, spatial action controls, pause header, or pause-menu choice buttons are being touched. This keeps the joystick thumb and pause-menu targets alive throughout a gesture.
+- Route Android pause-menu choices through the same completed-touch activation path as spatial controls, and mark the pause header for a single manual activation path. Defer destructive spatial-scene refreshes while the virtual joystick base, spatial action controls, pause header, or pause-menu choice buttons are being touched, keeping live targets intact throughout a gesture.
 - Give every scrollable panel an explicit Bevy scrollbar gutter. Keep the scroll range aligned with Bevy's content-minus-node-size `ScrollPosition` limit, derive thumb proportions from Bevy's computed vertical-scrollbar geometry, and provide visible stone/bronze fallback styling.
 - Bumped Rust and Android version metadata to 0.53.106. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
 
