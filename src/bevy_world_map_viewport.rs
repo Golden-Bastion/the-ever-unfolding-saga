@@ -121,6 +121,7 @@ pub(crate) struct WorldMapViewportState {
 }
 
 impl WorldMapViewportState {
+    #[cfg(target_os = "android")]
     pub(crate) fn activate_control(&mut self, control: &WorldMapViewControl) {
         self.requested_action = Some(control.0);
     }
