@@ -6848,7 +6848,9 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         let joystick_root = commands
             .spawn((
                 SpatialJoystickRoot,
+                bevy::picking::Pickable::IGNORE,
                 GlobalZIndex(5),
+                Visibility::Inherited,
                 Node {
                     position_type: PositionType::Absolute,
                     left: px(0.0),
