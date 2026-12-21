@@ -315,9 +315,6 @@ struct SpatialTransitMarker(bool);
 #[derive(Component)]
 struct SpatialJoystickRoot;
 
-#[derive(Component)]
-struct SpatialJoystickBase;
-
 #[cfg(target_os = "android")]
 #[derive(Component)]
 struct SpatialJoystickThumb;
@@ -5719,7 +5716,6 @@ type SpatialInteractiveButtonFilter = Or<(
     With<bevy_presentation::UiMenuButton>,
     With<bevy_presentation::ChoiceButton>,
     With<bevy_presentation::UiManualActivation>,
-    With<SpatialJoystickBase>,
 )>;
 
 #[derive(SystemParam)]
@@ -7583,7 +7579,6 @@ fn spawn_route_transit_overlay(commands: &mut Commands, parent: Entity, transit:
 fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
     let base = commands
         .spawn((
-            SpatialJoystickBase,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(JOYSTICK_MARGIN_PX),
