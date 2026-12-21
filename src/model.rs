@@ -2480,7 +2480,6 @@ pub fn create_new_state(
         let seed = base_seed.wrapping_add(u64::from(attempt).wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let config = crate::procedural::WorldGenerationConfig::default();
         let mut world = crate::procedural::generate_world(world_name, seed, config);
-        world.mode = mode;
         world.generation = Some(WorldGenerationMetadata {
             seed,
             region_count: config.region_count,
@@ -2501,6 +2500,7 @@ pub fn create_new_state(
 
     let (selected_seed, mut world) =
         selected_world.expect("at least one world-generation attempt is performed");
+    world.mode = mode;
     world.record_history(0, "A new world stirs beneath ash and ruin.");
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts =
