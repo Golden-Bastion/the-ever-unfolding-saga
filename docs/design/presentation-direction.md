@@ -51,12 +51,13 @@ The current turn-based encounter interface is transitional and is not a target f
 - Keep equipment, inventory, skills, and records closely connected without forcing every detail onto the spatial HUD.
 - Use the same grounded material language as the world for item and equipment art. Avoid decorative rarity treatments that obscure the item's actual form or make the interface visually noisy.
 
-## World map and travel
+## World map, exploration map, and travel
 
-- Use a readable regional map to present known locations, routes or connections, points of interest, and concise location context. Make travel a deliberate action from this view.
-- Let map annotations reflect what the character knows. A location summary may surface services, danger, or useful opportunities when that information is available.
-- The map supports travel between local spatial areas; it is not a replacement for spatial exploration or a remote grand-strategy control surface.
-- Present known locations and discovered routes on the geography-backed surface map. Keep the graph layout as a compatibility fallback when visible locations lack geography anchors; map information must remain bounded by the character's survey and discovery knowledge.
+The World Map is a complete, geography-first cartographic representation of the selected world or region. It shows natural geography and ordinary locations at their real anchors regardless of whether the character has visited them; it is not covered by exploration fog. Discovery enriches annotations and character-known details, while deliberately secret content remains gated by its own discovery rules.
+
+A separate Exploration Map is derived from the same geography and applies the character's fog of war. It may be presented as a compact HUD minimap, an expanded navigation screen, or both. These presentations share the same exploration state and must not become independent geography sources.
+
+The World Map supports deliberate travel decisions and provides regional context; neither map replaces spatial exploration or becomes a remote grand-strategy control surface. The detailed data, knowledge, and presentation boundaries are defined in [World Map and Exploration Map](world-map-and-exploration-map.md).
 
 ## Shared feedback and mobile adaptation
 

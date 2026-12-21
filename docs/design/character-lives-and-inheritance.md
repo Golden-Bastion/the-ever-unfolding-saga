@@ -58,6 +58,8 @@ Progression should broaden a player's options without making preparation, knowle
 
 Implement progression in stages: first make level-ups meaningful and attributes useful, then add skills alongside their activities. Do not create a large set of empty skill tracks before the gameplay exists.
 
+Meditation is the primary in-world activity/interface for deliberate character development and related preparation. It should provide a coherent place to review and spend earned progression choices rather than leaving level-up as an unrelated popup. The meditation experience and its boundaries are specified in [Meditation and Character Development](meditation-and-character-development.md); this document remains authoritative for progression rules and character-life continuity.
+
 ## 3. Self-directed lives and ambitions
 
 Characters may have an optional long-term ambition and optional short-term aims. Examples include monster hunting, exploration, family life, trade, accumulating wealth, service to a faction, settlement-building, leadership, scholarship, craft mastery, or protecting a community.
