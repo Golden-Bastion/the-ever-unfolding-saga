@@ -278,7 +278,8 @@ fn world_map_viewport_input(
     if viewport_state.viewport != Some(viewport_entity)
         || viewport_state.canvas != Some(canvas_entity)
     {
-        let had_previous_view = viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
+        let had_previous_view =
+            viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
         let default_zoom = 1.0;
         let default_pan = world_map_initial_pan(
             canvas_size,
