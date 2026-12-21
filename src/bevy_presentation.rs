@@ -3085,9 +3085,14 @@ const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
 const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
 
 fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
-    // Match Bevy's ScrollPosition range: content height minus the node's
-    // computed viewport size, converted from physical to logical pixels.
-    ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor).max(0.0)
+    // Mirror Taffy's scroll_height calculation used by Bevy's UI layout.
+    // The scrollable overflow starts at the padding-box scroll origin, so the
+    // reachable range includes border and horizontal-scrollbar contributions.
+    let scrollbar_height = panel.scrollbar_size.y.min(panel.size.y);
+    let border_height = panel.border.min_inset.y + panel.border.max_inset.y;
+    ((panel.content_size.y + scrollbar_height - panel.size.y + border_height).max(0.0)
+        * panel.inverse_scale_factor)
+        .max(0.0)
 }
 
 fn gothic_scrollbar_pointer_progress(
@@ -3120,18 +3125,22 @@ fn mount_gothic_scrollbars(
             continue;
         }
 
-        // Artwork is attached by resolve_ui_gothic_assets before UI layout.
-        // Do not add opaque fallback colours: they obscure the transparent
-        // detail and ornamental edging in the bundled Gothic scrollbar images.
+        // Sprites are layered over restrained Gothic-toned geometry. The
+        // fallback remains visible if an image cannot be resolved, while the
+        // recessed rail and bronze thumb show through transparent sprite detail.
         let thumb = commands
-            .spawn(Node {
-                position_type: PositionType::Absolute,
-                left: px(-3.0),
-                top: px(0.0),
-                width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
-                height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
-                ..default()
-            })
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(-3.0),
+                    top: px(0.0),
+                    width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
+                    height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.28, 0.22, 0.14, 0.86)),
+                BorderColor::all(Color::srgba(0.72, 0.59, 0.39, 0.92)),
+            ))
             .id();
         let track = commands
             .spawn((
@@ -3146,6 +3155,8 @@ fn mount_gothic_scrollbars(
                     width: px(UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX),
                     ..default()
                 },
+                BackgroundColor(Color::srgba(0.035, 0.03, 0.025, 0.88)),
+                BorderColor::all(Color::srgba(0.42, 0.34, 0.23, 0.9)),
             ))
             .id();
         commands
@@ -3393,7 +3404,7 @@ fn sync_gothic_scrollbars(
             .vertical_scrollbar()
             .map(|(gutter, _)| gutter.size().y)
             .filter(|height| height.is_finite() && *height > 0.0)
-            .unwrap_or(panel_node.size.y);
+            .unwrap_or_else(|| panel_node.content_box().height().max(0.0));
         let content_height = panel_node.content_size.y.max(f32::EPSILON);
         let thumb_ratio = (viewport_height / content_height).clamp(0.0, 1.0);
         let minimum_thumb_height = UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX.min(track_height);
