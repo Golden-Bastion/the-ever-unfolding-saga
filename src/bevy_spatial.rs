@@ -343,6 +343,8 @@ struct ActiveSpatialControlTouch {
     dragging: bool,
     #[cfg(any(target_os = "android", test))]
     choice_button: bool,
+    #[cfg(any(target_os = "android", test))]
+    world_map_button: bool,
 }
 
 #[derive(Component)]
@@ -7713,11 +7715,17 @@ fn spatial_control_touch_input(
         (Entity, &ComputedNode, &UiGlobalTransform),
         With<bevy_presentation::ChoiceButton>,
     >,
+    world_map_buttons: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        With<crate::bevy_world_map_viewport::WorldMapViewControl>,
+    >,
 ) {
     let pause_menu_active = runtime_state.is_paused()
         && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
+    let world_map_active = runtime_state.is_paused()
+        && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::WorldMap;
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || (runtime_state.is_paused() && !pause_menu_active)
+        || (runtime_state.is_paused() && !pause_menu_active && !world_map_active)
     {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
@@ -7748,7 +7756,14 @@ fn spatial_control_touch_input(
                     .find(|(_, computed, transform)| {
                         computed.contains_point((**transform).into(), physical_position)
                     })
-                    .map(|(button, _, _)| (button, true))
+                    .map(|(button, _, _)| (button, true, false))
+            } else if world_map_active {
+                world_map_buttons
+                    .iter()
+                    .find(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _)| (button, false, true))
             } else {
                 controls
                     .iter()
@@ -7756,15 +7771,16 @@ fn spatial_control_touch_input(
                         control_is_active(**action)
                             && computed.contains_point((**transform).into(), physical_position)
                     })
-                    .map(|(button, _, _, _)| (button, false))
+                    .map(|(button, _, _, _)| (button, false, false))
             };
-            if let Some((button, choice_button)) = target {
+            if let Some((button, choice_button, world_map_button)) = target {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
                     start: touch.position(),
                     dragging: false,
                     choice_button,
+                    world_map_button,
                 });
                 commands.entity(button).insert(Pressed);
                 break;
@@ -7777,6 +7793,8 @@ fn spatial_control_touch_input(
     };
     let target_exists = if active.choice_button {
         choice_buttons.get(active.button).is_ok()
+    } else if active.world_map_button {
+        world_map_buttons.get(active.button).is_ok()
     } else {
         controls.get(active.button).is_ok()
     };
@@ -7802,6 +7820,12 @@ fn spatial_control_touch_input(
             );
             let still_over_button = if active.choice_button {
                 choice_buttons
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+            } else if active.world_map_button {
+                world_map_buttons
                     .get(active.button)
                     .is_ok_and(|(_, computed, transform)| {
                         computed.contains_point((**transform).into(), physical_position)
