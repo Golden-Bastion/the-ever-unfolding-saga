@@ -7706,6 +7706,7 @@ fn spatial_control_touch_input(
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
+    mut world_map_viewport: ResMut<crate::bevy_world_map_viewport::WorldMapViewportState>,
     mut activations: MessageWriter<UiButtonActivation>,
     controls: Query<
         (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
@@ -7716,8 +7717,12 @@ fn spatial_control_touch_input(
         With<bevy_presentation::ChoiceButton>,
     >,
     world_map_buttons: Query<
-        (Entity, &ComputedNode, &UiGlobalTransform),
-        With<crate::bevy_world_map_viewport::WorldMapViewControl>,
+        (
+            Entity,
+            &ComputedNode,
+            &UiGlobalTransform,
+            &crate::bevy_world_map_viewport::WorldMapViewControl,
+        ),
     >,
 ) {
     let pause_menu_active = runtime_state.is_paused()
@@ -7760,10 +7765,10 @@ fn spatial_control_touch_input(
             } else if world_map_active {
                 world_map_buttons
                     .iter()
-                    .find(|(_, computed, transform)| {
+                    .find(|(_, computed, transform, _)| {
                         computed.contains_point((**transform).into(), physical_position)
                     })
-                    .map(|(button, _, _)| (button, false, true))
+                    .map(|(button, _, _, _)| (button, false, true))
             } else {
                 controls
                     .iter()
@@ -7825,11 +7830,14 @@ fn spatial_control_touch_input(
                         computed.contains_point((**transform).into(), physical_position)
                     })
             } else if active.world_map_button {
-                world_map_buttons
-                    .get(active.button)
-                    .is_ok_and(|(_, computed, transform)| {
-                        computed.contains_point((**transform).into(), physical_position)
-                    })
+                if let Ok((_, computed, transform, control)) =
+                    world_map_buttons.get(active.button)
+                {
+                    if computed.contains_point((**transform).into(), physical_position) {
+                        world_map_viewport.activate_control(control);
+                    }
+                }
+                false
             } else {
                 controls
                     .get(active.button)
