@@ -2,6 +2,8 @@
 
 The World Map is the focused surface for understanding the current region, current location, previously visited places, and established travel connections. It is opened from the spatial pause menu. It provides fast travel between known locations without replacing ordinary physical exploration or creating a second travel ruleset.
 
+> **Design target:** this file records the current discovery-limited implementation. The intended product separates a complete cartographic World Map from a fogged player-facing Exploration Map; see [World Map and Exploration Map](../design/world-map-and-exploration-map.md). The current visibility rules below are implementation facts, not the final design.
+
 ## Geography-backed presentation
 
 The map is now a geography-backed presentation rather than a generic diagram. It projects persisted location anchors and discovered route geometry into a bounded canvas, and builds the backdrop from the existing bounded broad-terrain summary for each surveyed visible surface region. Each region is represented by its dominant summary category; the renderer does not resample detailed terrain, climate, or hydrology across the region. This keeps map information within the existing survey contract rather than turning a survey into full-resolution cartographic knowledge.
