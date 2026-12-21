@@ -761,6 +761,7 @@ pub fn spawn_panel(commands: &mut Commands, parent: Entity) -> Entity {
                 border: UiRect::all(px(1)),
                 border_radius: BorderRadius::all(px(4)),
                 overflow: Overflow::scroll(),
+                scrollbar_width: UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX,
                 ..default()
             },
             UiSurface,
@@ -946,6 +947,7 @@ fn scrollable_list_node() -> Node {
         flex_direction: FlexDirection::Column,
         row_gap: panel_gap(),
         overflow: Overflow::scroll(),
+        scrollbar_width: UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX,
         ..default()
     }
 }
@@ -2411,6 +2413,8 @@ pub fn spawn_menu_button(
             )],
         ))
         .id();
+    #[cfg(target_os = "android")]
+    commands.entity(button).insert(UiManualActivation);
     commands.entity(parent).add_child(button);
     button
 }
@@ -3067,16 +3071,15 @@ fn restore_rebuilt_scroll_positions(
     snapshot.panel_entities = current_entities;
 }
 
-const UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX: f32 = 18.0;
+pub(crate) const UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX: f32 = 18.0;
 const UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX: f32 = 24.0;
 const UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX: f32 = 44.0;
 const UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX: f32 = 2.0;
 const UI_GOTHIC_SCROLLBAR_VERTICAL_INSET_PX: f32 = 4.0;
 
 fn gothic_scrollbar_max_scroll(panel: &ComputedNode) -> f32 {
-    // ComputedNode sizes are physical pixels; ScrollPosition is logical pixels.
-    // Match Bevy's own scroll-range calculation rather than subtracting the
-    // allocated scrollbar gutter from the visible viewport a second time.
+    // Match Bevy's ScrollPosition range: content height minus the node's
+    // computed viewport size, converted from physical to logical pixels.
     ((panel.content_size.y - panel.size.y).max(0.0) * panel.inverse_scale_factor).max(0.0)
 }
 
@@ -3109,20 +3112,26 @@ fn mount_gothic_scrollbars(
 ) {
     for panel in &panels {
         let thumb = commands
-            .spawn(Node {
-                position_type: PositionType::Absolute,
-                left: px(-3.0),
-                top: px(0.0),
-                width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
-                height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
-                ..default()
-            })
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(-3.0),
+                    top: px(0.0),
+                    width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
+                    height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
+                    ..default()
+                },
+                BackgroundColor(Color::srgba(0.55, 0.42, 0.22, 0.95)),
+                BorderColor::all(THEME_TEXT),
+            ))
             .id();
         let track = commands
             .spawn((
                 UiGothicScrollbarTrack { panel, thumb },
                 IgnoreScroll(BVec2::TRUE),
                 ZIndex(20),
+                BackgroundColor(Color::srgba(0.02, 0.02, 0.02, 0.82)),
+                BorderColor::all(THEME_BORDER),
                 Node {
                     position_type: PositionType::Absolute,
                     right: px(UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX),
@@ -3354,20 +3363,42 @@ fn gothic_scrollbar_pointer_input(
     }
 }
 
+type GothicScrollbarPanelData = (&'static ComputedNode, &'static ScrollPosition);
+type GothicScrollbarPanelFilter = (With<TouchScrollablePanel>, Without<UiGothicScrollbarThumb>);
+
 fn sync_gothic_scrollbars(
-    panels: Query<(&ComputedNode, &ScrollPosition), With<TouchScrollablePanel>>,
-    mut tracks: Query<(&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility)>,
-    mut thumbs: Query<(&ComputedNode, &mut Node), With<UiGothicScrollbarThumb>>,
+    panels: Query<GothicScrollbarPanelData, GothicScrollbarPanelFilter>,
+    mut tracks: Query<
+        (&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility),
+        Without<UiGothicScrollbarThumb>,
+    >,
+    mut thumbs: Query<(&mut ComputedNode, &mut Node), With<UiGothicScrollbarThumb>>,
 ) {
     for (track, track_node, mut visibility) in &mut tracks {
-        let (Ok((panel_node, scroll)), Ok((thumb_node, mut thumb_layout))) =
+        let (Ok((panel_node, scroll)), Ok((mut thumb_node, mut thumb_layout))) =
             (panels.get(track.panel), thumbs.get_mut(track.thumb))
         else {
             continue;
         };
         let max_scroll = gothic_scrollbar_max_scroll(panel_node);
         let track_height = track_node.size.y * track_node.inverse_scale_factor;
-        let thumb_height = thumb_node.size.y * thumb_node.inverse_scale_factor;
+        let Some((gutter, thumb_bounds)) = panel_node.vertical_scrollbar() else {
+            *visibility = Visibility::Hidden;
+            thumb_layout.top = px(0.0);
+            continue;
+        };
+        let gutter_height = gutter.size().y;
+        let thumb_ratio = if gutter_height > f32::EPSILON {
+            ((thumb_bounds[1] - thumb_bounds[0]) / gutter_height).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let minimum_thumb_height = UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX.min(track_height);
+        let thumb_height = (track_height * thumb_ratio).clamp(minimum_thumb_height, track_height);
+        let thumb_height_physical = thumb_height / thumb_node.inverse_scale_factor;
+        thumb_node.size.y = thumb_height_physical;
+        thumb_node.unrounded_size.y = thumb_height_physical;
+        thumb_layout.height = px(thumb_height);
         let thumb_travel = track_height - thumb_height;
 
         if max_scroll <= 0.5 || thumb_travel <= f32::EPSILON {

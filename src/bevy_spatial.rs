@@ -312,6 +312,9 @@ struct SpatialShaftTransitCaption;
 #[derive(Component)]
 struct SpatialTransitMarker(bool);
 
+#[derive(Component)]
+struct SpatialJoystickBase;
+
 #[cfg(target_os = "android")]
 #[derive(Component)]
 struct SpatialJoystickThumb;
@@ -338,6 +341,8 @@ struct ActiveSpatialControlTouch {
     start: Vec2,
     #[cfg(any(target_os = "android", test))]
     dragging: bool,
+    #[cfg(any(target_os = "android", test))]
+    choice_button: bool,
 }
 
 #[derive(Component)]
@@ -1431,6 +1436,7 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.session = None;
     let previous_maps = std::mem::take(&mut state.maps);
     state.area_surfaces.clear();
     state.area_streaming_plan = None;
@@ -1447,9 +1453,18 @@ pub(crate) fn enter(
     state.route_transit = None;
     state.clock_elapsed_seconds = 0.0;
     let Some(location) = game.world.location_by_id(game.character.location_id) else {
+        warn!(
+            character_location_id = game.character.location_id,
+            world_id = game.world.id,
+            "Cannot enter spatial exploration because the character's location is missing"
+        );
         state.biome = None;
         state.surface = None;
+        state.surface_sampler = None;
         state.geology = None;
+        state.message =
+            Some("The character's starting location is missing from this world.".to_string());
+        state.dirty = true;
         return;
     };
     let location_id = format!("location.{}", location.id);
@@ -1850,6 +1865,52 @@ pub(crate) fn enter(
         state.surface.as_ref(),
         placement_transform.as_ref(),
     );
+    let surface_land_tiles = state.surface.as_ref().map(|surface| {
+        (0..map.height)
+            .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+            .filter(|(x, y)| {
+                surface
+                    .sample_at_tile(*x, *y)
+                    .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
+            })
+            .count()
+    });
+    if surface_land_tiles == Some(0) {
+        warn!(
+            location = %location.name,
+            location_id = location.id,
+            area_id = %area_id,
+            world_seed,
+            "The active outdoor surface contains no land tiles; the generic local-map fallback may be in use"
+        );
+    }
+    let preferred_entry = map.entry;
+    let safe_spawn = if let (Some(surface), Some(sampler)) =
+        (state.surface.as_ref(), state.surface_sampler.as_mut())
+    {
+        nearest_walkable_spawn_position(&map, preferred_entry, |position| {
+            is_outdoor_position_walkable(&map, surface, sampler, position, None)
+        })
+    } else {
+        nearest_walkable_spawn_position(&map, preferred_entry, |position| {
+            is_position_walkable(&map, position)
+        })
+    };
+    if let Some(position) = safe_spawn {
+        map.entry = GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        };
+    } else {
+        warn!(
+            location = %location.name,
+            location_id = location.id,
+            area_id = %area_id,
+            world_seed,
+            surface_land_tiles = ?surface_land_tiles,
+            "No safe player spawn position exists in the active spatial area"
+        );
+    }
     state.maps.insert(area_id.clone(), map);
     let map = state.maps.get(&area_id).expect("map was just inserted");
     let matching_session = game
@@ -1917,7 +1978,8 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
-    state.position_valid_for_area = local_position_is_inside_map(position, map);
+    state.position_valid_for_area =
+        safe_spawn.is_some() && local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
     let area_tile_size_mm = existing_area
         .map(|area| area.transform.tile_size_mm)
@@ -1972,8 +2034,17 @@ pub(crate) fn enter(
                 .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
-    state.message =
-        Some("Explore the area. Move close to people or objects to interact.".to_string());
+    state.message = Some(if safe_spawn.is_none() {
+        format!(
+            "This area has no safe starting ground. Movement is disabled. World seed: {world_seed}. Please report this issue."
+        )
+    } else if surface_land_tiles == Some(0) {
+        format!(
+            "This area's continuous surface has no land; a local-map fallback may be active. World seed: {world_seed}."
+        )
+    } else {
+        "Explore the area. Move close to people or objects to interact.".to_string()
+    });
     resume_spatial_connector_traversal(state, game);
     if state.connector_traversal.is_none() {
         map_mark_discovered(state, position);
@@ -5643,6 +5714,8 @@ type SpatialInteractiveButtonData = (&'static ComputedNode, &'static UiGlobalTra
 type SpatialInteractiveButtonFilter = Or<(
     With<SpatialControlButton>,
     With<bevy_presentation::UiMenuButton>,
+    With<bevy_presentation::ChoiceButton>,
+    With<SpatialJoystickBase>,
 )>;
 
 #[derive(SystemParam)]
@@ -7486,6 +7559,7 @@ fn spawn_route_transit_overlay(commands: &mut Commands, parent: Entity, transit:
 fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
     let base = commands
         .spawn((
+            SpatialJoystickBase,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(JOYSTICK_MARGIN_PX),
@@ -7587,21 +7661,28 @@ fn spatial_control_touch_input(
     navigation: Res<NavigationState>,
     spatial: Res<SpatialExplorationState>,
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    gameplay: Res<crate::bevy_gameplay::GameplayMenuState>,
     mut touch_state: ResMut<SpatialControlTouchState>,
     mut activations: MessageWriter<UiButtonActivation>,
     controls: Query<
         (Entity, &ComputedNode, &UiGlobalTransform, &SpatialAction),
         With<SpatialControlButton>,
     >,
+    choice_buttons: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        With<bevy_presentation::ChoiceButton>,
+    >,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) || runtime_state.is_paused()
+    let pause_menu_active = runtime_state.is_paused()
+        && gameplay.screen == crate::bevy_gameplay::GameplayMenuScreen::Pause;
+    if navigation.current_screen != Some(ScreenId::SpatialExploration)
+        || (runtime_state.is_paused() && !pause_menu_active)
     {
         if let Some(active) = touch_state.active.take() {
             commands.entity(active.button).remove::<Pressed>();
         }
         return;
     }
-
     let interaction_wheel_open = spatial.interaction_wheel.is_some();
     let control_is_active = |action: SpatialAction| {
         matches!(
@@ -7620,17 +7701,29 @@ fn spatial_control_touch_input(
         for touch in touches.iter_just_pressed() {
             let physical_position =
                 bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
-            if let Some((button, _, _, _)) =
-                controls.iter().find(|(_, computed, transform, action)| {
-                    control_is_active(**action)
-                        && computed.contains_point((**transform).into(), physical_position)
-                })
-            {
+            let target = if pause_menu_active {
+                choice_buttons
+                    .iter()
+                    .find(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _)| (button, true))
+            } else {
+                controls
+                    .iter()
+                    .find(|(_, computed, transform, action)| {
+                        control_is_active(**action)
+                            && computed.contains_point((**transform).into(), physical_position)
+                    })
+                    .map(|(button, _, _, _)| (button, false))
+            };
+            if let Some((button, choice_button)) = target {
                 touch_state.active = Some(ActiveSpatialControlTouch {
                     id: touch.id(),
                     button,
                     start: touch.position(),
                     dragging: false,
+                    choice_button,
                 });
                 commands.entity(button).insert(Pressed);
                 break;
@@ -7640,6 +7733,11 @@ fn spatial_control_touch_input(
 
     let Some(mut active) = touch_state.active else {
         return;
+    };
+    let target_exists = if active.choice_button {
+        choice_buttons.get(active.button).is_ok()
+    } else {
+        controls.get(active.button).is_ok()
     };
     if let Some(touch) = touches.iter().find(|touch| touch.id() == active.id) {
         if !active.dragging && touch.position().distance(active.start) > 12.0 {
@@ -7661,19 +7759,25 @@ fn spatial_control_touch_input(
                 released.position(),
                 window.scale_factor(),
             );
-            let still_over_button = controls
-                .iter()
-                .find(|(entity, _, _, action)| {
-                    *entity == active.button && control_is_active(**action)
-                })
-                .is_some_and(|(_, computed, transform, _)| {
-                    computed.contains_point((**transform).into(), physical_position)
-                });
+            let still_over_button = if active.choice_button {
+                choice_buttons
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform)| {
+                        computed.contains_point((**transform).into(), physical_position)
+                    })
+            } else {
+                controls
+                    .get(active.button)
+                    .is_ok_and(|(_, computed, transform, action)| {
+                        control_is_active(*action)
+                            && computed.contains_point((**transform).into(), physical_position)
+                    })
+            };
             if still_over_button {
                 activations.write(UiButtonActivation(active.button));
             }
         }
-    } else if touches.just_canceled(active.id) || controls.get(active.button).is_err() {
+    } else if touches.just_canceled(active.id) || !target_exists {
         touch_state.active = None;
         commands.entity(active.button).remove::<Pressed>();
     }
@@ -10521,7 +10625,11 @@ fn is_outdoor_position_walkable(
                 x: sample_position.x.floor() as u16,
                 y: sample_position.y.floor() as u16,
             };
-            return map.is_walkable(cell)
+            let Some(surface_sample) = surface.sample_at_tile(cell.x, cell.y) else {
+                return false;
+            };
+            return surface_sample.water() == SurfaceWaterFeature::Land
+                && map.is_walkable(cell)
                 && !map.encounters.iter().any(|encounter| {
                     encounter.status == SpatialEncounterStatus::Active && encounter.position == cell
                 });
@@ -10590,6 +10698,36 @@ fn can_cross_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
         y: to.y.floor().max(0.0) as u16,
     };
     from_cell == to_cell || map.can_cross_edge(from_cell, to_cell)
+}
+
+fn nearest_walkable_spawn_position(
+    map: &LocalMap,
+    preferred: GridPosition,
+    mut is_walkable: impl FnMut(Vec2) -> bool,
+) -> Option<Vec2> {
+    let center = Vec2::new(f32::from(preferred.x) + 0.5, f32::from(preferred.y) + 0.5);
+    if is_walkable(center) {
+        return Some(center);
+    }
+
+    let max_distance = u32::from(map.width) + u32::from(map.height);
+    for distance in 1..=max_distance {
+        for y in 0..map.height {
+            for x in 0..map.width {
+                let cell_distance =
+                    u32::from(x.abs_diff(preferred.x)) + u32::from(y.abs_diff(preferred.y));
+                if cell_distance != distance {
+                    continue;
+                }
+                let position = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
+                if is_walkable(position) {
+                    return Some(position);
+                }
+            }
+        }
+    }
+
+    None
 }
 
 fn is_position_walkable(map: &LocalMap, position: Vec2) -> bool {

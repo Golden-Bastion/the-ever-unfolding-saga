@@ -2464,6 +2464,8 @@ fn new_world_seed() -> u64 {
         .unwrap_or(0)
 }
 
+const MAX_START_SURFACE_ATTEMPTS: u8 = 8;
+
 pub fn create_new_state(
     world_name: &str,
     mode: WorldMode,
@@ -2471,21 +2473,34 @@ pub fn create_new_state(
     title: String,
 ) -> GameState {
     let content = load_campaign_content();
-    let config = crate::procedural::WorldGenerationConfig::default();
-    let seed = new_world_seed();
-    let mut world = crate::procedural::generate_world(world_name, seed, config);
+    let base_seed = new_world_seed();
+    let mut selected_world = None;
+
+    for attempt in 0..MAX_START_SURFACE_ATTEMPTS {
+        let seed = base_seed.wrapping_add(u64::from(attempt).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let config = crate::procedural::WorldGenerationConfig::default();
+        let mut world = crate::procedural::generate_world(world_name, seed, config);
+        world.generation = Some(WorldGenerationMetadata {
+            seed,
+            region_count: config.region_count,
+            location_count: config.location_count,
+            extra_edges: config.extra_edges,
+            geography_ruleset_version: GEOGRAPHY_RULESET_VERSION,
+        });
+        world.geography_seed = Some(seed);
+        world.geography_ruleset_version = GEOGRAPHY_RULESET_VERSION;
+        crate::procedural::place_authored_content(&mut world, &content);
+        content.seed_spatial_areas(&mut world);
+
+        if start_area_has_land(&world) || attempt + 1 == MAX_START_SURFACE_ATTEMPTS {
+            selected_world = Some((seed, world));
+            break;
+        }
+    }
+
+    let (selected_seed, mut world) =
+        selected_world.expect("at least one world-generation attempt is performed");
     world.mode = mode;
-    world.generation = Some(WorldGenerationMetadata {
-        seed,
-        region_count: config.region_count,
-        location_count: config.location_count,
-        extra_edges: config.extra_edges,
-        geography_ruleset_version: GEOGRAPHY_RULESET_VERSION,
-    });
-    world.geography_seed = Some(seed);
-    world.geography_ruleset_version = GEOGRAPHY_RULESET_VERSION;
-    crate::procedural::place_authored_content(&mut world, &content);
-    content.seed_spatial_areas(&mut world);
     world.record_history(0, "A new world stirs beneath ash and ruin.");
     let mut character = world.spawn_character(character_name, title);
     character.appearance_parts =
@@ -2503,9 +2518,64 @@ pub fn create_new_state(
         npcs: Vec::new(),
         quests: Vec::new(),
         last_announced_location_id: None,
-        rng_state: crate::rng::DeterministicRng::new(seed ^ 0xA5A5_5A5A_1234_5678).state(),
+        rng_state: crate::rng::DeterministicRng::new(selected_seed ^ 0xA5A5_5A5A_1234_5678).state(),
         campaign_content: Some(content),
     }
+}
+
+fn start_area_has_land(world: &World) -> bool {
+    let Some(location) = world.locations.first() else {
+        return false;
+    };
+    let area_id = world.primary_spatial_area_id(location.id);
+    let Some(blueprint) = world.spatial_area_blueprint_by_id(&area_id) else {
+        return false;
+    };
+    if blueprint.environment != crate::spatial::SpatialEnvironment::Surface
+        || blueprint.tile_size_mm
+            != u32::try_from(crate::geography::local_surface::LOCAL_SURFACE_TILE_SIZE_MM)
+                .unwrap_or(4_000)
+    {
+        return true;
+    }
+    let Some(anchor) = world
+        .location_geography
+        .iter()
+        .find(|record| record.location_id == location.id)
+        .map(|record| record.anchor)
+    else {
+        return false;
+    };
+    let world_seed = world
+        .geography_seed
+        .or_else(|| world.generation.as_ref().map(|metadata| metadata.seed))
+        .unwrap_or(world.id);
+    let ruleset_version = world.geography_ruleset_version.max(
+        world
+            .generation
+            .as_ref()
+            .map(|metadata| metadata.geography_ruleset_version)
+            .unwrap_or_default(),
+    );
+    let Some(surface) = LocalSurfaceMap::sample_location_with_offset(
+        world_seed,
+        ruleset_version,
+        anchor,
+        blueprint.width,
+        blueprint.height,
+        blueprint.horizontal_offset_x_mm,
+        blueprint.horizontal_offset_z_mm,
+    ) else {
+        return false;
+    };
+
+    (0..blueprint.height).any(|y| {
+        (0..blueprint.width).any(|x| {
+            surface.sample_at_tile(x, y).is_some_and(|sample| {
+                sample.water() == crate::geography::local_surface::SurfaceWaterFeature::Land
+            })
+        })
+    })
 }
 
 pub fn create_inherited_state(

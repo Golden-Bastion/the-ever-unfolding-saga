@@ -14,7 +14,9 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Repository version at this roadmap revision: 0.53.105.**
+**Added in v0.53.106:** new campaigns retry deterministic world seeds when the authored starting area's continuous-surface projection contains no land. Spatial entry also validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Android pause-menu choices use completed-touch activation, while dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter, follow Bevy's content-minus-node-size scroll limit, and use computed vertical-scrollbar bounds for thumb geometry.
+
+**Repository version at this roadmap revision: 0.53.106.**
 
 **Added in v0.53.105:** the first geography-backed World/Region Map surface presentation now uses persisted location anchors, discovered route geometry, and only the existing bounded broad-terrain summaries for surveyed visible regions. The renderer retains the graph fallback when any visible location lacks an anchor. Detailed terrain/shoreline display, zoom-level-of-detail, a scale legend, and dedicated underground presentation remain future work.
 
