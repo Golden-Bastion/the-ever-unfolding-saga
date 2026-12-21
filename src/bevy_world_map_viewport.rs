@@ -107,7 +107,7 @@ struct ActiveWorldMapPinch {
 }
 
 #[derive(Resource, Default)]
-struct WorldMapViewportState {
+pub(crate) struct WorldMapViewportState {
     viewport: Option<Entity>,
     zoom: f32,
     pan: Vec2,
@@ -121,6 +121,10 @@ struct WorldMapViewportState {
 }
 
 impl WorldMapViewportState {
+    pub(crate) fn activate_control(&mut self, control: &WorldMapViewControl) {
+        self.requested_action = Some(control.0);
+    }
+
     fn reset(&mut self) {
         self.viewport = None;
         self.viewport_size = Vec2::ZERO;
