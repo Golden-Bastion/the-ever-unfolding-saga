@@ -10626,7 +10626,11 @@ fn is_outdoor_position_walkable(
                 x: sample_position.x.floor() as u16,
                 y: sample_position.y.floor() as u16,
             };
-            return map.is_walkable(cell)
+            let Some(surface_sample) = surface.sample_at_tile(cell.x, cell.y) else {
+                return false;
+            };
+            return surface_sample.water() == SurfaceWaterFeature::Land
+                && map.is_walkable(cell)
                 && !map.encounters.iter().any(|encounter| {
                     encounter.status == SpatialEncounterStatus::Active && encounter.position == cell
                 });
