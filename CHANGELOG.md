@@ -8,7 +8,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Validate the player's complete collision footprint against the active area's walkability and sampled outdoor land before activating the spatial controller. If the generated entry is obstructed or too close to water, choose the nearest safe walkable tile; report and log areas that contain no safe spawn instead of treating an invalid entry as valid.
 - Defer destructive spatial-scene refreshes while the virtual joystick base, spatial action controls, pause header, or pause-menu choice buttons are being touched. This keeps the joystick thumb and pause-menu targets alive throughout a gesture.
-- Give every scrollable panel an explicit Bevy scrollbar gutter. Calculate the scroll range from the actual computed viewport gutter rather than the full padded/bordered panel, derive thumb proportions from Bevy's computed scrollbar geometry, and provide visible stone/bronze fallback styling.
+- Give every scrollable panel an explicit Bevy scrollbar gutter. Keep the scroll range aligned with Bevy's content-minus-node-size `ScrollPosition` limit, derive thumb proportions from Bevy's computed vertical-scrollbar geometry, and provide visible stone/bronze fallback styling.
 - Bumped Rust and Android version metadata to 0.53.106. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
 
 ### v0.53.105: Geography-backed World/Region Map
