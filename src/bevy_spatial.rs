@@ -5728,6 +5728,7 @@ type SpatialInteractiveButtonFilter = Or<(
     With<SpatialControlButton>,
     With<bevy_presentation::UiMenuButton>,
     With<bevy_presentation::ChoiceButton>,
+    With<bevy_presentation::UiManualActivation>,
     With<SpatialJoystickBase>,
 )>;
 
