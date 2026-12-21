@@ -3364,8 +3364,14 @@ fn gothic_scrollbar_pointer_input(
 }
 
 fn sync_gothic_scrollbars(
-    panels: Query<(&ComputedNode, &ScrollPosition), With<TouchScrollablePanel>>,
-    mut tracks: Query<(&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility)>,
+    panels: Query<
+        (&ComputedNode, &ScrollPosition),
+        (With<TouchScrollablePanel>, Without<UiGothicScrollbarThumb>),
+    >,
+    mut tracks: Query<
+        (&UiGothicScrollbarTrack, &ComputedNode, &mut Visibility),
+        Without<UiGothicScrollbarThumb>,
+    >,
     mut thumbs: Query<(&mut ComputedNode, &mut Node), With<UiGothicScrollbarThumb>>,
 ) {
     for (track, track_node, mut visibility) in &mut tracks {
