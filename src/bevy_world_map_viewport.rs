@@ -21,6 +21,14 @@ pub(crate) fn install(app: &mut App) {
             world_map_viewport_input.after(bevy::ui::UiSystems::Focus),
         )
         .add_systems(Update, world_map_control_input);
+
+    #[cfg(target_os = "android")]
+    app.add_systems(
+        PreUpdate,
+        world_map_control_touch_input
+            .after(bevy::ui::UiSystems::Focus)
+            .after(world_map_viewport_input),
+    );
 }
 
 #[derive(Component)]
@@ -99,6 +107,7 @@ impl ActiveWorldMapGesture {
     }
 }
 
+#[cfg(target_os = "android")]
 #[derive(Clone, Copy)]
 struct ActiveWorldMapControlTouch {
     id: u64,
@@ -123,6 +132,7 @@ struct WorldMapViewportState {
     default_pan: Vec2,
     viewport_size: Vec2,
     requested_action: Option<WorldMapViewAction>,
+    #[cfg(target_os = "android")]
     control_touch: Option<ActiveWorldMapControlTouch>,
     touches: HashMap<u64, ActiveWorldMapGesture>,
     pinch: Option<ActiveWorldMapPinch>,
@@ -133,7 +143,10 @@ impl WorldMapViewportState {
     fn reset(&mut self) {
         self.viewport = None;
         self.viewport_size = Vec2::ZERO;
-        self.control_touch = None;
+        #[cfg(target_os = "android")]
+        {
+            self.control_touch = None;
+        }
         self.touches.clear();
         self.pinch = None;
         self.mouse = None;
@@ -211,54 +224,24 @@ fn world_map_viewport_anchor(
     Some(normalized * logical_size)
 }
 
-fn world_map_control_input(
-    mut activations: MessageReader<bevy_presentation::UiButtonActivation>,
-    controls: Query<&WorldMapViewControl>,
-    navigation: Res<NavigationState>,
-    mut viewport: ResMut<WorldMapViewportState>,
-) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
-        return;
-    }
-
-    for activation in activations.read() {
-        if let Ok(control) = controls.get(activation.0) {
-            viewport.requested_action = Some(control.0);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments, clippy::type_complexity)] // Bevy systems require independent resources and queries.
-fn world_map_viewport_input(
+#[cfg(target_os = "android")]
+fn world_map_control_touch_input(
     mut commands: Commands,
     touches: Res<Touches>,
-    mouse: Res<ButtonInput<MouseButton>>,
-    mut mouse_wheel: MessageReader<MouseWheel>,
-    scroll_pixels_per_line: Res<MouseScrollPixelsPerLine>,
     window: Single<&Window, With<PrimaryWindow>>,
     navigation: Res<NavigationState>,
     mut viewport_state: ResMut<WorldMapViewportState>,
     mut activations: MessageWriter<bevy_presentation::UiButtonActivation>,
-    viewports: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<WorldMapViewport>>,
-    mut canvases: Query<(&mut UiTransform, &WorldMapCanvas), With<WorldMapCanvas>>,
     controls: Query<
         (Entity, &ComputedNode, &UiGlobalTransform),
         With<WorldMapViewControl>,
     >,
-    map_buttons: Query<
-        (Entity, &ComputedNode, &UiGlobalTransform),
-        (With<Button>, With<WorldMapMapNode>),
-    >,
 ) {
     if navigation.current_screen != Some(ScreenId::SpatialExploration) {
-        viewport_state.reset();
+        viewport_state.control_touch = None;
         return;
     }
 
-    // The four map-view controls sit above/outside the clipped map viewport,
-    // so they need their own Android completed-touch path. Keep this gesture
-    // independent of map panning and route it through the shared activation
-    // message consumed by world_map_control_input.
     if viewport_state.control_touch.is_none() {
         for touch in touches.iter_just_pressed() {
             let physical = bevy_presentation::physical_touch_position(
@@ -317,6 +300,47 @@ fn world_map_viewport_input(
             viewport_state.control_touch = None;
             commands.entity(active.button).remove::<Pressed>();
         }
+    }
+}
+
+fn world_map_control_input(
+    mut activations: MessageReader<bevy_presentation::UiButtonActivation>,
+    controls: Query<&WorldMapViewControl>,
+    navigation: Res<NavigationState>,
+    mut viewport: ResMut<WorldMapViewportState>,
+) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        return;
+    }
+
+    for activation in activations.read() {
+        if let Ok(control) = controls.get(activation.0) {
+            viewport.requested_action = Some(control.0);
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)] // Bevy systems require independent resources and queries.
+fn world_map_viewport_input(
+    mut commands: Commands,
+    touches: Res<Touches>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut mouse_wheel: MessageReader<MouseWheel>,
+    scroll_pixels_per_line: Res<MouseScrollPixelsPerLine>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    navigation: Res<NavigationState>,
+    mut viewport_state: ResMut<WorldMapViewportState>,
+    mut activations: MessageWriter<bevy_presentation::UiButtonActivation>,
+    viewports: Query<(Entity, &ComputedNode, &UiGlobalTransform), With<WorldMapViewport>>,
+    mut canvases: Query<(&mut UiTransform, &WorldMapCanvas), With<WorldMapCanvas>>,
+    map_buttons: Query<
+        (Entity, &ComputedNode, &UiGlobalTransform),
+        (With<Button>, With<WorldMapMapNode>),
+    >,
+) {
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        viewport_state.reset();
+        return;
     }
 
     let Some((viewport_entity, viewport_node, viewport_transform)) = viewports.iter().next() else {
