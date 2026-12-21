@@ -616,16 +616,24 @@ pub fn install(app: &mut App) {
             PostUpdate,
             resolve_ui_gothic_assets
                 .after(resolve_ui_icons)
-                .after(mount_gothic_scrollbars),
-        )
-        .add_systems(PostUpdate, sync_gothic_scrollbars.after(UiSystems::Layout))
-        .add_systems(
-            PostUpdate,
-            resolve_ui_gothic_font.after(resolve_ui_gothic_assets),
+                .after(mount_gothic_scrollbars)
+                .before(UiSystems::Layout),
         )
         .add_systems(
             PostUpdate,
-            apply_gothic_ui_font.after(resolve_ui_gothic_font),
+            sync_gothic_scrollbars.after(UiSystems::Layout),
+        )
+        .add_systems(
+            PostUpdate,
+            resolve_ui_gothic_font
+                .after(resolve_ui_gothic_assets)
+                .before(UiSystems::Layout),
+        )
+        .add_systems(
+            PostUpdate,
+            apply_gothic_ui_font
+                .after(resolve_ui_gothic_font)
+                .before(UiSystems::Layout),
         )
         .add_systems(
             PostUpdate,
@@ -635,10 +643,15 @@ pub fn install(app: &mut App) {
             PostUpdate,
             resolve_ui_gothic_compact_panels.after(resolve_ui_gothic_assets),
         )
-        .add_systems(PostUpdate, organize_action_button_groups)
         .add_systems(
             PostUpdate,
-            restore_rebuilt_scroll_positions.after(organize_action_button_groups),
+            organize_action_button_groups.before(UiSystems::Layout),
+        )
+        .add_systems(
+            PostUpdate,
+            restore_rebuilt_scroll_positions
+                .after(organize_action_button_groups)
+                .before(UiSystems::Layout),
         )
         .add_systems(PostUpdate, sync_ime_window)
         .add_systems(PostUpdate, sync_lifecycle_field_visuals);
@@ -3111,27 +3124,24 @@ fn mount_gothic_scrollbars(
     >,
 ) {
     for panel in &panels {
+        // Artwork is attached by resolve_ui_gothic_assets before UI layout.
+        // Do not add opaque fallback colours: they obscure the transparent
+        // detail and ornamental edging in the bundled Gothic scrollbar images.
         let thumb = commands
-            .spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(-3.0),
-                    top: px(0.0),
-                    width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
-                    height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
-                    ..default()
-                },
-                BackgroundColor(Color::srgba(0.55, 0.42, 0.22, 0.95)),
-                BorderColor::all(THEME_TEXT),
-            ))
+            .spawn(Node {
+                position_type: PositionType::Absolute,
+                left: px(-3.0),
+                top: px(0.0),
+                width: px(UI_GOTHIC_SCROLLBAR_THUMB_WIDTH_PX),
+                height: px(UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX),
+                ..default()
+            })
             .id();
         let track = commands
             .spawn((
                 UiGothicScrollbarTrack { panel, thumb },
                 IgnoreScroll(BVec2::TRUE),
                 ZIndex(20),
-                BackgroundColor(Color::srgba(0.02, 0.02, 0.02, 0.82)),
-                BorderColor::all(THEME_BORDER),
                 Node {
                     position_type: PositionType::Absolute,
                     right: px(UI_GOTHIC_SCROLLBAR_RIGHT_INSET_PX),
@@ -3382,17 +3392,17 @@ fn sync_gothic_scrollbars(
         };
         let max_scroll = gothic_scrollbar_max_scroll(panel_node);
         let track_height = track_node.size.y * track_node.inverse_scale_factor;
-        let Some((gutter, thumb_bounds)) = panel_node.vertical_scrollbar() else {
-            *visibility = Visibility::Hidden;
-            thumb_layout.top = px(0.0);
-            continue;
-        };
-        let gutter_height = gutter.size().y;
-        let thumb_ratio = if gutter_height > f32::EPSILON {
-            ((thumb_bounds[1] - thumb_bounds[0]) / gutter_height).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
+
+        // Taffy may omit scrollbar geometry when it decides no native gutter is
+        // needed. Our custom track still follows the actual scroll range, so
+        // treat the native gutter as an enhancement rather than a visibility gate.
+        let viewport_height = panel_node
+            .vertical_scrollbar()
+            .map(|(gutter, _)| gutter.size().y)
+            .filter(|height| height.is_finite() && *height > 0.0)
+            .unwrap_or(panel_node.size.y);
+        let content_height = panel_node.content_size.y.max(f32::EPSILON);
+        let thumb_ratio = (viewport_height / content_height).clamp(0.0, 1.0);
         let minimum_thumb_height = UI_GOTHIC_SCROLLBAR_THUMB_HEIGHT_PX.min(track_height);
         let thumb_height = (track_height * thumb_ratio).clamp(minimum_thumb_height, track_height);
         let thumb_height_physical = thumb_height / thumb_node.inverse_scale_factor;
