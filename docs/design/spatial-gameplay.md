@@ -20,7 +20,7 @@ Spatial gameplay is the normal player-facing context for the continuous world, i
 
 Ordinary world interactions are contextual and proximity-driven. Nearby eligible NPCs expose Talk through the spatial interaction wheel; searching remains, examining points of interest, and physically traversing doors, gates, stairs, ladders, tunnels, and other connections use the same in-world interaction model. Trade, when implemented, should be added to this contextual NPC interaction flow rather than as a detached dashboard or location-level button.
 
-Meditation is a deliberate character activity exposed through the spatial pause menu, and remains subject to the authoritative safe-to-meditate rules. Other character records and system functions remain in their dedicated screens and menus. This distinction is about where an interaction belongs, not whether the current location has a spatial map.
+Meditation is a deliberate character activity exposed through the spatial pause menu, and remains subject to the authoritative safe-to-meditate rules. It is the cohesive in-world activity for character development and supported preparation, not merely a time-skip dialog; see [Meditation and Character Development](meditation-and-character-development.md). Other character records and system functions remain in their dedicated screens and menus. This distinction is about where an interaction belongs, not whether the current location has a spatial map.
 
 Investigation is contextual to the world state. An eligible active threat exposes the existing Investigate action in spatial gameplay, which enters the authoritative combat flow; clue- and environment-based investigation can build on spatial examination and discovery rather than a separate Explore mode.
 
