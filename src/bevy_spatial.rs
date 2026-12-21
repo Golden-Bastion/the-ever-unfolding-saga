@@ -314,6 +314,10 @@ struct SpatialTransitMarker(bool);
 
 #[cfg(target_os = "android")]
 #[derive(Component)]
+struct SpatialJoystickBase;
+
+#[cfg(target_os = "android")]
+#[derive(Component)]
 struct SpatialJoystickThumb;
 
 #[derive(Resource, Default)]
@@ -1431,6 +1435,7 @@ pub(crate) fn enter(
     navigation: &mut NavigationState,
 ) {
     state.surface_chunk_residency.clear();
+    state.session = None;
     let previous_maps = std::mem::take(&mut state.maps);
     state.area_surfaces.clear();
     state.area_streaming_plan = None;
@@ -1447,9 +1452,19 @@ pub(crate) fn enter(
     state.route_transit = None;
     state.clock_elapsed_seconds = 0.0;
     let Some(location) = game.world.location_by_id(game.character.location_id) else {
+        warn!(
+            character_location_id = game.character.location_id,
+            world_id = game.world.id,
+            "Cannot enter spatial exploration because the character's location is missing"
+        );
         state.biome = None;
         state.surface = None;
+        state.surface_sampler = None;
         state.geology = None;
+        state.message = Some(
+            "The character's starting location is missing from this world.".to_string(),
+        );
+        state.dirty = true;
         return;
     };
     let location_id = format!("location.{}", location.id);
@@ -1850,6 +1865,42 @@ pub(crate) fn enter(
         state.surface.as_ref(),
         placement_transform.as_ref(),
     );
+    let preferred_entry = map.entry;
+    let safe_spawn = if let (Some(surface), Some(sampler)) =
+        (state.surface.as_ref(), state.surface_sampler.as_mut())
+    {
+        nearest_walkable_spawn_position(&map, preferred_entry, |position| {
+            is_outdoor_position_walkable(&map, surface, sampler, position, None)
+        })
+    } else {
+        nearest_walkable_spawn_position(&map, preferred_entry, |position| {
+            is_position_walkable(&map, position)
+        })
+    };
+    if let Some(position) = safe_spawn {
+        map.entry = GridPosition {
+            x: position.x.floor() as u16,
+            y: position.y.floor() as u16,
+        };
+    } else {
+        let surface_land_tiles = state.surface.as_ref().map(|surface| {
+            (0..map.height)
+                .flat_map(|y| (0..map.width).map(move |x| (x, y)))
+                .filter(|(x, y)| {
+                    surface
+                        .sample_at_tile(*x, *y)
+                        .is_some_and(|sample| sample.water() == SurfaceWaterFeature::Land)
+                })
+                .count()
+        });
+        warn!(
+            location = %location.name,
+            location_id = location.id,
+            area_id = %area_id,
+            surface_land_tiles = ?surface_land_tiles,
+            "No safe player spawn position exists in the active spatial area"
+        );
+    }
     state.maps.insert(area_id.clone(), map);
     let map = state.maps.get(&area_id).expect("map was just inserted");
     let matching_session = game
@@ -1917,7 +1968,8 @@ pub(crate) fn enter(
             f32::from(map.entry.y) + 0.5,
         ));
     state.position = position;
-    state.position_valid_for_area = local_position_is_inside_map(position, map);
+    state.position_valid_for_area = safe_spawn.is_some()
+        && local_position_is_inside_map(position, map);
     let saved_absolute_position = matching_session.and(game.character.global_spatial_position);
     let area_tile_size_mm = existing_area
         .map(|area| area.transform.tile_size_mm)
@@ -1972,8 +2024,11 @@ pub(crate) fn enter(
                 .clamp(0.0, f32::from(map.height.saturating_sub(1))) as u16,
         },
     });
-    state.message =
-        Some("Explore the area. Move close to people or objects to interact.".to_string());
+    state.message = Some(if safe_spawn.is_some() {
+        "Explore the area. Move close to people or objects to interact.".to_string()
+    } else {
+        "This area has no safe starting ground. Movement is disabled; regenerate the world and report this seed.".to_string()
+    });
     resume_spatial_connector_traversal(state, game);
     if state.connector_traversal.is_none() {
         map_mark_discovered(state, position);
@@ -5643,6 +5698,8 @@ type SpatialInteractiveButtonData = (&'static ComputedNode, &'static UiGlobalTra
 type SpatialInteractiveButtonFilter = Or<(
     With<SpatialControlButton>,
     With<bevy_presentation::UiMenuButton>,
+    With<bevy_presentation::ChoiceButton>,
+    With<SpatialJoystickBase>,
 )>;
 
 #[derive(SystemParam)]
@@ -7486,6 +7543,7 @@ fn spawn_route_transit_overlay(commands: &mut Commands, parent: Entity, transit:
 fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
     let base = commands
         .spawn((
+            SpatialJoystickBase,
             Node {
                 position_type: PositionType::Absolute,
                 left: px(JOYSTICK_MARGIN_PX),
