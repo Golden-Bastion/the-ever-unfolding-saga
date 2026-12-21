@@ -313,6 +313,9 @@ struct SpatialShaftTransitCaption;
 struct SpatialTransitMarker(bool);
 
 #[derive(Component)]
+struct SpatialJoystickRoot;
+
+#[derive(Component)]
 struct SpatialJoystickBase;
 
 #[cfg(target_os = "android")]
@@ -324,19 +327,6 @@ struct SpatialJoystickState {
     #[cfg(target_os = "android")]
     active_touch: Option<u64>,
     direction: Vec2,
-}
-
-impl SpatialJoystickState {
-    fn has_active_touch(&self) -> bool {
-        #[cfg(target_os = "android")]
-        {
-            self.active_touch.is_some()
-        }
-        #[cfg(not(target_os = "android"))]
-        {
-            false
-        }
-    }
 }
 
 #[derive(Resource, Default)]
@@ -5739,7 +5729,6 @@ struct SpatialRenderScreenParams<'w, 's> {
     touches: Res<'w, Touches>,
     window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
     control_touch: Res<'w, SpatialControlTouchState>,
-    joystick: Res<'w, SpatialJoystickState>,
     interactive_buttons:
         Query<'w, 's, SpatialInteractiveButtonData, SpatialInteractiveButtonFilter>,
     gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
@@ -5752,6 +5741,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     geography_map_cache: ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
+    joystick_roots: Query<'w, 's, Entity, With<SpatialJoystickRoot>>,
     world_entities: Query<'w, 's, Entity, With<SpatialWorldEntity>>,
     cameras: Query<'w, 's, (&'static Camera, &'static Transform), With<SpatialWorldCamera>>,
 }
@@ -5763,7 +5753,6 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         touches,
         window,
         control_touch,
-        joystick,
         interactive_buttons,
         gameplay,
         assets,
@@ -5775,6 +5764,7 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         mut geography_map_cache,
         mut state,
         roots,
+        joystick_roots,
         world_entities,
         cameras,
     } = params;
@@ -5851,9 +5841,7 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                 .any(|(computed, transform)| computed.contains_point(*transform, position))
         });
     if navigation.current_screen == Some(ScreenId::SpatialExploration)
-        && (control_touch.active.is_some()
-            || joystick.has_active_touch()
-            || touch_is_over_control)
+        && (control_touch.active.is_some() || touch_is_over_control)
     {
         return;
     }
@@ -6856,8 +6844,25 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
     );
 
     #[cfg(target_os = "android")]
-    if !benchmark_active {
-        spawn_virtual_joystick(&mut commands, root);
+    if !benchmark_active && joystick_roots.is_empty() {
+        let joystick_root = commands
+            .spawn((
+                SpatialJoystickRoot,
+                GlobalZIndex(5),
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    width: percent(100),
+                    height: percent(100),
+                    min_width: px(0.0),
+                    min_height: px(0.0),
+                    ..default()
+                },
+                BackgroundColor(Color::NONE),
+            ))
+            .id();
+        spawn_virtual_joystick(&mut commands, joystick_root);
     }
 
     match gameplay.screen {
@@ -7617,6 +7622,7 @@ fn spawn_virtual_joystick(commands: &mut Commands, parent: Entity) {
 }
 
 #[cfg(target_os = "android")]
+#[allow(clippy::too_many_arguments)] // Bevy requires separate touch, navigation, joystick, and UI queries.
 fn update_virtual_joystick(
     touches: Res<Touches>,
     window: Single<&Window, With<PrimaryWindow>>,
@@ -7624,17 +7630,25 @@ fn update_virtual_joystick(
     spatial: Res<SpatialExplorationState>,
     runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     mut joystick: ResMut<SpatialJoystickState>,
+    mut roots: Query<&mut Visibility, With<SpatialJoystickRoot>>,
     mut thumbs: Query<&mut Node, With<SpatialJoystickThumb>>,
 ) {
     let center = Vec2::new(
         JOYSTICK_MARGIN_PX + JOYSTICK_RADIUS_PX,
         window.height() - JOYSTICK_MARGIN_PX - JOYSTICK_RADIUS_PX,
     );
+    let controls_visible = navigation.current_screen == Some(ScreenId::SpatialExploration)
+        && spatial.interaction_wheel.is_none()
+        && !runtime_state.is_paused();
+    for mut visibility in &mut roots {
+        *visibility = if controls_visible {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
 
-    if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || spatial.interaction_wheel.is_some()
-        || runtime_state.is_paused()
-    {
+    if !controls_visible {
         joystick.active_touch = None;
         joystick.direction = Vec2::ZERO;
         for mut node in &mut thumbs {
