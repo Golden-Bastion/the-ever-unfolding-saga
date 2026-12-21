@@ -466,6 +466,7 @@ fn render_pause(commands: &mut Commands, parent: Entity, actions: &[PauseAction]
                 flex_direction: FlexDirection::Column,
                 row_gap: bevy_presentation::responsive_compact_gap(),
                 overflow: Overflow::scroll(),
+                scrollbar_width: bevy_presentation::UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX,
                 border: UiRect::all(px(1)),
                 ..default()
             },
