@@ -6852,9 +6852,6 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                 GlobalZIndex(5),
                 Visibility::Inherited,
                 Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    top: px(0.0),
                     width: percent(100),
                     height: percent(100),
                     min_width: px(0.0),
