@@ -10650,6 +10650,36 @@ fn can_cross_position_edge(map: &LocalMap, from: Vec2, to: Vec2) -> bool {
     from_cell == to_cell || map.can_cross_edge(from_cell, to_cell)
 }
 
+fn nearest_walkable_spawn_position(
+    map: &LocalMap,
+    preferred: GridPosition,
+    mut is_walkable: impl FnMut(Vec2) -> bool,
+) -> Option<Vec2> {
+    let center = Vec2::new(f32::from(preferred.x) + 0.5, f32::from(preferred.y) + 0.5);
+    if is_walkable(center) {
+        return Some(center);
+    }
+
+    let max_distance = u32::from(map.width) + u32::from(map.height);
+    for distance in 1..=max_distance {
+        for y in 0..map.height {
+            for x in 0..map.width {
+                let cell_distance =
+                    u32::from(x.abs_diff(preferred.x)) + u32::from(y.abs_diff(preferred.y));
+                if cell_distance != distance {
+                    continue;
+                }
+                let position = Vec2::new(f32::from(x) + 0.5, f32::from(y) + 0.5);
+                if is_walkable(position) {
+                    return Some(position);
+                }
+            }
+        }
+    }
+
+    None
+}
+
 fn is_position_walkable(map: &LocalMap, position: Vec2) -> bool {
     let radius = PLAYER_COLLISION_HALF_EXTENT;
     let samples = [
