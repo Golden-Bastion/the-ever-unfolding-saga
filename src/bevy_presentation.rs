@@ -2413,6 +2413,8 @@ pub fn spawn_menu_button(
             )],
         ))
         .id();
+    #[cfg(target_os = "android")]
+    commands.entity(button).insert(UiManualActivation);
     commands.entity(parent).add_child(button);
     button
 }
