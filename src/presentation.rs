@@ -218,7 +218,7 @@ pub(crate) struct WorldMapNodeView {
     pub location: LocationView,
     /// This node is the next destination for the character's tracked quest.
     pub tracked_objective: bool,
-    /// The character has visited this place or learned of it through a known route/quest.
+    /// The character has visited this place, learned of it through a known route, or tracked a quest here.
     pub known: bool,
     pub region_id: u64,
     pub explored: bool,
