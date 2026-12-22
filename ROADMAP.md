@@ -14,6 +14,8 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
+**Added in v0.53.111:** Pause and World Map presentation now live in an independent top-level overlay root, outside the spatial scene's disposable dirty-refresh tree. Spatial-world rebuilds no longer recreate the map viewport/canvas or interrupt its controls; dedicated-screen navigation hides and restores the overlay without discarding it. Replaced malformed scrollbar track/thumb PNGs with valid RGBA assets so the Gothic artwork can load through the normal mod-aware resolver.
+
 **Added in v0.53.110:** World Map camera state survives temporary navigation gaps and viewport/canvas recreation while the map remains active; closing the map still ends that camera session. Feedback overlays and Developer Lab panels now reserve the shared Gothic scrollbar gutter like the other scrollable surfaces.
 
 **Added in v0.53.108:** Custom Gothic scrollbar ranges now mirror Bevy/Taffy's reachable scroll-height calculation, including borders and scrollbar contributions. Their bronze thumb and recessed rail remain visible at idle whenever content overflows, even while the bundled artwork is unresolved. World Map camera state survives complete overlay-tree replacement and is reset only when the map closes.
