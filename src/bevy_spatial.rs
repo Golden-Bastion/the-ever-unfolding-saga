@@ -5729,14 +5729,12 @@ struct SpatialRenderScreenParams<'w, 's> {
     control_touch: Res<'w, SpatialControlTouchState>,
     interactive_buttons:
         Query<'w, 's, SpatialInteractiveButtonData, SpatialInteractiveButtonFilter>,
-    gameplay: Res<'w, crate::bevy_gameplay::GameplayMenuState>,
     assets: Res<'w, SpatialRenderAssets>,
     celestial_art: Res<'w, CelestialArtAssets>,
     images: ResMut<'w, Assets<Image>>,
     meshes: ResMut<'w, Assets<Mesh>>,
     composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
     terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
-    geography_map_cache: ResMut<'w, crate::bevy_world_geography_map::WorldGeographyMapTextureCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
     joystick_roots: Query<'w, 's, Entity, With<SpatialJoystickRoot>>,
@@ -5752,14 +5750,12 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         window,
         control_touch,
         interactive_buttons,
-        gameplay,
         assets,
         celestial_art,
         mut images,
         mut meshes,
         mut composition_cache,
         mut terrain_mesh_cache,
-        mut geography_map_cache,
         mut state,
         roots,
         joystick_roots,
@@ -6864,34 +6860,6 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         spawn_virtual_joystick(&mut commands, joystick_root);
     }
 
-    match gameplay.screen {
-        crate::bevy_gameplay::GameplayMenuScreen::Pause => {
-            let meditation_available = lifecycle.session.as_ref().is_some_and(|session| {
-                crate::game::actions::build_meditation_view(&session.state).safe_to_meditate
-            });
-            crate::bevy_gameplay::render_spatial_pause_overlay(
-                &mut commands,
-                root,
-                gameplay.pause_selected,
-                meditation_available,
-            );
-        }
-        crate::bevy_gameplay::GameplayMenuScreen::WorldMap => {
-            if let Some(game_session) = lifecycle.session.as_ref() {
-                let view = crate::game::world_map::build_view(&game_session.state);
-                crate::bevy_gameplay::render_spatial_world_map_overlay(
-                    &mut commands,
-                    root,
-                    &view,
-                    gameplay.selected,
-                    gameplay.message.as_deref(),
-                    &mut images,
-                    &mut geography_map_cache,
-                );
-            }
-        }
-        crate::bevy_gameplay::GameplayMenuScreen::Closed => {}
-    }
     if let Some(transit) = state.route_transit.as_ref() {
         if let Some(journey) = transit.journey.as_ref() {
             spawn_route_journey_overlay(&mut commands, root, transit, journey);

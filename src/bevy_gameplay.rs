@@ -3,6 +3,7 @@
 //! The former Gameplay dashboard has been retired. This adapter now owns only
 //! navigation overlays hosted by the active spatial exploration scene.
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -36,6 +37,24 @@ enum PauseAction {
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct GameplayRuntimeState {
     paused: bool,
+}
+
+/// Root for the pause and World Map overlays. It intentionally is not a
+/// BevyScreenRoot: spatial scene refreshes and other screen transitions must
+/// not implicitly destroy this independently-owned presentation tree.
+#[derive(Component)]
+struct GameplayMenuOverlayRoot;
+
+#[derive(SystemParam)]
+struct GameplayMenuOverlayAssets<'w> {
+    images: ResMut<'w, Assets<Image>>,
+    geography_map_cache: ResMut<'w, WorldGeographyMapTextureCache>,
+}
+
+#[derive(Resource, Default)]
+struct GameplayMenuOverlayPresentation {
+    screen: Option<GameplayMenuScreen>,
+    message: Option<String>,
 }
 
 impl GameplayRuntimeState {
@@ -76,9 +95,15 @@ impl Default for GameplayMenuState {
 pub(crate) fn install(app: &mut App) {
     app.init_resource::<GameplayMenuState>()
         .init_resource::<GameplayRuntimeState>()
+        .init_resource::<GameplayMenuOverlayPresentation>()
         .add_systems(
             Update,
-            (gameplay_input, sync_gameplay_menu_selection).chain(),
+            (
+                gameplay_input,
+                sync_gameplay_menu_selection,
+                sync_gameplay_menu_overlay,
+            )
+                .chain(),
         );
 }
 
@@ -286,6 +311,107 @@ fn sync_gameplay_menu_selection(
             }
         }
     }
+}
+
+/// Keep gameplay navigation overlays outside the spatial scene's rebuild
+/// boundary. The spatial renderer may replace its complete world/UI tree when
+/// streamed geometry changes; that must not recreate the map viewport, lose
+/// its live canvas transform, or interrupt a pause-menu gesture.
+fn sync_gameplay_menu_overlay(
+    mut commands: Commands,
+    lifecycle: Res<LifecycleState>,
+    navigation: Res<NavigationState>,
+    gameplay: Res<GameplayMenuState>,
+    mut presentation: ResMut<GameplayMenuOverlayPresentation>,
+    mut assets: GameplayMenuOverlayAssets,
+    mut roots: Query<(Entity, &mut Visibility), With<GameplayMenuOverlayRoot>>,
+) {
+    let has_active_session = lifecycle.phase == LifecyclePhase::Complete
+        && lifecycle.session.is_some()
+        && gameplay.screen != GameplayMenuScreen::Closed;
+
+    if !has_active_session {
+        for (entity, _) in &mut roots {
+            commands.entity(entity).despawn();
+        }
+        *presentation = GameplayMenuOverlayPresentation::default();
+        return;
+    }
+
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        for (_, mut visibility) in &mut roots {
+            *visibility = Visibility::Hidden;
+        }
+        return;
+    }
+
+    let root_exists = !roots.is_empty();
+    if root_exists
+        && presentation.screen == Some(gameplay.screen)
+        && presentation.message == gameplay.message
+    {
+        for (_, mut visibility) in &mut roots {
+            *visibility = Visibility::Inherited;
+        }
+        return;
+    }
+
+    for (entity, _) in &mut roots {
+        commands.entity(entity).despawn();
+    }
+
+    let root = commands
+        .spawn((
+            GameplayMenuOverlayRoot,
+            bevy::picking::Pickable::IGNORE,
+            GlobalZIndex(20),
+            Visibility::Inherited,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                top: px(0),
+                width: percent(100),
+                height: percent(100),
+                min_width: px(0),
+                min_height: px(0),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+        ))
+        .id();
+
+    let Some(game_session) = lifecycle.session.as_ref() else {
+        return;
+    };
+
+    match gameplay.screen {
+        GameplayMenuScreen::Pause => {
+            let meditation_available =
+                actions::build_meditation_view(&game_session.state).safe_to_meditate;
+            render_spatial_pause_overlay(
+                &mut commands,
+                root,
+                gameplay.pause_selected,
+                meditation_available,
+            );
+        }
+        GameplayMenuScreen::WorldMap => {
+            let view = world_map::build_view(&game_session.state);
+            render_spatial_world_map_overlay(
+                &mut commands,
+                root,
+                &view,
+                gameplay.selected,
+                gameplay.message.as_deref(),
+                &mut assets.images,
+                &mut assets.geography_map_cache,
+            );
+        }
+        GameplayMenuScreen::Closed => {}
+    }
+
+    presentation.screen = Some(gameplay.screen);
+    presentation.message = gameplay.message.clone();
 }
 
 fn meditation_is_available(lifecycle: &LifecycleState) -> bool {

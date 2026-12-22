@@ -14,6 +14,8 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
+**Added in v0.53.111:** Pause and World Map presentation now live in an independent top-level overlay root, outside the spatial scene's disposable dirty-refresh tree. Spatial-world rebuilds no longer recreate the map viewport/canvas or interrupt its controls; dedicated-screen navigation hides and restores the overlay without discarding it. Replaced malformed scrollbar track/thumb PNGs with valid RGBA assets so the Gothic artwork can load through the normal mod-aware resolver.
+
 **Added in v0.53.110:** World Map camera state survives temporary navigation gaps and viewport/canvas recreation while the map remains active; closing the map still ends that camera session. Feedback overlays and Developer Lab panels now reserve the shared Gothic scrollbar gutter like the other scrollable surfaces.
 
 **Added in v0.53.108:** Custom Gothic scrollbar ranges now mirror Bevy/Taffy's reachable scroll-height calculation, including borders and scrollbar contributions. Their bronze thumb and recessed rail remain visible at idle whenever content overflows, even while the bundled artwork is unresolved. World Map camera state survives complete overlay-tree replacement and is reset only when the map closes.
@@ -22,7 +24,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 **Added in v0.53.106:** new campaigns retry deterministic world seeds when the authored starting area's continuous-surface projection contains no land. Spatial entry also validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Android pause-menu choices use completed-touch activation, while dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter, follow Bevy's content-minus-node-size scroll limit, and use computed vertical-scrollbar bounds for thumb geometry.
 
-**Repository version at this roadmap revision: 0.53.109.**
+**Repository version at this roadmap revision: 0.53.111.**
 
 **Added in v0.53.109:** restored detailed procedural surface cartography using the world's deterministic terrain, elevation, biome, mountain-barrier, ocean, lake, and river fields. The World Map now includes all ordinary surface locations and actual surface route records independently of exploration/survey/discovery state, retaining separate known-location labels and fast-travel permissions. Unvisited ordinary locations remain unlabelled markers. Parallel routes retain their stable identities, while underground topology is kept out of the surface view. The texture remains bounded and static across zoom levels; level-of-detail zoom, a distance/scale reference, dedicated underground presentation, and the separate fogged Exploration Map/minimap remain future work.
 

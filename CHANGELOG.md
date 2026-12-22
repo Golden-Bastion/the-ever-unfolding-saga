@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.111: Stabilize gameplay overlays and repair Gothic scrollbar assets
+
+- Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.
+- Replace the malformed Gothic scrollbar track and thumb PNGs with valid RGBA artwork. The previous track had no IDAT/IEND chunks, and the previous thumb contained an invalid chunk, so Bevy's PNG decoder could not load either image and the themed fallback remained visible.
+- Update architecture, World Map, UI presentation, roadmap, and asset-manifest documentation. Bump Rust and Android version metadata to 0.53.111 / 5300111. No local builds, Rust tests, or application test suites were run; physical-device verification remains with the owner.
+
 ### v0.53.110: Preserve World Map camera state and align Gothic scrollbars
 
 - Preserve the World Map's current zoom and pan through temporary navigation gaps and viewport/canvas recreation while the World Map remains the active gameplay menu. Those interruptions cancel in-flight gestures without clearing camera identity, preventing the view from snapping back to its default after zoom controls are used. Closing the map still ends the camera session; the existing initial zoom and explicit Fit/Reset behavior remain unchanged.

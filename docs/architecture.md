@@ -67,7 +67,7 @@ src/
 ├── bevy_presentation.rs     # shared Bevy UI primitives and semantic input routing
 ├── bevy_lifecycle.rs        # start/load/creation/quit/death lifecycle orchestration
 ├── bevy_navigation_bridge.rs # lifecycle completion and spatial exploration hand-off
-├── bevy_gameplay.rs         # spatial pause/navigation overlay and World Map interaction/fallback
+├── bevy_gameplay.rs         # persistent spatial pause/World Map overlay and menu interaction
 ├── bevy_world_geography_map.rs # transient geography-backed map and route presentation
 ├── bevy_world_map_viewport.rs # transient World Map pan, zoom, and gesture controls
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
