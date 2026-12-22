@@ -154,7 +154,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     WorldMapView {
         current_location,
         current_region_overview: region_overview(state, current.region_id),
-        surveyed_regions: if current_stratum == 0 {
+        surface_regions: if current_stratum == 0 {
             surface_regions_for_world(state)
         } else {
             Vec::new()
