@@ -280,7 +280,10 @@ fn world_map_viewport_input(
     {
         let had_previous_view =
             viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
-        let default_zoom = 1.0;
+        let was_at_previous_default = had_previous_view
+            && (viewport_state.zoom - viewport_state.default_zoom).abs() <= 0.001
+            && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
+        let default_zoom = world_map_fit_zoom(canvas_size, viewport_size);
         let default_pan = world_map_initial_pan(
             canvas_size,
             viewport_size,
@@ -292,12 +295,14 @@ fn world_map_viewport_input(
         viewport_state.default_zoom = default_zoom;
         viewport_state.default_pan = default_pan;
         viewport_state.viewport_size = viewport_size;
-        if !had_previous_view {
+        if !had_previous_view || was_at_previous_default {
+            // New maps open fully framed, and a replaced view keeps following
+            // its fitted baseline unless the player deliberately changed it.
             viewport_state.zoom = default_zoom;
             viewport_state.pan = default_pan;
         } else {
-            // Keep the selected zoom/pan when either half of the map view tree
-            // is replaced. Only the valid pan range changes with new geometry.
+            // Preserve deliberate zoom/pan when either half of the map view
+            // tree is replaced. Only the valid pan range changes with geometry.
             viewport_state.pan = world_map_clamp_pan(
                 viewport_state.pan,
                 viewport_state.zoom,
@@ -309,19 +314,30 @@ fn world_map_viewport_input(
         viewport_state.pinch = None;
         viewport_state.mouse = None;
     } else if viewport_state.viewport_size != viewport_size {
+        let was_at_previous_default = (viewport_state.zoom - viewport_state.default_zoom).abs()
+            <= 0.001
+            && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
         viewport_state.viewport_size = viewport_size;
+        viewport_state.default_zoom = world_map_fit_zoom(canvas_size, viewport_size);
         viewport_state.default_pan = world_map_initial_pan(
             canvas_size,
             viewport_size,
             canvas.current_location_center,
             viewport_state.default_zoom,
         );
-        viewport_state.pan = world_map_clamp_pan(
-            viewport_state.pan,
-            viewport_state.zoom,
-            canvas_size,
-            viewport_size,
-        );
+        if was_at_previous_default {
+            // A fitted view follows the new viewport dimensions after rotation
+            // or responsive layout changes; manual navigation remains intact.
+            viewport_state.zoom = viewport_state.default_zoom;
+            viewport_state.pan = viewport_state.default_pan;
+        } else {
+            viewport_state.pan = world_map_clamp_pan(
+                viewport_state.pan,
+                viewport_state.zoom,
+                canvas_size,
+                viewport_size,
+            );
+        }
     }
 
     if let Some(action) = viewport_state.requested_action.take() {
