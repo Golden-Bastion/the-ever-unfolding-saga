@@ -17,7 +17,7 @@ The World Map deliberately does not apply exploration fog. World.surveyed_region
 Known limitations of this implementation:
 
 - The geography texture is bounded to 192 × 192 samples. The entire selected surface extent is baked at that resolution; pan/zoom transforms the existing texture and does not yet request higher-detail terrain at closer zoom levels.
-- There is not yet a distance/scale legend or a dedicated underground map layer. Underground topology is excluded from the surface route and region rendering and remains a separate presentation task.
+- There is not yet a distance/scale legend or a dedicated underground map layer. When the current location is underground, the screen temporarily uses the same-stratum graph fallback; underground topology is excluded from the surface terrain texture and remains a separate presentation task.
 - Surface terrain, water, elevation, and biome are represented by a restrained procedural colour treatment rather than final authored cartographic artwork.
 - Deliberately secret content needs an explicit authoring/visibility contract before it can be represented as an ordinary persistent location. The current Location model has no dedicated secret-visibility field; secret discoveries and gameplay knowledge must remain in their existing systems rather than being inferred from map visibility.
 
