@@ -128,14 +128,23 @@ impl WorldMapViewportState {
         self.requested_action = Some(control.0);
     }
 
-    fn reset(&mut self) {
-        self.viewport = None;
-        self.canvas = None;
-        self.viewport_size = Vec2::ZERO;
+    fn suspend_input(&mut self) {
+        // Navigation can temporarily move away from spatial presentation while
+        // the World Map menu remains active. Cancel gestures, but retain camera
+        // identity and values so a recreated map keeps the user's zoom and pan.
         self.touches.clear();
         self.pinch = None;
         self.mouse = None;
         self.requested_action = None;
+    }
+
+    fn close_map(&mut self) {
+        // Closing the World Map ends this camera session. Reopening it starts
+        // from the normal default, unlike a temporary navigation interruption.
+        self.viewport = None;
+        self.canvas = None;
+        self.viewport_size = Vec2::ZERO;
+        self.suspend_input();
     }
 }
 
@@ -245,10 +254,12 @@ fn world_map_viewport_input(
         (With<Button>, With<WorldMapMapNode>),
     >,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || gameplay.screen != GameplayMenuScreen::WorldMap
-    {
-        viewport_state.reset();
+    if gameplay.screen != GameplayMenuScreen::WorldMap {
+        viewport_state.close_map();
+        return;
+    }
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
+        viewport_state.suspend_input();
         return;
     }
 
@@ -280,6 +291,9 @@ fn world_map_viewport_input(
     {
         let had_previous_view =
             viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
+        let was_at_previous_default = had_previous_view
+            && (viewport_state.zoom - viewport_state.default_zoom).abs() <= 0.001
+            && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
         let default_zoom = 1.0;
         let default_pan = world_map_initial_pan(
             canvas_size,
@@ -292,12 +306,14 @@ fn world_map_viewport_input(
         viewport_state.default_zoom = default_zoom;
         viewport_state.default_pan = default_pan;
         viewport_state.viewport_size = viewport_size;
-        if !had_previous_view {
+        if !had_previous_view || was_at_previous_default {
+            // New maps open fully framed, and a replaced view keeps following
+            // its fitted baseline unless the player deliberately changed it.
             viewport_state.zoom = default_zoom;
             viewport_state.pan = default_pan;
         } else {
-            // Keep the selected zoom/pan when either half of the map view tree
-            // is replaced. Only the valid pan range changes with new geometry.
+            // Preserve deliberate zoom/pan when either half of the map view
+            // tree is replaced. Only the valid pan range changes with geometry.
             viewport_state.pan = world_map_clamp_pan(
                 viewport_state.pan,
                 viewport_state.zoom,

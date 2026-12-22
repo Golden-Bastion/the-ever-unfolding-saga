@@ -12,6 +12,8 @@ The renderer projects persisted location anchors and authoritative surface-route
 
 Unvisited ordinary locations appear as unlabelled map markers. The marker does not expose the location name, danger state, description, services, or other character-facing details. Visited or otherwise character-known locations may display their name and supported details. A tracked quest destination may also be labelled because the objective is already known to that character. These presentation rules do not grant dialogue knowledge, reveal hidden gameplay discoveries, authorize travel, or change route reachability.
 
+The map's initial camera scale remains a separate default from its Fit command. Zoom and pan are presentation state: temporary navigation or spatial-presentation interruptions may cancel an in-flight gesture, but must not discard the current camera when the map viewport is recreated. The toolbar's Reset action returns to the default baseline, while Fit frames the complete canvas.
+
 The World Map deliberately does not apply exploration fog. World.surveyed_region_ids, World.discovered_route_ids, and local revealed-tile state continue to govern gameplay knowledge and fast travel, not ordinary cartographic visibility. The current-region overview above the canvas remains a separate broad survey summary.
 
 Known limitations of this implementation:

@@ -143,6 +143,7 @@ fn lab_panel_node() -> Node {
         border: UiRect::all(px(1)),
         border_radius: BorderRadius::all(px(4)),
         overflow: Overflow::scroll(),
+        scrollbar_width: bevy_presentation::UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX,
         ..default()
     }
 }
