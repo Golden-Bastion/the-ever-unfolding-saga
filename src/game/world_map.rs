@@ -1,12 +1,13 @@
 //! Renderer-neutral world-map view derived from established locations and routes.
 //!
-//! The interim map deliberately contains no geographic projection or persistent layout data.
-//! Its visible graph is based on physically discovered route passages, plus a
-//! tracked quest destination and the current location. Regional terrain summaries
-//! are derived from surveyed macro-geography without exposing local detail.
-//! Presentation code arranges these stable identities.
+//! The renderer-neutral map view exposes ordinary surface locations and
+//! authoritative surface-route records independently of exploration fog.
+//! Character knowledge remains separate: visited/known state governs labels,
+//! while discovered-route and visit rules continue to govern fast travel.
+//! Geographic anchors, generated surface-region extents, and persisted route
+//! paths are consumed by presentation without being made authoritative there.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
@@ -26,26 +27,49 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     let is_explored =
         |location_id: u64| crate::game::actions::has_visited_location(state, location_id);
     let tracked_destination_id = tracked_quest_destination_id(state, &campaign);
-
-    let mut visible_ids = HashSet::from([current.id]);
-    if let Some(destination_id) = tracked_destination_id {
-        // Tracking is character-known information, independent of world cartography.
-        visible_ids.insert(destination_id);
-    }
-    for route in &state.world.routes {
-        if state.world.is_route_discovered(&route.id) {
-            visible_ids.insert(route.location_a_id);
-            visible_ids.insert(route.location_b_id);
-        }
-    }
-    visible_ids.retain(|id| state.world.location_by_id(*id).is_some());
+    let known_route_endpoints = state
+        .world
+        .routes
+        .iter()
+        .filter(|route| state.world.is_route_discovered(&route.id))
+        .flat_map(|route| [route.location_a_id, route.location_b_id])
+        .collect::<HashSet<_>>();
+    let region_strata = state
+        .world
+        .regions
+        .iter()
+        .map(|region| {
+            (
+                region.id,
+                region.coordinate.map_or(0, |coordinate| coordinate.stratum),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let location_strata = state
+        .world
+        .locations
+        .iter()
+        .map(|location| {
+            (
+                location.id,
+                region_strata.get(&location.region_id).copied().unwrap_or(0),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let current_stratum = location_strata.get(&current.id).copied().unwrap_or(0);
+    let is_in_current_stratum =
+        |location_id| location_strata.get(&location_id).copied() == Some(current_stratum);
 
     let known_travel_tree = crate::game::actions::known_travel_route_tree(state);
     let mut fast_travel_destinations = state
         .world
         .locations
         .iter()
-        .filter(|location| location.id != current.id && is_explored(location.id))
+        .filter(|location| {
+            location.id != current.id
+                && is_explored(location.id)
+                && is_in_current_stratum(location.id)
+        })
         .filter_map(|location| {
             known_travel_tree
                 .path_to(location.id)
@@ -84,12 +108,16 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .locations
         .iter()
-        .filter(|location| visible_ids.contains(&location.id))
+        .filter(|location| is_in_current_stratum(location.id))
         .map(|location| {
             let fast_travel = fast_travel_indices.get(&location.id).copied();
             WorldMapNodeView {
                 location: location_view(state, location, &campaign),
                 tracked_objective: tracked_destination_id == Some(location.id),
+                known: location.id == current.id
+                    || is_explored(location.id)
+                    || tracked_destination_id == Some(location.id)
+                    || known_route_endpoints.contains(&location.id),
                 region_id: location.region_id,
                 explored: location.id == current.id || is_explored(location.id),
                 current: location.id == current.id,
@@ -108,11 +136,16 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         })
         .collect::<Vec<_>>();
 
+    // Cartography shows the world's actual route records, independent of
+    // whether the current character has physically discovered each passage.
+    // Stable route IDs remain distinct, including parallel routes.
     let mut routes = state
         .world
         .routes
         .iter()
-        .filter(|route| state.world.is_route_discovered(&route.id))
+        .filter(|route| {
+            is_in_current_stratum(route.location_a_id) && is_in_current_stratum(route.location_b_id)
+        })
         .filter_map(|route| {
             let a = route.location_a_id;
             let b = route.location_b_id;
@@ -148,7 +181,11 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     WorldMapView {
         current_location,
         current_region_overview: region_overview(state, current.region_id),
-        surveyed_regions: surveyed_regions_for_nodes(state, &nodes),
+        surface_regions: if current_stratum == 0 {
+            surface_regions_for_world(state)
+        } else {
+            Vec::new()
+        },
         nodes,
         routes,
         fast_travel_destinations,
@@ -189,7 +226,7 @@ fn location_anchor(state: &GameState, location_id: u64) -> Option<(i64, i64)> {
         .map(|record| (record.anchor.x, record.anchor.y))
 }
 
-/// Persisted path and crossings for one authoritative discovered route record.
+/// Persisted path and crossings for one authoritative surface-route record.
 fn route_geometry(
     route: &WorldRoute,
     reverse: bool,
@@ -233,36 +270,23 @@ fn map_crossing_kind(kind: crate::geography::routes::RouteCrossingKind) -> World
     }
 }
 
-/// Surveyed surface regions containing at least one currently visible node.
-///
-/// This is the complete allowlist for geography-backed map terrain: presentation
-/// must never sample macro-geography for a region outside this set, so an
-/// unsurveyed or unrelated region can never be drawn even indirectly.
-fn surveyed_regions_for_nodes(
-    state: &GameState,
-    nodes: &[WorldMapNodeView],
-) -> Vec<WorldMapRegionView> {
-    let region_ids: BTreeSet<u64> = nodes.iter().map(|node| node.region_id).collect();
-    let mut regions = region_ids
-        .into_iter()
-        .filter(|region_id| state.world.is_region_surveyed(*region_id))
-        .filter_map(|region_id| {
-            let region = state
-                .world
-                .regions
-                .iter()
-                .find(|region| region.id == region_id)?;
+/// Every generated surface region contributes to the cartographic World Map,
+/// regardless of the character's survey or exploration state. This describes
+/// world geography coverage, not player knowledge.
+fn surface_regions_for_world(state: &GameState) -> Vec<WorldMapRegionView> {
+    let mut regions = state
+        .world
+        .regions
+        .iter()
+        .filter_map(|region| {
             let coordinate = region.coordinate?;
             if coordinate.stratum != 0 {
-                // Underground regions have no surface terrain to sample here;
-                // their locations still appear as plain markers on the map.
                 return None;
             }
             Some(WorldMapRegionView {
-                region_id,
+                region_id: region.id,
                 origin_x: coordinate.x * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
                 origin_y: coordinate.y * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
-                broad_terrain: region_overview(state, region_id),
             })
         })
         .collect::<Vec<_>>();

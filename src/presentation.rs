@@ -218,6 +218,8 @@ pub(crate) struct WorldMapNodeView {
     pub location: LocationView,
     /// This node is the next destination for the character's tracked quest.
     pub tracked_objective: bool,
+    /// The character has visited this place, learned of it through a known route, or tracked a quest here.
+    pub known: bool,
     pub region_id: u64,
     pub explored: bool,
     pub current: bool,
@@ -241,7 +243,7 @@ pub(crate) struct WorldMapDestinationView {
     pub travel_time_points: u32,
 }
 
-/// Broad physical feature a discovered route crosses, for map iconography only.
+/// Broad physical feature an authoritative route crosses, for map iconography only.
 /// Mirrors `geography::routes::RouteCrossingKind`; never recomputed independently.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum WorldMapCrossingKind {
@@ -267,7 +269,7 @@ pub(crate) struct WorldMapRouteView {
     pub from_id: u64,
     pub to_id: u64,
     pub bidirectional: bool,
-    /// Persisted macro-geography path for this discovered route, as global
+    /// Persisted macro-geography path for this route, as global
     /// `(MacroCoordinate.x, .y)` pairs in travel order. Empty when the route
     /// has no planned geometry yet; presentation falls back to a straight
     /// line between the two endpoint anchors.
@@ -276,17 +278,14 @@ pub(crate) struct WorldMapRouteView {
     pub crossings: Vec<WorldMapCrossingView>,
 }
 
-/// A surveyed region whose macro-geography may be sampled for map terrain.
-/// Only regions containing at least one currently visible node are included,
-/// so terrain is never drawn for geography the player has no reason to see.
+/// A generated surface region included in the complete cartographic World Map.
+/// This is world-geometry coverage, not a record of what the character has surveyed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRegionView {
     pub region_id: u64,
     /// Global macro-coordinate of this region's local (0, 0) sample.
     pub origin_x: i64,
     pub origin_y: i64,
-    /// Existing bounded regional survey summary; never detailed local samples.
-    pub broad_terrain: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -298,12 +297,11 @@ pub(crate) struct WorldMapView {
     pub routes: Vec<WorldMapRouteView>,
     /// Previously visited destinations reachable through the explored reciprocal route graph.
     pub fast_travel_destinations: Vec<WorldMapDestinationView>,
-    /// Surveyed regions eligible for geography-backed terrain presentation.
-    /// Presentation must not sample macro-geography outside this set.
-    pub surveyed_regions: Vec<WorldMapRegionView>,
-    /// World generation seed/ruleset, for sampling geography within
-    /// `surveyed_regions` only. `None` when no world generation seed is
-    /// available yet (for example a freshly authored sandbox world).
+    /// Generated surface-region extents used to bound cartographic terrain sampling.
+    /// This is independent of the character's persisted survey state.
+    pub surface_regions: Vec<WorldMapRegionView>,
+    /// World generation seed/ruleset for sampling generated surface geography.
+    /// `None` when no world generation seed is available yet.
     pub geography_seed: Option<u64>,
     pub geography_ruleset_version: u32,
 }

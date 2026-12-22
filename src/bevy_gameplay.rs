@@ -808,7 +808,7 @@ fn render_world_map_content(
             bevy_presentation::spawn_muted_label(
                 commands,
                 panel,
-                "Exact local terrain, passages, and landmarks still require exploration.",
+                "The atlas shows generated geography independently of discovery; secrets and travel permissions remain separate.",
             );
         }
     } else {
@@ -821,7 +821,7 @@ fn render_world_map_content(
     bevy_presentation::spawn_muted_label(
         commands,
         panel,
-        "Visited places have a warm border. Fast travel needs a known route; unexplored places must be reached in the world.",
+        "Named markers show places you have visited or learned of; unnamed markers show other ordinary locations. Fast travel still requires a discovered route.",
     );
     if view.nodes.iter().any(|node| node.tracked_objective) {
         bevy_presentation::spawn_muted_label(
@@ -841,8 +841,9 @@ fn render_world_map_content(
     // resolved macro-geography anchor to place anything on a terrain canvas.
     // When none is available (for example a legacy save mid-migration), fall
     // back to the graph-style presentation so the World Map stays usable.
-    let can_present_geography =
-        !view.nodes.is_empty() && view.nodes.iter().all(|node| node.anchor.is_some());
+    let can_present_geography = !view.surface_regions.is_empty()
+        && !view.nodes.is_empty()
+        && view.nodes.iter().all(|node| node.anchor.is_some());
     if can_present_geography {
         bevy_world_geography_map::render_world_geography_map(
             commands,
@@ -1020,6 +1021,31 @@ pub(crate) fn spawn_world_map_node_card(
     left: f32,
     top: f32,
 ) {
+    // The complete World Map shows ordinary undiscovered locations as
+    // unlabelled cartographic markers. Their names, danger state, and other
+    // character-facing details remain hidden until the character learns them.
+    if !node.known {
+        let marker_size = 8.0;
+        let marker = commands
+            .spawn((
+                Node {
+                    width: px(marker_size),
+                    height: px(marker_size),
+                    position_type: PositionType::Absolute,
+                    left: px(left + WORLD_MAP_NODE_WIDTH * 0.5 - marker_size * 0.5),
+                    top: px(top + WORLD_MAP_NODE_HEIGHT * 0.5 - marker_size * 0.5),
+                    border: UiRect::all(px(1)),
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BorderColor::all(bevy_presentation::THEME_BORDER),
+                BackgroundColor(bevy_presentation::THEME_SURFACE),
+            ))
+            .id();
+        commands.entity(canvas).add_child(marker);
+        return;
+    }
+
     if let (Some(index), Some(steps)) = (node.fast_travel_index, node.fast_travel_steps) {
         let route_label = if steps == 1 {
             "route step"
@@ -1086,7 +1112,7 @@ pub(crate) fn spawn_world_map_node_card(
         (
             bevy_presentation::THEME_BORDER,
             bevy_presentation::THEME_SURFACE_STRONG,
-            "UNEXPLORED",
+            "KNOWN | NOT VISITED",
         )
     };
     let card = commands
