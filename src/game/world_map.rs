@@ -7,7 +7,7 @@
 //! Geographic anchors, generated surface-region extents, and persisted route
 //! paths are consumed by presentation without being made authoritative there.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
@@ -27,6 +27,13 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     let is_explored =
         |location_id: u64| crate::game::actions::has_visited_location(state, location_id);
     let tracked_destination_id = tracked_quest_destination_id(state, &campaign);
+    let known_route_endpoints = state
+        .world
+        .routes
+        .iter()
+        .filter(|route| state.world.is_route_discovered(&route.id))
+        .flat_map(|route| [route.location_a_id, route.location_b_id])
+        .collect::<HashSet<_>>();
     let region_strata = state
         .world
         .regions
@@ -114,10 +121,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
                 known: location.id == current.id
                     || is_explored(location.id)
                     || tracked_destination_id == Some(location.id)
-                    || state.world.routes.iter().any(|route| {
-                        (route.location_a_id == location.id || route.location_b_id == location.id)
-                            && state.world.is_route_discovered(&route.id)
-                    }),
+                    || known_route_endpoints.contains(&location.id),
                 region_id: location.region_id,
                 explored: location.id == current.id || is_explored(location.id),
                 current: location.id == current.id,
