@@ -44,6 +44,12 @@ pub(crate) struct GameplayRuntimeState {
 #[derive(Component)]
 struct GameplayMenuOverlayRoot;
 
+#[derive(SystemParam)]
+struct GameplayMenuOverlayAssets<'w> {
+    images: ResMut<'w, Assets<Image>>,
+    geography_map_cache: ResMut<'w, WorldGeographyMapTextureCache>,
+}
+
 #[derive(Resource, Default)]
 struct GameplayMenuOverlayPresentation {
     screen: Option<GameplayMenuScreen>,
@@ -316,8 +322,7 @@ fn sync_gameplay_menu_overlay(
     navigation: Res<NavigationState>,
     gameplay: Res<GameplayMenuState>,
     mut presentation: ResMut<GameplayMenuOverlayPresentation>,
-    mut images: ResMut<Assets<Image>>,
-    mut geography_map_cache: ResMut<WorldGeographyMapTextureCache>,
+    mut assets: GameplayMenuOverlayAssets,
     mut roots: Query<(Entity, &mut Visibility), With<GameplayMenuOverlayRoot>>,
 ) {
     let has_active_session = lifecycle.phase == LifecyclePhase::Complete
