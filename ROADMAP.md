@@ -24,7 +24,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 **Added in v0.53.106:** new campaigns retry deterministic world seeds when the authored starting area's continuous-surface projection contains no land. Spatial entry also validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Android pause-menu choices use completed-touch activation, while dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter, follow Bevy's content-minus-node-size scroll limit, and use computed vertical-scrollbar bounds for thumb geometry.
 
-**Repository version at this roadmap revision: 0.53.109.**
+**Repository version at this roadmap revision: 0.53.111.**
 
 **Added in v0.53.109:** restored detailed procedural surface cartography using the world's deterministic terrain, elevation, biome, mountain-barrier, ocean, lake, and river fields. The World Map now includes all ordinary surface locations and actual surface route records independently of exploration/survey/discovery state, retaining separate known-location labels and fast-travel permissions. Unvisited ordinary locations remain unlabelled markers. Parallel routes retain their stable identities, while underground topology is kept out of the surface view. The texture remains bounded and static across zoom levels; level-of-detail zoom, a distance/scale reference, dedicated underground presentation, and the separate fogged Exploration Map/minimap remain future work.
 
