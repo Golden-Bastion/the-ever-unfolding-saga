@@ -3,6 +3,7 @@
 //! The former Gameplay dashboard has been retired. This adapter now owns only
 //! navigation overlays hosted by the active spatial exploration scene.
 
+use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
@@ -402,8 +403,8 @@ fn sync_gameplay_menu_overlay(
                 &view,
                 gameplay.selected,
                 gameplay.message.as_deref(),
-                &mut images,
-                &mut geography_map_cache,
+                &mut assets.images,
+                &mut assets.geography_map_cache,
             );
         }
         GameplayMenuScreen::Closed => {}
