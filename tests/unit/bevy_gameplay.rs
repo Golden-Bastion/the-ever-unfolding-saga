@@ -206,7 +206,7 @@ fn world_map_layout_is_deterministic_and_places_known_routes_by_graph_distance()
                 travel_time_points: 2,
             },
         ],
-        surveyed_regions: Vec::new(),
+        surface_regions: Vec::new(),
         geography_seed: None,
         geography_ruleset_version: 0,
     };
