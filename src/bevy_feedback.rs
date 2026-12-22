@@ -389,6 +389,7 @@ fn spawn_feedback_overlay(commands: &mut Commands, parent: Entity) -> Entity {
                 flex_direction: FlexDirection::Column,
                 row_gap: bevy_presentation::responsive_vmin(1.944),
                 overflow: Overflow::scroll(),
+                scrollbar_width: bevy_presentation::UI_GOTHIC_SCROLLBAR_TRACK_WIDTH_PX,
                 ..default()
             },
             BackgroundColor(Color::srgba(7.0 / 255.0, 7.0 / 255.0, 7.0 / 255.0, 0.97)),
