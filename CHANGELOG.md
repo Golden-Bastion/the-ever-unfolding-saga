@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.109: Restore complete procedural World Map cartography
+
+- Replaced the surveyed-region colour fill with a bounded procedural surface texture sampled from the world's deterministic elevation, biome, mountain-barrier, ocean, lake, and river geography.
+- Made the surface World Map independent of exploration fog, region surveys, and discovered-route records. It now represents all ordinary surface locations and actual surface routes at their persisted geographical positions, preserving parallel route identities and explicit direction.
+- Show unvisited locations as unlabelled cartographic markers; retain character-known labels, tracked-objective markers, and fast-travel actions under their existing knowledge and route-permission rules. Keep underground locations/routes out of the surface atlas.
+- Retained the current map viewport, zoom/pan persistence, Android touch routing, safe spatial spawning, and UI fixes rather than restoring the original archive wholesale. Updated the World Map system reference and roadmap; the separate fogged Exploration Map/minimap, zoom-level detail, distance/scale reference, and dedicated underground view remain unfinished.
+- Bumped Rust and Android version metadata to 0.53.109 / 5300109. No new unit tests were added and no local builds or test suites were run; physical-device verification remains with the owner.
+
+
 ### v0.53.108: Keep overflowing panels and World Map camera state visible and stable
 
 - Match the custom scrollbar's reachable range to Bevy/Taffy's scroll-height calculation, including border and scrollbar contributions, so the indicator is shown whenever the panel has scrollable overflow. Keep the Gothic rail and bronze thumb visible at idle rather than requiring a drag or scroll, and retain a restrained themed fallback underneath the bundled sprites in case image resolution is unavailable.
