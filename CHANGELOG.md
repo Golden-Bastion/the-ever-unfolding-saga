@@ -6,7 +6,7 @@ This file records completed work in the current unreleased development line. Old
 
 ### v0.53.110: Preserve World Map camera state and align Gothic scrollbars
 
-- Preserve the World Map's current zoom and pan through temporary inactive-screen gaps and viewport/canvas recreation. Inactive transitions now cancel in-flight gestures without clearing camera identity, preventing the view from snapping back to its default after zoom controls are used. Keep the existing initial zoom and explicit Fit/Reset behavior.
+- Preserve the World Map's current zoom and pan through temporary navigation gaps and viewport/canvas recreation while the World Map remains the active gameplay menu. Those interruptions cancel in-flight gestures without clearing camera identity, preventing the view from snapping back to its default after zoom controls are used. Closing the map still ends the camera session; the existing initial zoom and explicit Fit/Reset behavior remain unchanged.
 - Give feedback overlays and Developer Lab scroll panels the same explicit Gothic-width Bevy scrollbar gutter used by the other shared scroll surfaces.
 - Bumped Rust and Android version metadata to 0.53.110 / 5300110. No automated tests, local builds, or test suites were run; physical-device verification remains with the owner.
 
