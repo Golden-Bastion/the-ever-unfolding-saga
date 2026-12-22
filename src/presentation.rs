@@ -218,6 +218,8 @@ pub(crate) struct WorldMapNodeView {
     pub location: LocationView,
     /// This node is the next destination for the character's tracked quest.
     pub tracked_objective: bool,
+    /// The character has visited this place or learned of it through a known route/quest.
+    pub known: bool,
     pub region_id: u64,
     pub explored: bool,
     pub current: bool,
@@ -284,8 +286,6 @@ pub(crate) struct WorldMapRegionView {
     /// Global macro-coordinate of this region's local (0, 0) sample.
     pub origin_x: i64,
     pub origin_y: i64,
-    /// Existing bounded regional survey summary; never detailed local samples.
-    pub broad_terrain: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -297,12 +297,11 @@ pub(crate) struct WorldMapView {
     pub routes: Vec<WorldMapRouteView>,
     /// Previously visited destinations reachable through the explored reciprocal route graph.
     pub fast_travel_destinations: Vec<WorldMapDestinationView>,
-    /// Surveyed regions eligible for geography-backed terrain presentation.
-    /// Presentation must not sample macro-geography outside this set.
+    /// Generated surface-region extents used to bound cartographic terrain sampling.
+    /// This is independent of the character's persisted survey state.
     pub surveyed_regions: Vec<WorldMapRegionView>,
-    /// World generation seed/ruleset, for sampling geography within
-    /// `surveyed_regions` only. `None` when no world generation seed is
-    /// available yet (for example a freshly authored sandbox world).
+    /// World generation seed/ruleset for sampling generated surface geography.
+    /// `None` when no world generation seed is available yet.
     pub geography_seed: Option<u64>,
     pub geography_ruleset_version: u32,
 }
