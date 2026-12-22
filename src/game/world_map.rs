@@ -71,6 +71,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .locations
         .iter()
+        .filter(|location| is_surface_location(state, location.id))
         .map(|location| {
             let fast_travel = fast_travel_indices.get(&location.id).copied();
             WorldMapNodeView {
@@ -101,6 +102,10 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .routes
         .iter()
+        .filter(|route| {
+            is_surface_location(state, route.location_a_id)
+                && is_surface_location(state, route.location_b_id)
+        })
         .filter_map(|route| {
             let a = route.location_a_id;
             let b = route.location_b_id;
@@ -163,6 +168,23 @@ fn resolve_geography_seed_and_ruleset(state: &GameState) -> Option<(u64, u32)> {
         state.world.geography_ruleset_version
     };
     Some((seed, ruleset))
+}
+
+/// Surface-map membership is derived from the owning region's actual
+/// stratum. Legacy regions without a coordinate remain eligible when they
+/// have a persisted location anchor; underground routes are left for the
+/// dedicated underground cartographic view.
+fn is_surface_location(state: &GameState, location_id: u64) -> bool {
+    let Some(location) = state.world.location_by_id(location_id) else {
+        return false;
+    };
+    state
+        .world
+        .regions
+        .iter()
+        .find(|region| region.id == location.region_id)
+        .and_then(|region| region.coordinate)
+        .map_or(true, |coordinate| coordinate.stratum == 0)
 }
 
 /// Persistent global macro-geography anchor for a location, if its geography
