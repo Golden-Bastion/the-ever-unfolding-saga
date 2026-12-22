@@ -276,9 +276,8 @@ pub(crate) struct WorldMapRouteView {
     pub crossings: Vec<WorldMapCrossingView>,
 }
 
-/// A surveyed region whose macro-geography may be sampled for map terrain.
-/// Only regions containing at least one currently visible node are included,
-/// so terrain is never drawn for geography the player has no reason to see.
+/// A generated surface region included in the complete cartographic World Map.
+/// This is world-geometry coverage, not a record of what the character has surveyed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRegionView {
     pub region_id: u64,
