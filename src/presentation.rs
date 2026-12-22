@@ -299,7 +299,7 @@ pub(crate) struct WorldMapView {
     pub fast_travel_destinations: Vec<WorldMapDestinationView>,
     /// Generated surface-region extents used to bound cartographic terrain sampling.
     /// This is independent of the character's persisted survey state.
-    pub surveyed_regions: Vec<WorldMapRegionView>,
+    pub surface_regions: Vec<WorldMapRegionView>,
     /// World generation seed/ruleset for sampling generated surface geography.
     /// `None` when no world generation seed is available yet.
     pub geography_seed: Option<u64>,
