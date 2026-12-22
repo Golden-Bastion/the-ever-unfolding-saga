@@ -474,8 +474,7 @@ fn sample_pixel_color(
     };
 
     let coordinate = geography::MacroCoordinate::new(sample_x, sample_y);
-    let Some(terrain_sample) = geography::terrain::sample_surface(seed, ruleset, coordinate)
-    else {
+    let Some(terrain_sample) = geography::terrain::sample_surface(seed, ruleset, coordinate) else {
         return OUTSIDE_MAP_COLOR;
     };
 

@@ -52,17 +52,13 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .map(|location| {
             (
                 location.id,
-                region_strata
-                    .get(&location.region_id)
-                    .copied()
-                    .unwrap_or(0),
+                region_strata.get(&location.region_id).copied().unwrap_or(0),
             )
         })
         .collect::<HashMap<_, _>>();
     let current_stratum = location_strata.get(&current.id).copied().unwrap_or(0);
-    let is_in_current_stratum = |location_id| {
-        location_strata.get(&location_id).copied() == Some(current_stratum)
-    };
+    let is_in_current_stratum =
+        |location_id| location_strata.get(&location_id).copied() == Some(current_stratum);
 
     let known_travel_tree = crate::game::actions::known_travel_route_tree(state);
     let mut fast_travel_destinations = state
@@ -148,8 +144,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .routes
         .iter()
         .filter(|route| {
-            is_in_current_stratum(route.location_a_id)
-                && is_in_current_stratum(route.location_b_id)
+            is_in_current_stratum(route.location_a_id) && is_in_current_stratum(route.location_b_id)
         })
         .filter_map(|route| {
             let a = route.location_a_id;
@@ -218,7 +213,6 @@ fn resolve_geography_seed_and_ruleset(state: &GameState) -> Option<(u64, u32)> {
     };
     Some((seed, ruleset))
 }
-
 
 /// Persistent global macro-geography anchor for a location, if its geography
 /// has already been embedded. Reads only the existing authoritative record;
