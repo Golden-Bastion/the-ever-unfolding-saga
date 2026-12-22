@@ -36,7 +36,7 @@ const MIN_MAP_TEXTURE_DIMENSION: u32 = 48;
 /// early-game map with one location still shows a sense of surrounding
 /// generated landscape rather than a tight crop on a single pin.
 const MIN_SPAN_SAMPLES: i64 = 192;
-/// Margin added around the computed bounding box of visible geography.
+/// Margin added around the computed bounding box of the complete selected surface extent.
 const MAP_PADDING_SAMPLES: i64 = 24;
 /// On-screen logical pixels per baked texture pixel. The texture is
 /// deliberately low-resolution (see above); this scales it back up for a
