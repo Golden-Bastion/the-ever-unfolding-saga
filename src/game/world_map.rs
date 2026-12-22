@@ -112,7 +112,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .locations
         .iter()
-        .filter(|location| is_location_in_stratum(state, location.id, current_stratum))
+        .filter(|location| is_in_current_stratum(location.id))
         .map(|location| {
             let fast_travel = fast_travel_indices.get(&location.id).copied();
             WorldMapNodeView {
