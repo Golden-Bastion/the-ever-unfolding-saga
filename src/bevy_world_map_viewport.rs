@@ -128,10 +128,11 @@ impl WorldMapViewportState {
         self.requested_action = Some(control.0);
     }
 
-    fn reset(&mut self) {
-        self.viewport = None;
-        self.canvas = None;
-        self.viewport_size = Vec2::ZERO;
+    fn suspend_input(&mut self) {
+        // A navigation or presentation transition can temporarily make the
+        // map inactive without ending the user's map-view session. Discard
+        // in-flight gestures, but retain the last viewport/canvas identities
+        // and camera values so a recreated map keeps its manual zoom and pan.
         self.touches.clear();
         self.pinch = None;
         self.mouse = None;
@@ -248,7 +249,7 @@ fn world_map_viewport_input(
     if navigation.current_screen != Some(ScreenId::SpatialExploration)
         || gameplay.screen != GameplayMenuScreen::WorldMap
     {
-        viewport_state.reset();
+        viewport_state.suspend_input();
         return;
     }
 
@@ -283,7 +284,7 @@ fn world_map_viewport_input(
         let was_at_previous_default = had_previous_view
             && (viewport_state.zoom - viewport_state.default_zoom).abs() <= 0.001
             && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
-        let default_zoom = world_map_fit_zoom(canvas_size, viewport_size);
+        let default_zoom = 1.0;
         let default_pan = world_map_initial_pan(
             canvas_size,
             viewport_size,
@@ -314,30 +315,19 @@ fn world_map_viewport_input(
         viewport_state.pinch = None;
         viewport_state.mouse = None;
     } else if viewport_state.viewport_size != viewport_size {
-        let was_at_previous_default = (viewport_state.zoom - viewport_state.default_zoom).abs()
-            <= 0.001
-            && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
         viewport_state.viewport_size = viewport_size;
-        viewport_state.default_zoom = world_map_fit_zoom(canvas_size, viewport_size);
         viewport_state.default_pan = world_map_initial_pan(
             canvas_size,
             viewport_size,
             canvas.current_location_center,
             viewport_state.default_zoom,
         );
-        if was_at_previous_default {
-            // A fitted view follows the new viewport dimensions after rotation
-            // or responsive layout changes; manual navigation remains intact.
-            viewport_state.zoom = viewport_state.default_zoom;
-            viewport_state.pan = viewport_state.default_pan;
-        } else {
-            viewport_state.pan = world_map_clamp_pan(
-                viewport_state.pan,
-                viewport_state.zoom,
-                canvas_size,
-                viewport_size,
-            );
-        }
+        viewport_state.pan = world_map_clamp_pan(
+            viewport_state.pan,
+            viewport_state.zoom,
+            canvas_size,
+            viewport_size,
+        );
     }
 
     if let Some(action) = viewport_state.requested_action.take() {
