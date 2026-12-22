@@ -6,7 +6,7 @@
 //! are derived from surveyed macro-geography without exposing local detail.
 //! Presentation code arranges these stable identities.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
@@ -26,19 +26,6 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     let is_explored =
         |location_id: u64| crate::game::actions::has_visited_location(state, location_id);
     let tracked_destination_id = tracked_quest_destination_id(state, &campaign);
-
-    let mut visible_ids = HashSet::from([current.id]);
-    if let Some(destination_id) = tracked_destination_id {
-        // Tracking is character-known information, independent of world cartography.
-        visible_ids.insert(destination_id);
-    }
-    for route in &state.world.routes {
-        if state.world.is_route_discovered(&route.id) {
-            visible_ids.insert(route.location_a_id);
-            visible_ids.insert(route.location_b_id);
-        }
-    }
-    visible_ids.retain(|id| state.world.location_by_id(*id).is_some());
 
     let known_travel_tree = crate::game::actions::known_travel_route_tree(state);
     let mut fast_travel_destinations = state
@@ -84,7 +71,6 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .locations
         .iter()
-        .filter(|location| visible_ids.contains(&location.id))
         .map(|location| {
             let fast_travel = fast_travel_indices.get(&location.id).copied();
             WorldMapNodeView {
@@ -108,11 +94,13 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         })
         .collect::<Vec<_>>();
 
+    // Cartography shows the world's actual route records, independent of
+    // whether the current character has physically discovered each passage.
+    // Stable route IDs remain distinct, including parallel routes.
     let mut routes = state
         .world
         .routes
         .iter()
-        .filter(|route| state.world.is_route_discovered(&route.id))
         .filter_map(|route| {
             let a = route.location_a_id;
             let b = route.location_b_id;
@@ -148,7 +136,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     WorldMapView {
         current_location,
         current_region_overview: region_overview(state, current.region_id),
-        surveyed_regions: surveyed_regions_for_nodes(state, &nodes),
+        surveyed_regions: surface_regions_for_world(state),
         nodes,
         routes,
         fast_travel_destinations,
@@ -233,36 +221,23 @@ fn map_crossing_kind(kind: crate::geography::routes::RouteCrossingKind) -> World
     }
 }
 
-/// Surveyed surface regions containing at least one currently visible node.
-///
-/// This is the complete allowlist for geography-backed map terrain: presentation
-/// must never sample macro-geography for a region outside this set, so an
-/// unsurveyed or unrelated region can never be drawn even indirectly.
-fn surveyed_regions_for_nodes(
-    state: &GameState,
-    nodes: &[WorldMapNodeView],
-) -> Vec<WorldMapRegionView> {
-    let region_ids: BTreeSet<u64> = nodes.iter().map(|node| node.region_id).collect();
-    let mut regions = region_ids
-        .into_iter()
-        .filter(|region_id| state.world.is_region_surveyed(*region_id))
-        .filter_map(|region_id| {
-            let region = state
-                .world
-                .regions
-                .iter()
-                .find(|region| region.id == region_id)?;
+/// Every generated surface region contributes to the cartographic World Map,
+/// regardless of the character's survey or exploration state. This describes
+/// the world-generation footprint, not player knowledge.
+fn surface_regions_for_world(state: &GameState) -> Vec<WorldMapRegionView> {
+    let mut regions = state
+        .world
+        .regions
+        .iter()
+        .filter_map(|region| {
             let coordinate = region.coordinate?;
             if coordinate.stratum != 0 {
-                // Underground regions have no surface terrain to sample here;
-                // their locations still appear as plain markers on the map.
                 return None;
             }
             Some(WorldMapRegionView {
-                region_id,
+                region_id: region.id,
                 origin_x: coordinate.x * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
                 origin_y: coordinate.y * i64::from(crate::geography::REGION_SAMPLE_RESOLUTION),
-                broad_terrain: region_overview(state, region_id),
             })
         })
         .collect::<Vec<_>>();
