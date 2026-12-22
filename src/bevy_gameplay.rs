@@ -1023,7 +1023,7 @@ pub(crate) fn spawn_world_map_node_card(
     // The complete World Map shows ordinary undiscovered locations as
     // unlabelled cartographic markers. Their names, danger state, and other
     // character-facing details remain hidden until the character learns them.
-    if !node.explored && !node.current && !node.tracked_objective {
+    if !node.known {
         let marker_size = 8.0;
         let marker = commands
             .spawn((
@@ -1111,7 +1111,7 @@ pub(crate) fn spawn_world_map_node_card(
         (
             bevy_presentation::THEME_BORDER,
             bevy_presentation::THEME_SURFACE_STRONG,
-            "UNEXPLORED",
+            "KNOWN | NOT VISITED",
         )
     };
     let card = commands
