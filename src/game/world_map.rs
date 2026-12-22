@@ -1,10 +1,11 @@
 //! Renderer-neutral world-map view derived from established locations and routes.
 //!
-//! The interim map deliberately contains no geographic projection or persistent layout data.
-//! Its visible graph is based on physically discovered route passages, plus a
-//! tracked quest destination and the current location. Regional terrain summaries
-//! are derived from surveyed macro-geography without exposing local detail.
-//! Presentation code arranges these stable identities.
+//! The renderer-neutral map view exposes ordinary surface locations and
+//! authoritative surface-route records independently of exploration fog.
+//! Character knowledge remains separate: visited/known state governs labels,
+//! while discovered-route and visit rules continue to govern fast travel.
+//! Geographic anchors, generated surface-region extents, and persisted route
+//! paths are consumed by presentation without being made authoritative there.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -77,6 +78,13 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
             WorldMapNodeView {
                 location: location_view(state, location, &campaign),
                 tracked_objective: tracked_destination_id == Some(location.id),
+                known: location.id == current.id
+                    || is_explored(location.id)
+                    || tracked_destination_id == Some(location.id)
+                    || state.world.routes.iter().any(|route| {
+                        (route.location_a_id == location.id || route.location_b_id == location.id)
+                            && state.world.is_route_discovered(&route.id)
+                    }),
                 region_id: location.region_id,
                 explored: location.id == current.id || is_explored(location.id),
                 current: location.id == current.id,
@@ -199,7 +207,7 @@ fn location_anchor(state: &GameState, location_id: u64) -> Option<(i64, i64)> {
         .map(|record| (record.anchor.x, record.anchor.y))
 }
 
-/// Persisted path and crossings for one authoritative discovered route record.
+/// Persisted path and crossings for one authoritative surface-route record.
 fn route_geometry(
     route: &WorldRoute,
     reverse: bool,
@@ -245,7 +253,7 @@ fn map_crossing_kind(kind: crate::geography::routes::RouteCrossingKind) -> World
 
 /// Every generated surface region contributes to the cartographic World Map,
 /// regardless of the character's survey or exploration state. This describes
-/// the world-generation footprint, not player knowledge.
+/// world geography coverage, not player knowledge.
 fn surface_regions_for_world(state: &GameState) -> Vec<WorldMapRegionView> {
     let mut regions = state
         .world
