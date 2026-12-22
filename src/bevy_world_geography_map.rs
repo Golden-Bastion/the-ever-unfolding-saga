@@ -48,7 +48,8 @@ const MAP_DISPLAY_SCALE: f32 = 6.0;
 /// rebuilds while the map stays open, not per-frame churn.
 const TEXTURE_CACHE_CAPACITY: usize = 4;
 
-const FOG_COLOR: [u8; 4] = [26, 24, 22, 255];
+/// Neutral margin/background for coordinates outside generated surface regions.
+const OUTSIDE_MAP_COLOR: [u8; 4] = [26, 24, 22, 255];
 const OCEAN_COLOR: [u8; 4] = [16, 26, 36, 255];
 const LAKE_COLOR: [u8; 4] = [26, 44, 58, 255];
 const RIVER_COLOR: [u8; 4] = [40, 70, 90, 255];
@@ -128,8 +129,8 @@ struct GeographyMapFrame {
 /// Render the complete geography-backed World/Region Map with generated
 /// terrain, surface water, authoritative route strokes, and location markers.
 ///
-/// Callers must provide at least one node with a resolved `anchor`; the gameplay
-/// adapter falls back to the graph presentation when no geographic anchor exists.
+/// Callers must provide a non-empty set of nodes with resolved `anchor` values;
+/// the gameplay adapter falls back to the graph presentation when any are missing.
 pub(crate) fn render_world_geography_map(
     commands: &mut Commands,
     parent: Entity,
@@ -240,7 +241,7 @@ fn cached_or_built_frame(
 
 fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
     let mut regions: Vec<(u64, i64, i64)> = view
-        .surveyed_regions
+        .surface_regions
         .iter()
         .map(|region| (region.region_id, region.origin_x, region.origin_y))
         .collect();
@@ -329,7 +330,7 @@ fn build_geography_texture(
         }
     }
     let region_span = i64::from(geography::REGION_SAMPLE_RESOLUTION);
-    for region in &view.surveyed_regions {
+    for region in &view.surface_regions {
         extend(region.origin_x, region.origin_y);
         extend(region.origin_x + region_span, region.origin_y + region_span);
     }
@@ -355,7 +356,7 @@ fn build_geography_texture(
         .clamp(MIN_MAP_TEXTURE_DIMENSION, MAX_MAP_TEXTURE_DIMENSION);
 
     let surface_regions: HashSet<(i64, i64)> = view
-        .surveyed_regions
+        .surface_regions
         .iter()
         .map(|region| {
             (
@@ -466,16 +467,16 @@ fn sample_pixel_color(
         sample_y.div_euclid(region_span),
     );
     if !surface_regions.contains(&region_key) {
-        return FOG_COLOR;
+        return OUTSIDE_MAP_COLOR;
     }
     let Some((seed, ruleset)) = seed_ruleset else {
-        return FOG_COLOR;
+        return OUTSIDE_MAP_COLOR;
     };
 
     let coordinate = geography::MacroCoordinate::new(sample_x, sample_y);
     let Some(terrain_sample) = geography::terrain::sample_surface(seed, ruleset, coordinate)
     else {
-        return FOG_COLOR;
+        return OUTSIDE_MAP_COLOR;
     };
 
     if let Some(water) = geography::hydrology::sample_surface(seed, ruleset, coordinate) {
@@ -488,7 +489,7 @@ fn sample_pixel_color(
     }
 
     let Some(climate_sample) = geography::climate::sample_surface(seed, ruleset, coordinate) else {
-        return FOG_COLOR;
+        return OUTSIDE_MAP_COLOR;
     };
     let base = match climate_sample.biome() {
         geography::climate::Biome::Ocean => OCEAN_COLOR,
