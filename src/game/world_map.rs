@@ -27,13 +27,18 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     let is_explored =
         |location_id: u64| crate::game::actions::has_visited_location(state, location_id);
     let tracked_destination_id = tracked_quest_destination_id(state, &campaign);
+    let current_stratum = location_stratum(state, current.id).unwrap_or(0);
 
     let known_travel_tree = crate::game::actions::known_travel_route_tree(state);
     let mut fast_travel_destinations = state
         .world
         .locations
         .iter()
-        .filter(|location| location.id != current.id && is_explored(location.id))
+        .filter(|location| {
+            location.id != current.id
+                && is_explored(location.id)
+                && is_location_in_stratum(state, location.id, current_stratum)
+        })
         .filter_map(|location| {
             known_travel_tree
                 .path_to(location.id)
@@ -72,7 +77,7 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .world
         .locations
         .iter()
-        .filter(|location| is_surface_location(state, location.id))
+        .filter(|location| is_location_in_stratum(state, location.id, current_stratum))
         .map(|location| {
             let fast_travel = fast_travel_indices.get(&location.id).copied();
             WorldMapNodeView {
@@ -111,8 +116,8 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
         .routes
         .iter()
         .filter(|route| {
-            is_surface_location(state, route.location_a_id)
-                && is_surface_location(state, route.location_b_id)
+            is_location_in_stratum(state, route.location_a_id, current_stratum)
+                && is_location_in_stratum(state, route.location_b_id, current_stratum)
         })
         .filter_map(|route| {
             let a = route.location_a_id;
@@ -149,7 +154,11 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     WorldMapView {
         current_location,
         current_region_overview: region_overview(state, current.region_id),
-        surveyed_regions: surface_regions_for_world(state),
+        surveyed_regions: if current_stratum == 0 {
+            surface_regions_for_world(state)
+        } else {
+            Vec::new()
+        },
         nodes,
         routes,
         fast_travel_destinations,
@@ -178,21 +187,20 @@ fn resolve_geography_seed_and_ruleset(state: &GameState) -> Option<(u64, u32)> {
     Some((seed, ruleset))
 }
 
-/// Surface-map membership is derived from the owning region's actual
-/// stratum. Legacy regions without a coordinate remain eligible when they
-/// have a persisted location anchor; underground routes are left for the
-/// dedicated underground cartographic view.
-fn is_surface_location(state: &GameState, location_id: u64) -> bool {
-    let Some(location) = state.world.location_by_id(location_id) else {
-        return false;
-    };
+/// Resolve a location's actual underground/surface stratum from its owning
+/// region. Missing coordinates belong to the legacy surface compatibility path.
+fn location_stratum(state: &GameState, location_id: u64) -> Option<i32> {
+    let location = state.world.location_by_id(location_id)?;
     state
         .world
         .regions
         .iter()
         .find(|region| region.id == location.region_id)
-        .and_then(|region| region.coordinate)
-        .map_or(true, |coordinate| coordinate.stratum == 0)
+        .and_then(|region| region.coordinate.map(|coordinate| coordinate.stratum))
+}
+
+fn is_location_in_stratum(state: &GameState, location_id: u64, stratum: i32) -> bool {
+    location_stratum(state, location_id).map_or(stratum == 0, |value| value == stratum)
 }
 
 /// Persistent global macro-geography anchor for a location, if its geography
