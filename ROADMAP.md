@@ -14,7 +14,7 @@ Authored visual asset production is deliberately separate from functional develo
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
-**Added in v0.53.110:** World Map camera state survives temporary inactive-screen gaps and viewport/canvas recreation; transitions cancel active gestures without discarding the user's zoom/pan. Feedback overlays and Developer Lab panels now reserve the shared Gothic scrollbar gutter like the other scrollable surfaces.
+**Added in v0.53.110:** World Map camera state survives temporary navigation gaps and viewport/canvas recreation while the map remains active; closing the map still ends that camera session. Feedback overlays and Developer Lab panels now reserve the shared Gothic scrollbar gutter like the other scrollable surfaces.
 
 **Added in v0.53.108:** Custom Gothic scrollbar ranges now mirror Bevy/Taffy's reachable scroll-height calculation, including borders and scrollbar contributions. Their bronze thumb and recessed rail remain visible at idle whenever content overflows, even while the bundled artwork is unresolved. World Map camera state survives complete overlay-tree replacement and is reset only when the map closes.
 
