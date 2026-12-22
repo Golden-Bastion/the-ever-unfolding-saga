@@ -6,8 +6,8 @@
 //! canvas, independently of player exploration and route discovery.
 //!
 //! This is presentation only. It never computes topology, travel eligibility,
-//! or character knowledge. Deliberately secret content is handled by the view
-//! model; ordinary geography is not hidden behind exploration fog.
+//! or character knowledge. The view model controls which ordinary locations
+//! receive markers; ordinary geography is not hidden behind exploration fog.
 //!
 //! If any visible location lacks a resolved geography anchor, the gameplay
 //! adapter chooses the graph-style fallback; this module does not decide that.
@@ -26,15 +26,15 @@ use crate::presentation::{WorldMapCrossingKind, WorldMapView};
 use crate::spatial_character::BoundedLruCache;
 
 /// Upper bound on the baked map texture's longer edge, in pixels.
-/// Texture generation is limited to a small fill pass and route rasterization;
-/// it never samples detailed macro-geography.
+/// Texture generation is limited to a bounded sample of the generated
+/// macro-geography fields and route rasterization.
 const MAX_MAP_TEXTURE_DIMENSION: u32 = 192;
-/// Lower bound, so a single freshly surveyed region (or a map with very few
-/// visible locations) doesn't collapse to a handful of oversized pixels.
+/// Lower bound, so a small world or region doesn't collapse to a handful of
+/// oversized pixels.
 const MIN_MAP_TEXTURE_DIMENSION: u32 = 48;
 /// Minimum world-space span (in macro samples) shown along either axis, so an
-/// early-game map with one location still shows a sense of surrounding,
-/// mostly-fogged terrain rather than a tight crop on a single pin.
+/// early-game map with one location still shows a sense of surrounding
+/// generated landscape rather than a tight crop on a single pin.
 const MIN_SPAN_SAMPLES: i64 = 192;
 /// Margin added around the computed bounding box of visible geography.
 const MAP_PADDING_SAMPLES: i64 = 24;
@@ -77,8 +77,8 @@ pub(crate) fn install(app: &mut App) {
     app.init_resource::<WorldGeographyMapTextureCache>();
 }
 
-/// Bounded cache of map textures, keyed by bounded regional survey summaries,
-/// stable location identities/anchors, and discovered route geometry.
+/// Bounded cache of map textures, keyed by generated surface-region extents,
+/// stable location identities/anchors, and authoritative surface-route geometry.
 /// Rebuilding is gated by `state.dirty` upstream; this additionally avoids
 /// re-baking when a dirty rebuild was triggered by an unrelated state change.
 #[derive(Resource)]
@@ -300,7 +300,7 @@ fn crossing_kind_discriminant(kind: WorldMapCrossingKind) -> u8 {
 }
 
 /// Bake a bounded sample of the complete generated surface geography and routes.
-/// Returns `None` only when no visible node has an anchor to project around.
+/// Returns `None` only when no surface location has an anchor to project around.
 fn build_geography_texture(
     view: &WorldMapView,
     images: &mut Assets<Image>,
