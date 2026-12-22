@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.110: Fit World Map framing and align Gothic scrollbars
+
+- Open the World Map at the computed whole-canvas Fit scale instead of 1.0, and make Reset return to that fitted baseline. Recalculate the baseline when viewport dimensions change or the view is recreated, while preserving deliberate player zoom and pan.
+- Give feedback overlays and Developer Lab scroll panels the same explicit Gothic-width Bevy scrollbar gutter used by the other shared scroll surfaces.
+- Bumped Rust and Android version metadata to 0.53.110 / 5300110. No automated tests, local builds, or test suites were run; physical-device verification remains with the owner.
+
 ### v0.53.109: Restore complete procedural World Map cartography
 
 - Replaced the surveyed-region colour fill with a bounded procedural surface texture sampled from the world's deterministic elevation, biome, mountain-barrier, ocean, lake, and river geography.
