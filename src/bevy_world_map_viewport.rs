@@ -129,14 +129,22 @@ impl WorldMapViewportState {
     }
 
     fn suspend_input(&mut self) {
-        // A navigation or presentation transition can temporarily make the
-        // map inactive without ending the user's map-view session. Discard
-        // in-flight gestures, but retain the last viewport/canvas identities
-        // and camera values so a recreated map keeps its manual zoom and pan.
+        // Navigation can temporarily move away from spatial presentation while
+        // the World Map menu remains active. Cancel gestures, but retain camera
+        // identity and values so a recreated map keeps the user's zoom and pan.
         self.touches.clear();
         self.pinch = None;
         self.mouse = None;
         self.requested_action = None;
+    }
+
+    fn close_map(&mut self) {
+        // Closing the World Map ends this camera session. Reopening it starts
+        // from the normal default, unlike a temporary navigation interruption.
+        self.viewport = None;
+        self.canvas = None;
+        self.viewport_size = Vec2::ZERO;
+        self.suspend_input();
     }
 }
 
@@ -246,9 +254,11 @@ fn world_map_viewport_input(
         (With<Button>, With<WorldMapMapNode>),
     >,
 ) {
-    if navigation.current_screen != Some(ScreenId::SpatialExploration)
-        || gameplay.screen != GameplayMenuScreen::WorldMap
-    {
+    if gameplay.screen != GameplayMenuScreen::WorldMap {
+        viewport_state.close_map();
+        return;
+    }
+    if navigation.current_screen != Some(ScreenId::SpatialExploration) {
         viewport_state.suspend_input();
         return;
     }
