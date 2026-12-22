@@ -4,9 +4,9 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.110: Fit World Map framing and align Gothic scrollbars
+### v0.53.110: Preserve World Map camera state and align Gothic scrollbars
 
-- Open the World Map at the computed whole-canvas Fit scale instead of 1.0, and make Reset return to that fitted baseline. Recalculate the baseline when viewport dimensions change or the view is recreated, while preserving deliberate player zoom and pan.
+- Preserve the World Map's current zoom and pan through temporary inactive-screen gaps and viewport/canvas recreation. Inactive transitions now cancel in-flight gestures without clearing camera identity, preventing the view from snapping back to its default after zoom controls are used. Keep the existing initial zoom and explicit Fit/Reset behavior.
 - Give feedback overlays and Developer Lab scroll panels the same explicit Gothic-width Bevy scrollbar gutter used by the other shared scroll surfaces.
 - Bumped Rust and Android version metadata to 0.53.110 / 5300110. No automated tests, local builds, or test suites were run; physical-device verification remains with the owner.
 
