@@ -243,7 +243,7 @@ pub(crate) struct WorldMapDestinationView {
     pub travel_time_points: u32,
 }
 
-/// Broad physical feature a discovered route crosses, for map iconography only.
+/// Broad physical feature an authoritative route crosses, for map iconography only.
 /// Mirrors `geography::routes::RouteCrossingKind`; never recomputed independently.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum WorldMapCrossingKind {
@@ -269,7 +269,7 @@ pub(crate) struct WorldMapRouteView {
     pub from_id: u64,
     pub to_id: u64,
     pub bidirectional: bool,
-    /// Persisted macro-geography path for this discovered route, as global
+    /// Persisted macro-geography path for this route, as global
     /// `(MacroCoordinate.x, .y)` pairs in travel order. Empty when the route
     /// has no planned geometry yet; presentation falls back to a straight
     /// line between the two endpoint anchors.
