@@ -78,6 +78,7 @@ use crate::spatial_character::{
 };
 
 mod physics;
+pub(crate) mod render_3d;
 
 const MAX_INACTIVE_SPATIAL_AREAS_PER_WORLD_MINUTE: usize = 8;
 const TILE_HALF_WIDTH: f32 = 24.0;
@@ -1010,7 +1011,10 @@ fn spatial_camera_viewport_top(scale_factor: f32) -> u32 {
 fn sync_spatial_camera_viewport(
     navigation: Res<NavigationState>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    mut cameras: Query<&mut Camera, With<SpatialWorldCamera>>,
+    mut cameras: Query<
+        &mut Camera,
+        Or<(With<SpatialWorldCamera>, With<render_3d::SpatialWorldCamera3d>)>,
+    >,
 ) {
     let active = navigation.current_screen == Some(ScreenId::SpatialExploration);
     let viewport = if active {
@@ -1231,6 +1235,7 @@ fn update_route_transit(
 
 pub(crate) fn install(app: &mut App) {
     physics::install(app);
+    render_3d::install(app);
     app.add_message::<SpatialInteractionRequest>()
         .init_resource::<SpatialExplorationState>()
         .init_resource::<SpatialJoystickState>()
