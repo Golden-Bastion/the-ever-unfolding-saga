@@ -625,7 +625,7 @@ fn sync_player_model(
     let mut pending = vec![root];
     while let Some(parent) = pending.pop() {
         if let Ok(children) = children.get(parent) {
-            for child in children.iter() {
+            for child in children.iter().copied() {
                 if model_entities.insert(child) {
                     pending.push(child);
                 }
