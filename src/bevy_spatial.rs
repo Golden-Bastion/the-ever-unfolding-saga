@@ -1021,8 +1021,8 @@ fn sync_spatial_camera_viewport(
     >,
 ) {
     let spatial_active = navigation.current_screen == Some(ScreenId::SpatialExploration);
-    let benchmark_active = state.benchmark_mode
-        && navigation.current_screen == Some(ScreenId::BenchmarkLab);
+    let benchmark_active =
+        state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab);
     let active = spatial_active || benchmark_active;
     let viewport = if active {
         let Ok(window) = windows.single() else {
