@@ -83,9 +83,23 @@ struct PlayerModelSyncResources<'w> {
 
 #[derive(SystemParam)]
 struct PlayerModelSyncQueries<'w, 's> {
-    player_sprites: Query<'w, 's, (Entity, &'static Transform, &'static Sprite), With<super::SpatialPlayer>>,
+    player_sprites: Query<
+        'w,
+        's,
+        (Entity, &'static Transform, &'static Sprite),
+        With<super::SpatialPlayer>,
+    >,
     children: Query<'w, 's, &'static Children>,
-    model_animations: Query<'w, 's, (Entity, &'static mut AnimationPlayer, Option<&'static mut AnimationTransitions>, Option<&'static mut PlayerModelAnimationBinding>)>,
+    model_animations: Query<
+        'w,
+        's,
+        (
+            Entity,
+            &'static mut AnimationPlayer,
+            Option<&'static mut AnimationTransitions>,
+            Option<&'static mut PlayerModelAnimationBinding>,
+        ),
+    >,
 }
 
 pub(crate) fn spawn_camera(commands: &mut Commands) {
@@ -622,7 +636,7 @@ fn sync_player_model(
 
     let local = resources.state
         .physics_global_position
-        .zip(state.presentation_origin)
+        .zip(resources.state.presentation_origin)
         .and_then(|(global, origin)| origin.to_local(global))
         .and_then(|position| position.to_world_units_f32());
     let position = local.map_or_else(
