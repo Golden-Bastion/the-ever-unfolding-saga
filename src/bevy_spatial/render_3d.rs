@@ -643,6 +643,9 @@ fn sync_player_model(
         if let Ok(children) = children.get(parent) {
             for child in children.iter().copied() {
                 if model_entities.insert(child) {
+                    // RenderLayers is not inherited by GLB scene descendants.
+                    // Put every model node on the dedicated 3D world layer.
+                    commands.entity(child).insert(RenderLayers::layer(1));
                     pending.push(child);
                 }
             }
