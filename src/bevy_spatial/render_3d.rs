@@ -217,15 +217,22 @@ fn prepare_player_model(
 
 fn sync_camera(
     state: Res<SpatialExplorationState>,
+    navigation: Res<NavigationState>,
     source: Query<(&Camera, &Transform), With<super::SpatialWorldCamera>>,
-    mut target: Query<(&mut Transform, &mut Projection), With<SpatialWorldCamera3d>>,
+    mut target: Query<
+        (&mut Camera, &mut Transform, &mut Projection),
+        With<SpatialWorldCamera3d>,
+    >,
 ) {
     let Ok((source_camera, source_transform)) = source.single() else {
         return;
     };
-    let Ok((mut target_transform, mut projection)) = target.single_mut() else {
+    let Ok((mut target_camera, mut target_transform, mut projection)) = target.single_mut() else {
         return;
     };
+    target_camera.viewport = source_camera.viewport.clone();
+    target_camera.is_active = navigation.current_screen == Some(ScreenId::SpatialExploration)
+        || (state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab));
 
     let viewport_height = source_camera
         .logical_viewport_size()
