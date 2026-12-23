@@ -1,6 +1,6 @@
 # Character asset preparation
 
-The `Character asset pipeline` workflow runs Blender headlessly on a standard GitHub-hosted Linux runner. It does not need a desktop editor, browser-based conversion service, GPU, API key, or subscription.
+The `Character asset pipeline` workflow runs Blender headlessly on a standard GitHub-hosted Linux runner. It installs the Mesa EGL/OpenGL runtime libraries required for headless Eevee rendering. It does not need a desktop editor, browser-based conversion service, dedicated GPU, API key, or subscription.
 
 ## Input and output
 

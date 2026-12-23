@@ -4,6 +4,10 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### Character pipeline headless rendering runtime fix
+
+- Install the Mesa EGL, OpenGL, and GBM runtime libraries alongside Blender on the GitHub Actions runner. The first render-enabled dispatch aborted during Blender startup/render initialization because `libEGL.so.1` was unavailable; this restores the runtime dependency needed by headless Eevee previews.
+
 ### Character pipeline visual review outputs
 
 - Extend the headless Blender character workflow to render a material-lit 640 × 640 idle-pose JPEG and, when FFmpeg is available, a short 24 fps H.264 MP4 of the generated Walk clip. Include both previews with the existing GLB, editable `.blend`, and JSON report in the same downloadable Actions artifact.
