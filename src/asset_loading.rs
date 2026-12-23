@@ -70,7 +70,7 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
 
     let metadata = fs::metadata(&source)
         .map_err(|error| format!("could not inspect model {}: {error}", source.display()))?;
-    const MAX_MODEL_BYTES: u64 = 128 * 1024 * 1024;
+    const MAX_MODEL_BYTES: u64 = 64 * 1024 * 1024;
     if !(12..=MAX_MODEL_BYTES).contains(&metadata.len()) {
         return Err(format!(
             "GLB model size must be between 12 bytes and {MAX_MODEL_BYTES} bytes: {}",
@@ -80,7 +80,7 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
 
     let bytes = fs::read(&source)
         .map_err(|error| format!("could not read model {}: {error}", source.display()))?;
-    validate_glb_header(&bytes, &source.display().to_string())?;
+    validate_gltf_binary(&bytes, &source.display().to_string())?;
 
     let mut hasher = DefaultHasher::new();
     bytes.hash(&mut hasher);
@@ -101,14 +101,49 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
     Ok(Some(relative_path))
 }
 
-fn validate_glb_header(bytes: &[u8], source: &str) -> Result<(), String> {
-    if bytes.len() < 12 || &bytes[..4] != b"glTF" {
+pub(crate) fn validate_gltf_binary(bytes: &[u8], source: &str) -> Result<(), String> {
+    if bytes.len() < 20 || &bytes[..4] != b"glTF" {
         return Err(format!("invalid GLB header: {source}"));
     }
     let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     let declared_length = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
     if version != 2 || usize::try_from(declared_length).ok() != Some(bytes.len()) {
         return Err(format!("GLB must use version 2 and declare its exact file length: {source}"));
+    }
+
+    let json_length = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
+    let json_type = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
+    let json_end = 20usize.checked_add(json_length)
+        .ok_or_else(|| format!("GLB JSON chunk length overflows: {source}"))?;
+    if json_type != 0x4E4F_534A || json_end > bytes.len() {
+        return Err(format!("GLB must begin with a complete JSON chunk: {source}"));
+    }
+    let document: serde_json::Value = serde_json::from_slice(&bytes[20..json_end])
+        .map_err(|error| format!("GLB JSON chunk is invalid for {source}: {error}"))?;
+    reject_external_gltf_uris(&document, source)?;
+    Ok(())
+}
+
+fn reject_external_gltf_uris(value: &serde_json::Value, source: &str) -> Result<(), String> {
+    match value {
+        serde_json::Value::Object(object) => {
+            for (key, nested) in object {
+                if key == "uri"
+                    && nested.as_str().map_or(true, |uri| !uri.starts_with("data:"))
+                {
+                    return Err(format!(
+                        "GLB {source} references an external resource; embed buffers and textures inside the GLB"
+                    ));
+                }
+                reject_external_gltf_uris(nested, source)?;
+            }
+        }
+        serde_json::Value::Array(values) => {
+            for nested in values {
+                reject_external_gltf_uris(nested, source)?;
+            }
+        }
+        _ => {}
     }
     Ok(())
 }
