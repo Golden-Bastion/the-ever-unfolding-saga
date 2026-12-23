@@ -1,6 +1,6 @@
 # 3D Spatial World and Presentation Architecture
 
- > Status: approved target design. The production game is transitioning to fully 3D presentation; the current Bevy implementation is an initial rendering integration, not completion of the visual migration. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains available for isolated 3D prototypes, technical experiments, and validation evidence.
+> Status: approved target design. The production game is transitioning to fully 3D presentation; the current Bevy implementation is an initial rendering integration, not completion of the visual migration. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains available for isolated 3D prototypes, technical experiments, and validation evidence.
 
 ## Purpose
 
@@ -126,7 +126,7 @@ A process may use detailed simulation while relevant and aggregate or scheduled 
 
 Production player movement and static spatial collision use Rapier 0.37 through `bevy_rapier3d`. The dependency enables only its `dim3` backend feature; physics debug rendering, mesh-import conveniences, picking integration, PBR, lighting, and shadow features are not enabled. Rapier owns transient contact resolution and kinematic movement, not global identity, persistent world state, geography, or save data. The Bevy adapter rebuilds local physics representations from authoritative millimetre positions, deterministic surface geometry, sparse world modifications, and the current authored local-map records.
 
-The current outdoor implementation uses a welded 48 × 48 m terrain mesh for the active collision window, built from the shared one-metre global heightfield samples, plus a separate compound of primitive authored blockers. The 2D pixel-art renderer remains independent and consumes the resolved gameplay position. Interior and underground geometry continue to use a local flat collision plane until their physical vertical mappings are defined. This is the production backend decision for player movement; which additional world processes deserve physical simulation remains a separate gameplay decision.
+The current outdoor implementation uses a welded 48 × 48 m terrain mesh for the active collision window, built from the shared one-metre global heightfield samples, plus a separate compound of primitive authored blockers. The native 3D renderer consumes the resolved gameplay position; transitional sprite fallbacks remain independent of gameplay state. Interior and underground geometry continue to use a local flat collision plane until their physical vertical mappings are defined. This is the production backend decision for player movement; which additional world processes deserve physical simulation remains a separate gameplay decision.
 
 ## 8. World units and coordinate spaces
 
@@ -202,12 +202,12 @@ Validation should eventually cover:
 
 The following are not settled by this specification:
 
-- Backend choices for geometry types beyond the initial cave/interior floor implementation. Cave and interior walkable floors use one welded triangulated mesh derived from saved walkable-cell topology, anchored to the area's calibrated global floor datum; existing tile art remains the presentation layer. Outdoor terrain continues to use globally sampled heightfields and their derived meshes. Other underground formations and structures remain open to focused prototypes.
+- Backend choices for geometry types beyond the initial cave/interior floor implementation. Cave and interior walkable floors use one welded triangulated mesh derived from saved walkable-cell topology, anchored to the area's calibrated global floor datum; existing tile art remains a transitional presentation fallback. Outdoor terrain continues to use globally sampled heightfields and their derived meshes. Other underground formations and structures remain open to focused prototypes.
 - Which additional world processes warrant physical simulation and their active/aggregate update policy.
 - Navigation representation and algorithms for each geometry type.
 - Exact streaming radii, relevance weights, prefetch rules, and memory budgets.
 - Exact world dimensions for regions, settlements, interiors, and continents.
-- Rendering projection, camera controls, sprite-plane conventions, lighting, and shadow implementation details.
+- Fine camera follow/zoom tuning, material authoring, lighting, and scalable shadow/effect implementation details.
 - The integration of additional geometry types and gameplay systems beyond the current outdoor terrain and local-map collision window.
 
 These should be resolved through focused design and representative prototypes, not guessed in this document. Real-time shadows remain deferred while the TEUS Lab mobile shadow issue is unresolved.
@@ -220,5 +220,5 @@ These should be resolved through focused design and representative prototypes, n
 - [World simulation](world-simulation.md).
 - [NPC behaviour](npc-behavior.md).
 - [Spatial gameplay](spatial-gameplay.md).
-- [Pixel-art visual direction](pixel-art-direction.md).
+- [3D visual direction](3d-visual-direction.md).
 - [Architecture](../architecture.md).
