@@ -522,17 +522,16 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
     if assets.is_dir() {
         collect_files(&assets, &assets, &mut asset_files)?;
         for relative in &asset_files {
-            if relative
-                .extension()
-                .and_then(|extension| extension.to_str())
-                != Some("png")
-            {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("unsupported mod asset format: {}", relative.display()),
-                ));
+            match relative.extension().and_then(|extension| extension.to_str()) {
+                Some("png") => validate_png_header(&assets.join(relative))?,
+                Some("glb") => validate_glb_header(&assets.join(relative))?,
+                _ => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("unsupported mod asset format: {}", relative.display()),
+                    ));
+                }
             }
-            validate_png_header(&assets.join(relative))?;
         }
         has_payload |= !asset_files.is_empty();
     }
@@ -540,11 +539,39 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
     if !has_payload {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "mod must include content_file or at least one PNG in assets/",
+            "mod must include content_file or at least one supported PNG/GLB asset in assets/",
         ));
     }
 
     Ok(manifest)
+}
+
+fn validate_glb_header(path: &Path) -> io::Result<()> {
+    const MAX_GLB_BYTES: u64 = 128 * 1024 * 1024;
+    let metadata = fs::metadata(path)?;
+    if !(12..=MAX_GLB_BYTES).contains(&metadata.len()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}", path.display()),
+        ));
+    }
+    let mut file = File::open(path)?;
+    let mut header = [0u8; 12];
+    file.read_exact(&mut header).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid GLB {}: {error}", path.display()),
+        )
+    })?;
+    let version = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+    let declared_length = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
+    if &header[..4] != b"glTF" || version != 2 || u64::from(declared_length) != metadata.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("invalid GLB 2.0 header or length: {}", path.display()),
+        ));
+    }
+    Ok(())
 }
 
 fn validate_png_header(path: &Path) -> io::Result<()> {
