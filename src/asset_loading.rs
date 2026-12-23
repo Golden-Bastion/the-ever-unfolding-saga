@@ -190,7 +190,7 @@ fn reject_external_gltf_uris(value: &serde_json::Value, source: &str) -> Result<
         serde_json::Value::Object(object) => {
             for (key, nested) in object {
                 if key == "uri"
-                    && nested.as_str().map_or(true, |uri| !uri.starts_with("data:"))
+                    && nested.as_str().is_none_or(|uri| !uri.starts_with("data:"))
                 {
                     return Err(format!(
                         "GLB {source} references an external resource; embed buffers and textures inside the GLB"
