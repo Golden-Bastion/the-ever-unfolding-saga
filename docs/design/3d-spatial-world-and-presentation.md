@@ -47,21 +47,21 @@ A connection is a physical spatial segment, not a render-only bridge or an insta
 
 The source area remains the active narrative/spatial area while the character is inside the connector. Change the active area only when the character reaches its destination threshold. Physics, camera, area sprites, terrain chunks, and the connector must retain one continuous global presentation frame through origin rebases. Persist only the stable connection identity/direction and authoritative character global position needed to reconstruct a traversal after re-entry; do not persist transient physics-engine state or introduce a save-envelope migration for this feature.
 
-## 3. Three-dimensional gameplay, two-dimensional visual identity
+## 3. Fully 3D presentation and the three-quarter camera
 
-Gameplay uses actual three-dimensional positions and geometry. At minimum, authoritative spatial rules account for all three spatial axes.
+The final spatial presentation is fully 3D. Characters, NPCs, enemies, creatures, equipment, props, vegetation, buildings, interiors, terrain features, and environmental effects are world-space 3D assets. A 2D sprite may remain temporarily as a fallback during migration, but sprite-based world presentation is not an alternative final art direction.
 
-This does not require realistic 3D artwork or a conventional first-person/third-person 3D presentation. TEUS may retain:
+Retain the flexible three-quarter camera as the standard view. The camera may use orthographic projection and a controlled perspective to preserve clear ground-plane movement, spatial awareness, combat readability, and coherent composition. Do not change to first-person or conventional over-the-shoulder third-person as a shortcut to making the game appear 3D.
 
-- 2D pixel-art characters, creatures, props, effects, and environmental textures.
-- Sprite sheets and authored frame-based animation.
-- A flexible three-quarter camera and controlled perspective.
-- Orthographic or otherwise carefully constrained presentation where it best preserves readability.
-- A pixel-art-led palette, silhouettes, pixel scale, and visual composition.
+Use low-to-mid-poly models as the normal production baseline, with deliberate higher detail for visually prominent characters, distinctive creatures, bosses, and important architectural features. Visual quality comes from coherent silhouettes, believable proportions, clean geometry, well-authored materials, lighting, atmosphere, and composition—not a uniform high polygon count. Materials may use base colour, roughness, metallic response, normal detail, and emissive elements where appropriate. The complete artistic contract is maintained in [3D Visual Direction](3d-visual-direction.md).
 
-Sprites and textures are presentation assets placed into the 3D world. Their visible bounds and ground-contact anchors are not automatically their collision geometry or gameplay footprint. Occlusion and visual depth must not silently change physical reachability.
+Imported characters and creatures use rigged 3D animation. Model pivots, scale, orientation, ground contact, and clip names must follow explicit asset contracts. The current first player-model integration uses self-contained GLB 2.0 with +Y up, local +Z forward, a ground-contact pivot, and named Idle and Walk clips. Those clips drive presentation only; authoritative movement and position remain owned by gameplay and physics.
 
-The camera and presentation may conceal the 3D implementation from the player. That is a valid outcome, not a requirement to advertise the game as 3D.
+Visual level of detail follows projected screen contribution, camera zoom, pixel footprint, and visibility—not player distance. In the three-quarter orthographic view, approach distance alone does not increase apparent object size. Keep visual LOD, simulation fidelity, and world/chunk streaming as separate decisions. Changing visual detail must not affect collision, reachability, identity, simulation outcomes, or persistence.
+
+Lighting, shadows, ambient occlusion, bloom, volumetrics, fog, particles, foliage density, texture quality, resolution, anti-aliasing, view distance, and model detail should be independently configurable where practical. Quality presets provide sensible combinations, while capability-aware fallbacks keep constrained hardware stable. Performance constraints are addressed through measured budgets and selectable quality rather than reducing the intended visual direction.
+
+2D UI, text, cartography, diagrams, and other deliberately flat interface elements remain appropriate. That does not make 2D sprites the final representation for characters or the physical game world.
 
 ## 4. Movement and actor capabilities
 
