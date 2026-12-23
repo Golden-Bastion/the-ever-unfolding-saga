@@ -16,7 +16,7 @@ This directory contains the detailed design contracts for TEUS. These documents 
 - [Spatial gameplay](spatial-gameplay.md) — spatial exploration, investigation, contextual actions, dynamic encounters, and the intended action-combat transition.
 - [World topology and seamless traversal](world-topology-and-travel.md) — connected geography, routes, frontier expansion, topology, and transition from the current graph/local-map model.
 - [World scale and travel](world-scale-and-travel.md) — canonical physical units, scale hierarchy, travel duration, chunk-versus-region distinction, and current scale baseline.
-- [3D spatial world and presentation](3d-spatial-world-and-presentation.md) — authoritative 3D gameplay space, geometry, movement, environmental modification, chunk streaming, persistence, and 2D-led visual identity.
+- [3D spatial world and presentation](3d-spatial-world-and-presentation.md) — authoritative 3D gameplay space, geometry, movement, environmental modification, chunk streaming, persistence, and fully 3D presentation.
 - [Procedural content generation](procedural-content-generation.md) — regional and location identity, inhabitants, opportunities, authored-content precedence, and deterministic generation.
 - [World simulation](world-simulation.md) — gameplay goals, simulation domains, fidelity model, persistent consequences, and player-facing world evolution.
 - [Simulation domains](world-simulation-domains.md) — domain responsibilities, state ownership, cross-domain mechanics, and shared infrastructure.
@@ -28,7 +28,7 @@ This directory contains the detailed design contracts for TEUS. These documents 
 
 - [Presentation direction](presentation-direction.md) — visual language, HUD hierarchy, character hub, map presentation, feedback, and desktop/Android adaptation.
 - [World Map and Exploration Map](world-map-and-exploration-map.md) — complete cartographic world/region view, separate fogged player-navigation map, discovery boundaries, and shared geography.
-- [Pixel-art direction](pixel-art-direction.md) — artistic identity, perspective, composition, asset consistency, and production constraints.
+- [3D visual direction](3d-visual-direction.md) — fully 3D world assets, low-to-mid-poly art quality, three-quarter camera, materials, animation, effects, and asset production.
 - [Audio system](audio-system.md) — audio responsibilities, Verdandi integration, music/ambience/effects, sourcing, and provenance.
 - [Startup recovery and safe mode](startup-recovery-and-safe-mode.md) — startup diagnostics, failure reports, safe-mode entry, and recovery limits.
 - [Content system](../systems/content.md) — current content and mod-loading implementation, validation, and asset contracts.
@@ -38,6 +38,8 @@ This directory contains the detailed design contracts for TEUS. These documents 
 - [Real-time spatial combat](real-time-spatial-combat.md) — attack styles, timing, combos, defense, positioning, injuries, enemy behavior, and combat presentation.
 
 ## Historical or transitional records
+
+- [Pixel-art visual direction](pixel-art-direction.md) — superseded production direction retained for historical rationale only.
 
 - [Historical 2D-gameplay/3D-rendering proposal](hybrid-2d-gameplay-3d-rendering-history.md) — superseded proposal retained to explain the evolution toward authoritative 3D gameplay space. Not an active target.
 - [World-topology compatibility audit](world-topology-compatibility-audit.md) — migration-era audit of identities and save contracts; consult when changing those compatibility boundaries, not as a second topology vision.
