@@ -344,9 +344,9 @@ impl PlayerAnimation {
     pub(crate) fn facing_yaw_radians(&self) -> f32 {
         match self.facing {
             PlayerFacing::North => -3.0 * std::f32::consts::FRAC_PI_4,
-            PlayerFacing::East => -std::f32::consts::FRAC_PI_4,
+            PlayerFacing::East => 3.0 * std::f32::consts::FRAC_PI_4,
             PlayerFacing::South => std::f32::consts::FRAC_PI_4,
-            PlayerFacing::West => 3.0 * std::f32::consts::FRAC_PI_4,
+            PlayerFacing::West => -std::f32::consts::FRAC_PI_4,
         }
     }
 
