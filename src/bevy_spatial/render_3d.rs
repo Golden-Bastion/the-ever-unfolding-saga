@@ -657,7 +657,7 @@ fn sync_player_model(
     let mut pending = vec![root];
     while let Some(parent) = pending.pop() {
         if let Ok(children) = children.get(parent) {
-            for child in children.iter().copied() {
+            for &child in children.iter() {
                 if model_entities.insert(child) {
                     // RenderLayers is not inherited by GLB scene descendants.
                     // Put every model node on the dedicated 3D world layer.
@@ -698,14 +698,14 @@ fn sync_player_model(
         } else {
             let mut transitions = AnimationTransitions::new();
             transitions
-                .play(&mut player, *idle_node, Duration::ZERO)
+                .play(&mut player, idle_node, Duration::ZERO)
                 .repeat();
             commands.entity(entity).insert((
                 AnimationGraphHandle(graph.clone()),
                 transitions,
                 PlayerModelAnimationBinding {
-                    idle_node: *idle_node,
-                    walk_node: *walk_node,
+                    idle_node,
+                    walk_node,
                     walking: false,
                 },
             ));
