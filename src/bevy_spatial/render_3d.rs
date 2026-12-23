@@ -41,6 +41,7 @@ struct ChunkEntities {
 
 #[derive(Resource, Default)]
 struct SurfaceSceneCache {
+    key: Option<super::SurfaceTerrainMeshCacheKey>,
     chunks: HashMap<SurfaceChunkCoordinate, ChunkEntities>,
 }
 
@@ -300,14 +301,24 @@ fn render_surface_chunks(
         || (state.benchmark_mode && navigation.current_screen == Some(ScreenId::BenchmarkLab));
     let Some(origin) = state.presentation_origin else {
         clear_chunk_entities(&mut commands, &mut cache);
+        cache.key = None;
         return;
     };
-    if !active_screen
-        || state.surface.is_none()
-        || state.surface_chunk_residency.geometry_count() == 0
-    {
+    let Some(surface) = state.surface.as_ref() else {
         clear_chunk_entities(&mut commands, &mut cache);
+        cache.key = None;
         return;
+    };
+    if !active_screen || state.surface_chunk_residency.geometry_count() == 0 {
+        clear_chunk_entities(&mut commands, &mut cache);
+        cache.key = None;
+        return;
+    }
+
+    let key = super::SurfaceTerrainMeshCacheKey::new(surface);
+    if cache.key != Some(key) {
+        clear_chunk_entities(&mut commands, &mut cache);
+        cache.key = Some(key);
     }
 
     let active = state
