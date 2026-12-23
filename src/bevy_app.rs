@@ -5,6 +5,7 @@
 
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
+use bevy::asset::io::AssetSourceBuilder;
 use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::RenderLayers;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
@@ -26,19 +27,22 @@ pub fn run() {
     let window_resolution = (1280, 720);
 
     let mut app = App::new();
+    let staged_asset_root = crate::game_paths::GamePaths::get().asset_server_dir.clone();
+    app.register_asset_source(
+        "mod_assets",
+        AssetSourceBuilder::new(move || {
+            Box::new(crate::asset_loading::StagedModAssetReader::new(
+                staged_asset_root.clone(),
+            ))
+        }),
+    );
     // EditableText reads PointerRelease even when no input-picking backend is
     // available. Register its message storage explicitly; touch gestures are
     // resolved by our adapter and suppressed before widget activation.
     app.add_message::<PointerRelease>();
     app.add_plugins(
         DefaultPlugins
-            .set(AssetPlugin {
-                file_path: crate::game_paths::GamePaths::get()
-                    .asset_server_dir
-                    .to_string_lossy()
-                    .into_owned(),
-                ..default()
-            })
+            .set(AssetPlugin::default())
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: WINDOW_TITLE.to_owned(),
