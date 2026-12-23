@@ -5925,41 +5925,49 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
     let surface_streaming_enabled = state.surface.is_some();
+    let surface_3d_enabled = surface_streaming_enabled
+        && state.surface_chunk_residency.geometry_count() > 0;
     if let Some(surface) = state.surface.as_ref() {
-        update_surface_terrain_mesh_cache(
-            surface,
-            &state.surface_chunk_residency,
-            &mut terrain_mesh_cache,
-            &mut meshes,
-        );
-        if let Some(origin) = state.presentation_origin {
-            for coordinate in state.surface_chunk_residency.active_coordinates() {
-                let offset = surface_chunk_presentation_offset(coordinate, origin)
-                    .unwrap_or(Vec2::ZERO)
-                    + state.connector_presentation_offset;
-                if let Some(mesh) = terrain_mesh_cache.backdrop_meshes.get(&coordinate).cloned() {
-                    commands.spawn((
-                        SpatialWorldEntity,
-                        Mesh2d(mesh),
-                        MeshMaterial2d(assets.terrain_backdrop_material.clone()),
-                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.02),
-                    ));
-                }
-                if let Some(mesh) = terrain_mesh_cache.water_meshes.get(&coordinate).cloned() {
-                    commands.spawn((
-                        SpatialWorldEntity,
-                        Mesh2d(mesh),
-                        MeshMaterial2d(assets.water_material.clone()),
-                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.01),
-                    ));
-                }
-                if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
-                    commands.spawn((
-                        SpatialWorldEntity,
-                        Mesh2d(mesh),
-                        MeshMaterial2d(assets.terrain_material.clone()),
-                        Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.005),
-                    ));
+        if surface_3d_enabled {
+            // The native 3D renderer owns streamed outdoor land and water.
+            // Retain no legacy projected meshes that could compete with it.
+            clear_surface_terrain_mesh_cache(&mut terrain_mesh_cache);
+        } else {
+            update_surface_terrain_mesh_cache(
+                surface,
+                &state.surface_chunk_residency,
+                &mut terrain_mesh_cache,
+                &mut meshes,
+            );
+            if let Some(origin) = state.presentation_origin {
+                for coordinate in state.surface_chunk_residency.active_coordinates() {
+                    let offset = surface_chunk_presentation_offset(coordinate, origin)
+                        .unwrap_or(Vec2::ZERO)
+                        + state.connector_presentation_offset;
+                    if let Some(mesh) = terrain_mesh_cache.backdrop_meshes.get(&coordinate).cloned() {
+                        commands.spawn((
+                            SpatialWorldEntity,
+                            Mesh2d(mesh),
+                            MeshMaterial2d(assets.terrain_backdrop_material.clone()),
+                            Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.02),
+                        ));
+                    }
+                    if let Some(mesh) = terrain_mesh_cache.water_meshes.get(&coordinate).cloned() {
+                        commands.spawn((
+                            SpatialWorldEntity,
+                            Mesh2d(mesh),
+                            MeshMaterial2d(assets.water_material.clone()),
+                            Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.01),
+                        ));
+                    }
+                    if let Some(mesh) = terrain_mesh_cache.meshes.get(&coordinate).cloned() {
+                        commands.spawn((
+                            SpatialWorldEntity,
+                            Mesh2d(mesh),
+                            MeshMaterial2d(assets.terrain_material.clone()),
+                            Transform::from_xyz(offset.x, offset.y, GROUND_TERRAIN_DEPTH - 0.005),
+                        ));
+                    }
                 }
             }
         }
@@ -5987,6 +5995,39 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                 state.local_spatial_origin,
                 state.connector_presentation_offset,
             );
+
+            if surface_3d_enabled
+                && !matches!(terrain, Terrain::Wall | Terrain::Bridge | Terrain::Ford)
+            {
+                spawn_surface_details(
+                    &mut commands,
+                    SurfaceDetailContext {
+                        map,
+                        position,
+                        world_position,
+                        terrain,
+                        discovered,
+                        sample: surface_sample,
+                    },
+                    &mut surface_details_spawned,
+                );
+                if let Some((material, anchor)) = state.geology {
+                    spawn_geological_details(
+                        &mut commands,
+                        GeologicalDetailContext {
+                            map,
+                            position,
+                            world_position,
+                            terrain,
+                            discovered,
+                            material,
+                            anchor,
+                        },
+                        &mut geological_details_spawned,
+                    );
+                }
+                continue;
+            }
 
             if terrain == Terrain::Wall {
                 for (face_index, right_face) in [(0, false), (1, true)] {
