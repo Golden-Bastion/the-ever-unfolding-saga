@@ -585,6 +585,9 @@ fn sync_player_model(
         return;
     };
     let Ok((player_entity, player_transform, sprite)) = player_sprites.single() else {
+        if let Some(root) = instance.root {
+            commands.entity(root).insert(Visibility::Hidden);
+        }
         return;
     };
 
