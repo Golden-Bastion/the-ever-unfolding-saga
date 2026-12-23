@@ -4,6 +4,7 @@
 //! terrain and imported character scenes are rendered as real 3D geometry.
 
 use std::collections::{HashMap, HashSet};
+use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::{visibility::RenderLayers, ScalingMode};
@@ -566,6 +567,7 @@ fn sync_player_model(
     mut model_animations: Query<(
         Entity,
         &mut AnimationPlayer,
+        Option<&mut AnimationTransitions>,
         Option<&mut PlayerModelAnimationBinding>,
     )>,
 ) {
@@ -667,7 +669,7 @@ fn sync_player_model(
     }
 
     let walking = state.player_animation.is_moving();
-    for (entity, mut player, binding) in &mut model_animations {
+    for (entity, mut player, transitions, binding) in &mut model_animations {
         if !model_entities.contains(&entity) {
             continue;
         }
@@ -678,13 +680,27 @@ fn sync_player_model(
                 } else {
                     binding.idle_node
                 };
-                player.play(node).repeat();
+                if let Some(mut transitions) = transitions {
+                    transitions
+                        .play(&mut player, node, Duration::from_millis(180))
+                        .repeat();
+                } else {
+                    let mut transitions = AnimationTransitions::new();
+                    transitions
+                        .play(&mut player, node, Duration::from_millis(180))
+                        .repeat();
+                    commands.entity(entity).insert(transitions);
+                }
                 binding.walking = walking;
             }
         } else {
-            player.play(*idle_node).repeat();
+            let mut transitions = AnimationTransitions::new();
+            transitions
+                .play(&mut player, *idle_node, Duration::ZERO)
+                .repeat();
             commands.entity(entity).insert((
                 AnimationGraphHandle(graph.clone()),
+                transitions,
                 PlayerModelAnimationBinding {
                     idle_node: *idle_node,
                     walk_node: *walk_node,
