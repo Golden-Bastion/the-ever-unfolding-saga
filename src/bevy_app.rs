@@ -5,6 +5,7 @@
 
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
+use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::RenderLayers;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
 use bevy::log::LogPlugin;
@@ -31,6 +32,13 @@ pub fn run() {
     app.add_message::<PointerRelease>();
     app.add_plugins(
         DefaultPlugins
+            .set(AssetPlugin {
+                file_path: crate::game_paths::GamePaths::get()
+                    .asset_server_dir
+                    .to_string_lossy()
+                    .into_owned(),
+                ..default()
+            })
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: WINDOW_TITLE.to_owned(),
@@ -76,7 +84,16 @@ pub fn run() {
 }
 
 fn setup(mut commands: Commands) {
-    commands.spawn((Camera2d, bevy_spatial::SpatialWorldCamera));
+    bevy_spatial::render_3d::spawn_camera(&mut commands);
+    commands.spawn((
+        Camera2d,
+        Camera {
+            order: 2,
+            clear_color: ClearColorConfig::None,
+            ..default()
+        },
+        bevy_spatial::SpatialWorldCamera,
+    ));
     commands.spawn((
         Camera2d,
         Camera {
