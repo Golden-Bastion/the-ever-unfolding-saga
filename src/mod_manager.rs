@@ -547,6 +547,14 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
 }
 
 fn validate_glb_header(path: &Path) -> io::Result<()> {
+    const MAX_GLB_BYTES: u64 = 64 * 1024 * 1024;
+    let metadata = fs::metadata(path)?;
+    if !(12..=MAX_GLB_BYTES).contains(&metadata.len()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}", path.display()),
+        ));
+    }
     let bytes = fs::read(path)?;
     crate::asset_loading::validate_gltf_binary(&bytes, &path.display().to_string())
         .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))
