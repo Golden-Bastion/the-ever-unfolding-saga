@@ -9,7 +9,6 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import struct
 import sys
 from pathlib import Path
@@ -26,7 +25,7 @@ def arguments():
     parser.add_argument("--output", required=True)
     parser.add_argument("--blend-output", required=True)
     parser.add_argument("--report-output", required=True)
-    parser.add_argument("--target-triangles", type=int, default=50000)
+    parser.add_argument("--target-triangles", type=int, default=40000)
     parser.add_argument("--target-height", type=float, default=1.9)
     return parser.parse_args(argv)
 
@@ -209,7 +208,8 @@ def add_humanoid_armature(mesh):
         print(f"Automatic weights failed; using distance weights: {error}")
         mesh.parent = armature
         mesh.matrix_parent_inverse = armature.matrix_world.inverted()
-        mesh.vertex_groups.clear()
+        for group in list(mesh.vertex_groups):
+            mesh.vertex_groups.remove(group)
         weight_method = "distance-fallback"
         deform_bones = [b for b in arm_data.bones if b.use_deform]
         edit_bones = {b.name: b for b in arm_data.bones}
@@ -341,6 +341,7 @@ def main():
         export_animations=True,
         export_nla_strips=True,
         export_force_sampling=True,
+        export_animation_mode='NLA_TRACKS',
         export_skins=True,
         export_apply=True,
     )
