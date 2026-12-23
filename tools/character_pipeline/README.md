@@ -12,8 +12,10 @@ The `Character asset pipeline` workflow runs Blender headlessly on a standard Gi
 
 The artifact contains:
 - `player.glb`: derived GLB with corrected ground pivot, generated normals and UVs, reduced geometry, a humanoid armature, skin weights, and basic named `Idle` and `Walk` clips.
-- `player.blend`: editable Blender project for later inspection/refinement.
-- `report.json`: input/output triangle counts, dimensions, weight method, exported clip names, and known limitations.
+- `player.blend`: editable Blender project with the preview camera, lighting, and ground stage.
+- `player-preview.jpg`: a 640 × 640 material-lit still of the generated character in its idle pose.
+- `player-walk.mp4`: a short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build includes FFmpeg support. The JPEG is always rendered as the fallback review image.
+- `report.json`: input/output triangle counts, dimensions, weight method, exported clip names, preview outputs, and known limitations.
 
 The workflow never commits generated output back to `main`; it publishes a 30-day Actions artifact. The original source remains unchanged.
 
@@ -21,7 +23,7 @@ The workflow never commits generated output back to `main`; it publishes a 30-da
 
 This first version uses a deterministic humanoid skeleton template and Blender's automatic heat-based armature weights, with a nearest-bone distance fallback if automatic weights fail. It accepts a single upright, approximately A/T-pose biped in the GLB contract (+Y up, local +Z forward). Blender imports that into its native +Z-up / -Y-forward coordinate space; geometry normalization and the skeleton template use that same Blender space, and the exporter converts both back to the GLB contract. The workflow validates the exported GLB's actual +Y height and ground pivot rather than trusting Blender-space dimensions. The template derives its proportions from the mesh bounds.
 
-This is not a general AI auto-rigger. It is not suitable for quadrupeds, monsters with tails/wings, non-humanoid anatomy, strongly asymmetric poses, or models whose limbs are fused in a way that defeats the template. The generated locomotion clips are blockout animation only. Inspect the exported model and its deformations before using it in the game. The first successful run exposed a coordinate-space mismatch in the initial template; the pipeline is being corrected to keep mesh and rig aligned through Blender's Z-up conversion. Even after the export checks pass, inspect skin deformation before approval.
+This is not a general AI auto-rigger. It is not suitable for quadrupeds, monsters with tails/wings, non-humanoid anatomy, strongly asymmetric poses, or models whose limbs are fused in a way that defeats the template. The generated locomotion clips are blockout animation only. The workflow renders a lit JPEG and, when FFmpeg is available, a short MP4 of the Walk clip so the artifact can be reviewed on a phone without Blender. These previews are diagnostic aids, not proof of good deformation or production approval. Inspect the exported model and its deformations before using it in the game.
 
 A true learned auto-rigger such as UniRig is not part of this workflow: its official implementation currently requires a CUDA GPU with at least 8 GB VRAM, while the free standard GitHub-hosted runners used here are CPU-only. The Galaxy A12 is not a practical local inference target either.
 
