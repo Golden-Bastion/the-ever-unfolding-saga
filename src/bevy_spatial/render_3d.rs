@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
+use bevy::ecs::system::SystemParam;
 use bevy::camera::{visibility::RenderLayers, ScalingMode};
 use bevy::gltf::Gltf;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
@@ -69,6 +70,22 @@ struct PlayerModelAnimationBinding {
     idle_node: AnimationNodeIndex,
     walk_node: AnimationNodeIndex,
     walking: bool,
+}
+
+#[derive(SystemParam)]
+struct PlayerModelSyncResources<'w> {
+    navigation: Res<'w, NavigationState>,
+    state: Res<'w, SpatialExplorationState>,
+    assets: Res<'w, PlayerModelAssets>,
+    asset_server: Res<'w, AssetServer>,
+    runtime_state: Res<'w, crate::bevy_gameplay::GameplayRuntimeState>,
+}
+
+#[derive(SystemParam)]
+struct PlayerModelSyncQueries<'w, 's> {
+    player_sprites: Query<'w, 's, (Entity, &'static Transform, &'static Sprite), With<super::SpatialPlayer>>,
+    children: Query<'w, 's, &'static Children>,
+    model_animations: Query<'w, 's, (Entity, &'static mut AnimationPlayer, Option<&'static mut AnimationTransitions>, Option<&'static mut PlayerModelAnimationBinding>)>,
 }
 
 pub(crate) fn spawn_camera(commands: &mut Commands) {
@@ -552,22 +569,11 @@ fn biome_color(biome: Biome) -> [f32; 4] {
 
 fn sync_player_model(
     mut commands: Commands,
-    navigation: Res<NavigationState>,
-    state: Res<SpatialExplorationState>,
-    assets: Res<PlayerModelAssets>,
-    asset_server: Res<AssetServer>,
-    runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    resources: PlayerModelSyncResources,
     mut instance: ResMut<PlayerModelInstance>,
-    player_sprites: Query<(Entity, &Transform, &Sprite), With<super::SpatialPlayer>>,
-    children: Query<&Children>,
-    mut model_animations: Query<(
-        Entity,
-        &mut AnimationPlayer,
-        Option<&mut AnimationTransitions>,
-        Option<&mut PlayerModelAnimationBinding>,
-    )>,
+    mut queries: PlayerModelSyncQueries,
 ) {
-    let active_screen = navigation.current_screen == Some(ScreenId::SpatialExploration);
+    let active_screen = resources.navigation.current_screen == Some(ScreenId::SpatialExploration);
     if !active_screen {
         if let Some(root) = instance.root.take() {
             commands.entity(root).despawn();
@@ -575,21 +581,21 @@ fn sync_player_model(
         return;
     }
     let (Some(scene), Some(graph), Some(idle_node), Some(walk_node)) = (
-        assets.scene.as_ref(),
-        assets.animation_graph.as_ref(),
-        assets.idle_node,
-        assets.walk_node,
+        resources.assets.scene.as_ref(),
+        resources.assets.animation_graph.as_ref(),
+        resources.assets.idle_node,
+        resources.assets.walk_node,
     ) else {
         return;
     };
-    let Ok((player_entity, player_transform, sprite)) = player_sprites.single() else {
+    let Ok((player_entity, player_transform, sprite)) = queries.player_sprites.single() else {
         if let Some(root) = instance.root {
             commands.entity(root).insert(Visibility::Hidden);
         }
         return;
     };
 
-    let loaded = asset_server.is_loaded_with_dependencies(scene);
+    let loaded = resources.asset_server.is_loaded_with_dependencies(scene);
     if instance.root.is_none() {
         let root = commands
             .spawn((
@@ -614,7 +620,7 @@ fn sync_player_model(
         return;
     }
 
-    let local = state
+    let local = resources.state
         .physics_global_position
         .zip(state.presentation_origin)
         .and_then(|(global, origin)| origin.to_local(global))
@@ -626,10 +632,10 @@ fn sync_player_model(
                 super::PLAYER_SPRITE_HEIGHT,
             ));
             let projected = Vec2::new(
-                player_transform.translation.x - state.connector_presentation_offset.x,
+                player_transform.translation.x - resources.state.connector_presentation_offset.x,
                 player_transform.translation.y
                     - size.y * 0.5
-                    - state.connector_presentation_offset.y,
+                    - resources.state.connector_presentation_offset.y,
             );
             let diagonal_x = projected.x / 6.0;
             let diagonal_y = -projected.y / 3.0;
@@ -649,14 +655,14 @@ fn sync_player_model(
     );
     commands.entity(root).insert(Transform {
         translation: position,
-        rotation: Quat::from_rotation_y(state.player_animation.facing_yaw_radians()),
+        rotation: Quat::from_rotation_y(resources.state.player_animation.facing_yaw_radians()),
         scale: Vec3::ONE,
     });
 
     let mut model_entities = HashSet::from([root]);
     let mut pending = vec![root];
     while let Some(parent) = pending.pop() {
-        if let Ok(children) = children.get(parent) {
+        if let Ok(children) = queries.children.get(parent) {
             for child in children.iter() {
                 if model_entities.insert(child) {
                     // RenderLayers is not inherited by GLB scene descendants.
@@ -668,10 +674,10 @@ fn sync_player_model(
         }
     }
 
-    let walking = state.player_animation.is_moving()
-        && !runtime_state.is_paused()
-        && state.route_transit.is_none();
-    for (entity, mut player, transitions, binding) in &mut model_animations {
+    let walking = resources.state.player_animation.is_moving()
+        && !resources.runtime_state.is_paused()
+        && resources.state.route_transit.is_none();
+    for (entity, mut player, transitions, binding) in &mut queries.model_animations {
         if !model_entities.contains(&entity) {
             continue;
         }
