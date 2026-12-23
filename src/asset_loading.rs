@@ -6,10 +6,73 @@ use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
+use bevy::asset::io::{AssetReader, AssetReaderError, PathStream, Reader, VecReader};
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::prelude::{Assets, Font, Handle, Image};
+
+
+/// Reads validated, staged mod models from the app's writable data directory.
+///
+/// Bevy's Android default reader only sees assets bundled inside the APK. Mod
+/// models live in app-private writable storage, so they use a dedicated source
+/// backed by the filesystem on every supported platform.
+pub(crate) struct StagedModAssetReader {
+    root: PathBuf,
+}
+
+impl StagedModAssetReader {
+    pub(crate) fn new(root: PathBuf) -> Self {
+        Self { root }
+    }
+
+    fn resolve(&self, path: &Path) -> Result<PathBuf, AssetReaderError> {
+        if path.as_os_str().is_empty()
+            || path.components().any(|component| {
+                !matches!(component, Component::Normal(_))
+            })
+        {
+            return Err(AssetReaderError::NotFound(path.to_path_buf()));
+        }
+        Ok(self.root.join(path))
+    }
+}
+
+impl AssetReader for StagedModAssetReader {
+    async fn read<'a>(&'a self, path: &'a Path) -> Result<impl Reader + 'a, AssetReaderError> {
+        let resolved = self.resolve(path)?;
+        let bytes = fs::read(&resolved).map_err(|error| {
+            if error.kind() == io::ErrorKind::NotFound {
+                AssetReaderError::NotFound(path.to_path_buf())
+            } else {
+                AssetReaderError::Io(Arc::new(error))
+            }
+        })?;
+        Ok(VecReader::new(bytes))
+    }
+
+    async fn read_meta<'a>(&'a self, path: &'a Path) -> Result<impl Reader + 'a, AssetReaderError> {
+        Err(AssetReaderError::NotFound(path.to_path_buf()))
+    }
+
+    async fn read_directory<'a>(
+        &'a self,
+        path: &'a Path,
+    ) -> Result<Box<PathStream>, AssetReaderError> {
+        Err(AssetReaderError::NotFound(path.to_path_buf()))
+    }
+
+    async fn is_directory<'a>(&'a self, path: &'a Path) -> Result<bool, AssetReaderError> {
+        let Ok(resolved) = self.resolve(path) else {
+            return Ok(false);
+        };
+        Ok(resolved.is_dir())
+    }
+}
+
 
 pub(crate) fn load_font_from_data(
     fonts: &mut Assets<Font>,
