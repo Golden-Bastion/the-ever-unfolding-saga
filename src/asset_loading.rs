@@ -176,7 +176,7 @@ pub(crate) fn validate_gltf_binary(bytes: &[u8], source: &str) -> Result<(), Str
     let json_type = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
     let json_end = 20usize.checked_add(json_length)
         .ok_or_else(|| format!("GLB JSON chunk length overflows: {source}"))?;
-    if json_type != 0x4E4F_534A || json_end > bytes.len() {
+    if json_type != 0x4E4F_534A || json_length % 4 != 0 || json_end > bytes.len() {
         return Err(format!("GLB must begin with a complete JSON chunk: {source}"));
     }
     let document: serde_json::Value = serde_json::from_slice(&bytes[20..json_end])
