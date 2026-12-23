@@ -49,7 +49,7 @@ This directory contains the detailed design contracts for TEUS. These documents 
 - Narrative Direction owns the narrative identity and emotional priorities; Game Vision summarizes the overall product promise; Primary Player Experience owns concrete player-facing behavior and consequences.
 - Design Principles owns high-level cross-project principles. Detailed specifications may refine them but should not repeat the entire principle catalogue.
 - World Simulation owns simulation goals and gameplay scope; Simulation Domains owns the domain map; World Simulation Architecture owns execution and technical simulation contracts.
-- World Topology and Travel owns connectivity and topology; World Scale and Travel owns physical scale and journey expectations; 3D Spatial World and Presentation owns the authoritative spatial representation and streaming architecture.
+- World Topology and Travel owns connectivity and topology; World Scale and Travel owns physical scale and journey expectations; 3D Spatial World and Presentation owns the authoritative spatial representation and streaming architecture; 3D Visual Direction owns the final world-art and rendering standard.
 - Files under docs/systems own current implementation facts. Do not copy their implementation inventories into future design documents unless needed to explain a design constraint.
 
 When adding or revising a specification, update this index and the relevant links. Prefer one canonical explanation plus concise cross-references over parallel documents that gradually disagree.
