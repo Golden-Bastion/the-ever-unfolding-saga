@@ -103,12 +103,7 @@ pub(crate) fn spawn_camera(commands: &mut Commands) {
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::from_rotation(Quat::from_euler(
-            EulerRot::XYZ,
-            -0.9,
-            -0.55,
-            0.0,
-        )),
+        Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, -0.55, 0.0)),
         RenderLayers::layer(1),
     ));
 }
@@ -118,10 +113,7 @@ pub(super) fn install(app: &mut App) {
         .init_resource::<PlayerModelInstance>()
         .add_systems(Startup, setup_assets)
         .add_systems(Update, prepare_player_model)
-        .add_systems(
-            Update,
-            sync_camera.after(super::update_spatial_world),
-        )
+        .add_systems(Update, sync_camera.after(super::update_spatial_world))
         .add_systems(
             Update,
             (render_surface_chunks, sync_player_model)
@@ -164,10 +156,7 @@ fn setup_assets(
             None
         }
     };
-    commands.insert_resource(PlayerModelAssets {
-        gltf,
-        ..default()
-    });
+    commands.insert_resource(PlayerModelAssets { gltf, ..default() });
 }
 
 fn prepare_player_model(
@@ -219,10 +208,7 @@ fn sync_camera(
     state: Res<SpatialExplorationState>,
     navigation: Res<NavigationState>,
     source: Query<(&Camera, &Transform), With<super::SpatialWorldCamera>>,
-    mut target: Query<
-        (&mut Camera, &mut Transform, &mut Projection),
-        With<SpatialWorldCamera3d>,
-    >,
+    mut target: Query<(&mut Camera, &mut Transform, &mut Projection), With<SpatialWorldCamera3d>>,
 ) {
     let Ok((source_camera, source_transform)) = source.single() else {
         return;
@@ -427,10 +413,7 @@ fn despawn_chunk(commands: &mut Commands, entities: ChunkEntities) {
     }
 }
 
-fn chunk_translation(
-    coordinate: SurfaceChunkCoordinate,
-    origin: SpatialOrigin,
-) -> Option<Vec3> {
+fn chunk_translation(coordinate: SurfaceChunkCoordinate, origin: SpatialOrigin) -> Option<Vec3> {
     let (x_mm, z_mm) = coordinate.origin_xz_mm()?;
     let global_origin = origin.global_position();
     let local = origin.to_local(GlobalSpatialPosition::from_millimetres(
@@ -520,7 +503,12 @@ fn surface_water_mesh(chunk: &SurfaceHeightfieldChunk) -> Option<Mesh> {
                     .filter(|index| chunk.vertices[**index].water != SurfaceWaterFeature::Land)
                     .count();
                 if water_vertices >= 2 {
-                    indices.extend(triangle.map(|index| u16::try_from(index).ok()).into_iter().collect::<Option<Vec<_>>>()?);
+                    indices.extend(
+                        triangle
+                            .map(|index| u16::try_from(index).ok())
+                            .into_iter()
+                            .collect::<Option<Vec<_>>>()?,
+                    );
                 }
             }
         }
@@ -633,10 +621,14 @@ fn sync_player_model(
         .and_then(|position| position.to_world_units_f32());
     let position = local.map_or_else(
         || {
-            let size = sprite.custom_size.unwrap_or(Vec2::new(super::PLAYER_SPRITE_WIDTH, super::PLAYER_SPRITE_HEIGHT));
+            let size = sprite.custom_size.unwrap_or(Vec2::new(
+                super::PLAYER_SPRITE_WIDTH,
+                super::PLAYER_SPRITE_HEIGHT,
+            ));
             let projected = Vec2::new(
                 player_transform.translation.x - state.connector_presentation_offset.x,
-                player_transform.translation.y - size.y * 0.5
+                player_transform.translation.y
+                    - size.y * 0.5
                     - state.connector_presentation_offset.y,
             );
             let diagonal_x = projected.x / 6.0;

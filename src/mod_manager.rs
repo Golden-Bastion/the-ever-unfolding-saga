@@ -522,7 +522,10 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
     if assets.is_dir() {
         collect_files(&assets, &assets, &mut asset_files)?;
         for relative in &asset_files {
-            match relative.extension().and_then(|extension| extension.to_str()) {
+            match relative
+                .extension()
+                .and_then(|extension| extension.to_str())
+            {
                 Some("png") => validate_png_header(&assets.join(relative))?,
                 Some("glb") => validate_glb_header(&assets.join(relative))?,
                 _ => {
@@ -552,7 +555,10 @@ fn validate_glb_header(path: &Path) -> io::Result<()> {
     if !(12..=MAX_GLB_BYTES).contains(&metadata.len()) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}", path.display()),
+            format!(
+                "GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}",
+                path.display()
+            ),
         ));
     }
     let bytes = fs::read(path)?;

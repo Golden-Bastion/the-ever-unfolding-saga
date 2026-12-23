@@ -1013,7 +1013,10 @@ fn sync_spatial_camera_viewport(
     windows: Query<&Window, With<PrimaryWindow>>,
     mut cameras: Query<
         &mut Camera,
-        Or<(With<SpatialWorldCamera>, With<render_3d::SpatialWorldCamera3d>)>,
+        Or<(
+            With<SpatialWorldCamera>,
+            With<render_3d::SpatialWorldCamera3d>,
+        )>,
     >,
 ) {
     let active = navigation.current_screen == Some(ScreenId::SpatialExploration);
@@ -5925,8 +5928,8 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
     let minutes_into_time_point = world_time.map(|(_, _, minutes)| minutes).unwrap_or(0);
 
     let surface_streaming_enabled = state.surface.is_some();
-    let surface_3d_enabled = surface_streaming_enabled
-        && state.surface_chunk_residency.geometry_count() > 0;
+    let surface_3d_enabled =
+        surface_streaming_enabled && state.surface_chunk_residency.geometry_count() > 0;
     if let Some(surface) = state.surface.as_ref() {
         if surface_3d_enabled {
             // The native 3D renderer owns streamed outdoor land and water.
@@ -5944,7 +5947,8 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                     let offset = surface_chunk_presentation_offset(coordinate, origin)
                         .unwrap_or(Vec2::ZERO)
                         + state.connector_presentation_offset;
-                    if let Some(mesh) = terrain_mesh_cache.backdrop_meshes.get(&coordinate).cloned() {
+                    if let Some(mesh) = terrain_mesh_cache.backdrop_meshes.get(&coordinate).cloned()
+                    {
                         commands.spawn((
                             SpatialWorldEntity,
                             Mesh2d(mesh),

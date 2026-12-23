@@ -14,7 +14,6 @@ use bevy::asset::RenderAssetUsages;
 use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
 use bevy::prelude::{Assets, Font, Handle, Image};
 
-
 /// Reads validated, staged mod models from the app's writable data directory.
 ///
 /// Bevy's Android default reader only sees assets bundled inside the APK. Mod
@@ -31,9 +30,9 @@ impl StagedModAssetReader {
 
     fn resolve(&self, path: &Path) -> Result<PathBuf, AssetReaderError> {
         if path.as_os_str().is_empty()
-            || path.components().any(|component| {
-                !matches!(component, Component::Normal(_))
-            })
+            || path
+                .components()
+                .any(|component| !matches!(component, Component::Normal(_)))
         {
             return Err(AssetReaderError::NotFound(path.to_path_buf()));
         }
@@ -72,7 +71,6 @@ impl AssetReader for StagedModAssetReader {
         Ok(resolved.is_dir())
     }
 }
-
 
 pub(crate) fn load_font_from_data(
     fonts: &mut Assets<Font>,
@@ -128,7 +126,10 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
         Err(error) => return Err(format!("could not resolve 3D model {reference}: {error}")),
     };
     if source.extension().and_then(|value| value.to_str()) != Some("glb") {
-        return Err(format!("only binary glTF (.glb) models are supported: {}", source.display()));
+        return Err(format!(
+            "only binary glTF (.glb) models are supported: {}",
+            source.display()
+        ));
     }
 
     let metadata = fs::metadata(&source)
@@ -169,15 +170,20 @@ pub(crate) fn validate_gltf_binary(bytes: &[u8], source: &str) -> Result<(), Str
     let version = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
     let declared_length = u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]);
     if version != 2 || usize::try_from(declared_length).ok() != Some(bytes.len()) {
-        return Err(format!("GLB must use version 2 and declare its exact file length: {source}"));
+        return Err(format!(
+            "GLB must use version 2 and declare its exact file length: {source}"
+        ));
     }
 
     let json_length = u32::from_le_bytes([bytes[12], bytes[13], bytes[14], bytes[15]]) as usize;
     let json_type = u32::from_le_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
-    let json_end = 20usize.checked_add(json_length)
+    let json_end = 20usize
+        .checked_add(json_length)
         .ok_or_else(|| format!("GLB JSON chunk length overflows: {source}"))?;
     if json_type != 0x4E4F_534A || json_length % 4 != 0 || json_end > bytes.len() {
-        return Err(format!("GLB must begin with a complete JSON chunk: {source}"));
+        return Err(format!(
+            "GLB must begin with a complete JSON chunk: {source}"
+        ));
     }
     let document: serde_json::Value = serde_json::from_slice(&bytes[20..json_end])
         .map_err(|error| format!("GLB JSON chunk is invalid for {source}: {error}"))?;
@@ -189,9 +195,7 @@ fn reject_external_gltf_uris(value: &serde_json::Value, source: &str) -> Result<
     match value {
         serde_json::Value::Object(object) => {
             for (key, nested) in object {
-                if key == "uri"
-                    && nested.as_str().is_none_or(|uri| !uri.starts_with("data:"))
-                {
+                if key == "uri" && nested.as_str().is_none_or(|uri| !uri.starts_with("data:")) {
                     return Err(format!(
                         "GLB {source} references an external resource; embed buffers and textures inside the GLB"
                     ));
