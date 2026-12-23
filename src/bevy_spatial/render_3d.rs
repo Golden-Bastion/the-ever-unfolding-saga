@@ -346,7 +346,7 @@ fn render_surface_chunks(
         let needs_rebuild = cache
             .chunks
             .get(&coordinate)
-            .map_or(true, |entities| entities.modification_signature != signature);
+            .is_none_or(|entities| entities.modification_signature != signature);
         if needs_rebuild {
             if let Some(previous) = cache.chunks.remove(&coordinate) {
                 despawn_chunk(&mut commands, previous);
@@ -561,6 +561,7 @@ fn sync_player_model(
     state: Res<SpatialExplorationState>,
     assets: Res<PlayerModelAssets>,
     asset_server: Res<AssetServer>,
+    runtime_state: Res<crate::bevy_gameplay::GameplayRuntimeState>,
     mut instance: ResMut<PlayerModelInstance>,
     player_sprites: Query<(Entity, &Transform, &Sprite), With<super::SpatialPlayer>>,
     children: Query<&Children>,
@@ -668,7 +669,9 @@ fn sync_player_model(
         }
     }
 
-    let walking = state.player_animation.is_moving();
+    let walking = state.player_animation.is_moving()
+        && !runtime_state.is_paused()
+        && state.route_transit.is_none();
     for (entity, mut player, transitions, binding) in &mut model_animations {
         if !model_entities.contains(&entity) {
             continue;
