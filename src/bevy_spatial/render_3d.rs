@@ -534,7 +534,8 @@ fn sync_player_model(
     assets: Res<PlayerModelAssets>,
     asset_server: Res<AssetServer>,
     mut instance: ResMut<PlayerModelInstance>,
-    mut player_sprites: Query<(Entity, &Transform, &Sprite), With<super::SpatialPlayer>>,
+    player_sprites: Query<(Entity, &Transform, &Sprite), With<super::SpatialPlayer>>,
+    children: Query<&Children>,
     mut model_animations: Query<(
         Entity,
         &mut AnimationPlayer,
@@ -556,7 +557,7 @@ fn sync_player_model(
     ) else {
         return;
     };
-    let Ok((player_entity, player_transform, sprite)) = player_sprites.single_mut() else {
+    let Ok((player_entity, player_transform, sprite)) = player_sprites.single() else {
         return;
     };
 
@@ -592,7 +593,7 @@ fn sync_player_model(
         .and_then(|position| position.to_world_units_f32());
     let position = local.map_or_else(
         || {
-            let size = sprite.custom_size.unwrap_or(Vec2::new(PLAYER_SPRITE_WIDTH, PLAYER_SPRITE_HEIGHT));
+            let size = sprite.custom_size.unwrap_or(Vec2::new(super::PLAYER_SPRITE_WIDTH, super::PLAYER_SPRITE_HEIGHT));
             let projected = Vec2::new(
                 player_transform.translation.x - state.connector_presentation_offset.x,
                 player_transform.translation.y - size.y * 0.5
@@ -620,8 +621,23 @@ fn sync_player_model(
         scale: Vec3::ONE,
     });
 
+    let mut model_entities = HashSet::from([root]);
+    let mut pending = vec![root];
+    while let Some(parent) = pending.pop() {
+        if let Ok(children) = children.get(parent) {
+            for child in children.iter() {
+                if model_entities.insert(child) {
+                    pending.push(child);
+                }
+            }
+        }
+    }
+
     let walking = state.player_animation.is_moving();
     for (entity, mut player, binding) in &mut model_animations {
+        if !model_entities.contains(&entity) {
+            continue;
+        }
         if let Some(mut binding) = binding {
             if binding.walking != walking {
                 let node = if walking {
