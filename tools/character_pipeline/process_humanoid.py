@@ -407,12 +407,15 @@ def render_previews(mesh, armature, output_dir: Path):
         background.inputs["Color"].default_value = (0.018, 0.022, 0.03, 1.0)
         background.inputs["Strength"].default_value = 0.35
 
+    engine_items = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
     scene.render.engine = (
         "BLENDER_EEVEE_NEXT"
-        if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+        if "BLENDER_EEVEE_NEXT" in available_engines
         else "BLENDER_EEVEE"
     )
-    scene.eevee.taa_render_samples = 16
+    if hasattr(scene, "eevee"):
+        scene.eevee.taa_render_samples = 16
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
     scene.render.resolution_percentage = 100
