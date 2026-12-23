@@ -83,7 +83,7 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
     validate_gltf_binary(&bytes, &source.display().to_string())?;
 
     let mut hasher = DefaultHasher::new();
-    bytes.hash(&mut hasher);
+    reference.hash(&mut hasher);
     let relative_path = format!("models/{:016x}.glb", hasher.finish());
     let destination = crate::game_paths::GamePaths::get()
         .asset_server_dir
@@ -93,10 +93,8 @@ pub(crate) fn stage_gltf_for_asset_server(reference: &str) -> Result<Option<Stri
         .ok_or_else(|| "staged GLB path has no parent directory".to_string())?;
     fs::create_dir_all(parent)
         .map_err(|error| format!("could not prepare model cache: {error}"))?;
-    if !destination.exists() {
-        fs::write(&destination, &bytes)
-            .map_err(|error| format!("could not stage model {}: {error}", destination.display()))?;
-    }
+    fs::write(&destination, &bytes)
+        .map_err(|error| format!("could not stage model {}: {error}", destination.display()))?;
 
     Ok(Some(relative_path))
 }
