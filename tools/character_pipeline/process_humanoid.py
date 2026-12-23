@@ -202,8 +202,16 @@ def add_humanoid_armature(mesh):
     weight_method = "automatic"
     try:
         bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-        if not mesh.parent or mesh.parent != armature:
-            raise RuntimeError("Automatic armature parenting did not bind the mesh")
+        has_armature_modifier = any(
+            modifier.type == "ARMATURE" and modifier.object == armature
+            for modifier in mesh.modifiers
+        )
+        if (
+            mesh.parent != armature
+            or len(mesh.vertex_groups) == 0
+            or not has_armature_modifier
+        ):
+            raise RuntimeError("Automatic armature weighting did not fully bind the mesh")
     except Exception as error:
         print(f"Automatic weights failed; using distance weights: {error}")
         mesh.parent = armature
