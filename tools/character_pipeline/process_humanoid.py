@@ -2,7 +2,7 @@
 """Prepare and template-rig a humanoid GLB with Blender's background Python.
 
 This is a deterministic humanoid template, not a general AI anatomy detector.
-It assumes an upright, approximately A/T-pose biped with +Y up and +Z forward.
+It assumes an upright, approximately A/T-pose biped. Source/output GLB uses +Y up and +Z forward; Blender processing uses +Z up and -Y forward.
 """
 from __future__ import annotations
 
@@ -77,17 +77,17 @@ def prepare_geometry(mesh, target_triangles: int, target_height: float):
     xs = [vertex.co.x for vertex in mesh.data.vertices]
     ys = [vertex.co.y for vertex in mesh.data.vertices]
     zs = [vertex.co.z for vertex in mesh.data.vertices]
-    min_y, max_y = min(ys), max(ys)
-    height = max_y - min_y
+    min_z, max_z = min(zs), max(zs)
+    height = max_z - min_z
     if height <= 1e-5:
         raise RuntimeError("The model has no usable vertical extent")
     center_x = (min(xs) + max(xs)) * 0.5
-    center_z = (min(zs) + max(zs)) * 0.5
+    center_y = (min(ys) + max(ys)) * 0.5
     scale = target_height / height
     for vertex in mesh.data.vertices:
         vertex.co.x = (vertex.co.x - center_x) * scale
-        vertex.co.y = (vertex.co.y - min_y) * scale
-        vertex.co.z = (vertex.co.z - center_z) * scale
+        vertex.co.y = (vertex.co.y - center_y) * scale
+        vertex.co.z = (vertex.co.z - min_z) * scale
     mesh.data.update()
 
     # Collapse decimation is applied only to this derived copy, never the source.
@@ -128,9 +128,9 @@ def prepare_geometry(mesh, target_triangles: int, target_height: float):
     return {
         "original_triangles": original_triangles,
         "final_triangles": final_triangles,
-        "height_metres": maxs[1] - mins[1],
-        "bounds_min": mins,
-        "bounds_max": maxs,
+        "height_metres": maxs[2] - mins[2],
+        "blender_bounds_min": mins,
+        "blender_bounds_max": maxs,
     }
 
 
@@ -139,8 +139,8 @@ def add_humanoid_armature(mesh):
     mins = [min(point[i] for point in bounds) for i in range(3)]
     maxs = [max(point[i] for point in bounds) for i in range(3)]
     width = max(maxs[0] - mins[0], 0.2)
-    depth = max(maxs[2] - mins[2], 0.1)
-    height = max(maxs[1] - mins[1], 0.5)
+    depth = max(maxs[1] - mins[1], 0.1)
+    height = max(maxs[2] - mins[2], 0.5)
     w, d, h = width, depth, height
 
     arm_data = bpy.data.armatures.new("TEUS_Humanoid_Armature")
@@ -156,34 +156,34 @@ def add_humanoid_armature(mesh):
         item.head = Vector(head)
         item.tail = Vector(tail)
         if (item.tail - item.head).length < 0.001:
-            item.tail.y += 0.02 * h
+            item.tail.z += 0.02 * h
         if parent:
             item.parent = created[parent]
         created[name] = item
         if not deform:
             item.use_deform = False
 
-    bone("root", (0, 0, 0), (0, 0.50*h, 0), deform=False)
-    bone("pelvis", (0, 0.49*h, 0), (0, 0.59*h, 0), "root")
-    bone("spine_01", (0, 0.59*h, 0), (0, 0.68*h, 0), "pelvis")
-    bone("spine_02", (0, 0.68*h, 0), (0, 0.77*h, 0), "spine_01")
-    bone("neck", (0, 0.77*h, 0), (0, 0.87*h, 0), "spine_02")
-    bone("head", (0, 0.87*h, 0), (0, 0.98*h, 0), "neck")
+    bone("root", (0, 0, 0), (0, 0, 0.50*h), deform=False)
+    bone("pelvis", (0, 0, 0.49*h), (0, 0, 0.59*h), "root")
+    bone("spine_01", (0, 0, 0.59*h), (0, 0, 0.68*h), "pelvis")
+    bone("spine_02", (0, 0, 0.68*h), (0, 0, 0.77*h), "spine_01")
+    bone("neck", (0, 0, 0.77*h), (0, 0, 0.87*h), "spine_02")
+    bone("head", (0, 0, 0.87*h), (0, 0, 0.98*h), "neck")
 
     for suffix, sign in (("L", -1.0), ("R", 1.0)):
-        hip = (sign*0.105*w, 0.50*h, 0)
-        knee = (sign*0.115*w, 0.285*h, 0)
-        ankle = (sign*0.115*w, 0.065*h, 0)
-        toe = (sign*0.115*w, 0.025*h, 0.16*d)
+        hip = (sign*0.105*w, 0, 0.50*h)
+        knee = (sign*0.115*w, 0, 0.285*h)
+        ankle = (sign*0.115*w, 0, 0.065*h)
+        toe = (sign*0.115*w, -0.16*d, 0.025*h)
         bone(f"thigh.{suffix}", hip, knee, "pelvis")
         bone(f"shin.{suffix}", knee, ankle, f"thigh.{suffix}")
         bone(f"foot.{suffix}", ankle, toe, f"shin.{suffix}")
 
-        shoulder = (sign*0.16*w, 0.765*h, 0)
-        clavicle_end = (sign*0.285*w, 0.745*h, 0)
-        elbow = (sign*0.405*w, 0.655*h, 0)
-        wrist = (sign*0.485*w, 0.565*h, 0)
-        hand = (sign*0.515*w, 0.545*h, 0.015*d)
+        shoulder = (sign*0.16*w, 0, 0.765*h)
+        clavicle_end = (sign*0.285*w, 0, 0.745*h)
+        elbow = (sign*0.405*w, 0, 0.655*h)
+        wrist = (sign*0.485*w, 0, 0.565*h)
+        hand = (sign*0.515*w, -0.015*d, 0.545*h)
         bone(f"clavicle.{suffix}", shoulder, clavicle_end, "spine_02")
         bone(f"upper_arm.{suffix}", clavicle_end, elbow, f"clavicle.{suffix}")
         bone(f"forearm.{suffix}", elbow, wrist, f"upper_arm.{suffix}")
@@ -308,7 +308,7 @@ def add_basic_animations(armature):
     scene.frame_set(1)
 
 
-def validate_export(path: Path):
+def validate_export(path: Path, target_height: float):
     with path.open("rb") as stream:
         header = stream.read(12)
         magic, version, total = struct.unpack("<4sII", header)
@@ -324,7 +324,31 @@ def validate_export(path: Path):
     missing = {"Idle", "Walk"} - names
     if missing:
         raise RuntimeError(f"Exported GLB is missing named clips: {sorted(missing)}")
-    return document
+
+    bounds = []
+    for mesh in document.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            index = primitive.get("attributes", {}).get("POSITION")
+            if index is None:
+                continue
+            accessor = document["accessors"][index]
+            if "min" not in accessor or "max" not in accessor:
+                raise RuntimeError("Exported GLB position accessor has no bounds")
+            bounds.append((accessor["min"], accessor["max"]))
+    if not bounds:
+        raise RuntimeError("Exported GLB contains no bounded mesh positions")
+    mins = [min(item[0][axis] for item in bounds) for axis in range(3)]
+    maxs = [max(item[1][axis] for item in bounds) for axis in range(3)]
+    height = maxs[1] - mins[1]  # glTF is Y-up; validate exported coordinates.
+    if abs(height - target_height) > max(0.05, target_height * 0.03):
+        raise RuntimeError(f"Exported GLB height is {height:.3f} m on glTF +Y; expected {target_height:.3f} m")
+    if abs(mins[1]) > 0.05:
+        raise RuntimeError(f"Exported GLB ground pivot is {mins[1]:.3f} m on glTF +Y; expected approximately zero")
+    return document, {
+        "output_height_metres": height,
+        "output_bounds_min": mins,
+        "output_bounds_max": maxs,
+    }
 
 
 def main():
@@ -357,7 +381,7 @@ def main():
         export_skins=True,
         export_apply=True,
     )
-    gltf = validate_export(output)
+    gltf, output_bounds = validate_export(output, args.target_height)
     report.update({
         "source": str(source),
         "output": str(output),
@@ -365,6 +389,8 @@ def main():
         "weight_method": weight_method,
         "bone_count": len(armature.data.bones),
         "animation_names": [item.get("name") for item in gltf.get("animations", [])],
+        "coordinate_contract": "glTF +Y up / +Z forward; Blender processing +Z up / -Y forward",
+        **output_bounds,
         "output_bytes": output.stat().st_size,
         "license": "CC BY 4.0; Model created with Meshy – CC BY 4.0 License",
         "limitations": [
