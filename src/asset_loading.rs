@@ -55,7 +55,7 @@ impl AssetReader for StagedModAssetReader {
     }
 
     async fn read_meta<'a>(&'a self, path: &'a Path) -> Result<impl Reader + 'a, AssetReaderError> {
-        Err(AssetReaderError::NotFound(path.to_path_buf()))
+        Err::<VecReader, AssetReaderError>(AssetReaderError::NotFound(path.to_path_buf()))
     }
 
     async fn read_directory<'a>(
