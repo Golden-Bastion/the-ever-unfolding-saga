@@ -6,6 +6,7 @@
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
 use bevy::asset::io::AssetSourceBuilder;
+use bevy::asset::AssetApp;
 use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::RenderLayers;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
@@ -33,7 +34,7 @@ pub fn run() {
         AssetSourceBuilder::new(move || {
             Box::new(crate::asset_loading::StagedModAssetReader::new(
                 staged_asset_root.clone(),
-            ))
+            )) as Box<dyn bevy::asset::io::ErasedAssetReader>
         }),
     );
     // EditableText reads PointerRelease even when no input-picking backend is
