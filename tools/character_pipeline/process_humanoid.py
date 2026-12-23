@@ -351,6 +351,138 @@ def validate_export(path: Path, target_height: float):
     }
 
 
+
+def render_previews(mesh, armature, output_dir: Path):
+    """Render a material-lit still and a short Walk clip for phone-friendly review."""
+    scene = bpy.context.scene
+    output_dir.mkdir(parents=True, exist_ok=True)
+    still_path = output_dir / "player-preview.jpg"
+    video_path = output_dir / "player-walk.mp4"
+
+    # A temporary presentation stage is included in the editable .blend, but
+    # excluded from the exported GLB by the exporter's selected-object filter.
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.012))
+    floor = bpy.context.object
+    floor.name = "Preview_Ground"
+    floor_mat = bpy.data.materials.new("Preview_Ground_Material")
+    floor_mat.diffuse_color = (0.035, 0.04, 0.05, 1.0)
+    floor_mat.use_nodes = True
+    floor_shader = floor_mat.node_tree.nodes.get("Principled BSDF")
+    if floor_shader:
+        floor_shader.inputs["Base Color"].default_value = (0.035, 0.04, 0.05, 1.0)
+        floor_shader.inputs["Roughness"].default_value = 0.9
+    floor.data.materials.append(floor_mat)
+
+    camera_data = bpy.data.cameras.new("Preview_Camera")
+    camera = bpy.data.objects.new("Preview_Camera", camera_data)
+    bpy.context.collection.objects.link(camera)
+    camera.location = (3.2, -6.5, 2.45)
+    target = Vector((0.0, 0.0, 0.95))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera_data.type = "ORTHO"
+    camera_data.ortho_scale = 2.65
+    scene.camera = camera
+
+    def area_light(name, location, energy, size, color):
+        data = bpy.data.lights.new(name, "AREA")
+        data.energy = energy
+        data.shape = "DISK"
+        data.size = size
+        data.color = color
+        obj = bpy.data.objects.new(name, data)
+        bpy.context.collection.objects.link(obj)
+        obj.location = location
+        obj.rotation_euler = (target - obj.location).to_track_quat("-Z", "Y").to_euler()
+        return obj
+
+    area_light("Preview_Key", (4.0, -4.5, 5.0), 650, 4.0, (1.0, 0.86, 0.72))
+    area_light("Preview_Fill", (-4.0, -2.0, 2.8), 380, 3.5, (0.62, 0.72, 1.0))
+    area_light("Preview_Rim", (0.0, 3.5, 4.0), 800, 3.0, (0.78, 0.84, 1.0))
+
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("Preview_World")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs["Color"].default_value = (0.018, 0.022, 0.03, 1.0)
+        background.inputs["Strength"].default_value = 0.35
+
+    engine_items = bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    available_engines = {item.identifier for item in engine_items}
+    scene.render.engine = (
+        "BLENDER_EEVEE_NEXT"
+        if "BLENDER_EEVEE_NEXT" in available_engines
+        else "BLENDER_EEVEE"
+    )
+    if hasattr(scene, "eevee"):
+        scene.eevee.taa_render_samples = 16
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 640
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 90
+    scene.render.film_transparent = False
+    scene.render.filepath = str(still_path)
+
+    tracks = {track.name: track for track in armature.animation_data.nla_tracks}
+    idle_track = tracks.get("Idle")
+    walk_track = tracks.get("Walk")
+    if idle_track:
+        idle_track.mute = False
+    if walk_track:
+        walk_track.mute = True
+    scene.frame_set(30)
+    bpy.ops.render.render(write_still=True)
+
+    video_created = False
+    ffmpeg_available = bool(bpy.app.build_options.ffmpeg)
+    if ffmpeg_available and walk_track:
+        if idle_track:
+            idle_track.mute = True
+        walk_track.mute = False
+        scene.frame_start = 1
+        scene.frame_end = 33
+        scene.render.image_settings.file_format = "FFMPEG"
+        scene.render.ffmpeg.format = "MPEG4"
+        scene.render.ffmpeg.codec = "H264"
+        scene.render.ffmpeg.constant_rate_factor = "MEDIUM"
+        scene.render.ffmpeg.ffmpeg_preset = "GOOD"
+        scene.render.fps = 24
+        scene.render.filepath = str(video_path)
+        try:
+            bpy.ops.render.render(animation=True)
+            video_created = video_path.is_file() and video_path.stat().st_size > 0
+        except Exception as error:
+            # Keep the guaranteed still preview even if this Blender build
+            # cannot initialize its bundled FFmpeg encoder or H.264 codec.
+            print(f"Walk MP4 rendering unavailable; keeping JPEG preview: {error}")
+            if video_path.exists():
+                video_path.unlink()
+
+    # Leave the editable project in a clean idle-preview state.
+    if idle_track:
+        idle_track.mute = False
+    if walk_track:
+        walk_track.mute = True
+    scene.frame_set(30)
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.filepath = str(still_path)
+    scene.frame_start = 1
+    scene.frame_end = 60
+
+    return {
+        "still_preview": still_path.name,
+        "still_preview_bytes": still_path.stat().st_size if still_path.is_file() else 0,
+        "walk_preview": video_path.name if video_created else None,
+        "walk_preview_bytes": video_path.stat().st_size if video_created else 0,
+        "video_encoding": "H.264 / MP4" if video_created else None,
+        "ffmpeg_available": ffmpeg_available,
+        "preview_resolution": "640x640",
+        "preview_fps": 24,
+        "preview_note": "Rendered review aids; not game-ready cinematics or animation approval.",
+    }
+
+
 def main():
     args = arguments()
     source = Path(args.input).resolve()
@@ -365,6 +497,7 @@ def main():
     report = prepare_geometry(mesh, args.target_triangles, args.target_height)
     armature, weight_method = add_humanoid_armature(mesh)
     add_basic_animations(armature)
+    preview_report = render_previews(mesh, armature, output.parent)
 
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_output))
     bpy.ops.object.select_all(action="DESELECT")
@@ -392,6 +525,7 @@ def main():
         "coordinate_contract": "glTF +Y up / +Z forward; Blender processing +Z up / -Y forward",
         **output_bounds,
         "output_bytes": output.stat().st_size,
+        **preview_report,
         "license": "CC BY 4.0; Model created with Meshy – CC BY 4.0 License",
         "limitations": [
             "Humanoid template placement assumes an upright A/T-pose biped.",
