@@ -1008,17 +1008,18 @@ fn spatial_camera_viewport_top(scale_factor: f32) -> u32 {
     .round() as u32
 }
 
+type SpatialCameraViewportQuery<'w, 's> = Query<
+    'w,
+    's,
+    (&'static mut Camera, Option<&'static render_3d::SpatialWorldCamera3d>),
+    Or<(With<SpatialWorldCamera>, With<render_3d::SpatialWorldCamera3d>)>,
+>;
+
 fn sync_spatial_camera_viewport(
     navigation: Res<NavigationState>,
     state: Res<SpatialExplorationState>,
     windows: Query<&Window, With<PrimaryWindow>>,
-    mut cameras: Query<
-        (&mut Camera, Option<&render_3d::SpatialWorldCamera3d>),
-        Or<(
-            With<SpatialWorldCamera>,
-            With<render_3d::SpatialWorldCamera3d>,
-        )>,
-    >,
+    mut cameras: SpatialCameraViewportQuery,
 ) {
     let spatial_active = navigation.current_screen == Some(ScreenId::SpatialExploration);
     let benchmark_active =
