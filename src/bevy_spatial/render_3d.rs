@@ -248,13 +248,29 @@ fn sync_camera(
     // zoom and screen framing continuous while the world itself becomes 3D.
     let screen_x = source_transform.translation.x;
     let screen_y = source_transform.translation.y;
-    let diagonal_x = screen_x / 6.0;
-    let diagonal_y = -screen_y / 3.0;
-    let focus = Vec3::new(
-        (diagonal_x + diagonal_y) * 0.5,
-        0.0,
-        (diagonal_y - diagonal_x) * 0.5,
-    );
+    let focus = state
+        .physics_global_position
+        .zip(state.presentation_origin)
+        .and_then(|(global, origin)| {
+            let local = origin.to_local(global)?.to_world_units_f32()?;
+            let player_screen = super::project_global_surface_position(global, origin)?;
+            let camera_delta_x = (screen_x - player_screen.x) / 6.0;
+            let camera_delta_y = -(screen_y - player_screen.y) / 3.0;
+            Some(Vec3::new(
+                local[0] + (camera_delta_x + camera_delta_y) * 0.5,
+                local[1] * TERRAIN_HEIGHT_VISUAL_SCALE,
+                local[2] + (camera_delta_y - camera_delta_x) * 0.5,
+            ))
+        })
+        .unwrap_or_else(|| {
+            let diagonal_x = screen_x / 6.0;
+            let diagonal_y = -screen_y / 3.0;
+            Vec3::new(
+                (diagonal_x + diagonal_y) * 0.5,
+                0.0,
+                (diagonal_y - diagonal_x) * 0.5,
+            )
+        });
     let camera_direction = Vec3::new(0.612_372_4, 0.5, 0.612_372_4);
     *target_transform = Transform::from_translation(focus + camera_direction * CAMERA_DISTANCE)
         .looking_at(focus, Vec3::Y);
