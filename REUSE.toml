@@ -6,6 +6,8 @@ SPDX-PackageDownloadLocation = "https://github.com/Golden-Bastion/the-ever-unfol
 [[annotations]]
 path = [
   "src/**",
+  "tools/**",
+  "assets/source/characters/player/README.md",
   "examples/**",
   "tests/**",
   "android/**",
@@ -39,3 +41,10 @@ SPDX-FileCopyrightText = [
   "The Ever-Unfolding Saga contributors",
 ]
 SPDX-License-Identifier = "CC-BY-NC-ND-4.0"
+
+# Meshy 6 Lite generated player source model; retain required CC BY 4.0 attribution.
+[[annotations]]
+path = ["assets/source/characters/player/player.glb"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Meshy AI"
+SPDX-License-Identifier = "CC-BY-4.0"

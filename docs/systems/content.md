@@ -26,6 +26,10 @@ Broken mod files produce load warnings instead of crashing the game. Mod validat
 
 Content loading validates duplicate IDs, broken references, event definitions, faction references, reputation ranges, and other cross-content dependencies. Invalid definitions are rejected while valid content continues loading when possible.
 
+## 3D asset packages
+
+Mods may supply self-contained binary glTF 2.0 (.glb) assets under their normal assets/ directory. The first player-model integration resolves spatial/models/characters/player.glb from the active mod snapshot. The staged file is limited to 64 MiB, must declare a valid GLB 2.0 header and aligned JSON chunk, and may not reference external resources; all textures and buffers must be embedded. The staged copy is loaded from app-private storage through the named filesystem-backed Bevy asset source, rather than relying on the platform's default APK reader. The player scene uses +Y up, local +Z forward, a ground-contact origin at the feet, and named Idle and Walk animation clips. Missing/invalid player art or clips leave the transitional sprite fallback active. Model assets must be accompanied by provenance and licence information in their mod documentation. See [Mod packages](../../data/mods/README.md) and [3D Visual Direction](../design/3d-visual-direction.md).
+
 ## Authored NPC knowledge claims
 
 An NPC definition may include an optional `knowledge_claims` array. Each claim has a globally stable `id`, a shared `subject_id` and `subject_title`, a statement, and a basis (`direct_observation`, `hearsay`, or `inference`). Hearsay requires a non-empty attribution. Claims with the same subject ID must use the same subject title so the Casebook can compare them consistently. Claim IDs are unique across all NPCs and mods. Mod content extends or replaces claims by stable ID while preserving other claims on that NPC.

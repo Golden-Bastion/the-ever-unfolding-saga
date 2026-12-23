@@ -1,0 +1,77 @@
+name: Character asset pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_asset:
+        description: Repository path to an unrigged humanoid GLB
+        required: true
+        default: assets/source/characters/player/playe.glb
+        type: string
+      target_triangles:
+        description: Target triangle count for the processed mesh
+        required: true
+        default: "40000"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  process-character:
+    name: Prepare and rig humanoid GLB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes blender
+
+      - name: Validate workflow inputs
+        env:
+          SOURCE_ASSET: ${{ inputs.source_asset }}
+          TARGET_TRIANGLES: ${{ inputs.target_triangles }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          source = Path(os.environ["SOURCE_ASSET"])
+          if source.is_absolute() or ".." in source.parts or source.suffix.lower() != ".glb":
+              raise SystemExit("source_asset must be a safe repository-relative .glb path")
+          if not source.is_file():
+              raise SystemExit(f"Source GLB does not exist: {source}")
+          try:
+              target = int(os.environ["TARGET_TRIANGLES"])
+          except ValueError:
+              raise SystemExit("target_triangles must be an integer")
+          if not 5000 <= target <= 200000:
+              raise SystemExit("target_triangles must be between 5,000 and 200,000")
+          PY
+
+      - name: Prepare geometry, generate humanoid rig, and export GLB
+        env:
+          SOURCE_ASSET: ${{ inputs.source_asset }}
+          TARGET_TRIANGLES: ${{ inputs.target_triangles }}
+        run: |
+          mkdir -p build/character
+          blender --background --factory-startup \
+            --python tools/character_pipeline/process_humanoid.py -- \
+            --input "$SOURCE_ASSET" \
+            --output build/character/player.glb \
+            --blend-output build/character/player.blend \
+            --report-output build/character/report.json \
+            --target-triangles "$TARGET_TRIANGLES" \
+            --target-height 1.9
+
+      - name: Upload processed character
+        uses: actions/upload-artifact@v4
+        with:
+          name: teus-player-character
+          path: build/character/
+          if-no-files-found: error
+          retention-days: 30

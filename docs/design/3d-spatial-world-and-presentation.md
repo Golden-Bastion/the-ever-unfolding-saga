@@ -1,12 +1,12 @@
 # 3D Spatial World and Presentation Architecture
 
-> Status: approved target design. This document records the intended spatial foundation for TEUS. It does not claim that the production game already implements it. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
+> Status: approved target design. The production game is transitioning to fully 3D presentation; the current Bevy implementation is an initial rendering integration, not completion of the visual migration. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains available for isolated 3D prototypes, technical experiments, and validation evidence.
 
 ## Purpose
 
-This document owns the authoritative spatial representation: geometry, movement space, physical modification, chunk streaming, reconstruction, and the boundary between world state and presentation. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns connectivity and frontier rules; [World Scale and Travel](world-scale-and-travel.md) owns physical units and journey-scale expectations.
+This document owns the authoritative spatial representation: geometry, movement space, physical modification, chunk streaming, reconstruction, and the boundary between world state and presentation. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns connectivity and frontier rules; [World Scale and Travel](world-scale-and-travel.md) owns physical units and journey-scale expectations; [3D Visual Direction](3d-visual-direction.md) owns the final asset and rendering quality target.
 
-Define the spatial foundation for a continuous, persistent, progressively generated world. The world is authoritative 3D gameplay space; presentation may remain primarily 2D pixel art. The player does not need to perceive the underlying 3D representation as a conventional 3D game.
+Define the spatial foundation for a continuous, persistent, progressively generated world. The world is authoritative 3D gameplay space and the final world presentation is fully 3D. The established three-quarter camera remains the default spatial view.
 
 This direction supersedes the earlier proposal in which gameplay remained two-dimensional and 3D was only a rendering technique. The earlier proposal is retained as historical design context in [the archived 2D-gameplay/3D-rendering proposal](hybrid-2d-gameplay-3d-rendering-history.md).
 
@@ -17,7 +17,7 @@ The world model exists independently of loaded geometry, spatial chunks, and ren
 - Persistent world entities have stable identities and authoritative state whether or not their surroundings are currently loaded.
 - Geography, locations, routes, ownership, resources, discoveries, and lasting changes are world data, not properties owned by a rendered scene.
 - A spatial chunk is a runtime/loading representation of part of the world. Loading, unloading, or rebuilding it must not create, destroy, or reset the underlying place.
-- Presentation reads authoritative spatial and world state. Camera transforms, render depth, sprite bounds, lighting, and visibility do not decide gameplay outcomes.
+- Presentation reads authoritative spatial and world state. Camera transforms, render depth, model bounds, lighting, and visibility do not decide gameplay outcomes.
 - Geometry generation may be deferred until it is needed, but generation must respect already-established world state and shared geographical constraints.
 
 World state, spatial geometry, and presentation are related layers with explicit interfaces; they are not competing sources of truth.
@@ -47,21 +47,21 @@ A connection is a physical spatial segment, not a render-only bridge or an insta
 
 The source area remains the active narrative/spatial area while the character is inside the connector. Change the active area only when the character reaches its destination threshold. Physics, camera, area sprites, terrain chunks, and the connector must retain one continuous global presentation frame through origin rebases. Persist only the stable connection identity/direction and authoritative character global position needed to reconstruct a traversal after re-entry; do not persist transient physics-engine state or introduce a save-envelope migration for this feature.
 
-## 3. Three-dimensional gameplay, two-dimensional visual identity
+## 3. Fully 3D presentation and the three-quarter camera
 
-Gameplay uses actual three-dimensional positions and geometry. At minimum, authoritative spatial rules account for all three spatial axes.
+The final spatial presentation is fully 3D. Characters, NPCs, enemies, creatures, equipment, props, vegetation, buildings, interiors, terrain features, and environmental effects are world-space 3D assets. A 2D sprite may remain temporarily as a fallback during migration, but sprite-based world presentation is not an alternative final art direction.
 
-This does not require realistic 3D artwork or a conventional first-person/third-person 3D presentation. TEUS may retain:
+Retain the flexible three-quarter camera as the standard view. The camera may use orthographic projection and a controlled perspective to preserve clear ground-plane movement, spatial awareness, combat readability, and coherent composition. Do not change to first-person or conventional over-the-shoulder third-person as a shortcut to making the game appear 3D.
 
-- 2D pixel-art characters, creatures, props, effects, and environmental textures.
-- Sprite sheets and authored frame-based animation.
-- A flexible three-quarter camera and controlled perspective.
-- Orthographic or otherwise carefully constrained presentation where it best preserves readability.
-- A pixel-art-led palette, silhouettes, pixel scale, and visual composition.
+Use low-to-mid-poly models as the normal production baseline, with deliberate higher detail for visually prominent characters, distinctive creatures, bosses, and important architectural features. Visual quality comes from coherent silhouettes, believable proportions, clean geometry, well-authored materials, lighting, atmosphere, and composition—not a uniform high polygon count. Materials may use base colour, roughness, metallic response, normal detail, and emissive elements where appropriate. The complete artistic contract is maintained in [3D Visual Direction](3d-visual-direction.md).
 
-Sprites and textures are presentation assets placed into the 3D world. Their visible bounds and ground-contact anchors are not automatically their collision geometry or gameplay footprint. Occlusion and visual depth must not silently change physical reachability.
+Imported characters and creatures use rigged 3D animation. Model pivots, scale, orientation, ground contact, and clip names must follow explicit asset contracts. The current first player-model integration uses self-contained GLB 2.0 with +Y up, local +Z forward, a ground-contact pivot, and named Idle and Walk clips. Those clips drive presentation only; authoritative movement and position remain owned by gameplay and physics.
 
-The camera and presentation may conceal the 3D implementation from the player. That is a valid outcome, not a requirement to advertise the game as 3D.
+Visual level of detail follows projected screen contribution, camera zoom, pixel footprint, and visibility—not player distance. In the three-quarter orthographic view, approach distance alone does not increase apparent object size. Keep visual LOD, simulation fidelity, and world/chunk streaming as separate decisions. Changing visual detail must not affect collision, reachability, identity, simulation outcomes, or persistence.
+
+Lighting, shadows, ambient occlusion, bloom, volumetrics, fog, particles, foliage density, texture quality, resolution, anti-aliasing, view distance, and model detail should be independently configurable where practical. Quality presets provide sensible combinations, while capability-aware fallbacks keep constrained hardware stable. Performance constraints are addressed through measured budgets and selectable quality rather than reducing the intended visual direction.
+
+2D UI, text, cartography, diagrams, and other deliberately flat interface elements remain appropriate. That does not make 2D sprites the final representation for characters or the physical game world.
 
 ## 4. Movement and actor capabilities
 
@@ -126,7 +126,7 @@ A process may use detailed simulation while relevant and aggregate or scheduled 
 
 Production player movement and static spatial collision use Rapier 0.37 through `bevy_rapier3d`. The dependency enables only its `dim3` backend feature; physics debug rendering, mesh-import conveniences, picking integration, PBR, lighting, and shadow features are not enabled. Rapier owns transient contact resolution and kinematic movement, not global identity, persistent world state, geography, or save data. The Bevy adapter rebuilds local physics representations from authoritative millimetre positions, deterministic surface geometry, sparse world modifications, and the current authored local-map records.
 
-The current outdoor implementation uses a welded 48 × 48 m terrain mesh for the active collision window, built from the shared one-metre global heightfield samples, plus a separate compound of primitive authored blockers. The 2D pixel-art renderer remains independent and consumes the resolved gameplay position. Interior and underground geometry continue to use a local flat collision plane until their physical vertical mappings are defined. This is the production backend decision for player movement; which additional world processes deserve physical simulation remains a separate gameplay decision.
+The current outdoor implementation uses a welded 48 × 48 m terrain mesh for the active collision window, built from the shared one-metre global heightfield samples, plus a separate compound of primitive authored blockers. The native 3D renderer consumes the resolved gameplay position; transitional sprite fallbacks remain independent of gameplay state. Interior and underground geometry continue to use a local flat collision plane until their physical vertical mappings are defined. This is the production backend decision for player movement; which additional world processes deserve physical simulation remains a separate gameplay decision.
 
 ## 8. World units and coordinate spaces
 
@@ -202,12 +202,12 @@ Validation should eventually cover:
 
 The following are not settled by this specification:
 
-- Backend choices for geometry types beyond the initial cave/interior floor implementation. Cave and interior walkable floors use one welded triangulated mesh derived from saved walkable-cell topology, anchored to the area's calibrated global floor datum; existing tile art remains the presentation layer. Outdoor terrain continues to use globally sampled heightfields and their derived meshes. Other underground formations and structures remain open to focused prototypes.
+- Backend choices for geometry types beyond the initial cave/interior floor implementation. Cave and interior walkable floors use one welded triangulated mesh derived from saved walkable-cell topology, anchored to the area's calibrated global floor datum; existing tile art remains a transitional presentation fallback. Outdoor terrain continues to use globally sampled heightfields and their derived meshes. Other underground formations and structures remain open to focused prototypes.
 - Which additional world processes warrant physical simulation and their active/aggregate update policy.
 - Navigation representation and algorithms for each geometry type.
 - Exact streaming radii, relevance weights, prefetch rules, and memory budgets.
 - Exact world dimensions for regions, settlements, interiors, and continents.
-- Rendering projection, camera controls, sprite-plane conventions, lighting, and shadow implementation details.
+- Fine camera follow/zoom tuning, material authoring, lighting, and scalable shadow/effect implementation details.
 - The integration of additional geometry types and gameplay systems beyond the current outdoor terrain and local-map collision window.
 
 These should be resolved through focused design and representative prototypes, not guessed in this document. Real-time shadows remain deferred while the TEUS Lab mobile shadow issue is unresolved.
@@ -220,5 +220,5 @@ These should be resolved through focused design and representative prototypes, n
 - [World simulation](world-simulation.md).
 - [NPC behaviour](npc-behavior.md).
 - [Spatial gameplay](spatial-gameplay.md).
-- [Pixel-art visual direction](pixel-art-direction.md).
+- [3D visual direction](3d-visual-direction.md).
 - [Architecture](../architecture.md).

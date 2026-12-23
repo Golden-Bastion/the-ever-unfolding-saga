@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.112: Establish the production 3D rendering and GLB asset foundation
+
+- Enable Bevy's native 3D PBR and glTF animation features. Add a dedicated three-quarter orthographic 3D world camera while retaining the existing camera viewport, user interface, and renderer-independent movement/collision model.
+- Render active streamed outdoor heightfield chunks as native 3D PBR land, water, and backing meshes. Keep prefetch geometry CPU-side and rebuild rendered chunks from their existing world-modification signatures. Suppress the legacy projected terrain/floor presentation when the 3D surface renderer owns an active outdoor scene.
+- Add self-contained GLB 2.0 validation and staging through the existing mod asset system. Reject malformed GLB headers/JSON, external resource URIs, unsupported formats, and models larger than 64 MiB. Add an optional rigged player scene with named Idle/Walk animation playback; missing or invalid model content keeps the existing sprite fallback.
+- Establish the fully 3D world-art standard: retain the three-quarter camera, use deliberate low-to-mid-poly models and physically based materials, drive visual LOD from projected screen contribution rather than player distance, and keep simulation fidelity and streaming decisions independent. Mark the previous pixel-art world direction as historical.
+- Add a manually dispatched GitHub Actions character-preparation workflow using headless Blender on a standard CPU runner. It reduces mesh geometry, generates normals/UVs, applies a proportion-derived humanoid skeleton and skin weights, and exports blockout Idle/Walk clips as a downloadable artifact. This is a constrained humanoid template, not a general AI auto-rigger; the generated rig and deformation still require visual review. The source GLB is not yet committed, so the workflow has not been executed.
+- Update architecture, asset/mod documentation, spatial system references, roadmap, and Android/Rust version metadata to 0.53.112 / 5300112. The broader migration of characters, creatures, equipment, buildings, interiors, vegetation, route scenes, animation, lighting, effects, graphics settings, and screen-space LOD remains unfinished. No local builds, Rust tests, application test suites, or character-workflow runs were executed; repository CI and owner device verification remain the validation path.
+
 ### v0.53.111: Stabilize gameplay overlays and repair Gothic scrollbar assets
 
 - Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.

@@ -1,5 +1,7 @@
 # Pixel-Art Visual Direction and Asset Migration
 
+> **Superseded.** This document is retained as a historical record only. Its pixel-art requirements are no longer the active production art direction. The approved target is [fully 3D visual presentation](3d-visual-direction.md) with the existing three-quarter camera.
+
 > Design record migrated from [GitHub issue #229](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/229). This document defines the approved visual direction and production principles. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 Long-term art-direction foundation. This is not a single bulk art-replacement task. Product-level direction follows the canonical [The Ever-Unfolding Saga design principles](../design-principles.md). The direction below is approved visual intent, not a claim that all visuals or spatial systems are already implemented.

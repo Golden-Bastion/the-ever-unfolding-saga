@@ -73,8 +73,9 @@ src/
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
-├── bevy_spatial.rs          # Bevy spatial exploration, input, 2D presentation, camera, and transient ferry scenes
-│   └── physics.rs           # Rapier character controller, bounded collision windows, and local-origin rebasing
+├── bevy_spatial.rs          # Bevy spatial exploration, input, scene lifecycle, and transient ferry scenes
+│   ├── physics.rs           # Rapier character controller, bounded collision windows, and local-origin rebasing
+│   └── render_3d.rs         # Three-quarter PBR camera, streamed 3D terrain, and optional GLB character presentation
 ├── bevy_console.rs          # developer-console presentation and input
 ├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
 ├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
@@ -141,14 +142,14 @@ The exact module list may evolve, but new modules should represent meaningful re
 
 ## Target spatial architecture
 
-The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. TEUS Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
+The approved target design is an authoritative, continuous 3D spatial world with fully 3D world presentation under the established three-quarter camera. The first production Bevy integration now renders outdoor heightfields through PBR meshes and supports an optional rigged GLB player scene; the wider character, structure, interior, vegetation, and effects migration remains unfinished. TEUS Lab continues to support isolated technical prototypes and validation work.
 
-The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, `bevy_spatial.rs` 2D presentation adapter, and `bevy_spatial/physics.rs` Rapier adapter describe the current transitional production implementation. Rapier 0.37 is the production player-collision backend for the current outdoor terrain window and local-map interiors; its types remain confined to the Bevy adapter. The renderer-neutral world model, global millimetre coordinates, local-map data, and persistence do not depend on Rapier. The integration does not claim that all 3D world traversal and simulation requirements are complete. The target architecture separates:
+The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, `bevy_spatial.rs` presentation lifecycle, `bevy_spatial/render_3d.rs` PBR world renderer, and `bevy_spatial/physics.rs` Rapier adapter describe the current transitional production implementation. Rapier 0.37 is the production player-collision backend for the current outdoor terrain window and local-map interiors; its types remain confined to the Bevy adapter. The renderer-neutral world model, global millimetre coordinates, local-map data, and persistence do not depend on Rapier. The integration does not claim that all 3D world traversal and simulation requirements are complete. The target architecture separates:
 
 - **World and geography state:** stable world/region/location identities, global coordinates, shared geographical fields, routes, persistent modifications, and domain entities.
 - **Spatial geometry:** streamed chunks and environment-specific geometry representations, with common gameplay-facing collision, traversal, navigation, and spatial-query contracts.
 - **Simulation:** entity-owned authoritative state and specialized systems/processes that update it, independently of chunk loading and rendering.
-- **Presentation:** Bevy camera, rendering, sprite/texture placement, animation, lighting, and effects. Presentation consumes authoritative spatial state and cannot decide gameplay movement or collision.
+- **Presentation:** Bevy cameras, 3D meshes/materials, model placement, skeletal animation, lighting, and effects. Temporary sprite fallbacks remain only for world elements whose 3D replacements are not yet integrated. Presentation consumes authoritative spatial state and cannot decide gameplay movement or collision.
 - **Persistence:** world changes and stable identities survive chunk unloading and are sufficient to reconstruct runtime spatial representations.
 
 The canonical scale is 1 world unit per metre. Authoritative global positions use signed integer millimetres (1,000 mm per world unit), with X/Z horizontal and Y vertical. A runtime spatial origin converts those positions to exact local millimetre offsets before any floating-point presentation conversion. The current f32 conversion helper accepts offsets up to eight kilometres per axis; nearer origins preserve millimetre-scale resolution. The initial spatial chunk is a 16-metre cube addressed through signed chunk coordinates and Euclidean division. Chunks are technical loading units, not natural regions or named locations. Loading, simulation activity, and rendering visibility are separate relevance decisions.
