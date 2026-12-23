@@ -547,31 +547,9 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
 }
 
 fn validate_glb_header(path: &Path) -> io::Result<()> {
-    const MAX_GLB_BYTES: u64 = 128 * 1024 * 1024;
-    let metadata = fs::metadata(path)?;
-    if !(12..=MAX_GLB_BYTES).contains(&metadata.len()) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}", path.display()),
-        ));
-    }
-    let mut file = File::open(path)?;
-    let mut header = [0u8; 12];
-    file.read_exact(&mut header).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("invalid GLB {}: {error}", path.display()),
-        )
-    })?;
-    let version = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
-    let declared_length = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
-    if &header[..4] != b"glTF" || version != 2 || u64::from(declared_length) != metadata.len() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("invalid GLB 2.0 header or length: {}", path.display()),
-        ));
-    }
-    Ok(())
+    let bytes = fs::read(path)?;
+    crate::asset_loading::validate_gltf_binary(&bytes, &path.display().to_string())
+        .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))
 }
 
 fn validate_png_header(path: &Path) -> io::Result<()> {
