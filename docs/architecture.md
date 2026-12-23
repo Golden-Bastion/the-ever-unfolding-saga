@@ -73,8 +73,9 @@ src/
 ├── bevy_interactions.rs     # NPC dialogue and remains-recovery screens
 ├── bevy_records.rs          # Character hub, record details, meditation, and journal flows
 ├── bevy_combat.rs           # combat presentation and interaction
-├── bevy_spatial.rs          # Bevy spatial exploration, input, 2D presentation, camera, and transient ferry scenes
-│   └── physics.rs           # Rapier character controller, bounded collision windows, and local-origin rebasing
+├── bevy_spatial.rs          # Bevy spatial exploration, input, scene lifecycle, and transient ferry scenes
+│   ├── physics.rs           # Rapier character controller, bounded collision windows, and local-origin rebasing
+│   └── render_3d.rs         # Three-quarter PBR camera, streamed 3D terrain, and optional GLB character presentation
 ├── bevy_console.rs          # developer-console presentation and input
 ├── bevy_dev_tools.rs        # Character Lab, World Lab, and on-device Benchmark Lab
 ├── benchmark.rs             # repeatable benchmark profiles and measurement summaries
