@@ -1,12 +1,12 @@
 # 3D Spatial World and Presentation Architecture
 
-> Status: approved target design. This document records the intended spatial foundation for TEUS. It does not claim that the production game already implements it. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
+ > Status: approved target design. The production game is transitioning to fully 3D presentation; the current Bevy implementation is an initial rendering integration, not completion of the visual migration. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains available for isolated 3D prototypes, technical experiments, and validation evidence.
 
 ## Purpose
 
-This document owns the authoritative spatial representation: geometry, movement space, physical modification, chunk streaming, reconstruction, and the boundary between world state and presentation. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns connectivity and frontier rules; [World Scale and Travel](world-scale-and-travel.md) owns physical units and journey-scale expectations.
+This document owns the authoritative spatial representation: geometry, movement space, physical modification, chunk streaming, reconstruction, and the boundary between world state and presentation. [World Topology and Seamless Traversal](world-topology-and-travel.md) owns connectivity and frontier rules; [World Scale and Travel](world-scale-and-travel.md) owns physical units and journey-scale expectations; [3D Visual Direction](3d-visual-direction.md) owns the final asset and rendering quality target.
 
-Define the spatial foundation for a continuous, persistent, progressively generated world. The world is authoritative 3D gameplay space; presentation may remain primarily 2D pixel art. The player does not need to perceive the underlying 3D representation as a conventional 3D game.
+Define the spatial foundation for a continuous, persistent, progressively generated world. The world is authoritative 3D gameplay space and the final world presentation is fully 3D. The established three-quarter camera remains the default spatial view.
 
 This direction supersedes the earlier proposal in which gameplay remained two-dimensional and 3D was only a rendering technique. The earlier proposal is retained as historical design context in [the archived 2D-gameplay/3D-rendering proposal](hybrid-2d-gameplay-3d-rendering-history.md).
 
@@ -17,7 +17,7 @@ The world model exists independently of loaded geometry, spatial chunks, and ren
 - Persistent world entities have stable identities and authoritative state whether or not their surroundings are currently loaded.
 - Geography, locations, routes, ownership, resources, discoveries, and lasting changes are world data, not properties owned by a rendered scene.
 - A spatial chunk is a runtime/loading representation of part of the world. Loading, unloading, or rebuilding it must not create, destroy, or reset the underlying place.
-- Presentation reads authoritative spatial and world state. Camera transforms, render depth, sprite bounds, lighting, and visibility do not decide gameplay outcomes.
+- Presentation reads authoritative spatial and world state. Camera transforms, render depth, model bounds, lighting, and visibility do not decide gameplay outcomes.
 - Geometry generation may be deferred until it is needed, but generation must respect already-established world state and shared geographical constraints.
 
 World state, spatial geometry, and presentation are related layers with explicit interfaces; they are not competing sources of truth.
