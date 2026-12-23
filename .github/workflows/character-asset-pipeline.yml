@@ -11,7 +11,7 @@ on:
       target_triangles:
         description: Target triangle count for the processed mesh
         required: true
-        default: "50000"
+        default: "40000"
         type: string
 
 permissions:
