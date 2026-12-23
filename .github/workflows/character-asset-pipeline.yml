@@ -6,7 +6,7 @@ on:
       source_asset:
         description: Repository path to an unrigged humanoid GLB
         required: true
-        default: assets/source/characters/player/player_meshy6lite.glb
+        default: assets/source/characters/player/playe.glb
         type: string
       target_triangles:
         description: Target triangle count for the processed mesh

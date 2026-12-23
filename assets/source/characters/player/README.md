@@ -2,7 +2,7 @@
 
 Place the untouched Meshy 6 Lite download at:
 
-`player_meshy6lite.glb`
+`player.glb`
 
 This is the original, unrigged source model. Do not overwrite it with processed output. The headless Blender workflow reads this file and writes a separate rigged/optimized candidate as a GitHub Actions artifact.
 
