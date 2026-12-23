@@ -9,6 +9,7 @@ pub const SAVES_DIRECTORY_NAME: &str = "saves";
 pub const MODS_DIRECTORY_NAME: &str = "mods";
 pub const IMPORTS_DIRECTORY_NAME: &str = "imports";
 pub const DEVELOPER_FIXTURES_DIRECTORY_NAME: &str = "developer_fixtures";
+pub const ASSET_SERVER_DIRECTORY_NAME: &str = "asset_server";
 
 static GAME_PATHS: OnceLock<GamePaths> = OnceLock::new();
 
@@ -25,6 +26,8 @@ pub struct GamePaths {
     #[cfg(target_os = "android")]
     pub mod_imports_dir: PathBuf,
     pub config_dir: PathBuf,
+    /// Private root used by Bevy's filesystem asset source for validated staged models.
+    pub asset_server_dir: PathBuf,
     pub mod_settings_path: PathBuf,
     pub bundled_assets_dir: PathBuf,
     pub bundled_mods_dir: PathBuf,
@@ -47,6 +50,7 @@ impl GamePaths {
         #[cfg(target_os = "android")]
         let mod_imports_dir = imports_dir.join("mods");
         let config_dir = root.join("config");
+        let asset_server_dir = root.join(ASSET_SERVER_DIRECTORY_NAME);
 
         for directory in [
             root.as_path(),
@@ -59,6 +63,7 @@ impl GamePaths {
             #[cfg(target_os = "android")]
             mod_imports_dir.as_path(),
             config_dir.as_path(),
+            asset_server_dir.as_path(),
         ] {
             fs::create_dir_all(directory)?;
         }
@@ -85,6 +90,7 @@ impl GamePaths {
             #[cfg(target_os = "android")]
             mod_imports_dir,
             config_dir,
+            asset_server_dir,
             bundled_assets_dir,
             bundled_mods_dir,
         };
