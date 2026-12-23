@@ -1010,16 +1010,20 @@ fn spatial_camera_viewport_top(scale_factor: f32) -> u32 {
 
 fn sync_spatial_camera_viewport(
     navigation: Res<NavigationState>,
+    state: Res<SpatialExplorationState>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut cameras: Query<
-        &mut Camera,
+        (&mut Camera, Option<&render_3d::SpatialWorldCamera3d>),
         Or<(
             With<SpatialWorldCamera>,
             With<render_3d::SpatialWorldCamera3d>,
         )>,
     >,
 ) {
-    let active = navigation.current_screen == Some(ScreenId::SpatialExploration);
+    let spatial_active = navigation.current_screen == Some(ScreenId::SpatialExploration);
+    let benchmark_active = state.benchmark_mode
+        && navigation.current_screen == Some(ScreenId::BenchmarkLab);
+    let active = spatial_active || benchmark_active;
     let viewport = if active {
         let Ok(window) = windows.single() else {
             return;
@@ -1037,8 +1041,11 @@ fn sync_spatial_camera_viewport(
         None
     };
 
-    for mut camera in &mut cameras {
+    for (mut camera, spatial_3d_camera) in &mut cameras {
         camera.viewport = viewport.clone();
+        if spatial_3d_camera.is_some() {
+            camera.is_active = active;
+        }
     }
 }
 
