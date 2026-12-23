@@ -1,6 +1,6 @@
 # Presentation Direction
 
-> This document defines the intended information hierarchy and interface composition. Shared artistic principles are defined in [Pixel-Art Visual Direction](pixel-art-direction.md); implementation status belongs in the root [roadmap](../../ROADMAP.md), and current screen behavior belongs in [system documentation](../systems/).
+> This document defines the intended information hierarchy and interface composition. Shared world-art principles are defined in [3D Visual Direction](3d-visual-direction.md); implementation status belongs in the root [roadmap](../../ROADMAP.md), and current screen behavior belongs in [system documentation](../systems/).
 
 ## Visual language and composition
 
