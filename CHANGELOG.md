@@ -4,6 +4,11 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### Character pipeline visual review outputs
+
+- Extend the headless Blender character workflow to render a material-lit 640 × 640 idle-pose JPEG and, when FFmpeg is available, a short 24 fps H.264 MP4 of the generated Walk clip. Include both previews with the existing GLB, editable `.blend`, and JSON report in the same downloadable Actions artifact.
+- Add preview metadata to the report and document that rendered previews are review aids only; visual deformation and production suitability still require review.
+
 ### v0.53.112: Establish the production 3D rendering and GLB asset foundation
 
 - Enable Bevy's native 3D PBR and glTF animation features. Add a dedicated three-quarter orthographic 3D world camera while retaining the existing camera viewport, user interface, and renderer-independent movement/collision model.
