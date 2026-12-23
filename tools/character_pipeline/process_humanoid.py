@@ -208,6 +208,11 @@ def add_humanoid_armature(mesh):
         print(f"Automatic weights failed; using distance weights: {error}")
         mesh.parent = armature
         mesh.matrix_parent_inverse = armature.matrix_world.inverted()
+        for modifier in list(mesh.modifiers):
+            if modifier.type == "ARMATURE":
+                mesh.modifiers.remove(modifier)
+        armature_modifier = mesh.modifiers.new("TEUS_Armature_Deform", "ARMATURE")
+        armature_modifier.object = armature
         for group in list(mesh.vertex_groups):
             mesh.vertex_groups.remove(group)
         weight_method = "distance-fallback"
@@ -270,7 +275,6 @@ def add_basic_animations(armature):
         strip.repeat = 1.0
         return action
 
-    zero = (0.0, 0.0, 0.0)
     create_action("Idle", [
         (1, {"spine_02": (0.015, 0.0, 0.0), "neck": (-0.008, 0.0, 0.0)}),
         (30, {"spine_02": (-0.015, 0.0, 0.0), "neck": (0.008, 0.0, 0.0)}),
