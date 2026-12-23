@@ -407,7 +407,11 @@ def render_previews(mesh, armature, output_dir: Path):
         background.inputs["Color"].default_value = (0.018, 0.022, 0.03, 1.0)
         background.inputs["Strength"].default_value = 0.35
 
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.engine = (
+        "BLENDER_EEVEE_NEXT"
+        if "BLENDER_EEVEE_NEXT" in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+        else "BLENDER_EEVEE"
+    )
     scene.eevee.taa_render_samples = 16
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
@@ -442,8 +446,15 @@ def render_previews(mesh, armature, output_dir: Path):
         scene.render.ffmpeg.ffmpeg_preset = "GOOD"
         scene.render.fps = 24
         scene.render.filepath = str(video_path)
-        bpy.ops.render.render(animation=True)
-        video_created = video_path.is_file() and video_path.stat().st_size > 0
+        try:
+            bpy.ops.render.render(animation=True)
+            video_created = video_path.is_file() and video_path.stat().st_size > 0
+        except Exception as error:
+            # Keep the guaranteed still preview even if this Blender build
+            # cannot initialize its bundled FFmpeg encoder or H.264 codec.
+            print(f"Walk MP4 rendering unavailable; keeping JPEG preview: {error}")
+            if video_path.exists():
+                video_path.unlink()
 
     # Leave the editable project in a clean idle-preview state.
     if idle_track:
