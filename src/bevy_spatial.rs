@@ -1011,8 +1011,14 @@ fn spatial_camera_viewport_top(scale_factor: f32) -> u32 {
 type SpatialCameraViewportQuery<'w, 's> = Query<
     'w,
     's,
-    (&'static mut Camera, Option<&'static render_3d::SpatialWorldCamera3d>),
-    Or<(With<SpatialWorldCamera>, With<render_3d::SpatialWorldCamera3d>)>,
+    (
+        &'static mut Camera,
+        Option<&'static render_3d::SpatialWorldCamera3d>,
+    ),
+    Or<(
+        With<SpatialWorldCamera>,
+        With<render_3d::SpatialWorldCamera3d>,
+    )>,
 >;
 
 fn sync_spatial_camera_viewport(

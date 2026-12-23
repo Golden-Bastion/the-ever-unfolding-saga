@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use bevy::asset::RenderAssetUsages;
-use bevy::ecs::system::SystemParam;
 use bevy::camera::{visibility::RenderLayers, ScalingMode};
+use bevy::ecs::system::SystemParam;
 use bevy::gltf::Gltf;
 use bevy::mesh::{Indices, Mesh, PrimitiveTopology};
 use bevy::prelude::*;
@@ -83,12 +83,8 @@ struct PlayerModelSyncResources<'w> {
 
 #[derive(SystemParam)]
 struct PlayerModelSyncQueries<'w, 's> {
-    player_sprites: Query<
-        'w,
-        's,
-        (Entity, &'static Transform, &'static Sprite),
-        With<super::SpatialPlayer>,
-    >,
+    player_sprites:
+        Query<'w, 's, (Entity, &'static Transform, &'static Sprite), With<super::SpatialPlayer>>,
     children: Query<'w, 's, &'static Children>,
     model_animations: Query<
         'w,
@@ -634,7 +630,8 @@ fn sync_player_model(
         return;
     }
 
-    let local = resources.state
+    let local = resources
+        .state
         .physics_global_position
         .zip(resources.state.presentation_origin)
         .and_then(|(global, origin)| origin.to_local(global))
