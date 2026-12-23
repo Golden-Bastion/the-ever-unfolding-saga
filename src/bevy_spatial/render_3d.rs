@@ -156,7 +156,7 @@ fn setup_assets(
     });
 
     let gltf = match crate::asset_loading::stage_gltf_for_asset_server(PLAYER_MODEL_REFERENCE) {
-        Ok(Some(path)) => Some(asset_server.load(path)),
+        Ok(Some(path)) => Some(asset_server.load(format!("mod_assets://{path}"))),
         Ok(None) => None,
         Err(error) => {
             warn!("{error}");
