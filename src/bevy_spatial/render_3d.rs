@@ -657,7 +657,7 @@ fn sync_player_model(
     let mut pending = vec![root];
     while let Some(parent) = pending.pop() {
         if let Ok(children) = children.get(parent) {
-            for &child in children.iter() {
+            for child in children.iter() {
                 if model_entities.insert(child) {
                     // RenderLayers is not inherited by GLB scene descendants.
                     // Put every model node on the dedicated 3D world layer.
