@@ -238,11 +238,17 @@ fn sync_camera(
     // entity sets explicitly disjoint for Bevy's runtime query validation.
     source: Query<
         (&Camera, &Transform),
-        (With<super::SpatialWorldCamera>, Without<SpatialWorldCamera3d>),
+        (
+            With<super::SpatialWorldCamera>,
+            Without<SpatialWorldCamera3d>,
+        ),
     >,
     mut target: Query<
         (&mut Camera, &mut Transform, &mut Projection),
-        (With<SpatialWorldCamera3d>, Without<super::SpatialWorldCamera>),
+        (
+            With<SpatialWorldCamera3d>,
+            Without<super::SpatialWorldCamera>,
+        ),
     >,
 ) {
     let Ok((source_camera, source_transform)) = source.single() else {
