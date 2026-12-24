@@ -8,6 +8,11 @@ on:
         required: true
         default: assets/source/characters/player/player.glb
         type: string
+      publish_runtime_asset:
+        description: Open a pull request that bundles the processed model at its runtime path
+        required: true
+        default: true
+        type: boolean
       target_triangles:
         description: Target triangle count for the processed mesh
         required: true
@@ -15,7 +20,9 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
+  actions: write
 
 jobs:
   process-character:
@@ -59,7 +66,7 @@ jobs:
           TARGET_TRIANGLES: ${{ inputs.target_triangles }}
         run: |
           mkdir -p build/character
-          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --factory-startup \
+          PYTHONPATH="/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}" blender --background --factory-startup --python-exit-code 1 \
             --python tools/character_pipeline/process_humanoid.py -- \
             --input "$SOURCE_ASSET" \
             --output build/character/player.glb \
@@ -68,6 +75,34 @@ jobs:
             --target-triangles "$TARGET_TRIANGLES" \
             --target-height 1.9
 
+
+      - name: Validate required character outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          output = Path("build/character")
+          required = ("player.glb", "player.blend", "report.json")
+          missing = [name for name in required if not (output / name).is_file()]
+          if missing:
+              raise SystemExit(f"Missing required character outputs: {', '.join(missing)}")
+          report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+          animations = set(report.get("animation_names", []))
+          if not {"Idle", "Walk"}.issubset(animations):
+              raise SystemExit(f"Exported GLB is missing required clips: {sorted(animations)}")
+          if report.get("bone_count", 0) < 1 or report.get("output_bytes", 0) <= 0:
+              raise SystemExit("Exported character report is missing rig or GLB size metadata")
+          print("Validated GLB, editable Blender project, and Idle/Walk clip metadata.")
+          preview = report.get("still_preview")
+          if preview and (output / preview).is_file():
+              print(f"Optional JPEG preview: {preview}")
+          if report.get("preview_error"):
+              print(f"Optional preview warning: {report['preview_error']}")
+          PY
+
       - name: Upload processed character
         uses: actions/upload-artifact@v4
         with:
@@ -75,3 +110,198 @@ jobs:
           path: build/character/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Prepare a bundled player asset branch
+        if: inputs.publish_runtime_asset
+        id: runtime_asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "Publish the runtime asset by dispatching this workflow from main."
+            exit 1
+          fi
+
+          branch="generated/player-character-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --detach "$GITHUB_SHA"
+          git switch -c "$branch"
+
+          mkdir -p data/assets/spatial/models/characters
+          cp build/character/player.glb data/assets/spatial/models/characters/player.glb
+          cat > data/assets/spatial/models/characters/README.md <<'EOF'
+          # Bundled player character candidate
+
+          The bundled player.glb is a processed derivative of the untouched source at
+          assets/source/characters/player/player.glb.
+
+          - Generator: Meshy 6 Lite (image-to-3D).
+          - Generated: 23 December 2026 from the project owner's original character concept.
+          - Licence: Creative Commons Attribution 4.0 International (CC BY 4.0).
+          - Required attribution: **Model created with Meshy – CC BY 4.0 License**.
+          - Processing: Blender-based geometry reduction, ground-pivot normalization,
+            generated normals/UVs, a proportion-derived humanoid armature, skin weights,
+            and named Idle / Walk blockout clips.
+          - Runtime contract: self-contained GLB 2.0, +Y up, +Z forward, feet origin.
+
+          The raw source remains unchanged. The generated rig and locomotion clips are
+          provisional; review actual in-game appearance and deformation before treating
+          this model or its animations as production-approved. Enabled mods may override
+          the same asset path according to the normal mod-priority rules.
+          EOF
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              text = path.read_text(encoding="utf-8")
+              if old not in text:
+                  raise SystemExit(f"Expected documentation text not found in {path}")
+              path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+          changelog = Path("CHANGELOG.md")
+          anchor = "### v0.53.112: Establish the production 3D rendering and GLB asset foundation"
+          content = changelog.read_text(encoding="utf-8")
+          if "### Bundled provisional 3D player model" not in content:
+              if anchor not in content:
+                  raise SystemExit("Could not find the current changelog insertion point")
+              entry = (
+                  "### Bundled provisional 3D player model\n\n"
+                  "- Add the processed Meshy-derived humanoid GLB at the bundled runtime path. "
+                  "The existing 3D player loader now resolves it from base game assets while "
+                  "retaining higher-priority mod overrides and the sprite fallback.\n"
+                  "- Record the source, CC BY 4.0 attribution, and processing details beside "
+                  "the model. The generated rig and Idle/Walk clips remain provisional pending "
+                  "in-game deformation and movement review.\n\n"
+              )
+              changelog.write_text(content.replace(anchor, entry + anchor, 1), encoding="utf-8")
+
+          roadmap = Path("ROADMAP.md")
+          old_roadmap = "its output remains an unreviewed candidate artifact, not an approved production character."
+          new_roadmap = (
+              "its first bundled runtime candidate now lives at "
+              "data/assets/spatial/models/characters/player.glb and is loaded by the "
+              "existing three-quarter player renderer. It remains provisional until its "
+              "appearance, scale, skin deformation, and movement animation are reviewed in-game."
+          )
+          replace_once(roadmap, old_roadmap, new_roadmap)
+
+          asset_readme = Path("data/assets/spatial/README.md")
+          old_asset = (
+              "No production player model is bundled yet; the existing player sprites remain "
+              "the fallback until an appropriately licensed model is supplied and verified. "
+              "Record the model's source, provider/creator, date, licence, attribution conditions, "
+              "and any edits alongside the mod's assets."
+          )
+          new_asset = (
+              "The bundled base-game model is a provisional Meshy 6 Lite derivative at "
+              "spatial/models/characters/player.glb; its source, CC BY 4.0 licence, required "
+              "attribution, and processing history are recorded in the adjacent model README. "
+              "The generated template rig and blockout clips still require in-game deformation "
+              "review. Enabled mods can override the same relative path by normal priority."
+          )
+          replace_once(asset_readme, old_asset, new_asset)
+
+          spatial = Path("docs/systems/spatial-exploration.md")
+          old_spatial = (
+              "The renderer accepts an optional player asset from the active mod snapshot at "
+              "spatial/models/characters/player.glb. The asset must be a self-contained GLB 2.0 "
+              "file, no larger than 64 MiB, with embedded buffers/textures and named Idle and "
+              "Walk animation clips. The runtime stages a validated copy beneath its app-private "
+              "asset directory and loads it through a dedicated filesystem-backed Bevy asset "
+              "source (including on Android), instantiates its default scene, blends the matching "
+              "animation from authoritative movement state, and places it from the player's "
+              "absolute world position. If the asset is missing, invalid, or lacks the required "
+              "clips, the existing sprite remains visible. The model is not bundled yet; a "
+              "licensed, correctly scaled and oriented production asset is still required."
+          )
+          new_spatial = (
+              "The renderer resolves spatial/models/characters/player.glb through the shared "
+              "asset resolver: enabled mods are checked by priority, followed by the bundled "
+              "base-game asset under data/assets/. The bundled model is a provisional "
+              "Meshy-derived candidate; its CC BY 4.0 attribution and processing record are "
+              "stored beside the GLB. The selected asset must be a self-contained GLB 2.0 file, "
+              "no larger than 64 MiB, with embedded buffers/textures and named Idle and Walk "
+              "animation clips. The runtime stages a validated copy beneath its app-private "
+              "asset directory and loads it through a dedicated filesystem-backed Bevy asset "
+              "source (including on Android), instantiates its default scene, blends the matching "
+              "animation from authoritative movement state, and places it from the player's "
+              "absolute world position. If the selected asset is missing, invalid, or lacks the "
+              "required clips, the existing sprite remains visible. The bundled template rig and "
+              "blockout clips are provisional until their skin deformation and movement are "
+              "reviewed in-game."
+          )
+          replace_once(spatial, old_spatial, new_spatial)
+
+          reuse = Path("REUSE.toml")
+          reuse_text = reuse.read_text(encoding="utf-8")
+          annotation = (
+              "\n# Bundled derivative of the Meshy 6 Lite player source; retain CC BY 4.0.\n"
+              "[[annotations]]\n"
+              "path = [\"data/assets/spatial/models/characters/player.glb\"]\n"
+              "precedence = \"aggregate\"\n"
+              "SPDX-FileCopyrightText = \"Meshy AI\"\n"
+              "SPDX-License-Identifier = \"CC-BY-4.0\"\n"
+          )
+          if "data/assets/spatial/models/characters/player.glb" not in reuse_text:
+              reuse.write_text(reuse_text.rstrip() + "\n" + annotation, encoding="utf-8")
+          PY
+
+          git add data/assets/spatial/models/characters/player.glb \
+            data/assets/spatial/models/characters/README.md \
+            data/assets/spatial/README.md docs/systems/spatial-exploration.md \
+            CHANGELOG.md ROADMAP.md REUSE.toml
+          git commit -m "assets: bundle provisional 3D player character"
+          git push --set-upstream origin "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Open and check the bundled player asset PR
+        if: inputs.publish_runtime_asset
+        uses: actions/github-script@v7
+        env:
+          ASSET_BRANCH: ${{ steps.runtime_asset.outputs.branch }}
+          ACTIONS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          github-token: ${{ secrets.SYNC_PUSH_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = process.env.ASSET_BRANCH;
+            const body = [
+              "## What changed",
+              "",
+              "- Add the processed Meshy-derived humanoid GLB at data/assets/spatial/models/characters/player.glb, the path already consumed by the native three-quarter player renderer.",
+              "- Record the source, CC BY 4.0 attribution, and Blender processing beside the model.",
+              "- Update the runtime and roadmap records. The existing renderer supplies authoritative placement and blends Idle/Walk; no movement or physics rules are changed.",
+              "",
+              "## Review status",
+              "",
+              "This is a provisional generated candidate, not production approval. The template rig and locomotion clips still require in-game review for silhouette, scale, skin deformation, and movement on Android.",
+              "",
+              "Generated from character pipeline run " + context.runId + ". The original source GLB remains unchanged."
+            ].join("\n");
+            const { data: pr } = await github.rest.pulls.create({
+              owner, repo, head: branch, base: "main",
+              title: "Bundle the provisional rigged 3D player model",
+              body
+            });
+            await github.rest.issues.addAssignees({
+              owner, repo, issue_number: pr.number, assignees: ["right-ward"]
+            });
+            try {
+              await github.rest.issues.update({
+                owner, repo, issue_number: pr.number, milestone: 15
+              });
+            } catch (error) {
+              core.warning("Could not assign milestone 15 automatically: " + error.message);
+            }
+            const { getOctokit } = require("@actions/github");
+            const actionsClient = getOctokit(process.env.ACTIONS_TOKEN);
+            await actionsClient.rest.actions.createWorkflowDispatch({
+              owner, repo, workflow_id: "pr-checks.yml", ref: branch
+            });
+            await actionsClient.rest.actions.createWorkflowDispatch({
+              owner, repo, workflow_id: "license-check.yml", ref: branch
+            });
+            core.notice("Opened player asset PR #" + pr.number + " and dispatched PR Checks and License check.");
+            core.setOutput("pull_request_number", pr.number);
