@@ -5,19 +5,19 @@ The `Character asset pipeline` workflow runs Blender headlessly on a standard Gi
 ## Input and output
 
 1. Keep the untouched source GLB under `assets/source/characters/player/`.
-2. Open Actions → Character asset pipeline → Run workflow.
+2. Open Actions → Character asset pipeline → Run workflow from the `main` branch. Keep `Publish runtime asset` enabled for the player source; disable it when processing a different humanoid GLB.
 3. Leave the source path at its default or select another repository-relative humanoid GLB.
 4. Choose a target triangle count. The initial default is 40,000.
-5. Download the `teus-player-character` workflow artifact.
+5. Download the `teus-player-character` workflow artifact. The default `Publish runtime asset` option also opens a separate PR that places the processed GLB at the bundled runtime path; it does not write generated assets directly to `main`.
 
 The artifact contains:
 - `player.glb`: derived GLB with corrected ground pivot, generated normals and UVs, reduced geometry, a humanoid armature, skin weights, and basic named `Idle` and `Walk` clips.
 - `player.blend`: editable Blender project with the preview camera, lighting, and ground stage.
-- `player-preview.jpg`: a 640 × 640 material-lit still of the generated character in its idle pose.
-- `player-walk.mp4`: a short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build includes FFmpeg support. The JPEG is always rendered as the fallback review image.
+- `player-preview.jpg`: an optional 640 × 640 material-lit idle-pose still. If preview rendering fails, the error is recorded in `report.json` while the validated GLB and editable project are still preserved.
+- `player-walk.mp4`: an optional short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build exposes FFmpeg support.
 - `report.json`: input/output triangle counts, dimensions, weight method, exported clip names, preview outputs, and known limitations.
 
-The workflow never commits generated output back to `main`; it publishes a 30-day Actions artifact. The original source remains unchanged.
+The workflow publishes a 30-day Actions artifact and, when the publish option is enabled, creates a dedicated branch and review PR for the runtime GLB. The generated PR is assigned to the active owner/milestone and runs the normal pull-request CI/license workflows; the workflow does not write generated assets directly to `main`. The original source remains unchanged.
 
 ## Rigging method and limitations
 
