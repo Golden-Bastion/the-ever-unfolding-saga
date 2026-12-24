@@ -4,6 +4,12 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.114: Align the 3D player model with legacy presentation
+
+- Drive the imported model's ground-contact X/Z from the same projected player transform as the compatibility sprite, avoiding a second position path that can visibly separate during movement or presentation-origin rebases. Keep vertical elevation sourced from authoritative global physics state.
+- Calibrate the provisional 1.900226 m model's visual height to the existing 24 px player sprite at the default camera scale. This is presentation-only; world scale, movement, and collision remain unchanged.
+- Update the spatial-exploration system reference and roadmap. Bump Rust and Android metadata to 0.53.114 / 5300114. No local build or Rust/application tests were run; CI and owner device verification remain the validation path.
+
 ### v0.53.113: Fix Android startup panic in spatial camera synchronization
 
 - Make the legacy 2D camera and dedicated 3D camera queries explicitly disjoint with reciprocal `Without` filters. Both queries access `Camera` and `Transform`, and Bevy 0.20 correctly rejected their previous potentially overlapping access with runtime error B0001 on Android startup.

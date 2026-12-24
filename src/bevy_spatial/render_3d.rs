@@ -22,6 +22,13 @@ const PIXELS_PER_METRE: f32 = 8.485_281;
 const TERRAIN_HEIGHT_VISUAL_SCALE: f32 = 0.010_887_8;
 const CAMERA_DISTANCE: f32 = 128.0;
 const PLAYER_MODEL_REFERENCE: &str = "spatial/models/characters/player.glb";
+// The processed Meshy candidate measures 1.900226 m from its ground pivot.
+// Match the legacy player's 24 px presentation height during the mixed-renderer
+// transition; this is visual calibration only and does not change physics.
+const PLAYER_MODEL_SOURCE_HEIGHT_METRES: f32 = 1.900_226;
+const PLAYER_MODEL_TARGET_HEIGHT_PX: f32 = super::PLAYER_SPRITE_HEIGHT;
+const PLAYER_MODEL_VISUAL_SCALE: f32 =
+    PLAYER_MODEL_TARGET_HEIGHT_PX / (PLAYER_MODEL_SOURCE_HEIGHT_METRES * PIXELS_PER_METRE);
 
 #[derive(Component)]
 pub(crate) struct SpatialWorldCamera3d;
@@ -656,44 +663,37 @@ fn sync_player_model(
         return;
     }
 
-    let local = resources
+    // Use the exact projected ground-contact point already driving the
+    // compatibility player sprite. Reading physics X/Z directly here can make
+    // the 3D model drift relative to that presentation during update/rebase
+    // boundaries. Keep vertical placement tied to authoritative world height.
+    let size = sprite.custom_size.unwrap_or(Vec2::new(
+        super::PLAYER_SPRITE_WIDTH,
+        super::PLAYER_SPRITE_HEIGHT,
+    ));
+    let projected_ground = Vec2::new(
+        player_transform.translation.x - resources.state.connector_presentation_offset.x,
+        player_transform.translation.y
+            - size.y * 0.5
+            - resources.state.connector_presentation_offset.y,
+    );
+    let diagonal_x = projected_ground.x / 6.0;
+    let diagonal_y = -projected_ground.y / 3.0;
+    let ground_x = (diagonal_x + diagonal_y) * 0.5;
+    let ground_z = (diagonal_y - diagonal_x) * 0.5;
+    let elevation = resources
         .state
         .physics_global_position
         .zip(resources.state.presentation_origin)
         .and_then(|(global, origin)| origin.to_local(global))
-        .and_then(|position| position.to_world_units_f32());
-    let position = local.map_or_else(
-        || {
-            let size = sprite.custom_size.unwrap_or(Vec2::new(
-                super::PLAYER_SPRITE_WIDTH,
-                super::PLAYER_SPRITE_HEIGHT,
-            ));
-            let projected = Vec2::new(
-                player_transform.translation.x - resources.state.connector_presentation_offset.x,
-                player_transform.translation.y
-                    - size.y * 0.5
-                    - resources.state.connector_presentation_offset.y,
-            );
-            let diagonal_x = projected.x / 6.0;
-            let diagonal_y = -projected.y / 3.0;
-            Vec3::new(
-                (diagonal_x + diagonal_y) * 0.5,
-                0.0,
-                (diagonal_y - diagonal_x) * 0.5,
-            )
-        },
-        |position| {
-            Vec3::new(
-                position[0],
-                position[1] * TERRAIN_HEIGHT_VISUAL_SCALE,
-                position[2],
-            )
-        },
-    );
+        .and_then(|position| position.to_world_units_f32())
+        .map(|position| position[1] * TERRAIN_HEIGHT_VISUAL_SCALE)
+        .unwrap_or(0.0);
+    let position = Vec3::new(ground_x, elevation, ground_z);
     commands.entity(root).insert(Transform {
         translation: position,
         rotation: Quat::from_rotation_y(resources.state.player_animation.facing_yaw_radians()),
-        scale: Vec3::ONE,
+        scale: Vec3::splat(PLAYER_MODEL_VISUAL_SCALE),
     });
 
     let mut model_entities = HashSet::from([root]);
