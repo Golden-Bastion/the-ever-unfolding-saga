@@ -13,8 +13,8 @@ The `Character asset pipeline` workflow runs Blender headlessly on a standard Gi
 The artifact contains:
 - `player.glb`: derived GLB with corrected ground pivot, generated normals and UVs, reduced geometry, a humanoid armature, skin weights, and basic named `Idle` and `Walk` clips.
 - `player.blend`: editable Blender project with the preview camera, lighting, and ground stage.
-- `player-preview.jpg`: a 640 × 640 material-lit still of the generated character in its idle pose.
-- `player-walk.mp4`: a short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build includes FFmpeg support. The JPEG is always rendered as the fallback review image.
+- `player-preview.jpg`: an optional 640 × 640 material-lit idle-pose still. If preview rendering fails, the error is recorded in `report.json` while the validated GLB and editable project are still preserved.
+- `player-walk.mp4`: an optional short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build exposes FFmpeg support.
 - `report.json`: input/output triangle counts, dimensions, weight method, exported clip names, preview outputs, and known limitations.
 
 The workflow publishes a 30-day Actions artifact and, when the publish option is enabled, creates a dedicated branch and review PR for the runtime GLB. The generated PR is assigned to the active owner/milestone and runs the normal pull-request CI/license workflows; the workflow does not write generated assets directly to `main`. The original source remains unchanged.
