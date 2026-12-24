@@ -435,7 +435,7 @@ def render_previews(mesh, armature, output_dir: Path):
     bpy.ops.render.render(write_still=True)
 
     video_created = False
-    ffmpeg_available = bool(bpy.app.build_options.ffmpeg)
+    ffmpeg_available = bool(getattr(getattr(bpy.app, "build_options", None), "ffmpeg", False))
     if ffmpeg_available and walk_track:
         if idle_track:
             idle_track.mute = True
@@ -497,9 +497,8 @@ def main():
     report = prepare_geometry(mesh, args.target_triangles, args.target_height)
     armature, weight_method = add_humanoid_armature(mesh)
     add_basic_animations(armature)
-    preview_report = render_previews(mesh, armature, output.parent)
 
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend_output))
+    # Export and validate the game asset before adding any temporary preview stage.
     bpy.ops.object.select_all(action="DESELECT")
     mesh.select_set(True)
     armature.select_set(True)
@@ -507,14 +506,47 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=str(output),
         export_format="GLB",
+        use_selection=True,
         export_animations=True,
         export_nla_strips=True,
         export_force_sampling=True,
-        export_animation_mode='NLA_TRACKS',
+        export_animation_mode="NLA_TRACKS",
         export_skins=True,
         export_apply=True,
     )
     gltf, output_bounds = validate_export(output, args.target_height)
+
+    preview_report = {
+        "still_preview": None,
+        "still_preview_bytes": 0,
+        "walk_preview": None,
+        "walk_preview_bytes": 0,
+        "video_encoding": None,
+        "ffmpeg_available": bool(
+            getattr(getattr(bpy.app, "build_options", None), "ffmpeg", False)
+        ),
+        "preview_resolution": "640x640",
+        "preview_fps": 24,
+        "preview_note": "Rendered review aids; not game-ready cinematics or animation approval.",
+        "preview_error": None,
+    }
+    try:
+        preview_report.update(render_previews(mesh, armature, output.parent))
+    except Exception as error:
+        # Previews are optional review aids. Preserve the already-exported GLB and
+        # continue producing the editable project and machine-readable report.
+        preview_path = output.parent / "player-preview.jpg"
+        preview_report["still_preview"] = (
+            preview_path.name if preview_path.is_file() else None
+        )
+        preview_report["still_preview_bytes"] = (
+            preview_path.stat().st_size if preview_path.is_file() else 0
+        )
+        preview_report["preview_error"] = str(error)
+        print(f"Character preview generation failed; keeping validated GLB: {error}")
+
+    # Save after preview setup so the editable .blend retains the review stage.
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_output))
     report.update({
         "source": str(source),
         "output": str(output),
@@ -535,7 +567,6 @@ def main():
     })
     report_output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
-
 
 if __name__ == "__main__":
     main()
