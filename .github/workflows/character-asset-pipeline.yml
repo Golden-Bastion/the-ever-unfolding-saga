@@ -22,7 +22,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: write
 
 jobs:
   process-character:
@@ -267,7 +266,6 @@ jobs:
         uses: actions/github-script@v7
         env:
           ASSET_BRANCH: ${{ steps.runtime_asset.outputs.branch }}
-          ACTIONS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           github-token: ${{ secrets.SYNC_PUSH_TOKEN }}
           script: |
@@ -305,13 +303,5 @@ jobs:
             } else {
               core.warning("Could not find project milestone ID 15.");
             }
-            const { getOctokit } = require("@actions/github");
-            const actionsClient = getOctokit(process.env.ACTIONS_TOKEN);
-            await actionsClient.rest.actions.createWorkflowDispatch({
-              owner, repo, workflow_id: "pr-checks.yml", ref: branch
-            });
-            await actionsClient.rest.actions.createWorkflowDispatch({
-              owner, repo, workflow_id: "license-check.yml", ref: branch
-            });
-            core.notice("Opened player asset PR #" + pr.number + " and dispatched PR Checks and License check.");
+            core.notice("Opened player asset PR #" + pr.number + "; normal PR and license checks will run.");
             core.setOutput("pull_request_number", pr.number);
