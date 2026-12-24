@@ -42,6 +42,7 @@ jobs:
         env:
           SOURCE_ASSET: ${{ inputs.source_asset }}
           TARGET_TRIANGLES: ${{ inputs.target_triangles }}
+          PUBLISH_RUNTIME_ASSET: ${{ inputs.publish_runtime_asset }}
         run: |
           python3 - <<'PY'
           import os
@@ -52,6 +53,8 @@ jobs:
               raise SystemExit("source_asset must be a safe repository-relative .glb path")
           if not source.is_file():
               raise SystemExit(f"Source GLB does not exist: {source}")
+          if os.environ.get("PUBLISH_RUNTIME_ASSET", "false").lower() == "true" and source.as_posix() != "assets/source/characters/player/player.glb":
+              raise SystemExit("Runtime publishing is only licensed/documented for assets/source/characters/player/player.glb; disable publishing for other inputs.")
           try:
               target = int(os.environ["TARGET_TRIANGLES"])
           except ValueError:
@@ -95,6 +98,8 @@ jobs:
               raise SystemExit(f"Exported GLB is missing required clips: {sorted(animations)}")
           if report.get("bone_count", 0) < 1 or report.get("output_bytes", 0) <= 0:
               raise SystemExit("Exported character report is missing rig or GLB size metadata")
+          if report.get("output_bytes", 0) > 64 * 1024 * 1024:
+              raise SystemExit("Exported character exceeds the runtime 64 MiB GLB limit")
           print("Validated GLB, editable Blender project, and Idle/Walk clip metadata.")
           preview = report.get("still_preview")
           if preview and (output / preview).is_file():
@@ -289,12 +294,16 @@ jobs:
             await github.rest.issues.addAssignees({
               owner, repo, issue_number: pr.number, assignees: ["right-ward"]
             });
-            try {
+            const milestones = await github.paginate(github.rest.issues.listMilestones, {
+              owner, repo, state: "all", per_page: 100
+            });
+            const targetMilestone = milestones.find(item => item.id === 15);
+            if (targetMilestone) {
               await github.rest.issues.update({
-                owner, repo, issue_number: pr.number, milestone: 15
+                owner, repo, issue_number: pr.number, milestone: targetMilestone.number
               });
-            } catch (error) {
-              core.warning("Could not assign milestone 15 automatically: " + error.message);
+            } else {
+              core.warning("Could not find project milestone ID 15.");
             }
             const { getOctokit } = require("@actions/github");
             const actionsClient = getOctokit(process.env.ACTIONS_TOKEN);
