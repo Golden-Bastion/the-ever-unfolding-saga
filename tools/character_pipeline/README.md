@@ -5,7 +5,7 @@ The `Character asset pipeline` workflow runs Blender headlessly on a standard Gi
 ## Input and output
 
 1. Keep the untouched source GLB under `assets/source/characters/player/`.
-2. Open Actions → Character asset pipeline → Run workflow.
+2. Open Actions → Character asset pipeline → Run workflow from the `main` branch. Keep `Publish runtime asset` enabled for the player source; disable it when processing a different humanoid GLB.
 3. Leave the source path at its default or select another repository-relative humanoid GLB.
 4. Choose a target triangle count. The initial default is 40,000.
 5. Download the `teus-player-character` workflow artifact. The default `Publish runtime asset` option also opens a separate PR that places the processed GLB at the bundled runtime path; it does not write generated assets directly to `main`.
