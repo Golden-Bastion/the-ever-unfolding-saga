@@ -6,7 +6,8 @@ This file records completed work in the current unreleased development line. Old
 
 ### Character pipeline headless rendering runtime fix
 
-- Install the Mesa EGL, OpenGL, and GBM runtime libraries alongside Blender on the GitHub Actions runner. The first render-enabled dispatch aborted during Blender startup/render initialization because `libEGL.so.1` was unavailable; this restores the runtime dependency needed by headless Eevee previews.
+- Install the Mesa EGL, OpenGL, and GBM runtime libraries alongside Blender on the GitHub Actions runner. The first render-enabled dispatch exposed the missing `libEGL.so.1` runtime; the later Blender 4.0.2 run then exposed an unavailable `build_options.ffmpeg` property. Detect FFmpeg support defensively, isolate preview failures from the mandatory GLB export, export only the selected character rig, and make Blender Python exceptions fail the workflow step instead of silently uploading partial output.
+- Add a default-enabled workflow option that publishes a successfully validated GLB as a dedicated review PR at the runtime asset path. Dispatch the repository's PR Checks and License check workflows for the generated branch because a GITHUB_TOKEN push does not start the normal pull-request checks.
 
 ### Character pipeline visual review outputs
 
