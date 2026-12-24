@@ -48,3 +48,10 @@ path = ["assets/source/characters/player/player.glb"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Meshy AI"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# Bundled derivative of the Meshy 6 Lite player source; retain CC BY 4.0.
+[[annotations]]
+path = ["data/assets/spatial/models/characters/player.glb"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Meshy AI"
+SPDX-License-Identifier = "CC-BY-4.0"

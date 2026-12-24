@@ -15,6 +15,11 @@ This file records completed work in the current unreleased development line. Old
 - Extend the headless Blender character workflow to render a material-lit 640 × 640 idle-pose JPEG and, when FFmpeg is available, a short 24 fps H.264 MP4 of the generated Walk clip. Include both previews with the existing GLB, editable `.blend`, and JSON report in the same downloadable Actions artifact.
 - Add preview metadata to the report and document that rendered previews are review aids only; visual deformation and production suitability still require review.
 
+### Bundled provisional 3D player model
+
+- Add the processed Meshy-derived humanoid GLB at the bundled runtime path. The existing 3D player loader now resolves it from base game assets while retaining higher-priority mod overrides and the sprite fallback.
+- Record the source, CC BY 4.0 attribution, and processing details beside the model. The generated rig and Idle/Walk clips remain provisional pending in-game deformation and movement review.
+
 ### v0.53.112: Establish the production 3D rendering and GLB asset foundation
 
 - Enable Bevy's native 3D PBR and glTF animation features. Add a dedicated three-quarter orthographic 3D world camera while retaining the existing camera viewport, user interface, and renderer-independent movement/collision model.
