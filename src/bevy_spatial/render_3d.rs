@@ -234,8 +234,16 @@ fn prepare_player_model(
 fn sync_camera(
     state: Res<SpatialExplorationState>,
     navigation: Res<NavigationState>,
-    source: Query<(&Camera, &Transform), With<super::SpatialWorldCamera>>,
-    mut target: Query<(&mut Camera, &mut Transform, &mut Projection), With<SpatialWorldCamera3d>>,
+    // These cameras share Camera and Transform components, so make their
+    // entity sets explicitly disjoint for Bevy's runtime query validation.
+    source: Query<
+        (&Camera, &Transform),
+        (With<super::SpatialWorldCamera>, Without<SpatialWorldCamera3d>),
+    >,
+    mut target: Query<
+        (&mut Camera, &mut Transform, &mut Projection),
+        (With<SpatialWorldCamera3d>, Without<super::SpatialWorldCamera>),
+    >,
 ) {
     let Ok((source_camera, source_transform)) = source.single() else {
         return;
