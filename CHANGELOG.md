@@ -4,6 +4,11 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.113: Fix Android startup panic in spatial camera synchronization
+
+- Make the legacy 2D camera and dedicated 3D camera queries explicitly disjoint with reciprocal `Without` filters. Both queries access `Camera` and `Transform`, and Bevy 0.20 correctly rejected their previous potentially overlapping access with runtime error B0001 on Android startup.
+- Bump Rust and Android version metadata to 0.53.113 / 5300113. No local build or Rust/application tests were run; CI and owner device verification remain the validation path.
+
 ### Character pipeline headless rendering runtime fix
 
 - Install the Mesa EGL, OpenGL, and GBM runtime libraries alongside Blender on the GitHub Actions runner. The first render-enabled dispatch exposed the missing `libEGL.so.1` runtime; the later Blender 4.0.2 run then exposed an unavailable `build_options.ffmpeg` property. Detect FFmpeg support defensively, isolate preview failures from the mandatory GLB export, export only the selected character rig, and make Blender Python exceptions fail the workflow step instead of silently uploading partial output.

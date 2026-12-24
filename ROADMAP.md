@@ -14,6 +14,8 @@ Fully 3D world presentation is an approved production goal, not an optional poli
 
 ## Current development line — v0.53.x: world topology and spatial-world expansion
 
+**Added in v0.53.113:** explicitly separate the legacy 2D camera and dedicated 3D camera queries in the renderer. The previous overlapping `Camera`/`Transform` access triggered Bevy ECS error B0001 during Android startup before the spatial scene could render. Runtime verification on Android remains outstanding.
+
 **Added in v0.53.112:** enabled Bevy's 3D PBR/glTF pipeline and added a dedicated three-quarter 3D world camera that preserves the existing UI and viewport. Active outdoor heightfield chunks now render as native PBR land, water, and backing meshes. Added validated, self-contained GLB 2.0 mod asset staging and an optional rigged player scene using named Idle/Walk clips; the existing sprite remains a fallback until a licensed model is supplied. This is an initial production renderer foundation, not a completed conversion of interiors, actors, structures, vegetation, or effects. See [3D Visual Direction](docs/design/3d-visual-direction.md).
 
 **Added in v0.53.111:** Pause and World Map presentation now live in an independent top-level overlay root, outside the spatial scene's disposable dirty-refresh tree. Spatial-world rebuilds no longer recreate the map viewport/canvas or interrupt its controls; dedicated-screen navigation hides and restores the overlay without discarding it. Replaced malformed scrollbar track/thumb PNGs with valid RGBA assets so the Gothic artwork can load through the normal mod-aware resolver.
@@ -26,7 +28,7 @@ Fully 3D world presentation is an approved production goal, not an optional poli
 
 **Added in v0.53.106:** new campaigns retry deterministic world seeds when the authored starting area's continuous-surface projection contains no land. Spatial entry also validates the player's full collision footprint against local walkability and sampled outdoor land, relocating an obstructed entry to the nearest safe tile and reporting areas with no safe ground. Android pause-menu choices use completed-touch activation, while dirty scene refreshes preserve active joystick and pause-menu touch targets. Gothic scrollbars reserve Bevy's computed gutter, follow Bevy's content-minus-node-size scroll limit, and use computed vertical-scrollbar bounds for thumb geometry.
 
-**Repository version at this roadmap revision: 0.53.112.**
+**Repository version at this roadmap revision: 0.53.113.**
 
 **Added in v0.53.109:** restored detailed procedural surface cartography using the world's deterministic terrain, elevation, biome, mountain-barrier, ocean, lake, and river fields. The World Map now includes all ordinary surface locations and actual surface route records independently of exploration/survey/discovery state, retaining separate known-location labels and fast-travel permissions. Unvisited ordinary locations remain unlabelled markers. Parallel routes retain their stable identities, while underground topology is kept out of the surface view. The texture remains bounded and static across zoom levels; level-of-detail zoom, a distance/scale reference, dedicated underground presentation, and the separate fogged Exploration Map/minimap remain future work.
 
