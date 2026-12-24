@@ -9,7 +9,7 @@ on:
         default: assets/source/characters/player/player.glb
         type: string
       publish_runtime_asset:
-        description: Open a pull request that bundles the processed model at its runtime path
+        description: Commit the processed model and provenance directly to main
         required: true
         default: true
         type: boolean
@@ -20,8 +20,7 @@ on:
         type: string
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   process-character:
@@ -30,7 +29,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          token: ${{ secrets.SYNC_PUSH_TOKEN }}
 
       - name: Install Blender
         run: |
@@ -108,16 +110,15 @@ jobs:
           PY
 
       - name: Upload processed character
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: teus-player-character
           path: build/character/
           if-no-files-found: error
           retention-days: 30
 
-      - name: Prepare a bundled player asset branch
+      - name: Publish bundled player asset to main
         if: inputs.publish_runtime_asset
-        id: runtime_asset
         shell: bash
         run: |
           set -euo pipefail
@@ -126,11 +127,8 @@ jobs:
             exit 1
           fi
 
-          branch="generated/player-character-$GITHUB_RUN_ID"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch --detach "$GITHUB_SHA"
-          git switch -c "$branch"
+          git config user.name "right-ward"
+          git config user.email "110196116+right-ward@users.noreply.github.com"
 
           mkdir -p data/assets/spatial/models/characters
           cp build/character/player.glb data/assets/spatial/models/characters/player.glb
@@ -257,51 +255,9 @@ jobs:
             data/assets/spatial/models/characters/README.md \
             data/assets/spatial/README.md docs/systems/spatial-exploration.md \
             CHANGELOG.md ROADMAP.md REUSE.toml
+          if git diff --cached --quiet; then
+            echo "The bundled player model and its documentation are already current."
+            exit 0
+          fi
           git commit -m "assets: bundle provisional 3D player character"
-          git push --set-upstream origin "$branch"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
-
-      - name: Open and check the bundled player asset PR
-        if: inputs.publish_runtime_asset
-        uses: actions/github-script@v7
-        env:
-          ASSET_BRANCH: ${{ steps.runtime_asset.outputs.branch }}
-        with:
-          github-token: ${{ secrets.SYNC_PUSH_TOKEN }}
-          script: |
-            const { owner, repo } = context.repo;
-            const branch = process.env.ASSET_BRANCH;
-            const body = [
-              "## What changed",
-              "",
-              "- Add the processed Meshy-derived humanoid GLB at data/assets/spatial/models/characters/player.glb, the path already consumed by the native three-quarter player renderer.",
-              "- Record the source, CC BY 4.0 attribution, and Blender processing beside the model.",
-              "- Update the runtime and roadmap records. The existing renderer supplies authoritative placement and blends Idle/Walk; no movement or physics rules are changed.",
-              "",
-              "## Review status",
-              "",
-              "This is a provisional generated candidate, not production approval. The template rig and locomotion clips still require in-game review for silhouette, scale, skin deformation, and movement on Android.",
-              "",
-              "Generated from character pipeline run " + context.runId + ". The original source GLB remains unchanged."
-            ].join("\n");
-            const { data: pr } = await github.rest.pulls.create({
-              owner, repo, head: branch, base: "main",
-              title: "Bundle the provisional rigged 3D player model",
-              body
-            });
-            await github.rest.issues.addAssignees({
-              owner, repo, issue_number: pr.number, assignees: ["right-ward"]
-            });
-            const milestones = await github.paginate(github.rest.issues.listMilestones, {
-              owner, repo, state: "all", per_page: 100
-            });
-            const targetMilestone = milestones.find(item => item.id === 15);
-            if (targetMilestone) {
-              await github.rest.issues.update({
-                owner, repo, issue_number: pr.number, milestone: targetMilestone.number
-              });
-            } else {
-              core.warning("Could not find project milestone ID 15.");
-            }
-            core.notice("Opened player asset PR #" + pr.number + "; normal PR and license checks will run.");
-            core.setOutput("pull_request_number", pr.number);
+          git push origin HEAD:main
