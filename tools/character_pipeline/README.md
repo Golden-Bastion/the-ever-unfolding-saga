@@ -17,7 +17,7 @@ The artifact contains:
 - `player-walk.mp4`: a short 640 × 640, 24 fps H.264 preview of the generated Walk clip when the Blender build includes FFmpeg support. The JPEG is always rendered as the fallback review image.
 - `report.json`: input/output triangle counts, dimensions, weight method, exported clip names, preview outputs, and known limitations.
 
-The workflow publishes a 30-day Actions artifact and, when the publish option is enabled, creates a dedicated branch and review PR for the runtime GLB. The generated PR is assigned to the active owner/milestone and receives manually dispatched PR Checks and License check runs; the workflow does not write generated assets directly to `main`. The original source remains unchanged.
+The workflow publishes a 30-day Actions artifact and, when the publish option is enabled, creates a dedicated branch and review PR for the runtime GLB. The generated PR is assigned to the active owner/milestone and runs the normal pull-request CI/license workflows; the workflow does not write generated assets directly to `main`. The original source remains unchanged.
 
 ## Rigging method and limitations
 
