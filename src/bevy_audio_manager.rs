@@ -6,7 +6,10 @@ use std::time::Duration;
 
 use bevy::prelude::*;
 use verdandi::prelude::{
-    realistic::{WindConfig, WindGenerator},
+    realistic::{
+        EnvironmentalAmbienceConfig, EnvironmentalAmbienceGenerator, EnvironmentalAmbienceProfile,
+        WindConfig, WindGenerator,
+    },
     AudioBus, AudioClip, AudioController, LoopKey, MusicConfig, MusicPace, MusicPreset,
     MusicStinger, ProceduralGenerator, ProceduralMusicPlugin, SoundCategory,
 };
@@ -72,7 +75,16 @@ struct WindAmbienceRuntime {
     retired_clips: Vec<RetiredWindClip>,
 }
 
+#[derive(Resource, Default)]
+struct EnvironmentalAmbienceRuntime {
+    active: Option<(EnvironmentalAmbienceProfile, u64)>,
+    prepared: Option<(EnvironmentalAmbienceProfile, u64)>,
+    clip: Option<Arc<AudioClip>>,
+    retired_clips: Vec<RetiredWindClip>,
+}
+
 const WIND_LOOP_KEY: LoopKey = LoopKey(0x5445_5553_5749_4E44);
+const AREA_AMBIENCE_LOOP_KEY: LoopKey = LoopKey(0x5445_5553_414D_4249);
 const OUTPUT_SAMPLE_RATE: u32 = 44_100;
 const WIND_LOOP_SECONDS: usize = 10;
 const WIND_CROSSFADE_FRAMES: usize = OUTPUT_SAMPLE_RATE as usize / 2;
@@ -102,12 +114,14 @@ pub(crate) fn install(app: &mut App) {
     }))
     .init_resource::<AudioRuntimeState>()
     .init_resource::<WindAmbienceRuntime>()
+    .init_resource::<EnvironmentalAmbienceRuntime>()
     .add_systems(
         Update,
         (
             sync_music_context,
             apply_audio_buses,
             sync_outdoor_wind_ambience,
+            sync_environmental_ambience,
         )
             .chain(),
     );
@@ -239,6 +253,128 @@ fn sync_outdoor_wind_ambience(
         Ok(()) => runtime.active_seed = Some(seed),
         Err(error) => debug!("Verdandi rejected outdoor ambience: {error:?}"),
     }
+}
+
+fn sync_environmental_ambience(
+    time: Res<Time>,
+    navigation: Res<NavigationState>,
+    gameplay: Res<crate::bevy_gameplay::GameplayRuntimeState>,
+    spatial: Res<SpatialExplorationState>,
+    lifecycle: Res<LifecycleState>,
+    controller: Res<AudioController>,
+    mut runtime: ResMut<EnvironmentalAmbienceRuntime>,
+) {
+    let delta = time.delta_secs().max(0.0);
+    for retired in &mut runtime.retired_clips {
+        retired.remaining_seconds -= delta;
+    }
+    runtime
+        .retired_clips
+        .retain(|retired| retired.remaining_seconds > 0.0);
+
+    let Some(session) = lifecycle.session.as_ref() else {
+        stop_environmental_ambience(&controller, &mut runtime);
+        return;
+    };
+    let should_play = navigation.current_screen == Some(ScreenId::SpatialExploration)
+        && !gameplay.is_paused();
+    let profile = if should_play {
+        spatial.environmental_ambience_profile(&session.state)
+    } else {
+        None
+    };
+    let Some(profile) = profile else {
+        stop_environmental_ambience(&controller, &mut runtime);
+        return;
+    };
+
+    let seed = session
+        .state
+        .world
+        .generation
+        .map(|generation| generation.seed)
+        .or(session.state.world.geography_seed)
+        .unwrap_or(session.state.rng_state);
+    let identity = (profile, seed);
+    if runtime.active == Some(identity) {
+        return;
+    }
+
+    if runtime.prepared != Some(identity) {
+        let Some(clip) = create_environmental_ambience_loop(profile, ambience_seed(seed, profile))
+        else {
+            warn!("Could not prepare realistic area ambience");
+            return;
+        };
+        if let Some(previous) = runtime.clip.replace(clip) {
+            runtime.retired_clips.push(RetiredWindClip {
+                _clip: previous,
+                remaining_seconds: 2.5,
+            });
+        }
+        runtime.prepared = Some(identity);
+    }
+    let Some(clip) = runtime.clip.clone() else {
+        return;
+    };
+    match controller.play_loop(
+        AREA_AMBIENCE_LOOP_KEY,
+        clip,
+        SoundCategory::Ambience,
+        0.14,
+        Duration::from_millis(1_800),
+    ) {
+        Ok(()) => runtime.active = Some(identity),
+        Err(error) => debug!("Verdandi rejected area ambience: {error:?}"),
+    }
+}
+
+fn stop_environmental_ambience(
+    controller: &AudioController,
+    runtime: &mut EnvironmentalAmbienceRuntime,
+) {
+    if runtime.active.is_some() {
+        match controller.stop_loop(AREA_AMBIENCE_LOOP_KEY, Duration::from_millis(1_500)) {
+            Ok(()) => runtime.active = None,
+            Err(error) => debug!("Verdandi could not stop area ambience yet: {error:?}"),
+        }
+    }
+}
+
+fn ambience_seed(seed: u64, profile: EnvironmentalAmbienceProfile) -> u64 {
+    let profile_seed = match profile {
+        EnvironmentalAmbienceProfile::Stream => 0x5354_5245_414D,
+        EnvironmentalAmbienceProfile::River => 0x5249_5645_52,
+        EnvironmentalAmbienceProfile::Waterfall => 0x5741_5445_5246_414C,
+        EnvironmentalAmbienceProfile::Shoreline => 0x5348_4F52_454C_494E,
+        EnvironmentalAmbienceProfile::Hearth => 0x4845_4152_5448,
+        EnvironmentalAmbienceProfile::Campfire => 0x4341_4D50_4649_5245,
+        EnvironmentalAmbienceProfile::Cave => 0x4341_5645,
+        EnvironmentalAmbienceProfile::Woodland => 0x574F_4F44_4C41_4E44,
+        EnvironmentalAmbienceProfile::Meadow => 0x4D45_4144_4F57,
+        EnvironmentalAmbienceProfile::Settlement => 0x5345_5454_4C45,
+    };
+    seed ^ profile_seed
+}
+
+fn create_environmental_ambience_loop(
+    profile: EnvironmentalAmbienceProfile,
+    seed: u64,
+) -> Option<Arc<AudioClip>> {
+    let config = EnvironmentalAmbienceConfig {
+        sample_rate: OUTPUT_SAMPLE_RATE,
+        profile,
+        intensity: 0.42,
+        activity: 0.30,
+        brightness: 0.38,
+    };
+    let mut generator = EnvironmentalAmbienceGenerator::new(config, seed).ok()?;
+    let mut source = vec![0.0_f32; WIND_LOOP_SECONDS * OUTPUT_SAMPLE_RATE as usize * 2];
+    generator.render(&mut source).ok()?;
+    let samples = crossfade_loop(&source, WIND_CROSSFADE_FRAMES)?;
+    AudioClip::from_samples(OUTPUT_SAMPLE_RATE, 2, samples)
+        .ok()
+        .map(Arc::new)
 }
 
 fn create_wind_loop(seed: u64) -> Option<Arc<AudioClip>> {
