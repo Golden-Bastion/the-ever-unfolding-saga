@@ -279,8 +279,8 @@ fn sync_environmental_ambience(
         runtime.has_checked_profile = false;
         return;
     };
-    let should_play = navigation.current_screen == Some(ScreenId::SpatialExploration)
-        && !gameplay.is_paused();
+    let should_play =
+        navigation.current_screen == Some(ScreenId::SpatialExploration) && !gameplay.is_paused();
     if !should_play {
         stop_environmental_ambience(&controller, &mut runtime);
         runtime.has_checked_profile = false;

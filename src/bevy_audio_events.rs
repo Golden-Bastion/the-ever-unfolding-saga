@@ -54,7 +54,9 @@ enum AudioEvent {
         material: WeaponHandlingMaterial,
         seed: u64,
     },
-    WeaponSwing { seed: u64 },
+    WeaponSwing {
+        seed: u64,
+    },
 }
 
 /// Bounded queue shared by gameplay event producers and the Verdandi adapter.
