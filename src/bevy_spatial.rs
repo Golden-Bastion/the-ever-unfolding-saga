@@ -66,7 +66,7 @@ use crate::spatial_streaming::{
     SpatialAreaStreamingPlan, SurfaceChunkCoordinate, SurfaceChunkResidency,
     SurfaceChunkStreamingConfig, SurfaceChunkStreamingPlan, SurfaceHeightfieldChunk,
 };
-use verdandi::prelude::realistic::FootstepSurface;
+use verdandi::prelude::realistic::{EnvironmentalAmbienceProfile, FootstepSurface};
 use verdandi::prelude::{WeaponHandlingKind, WeaponHandlingMaterial};
 
 use crate::spatial_animation::{
@@ -619,6 +619,99 @@ impl SpatialExplorationState {
             && !self.benchmark_mode
             && self.route_transit.is_none()
             && self.shaft_transit.is_none()
+    }
+
+    /// Select a continuous ambience profile only from the active area's authored
+    /// environment, sampled surface water, or deterministic biome classification.
+    pub(crate) fn environmental_ambience_profile(
+        &self,
+        game: &GameState,
+    ) -> Option<EnvironmentalAmbienceProfile> {
+        if self.sandbox_mode
+            || self.benchmark_mode
+            || self.route_transit.is_some()
+            || self.shaft_transit.is_some()
+        {
+            return None;
+        }
+
+        let session = self.session.as_ref()?;
+        let area = game
+            .world
+            .spatial_areas
+            .iter()
+            .find(|area| area.id == session.area_id);
+        let location = game.world.location_by_id(game.character.location_id);
+        let layout = area
+            .and_then(|area| area.generation.layout_id.as_deref())
+            .or_else(|| location.and_then(|location| location.spatial_layout.as_deref()));
+        let environment = area
+            .map(|area| area.environment)
+            .or_else(|| location.and_then(|location| location.spatial_environment))
+            .unwrap_or_else(|| {
+                if self.surface_sampler.is_some() {
+                    SpatialEnvironment::Surface
+                } else {
+                    SpatialEnvironment::Uncalibrated
+                }
+            });
+
+        match environment {
+            SpatialEnvironment::Underground => Some(EnvironmentalAmbienceProfile::Cave),
+            SpatialEnvironment::Interior
+                if matches!(
+                    layout,
+                    Some("settlement" | "village" | "town" | "city" | "hollow_market_square")
+                ) =>
+            {
+                Some(EnvironmentalAmbienceProfile::Settlement)
+            }
+            SpatialEnvironment::Surface => {
+                if self.nearby_surface_water() {
+                    return Some(EnvironmentalAmbienceProfile::Shoreline);
+                }
+                match self.biome {
+                    Some(Biome::TemperateForest | Biome::Taiga) => {
+                        Some(EnvironmentalAmbienceProfile::Woodland)
+                    }
+                    Some(Biome::Grassland) => Some(EnvironmentalAmbienceProfile::Meadow),
+                    _ => None,
+                }
+            }
+            SpatialEnvironment::Uncalibrated if self.surface_sampler.is_some() => {
+                if self.nearby_surface_water() {
+                    Some(EnvironmentalAmbienceProfile::Shoreline)
+                } else {
+                    match self.biome {
+                        Some(Biome::TemperateForest | Biome::Taiga) => {
+                            Some(EnvironmentalAmbienceProfile::Woodland)
+                        }
+                        Some(Biome::Grassland) => Some(EnvironmentalAmbienceProfile::Meadow),
+                        _ => None,
+                    }
+                }
+            }
+            SpatialEnvironment::Interior | SpatialEnvironment::Uncalibrated => None,
+        }
+    }
+
+    fn nearby_surface_water(&self) -> bool {
+        let Some(surface) = self.surface.as_ref() else {
+            return false;
+        };
+        let center_x = self.position.x.floor() as i32;
+        let center_y = self.position.y.floor() as i32;
+        (-2..=2).any(|offset_y| {
+            (-2..=2).any(|offset_x| {
+                let x = center_x + offset_x;
+                let y = center_y + offset_y;
+                x >= 0
+                    && y >= 0
+                    && surface
+                        .sample_at_tile(x as u16, y as u16)
+                        .is_some_and(|sample| sample.water() != SurfaceWaterFeature::Land)
+            })
+        })
     }
 }
 
