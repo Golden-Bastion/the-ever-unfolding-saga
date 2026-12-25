@@ -261,10 +261,10 @@ fn activate_current_selection(
                 0 => {
                     audio_events.weapon_swing(seed ^ 0x5357_494E_4721);
                     audio_events.weapon_impact(
-                    WeaponImpactKind::Strike,
-                    ImpactMaterial::Flesh,
-                    0.72,
-                    seed ^ 0x4154_5441_434B,
+                        WeaponImpactKind::Strike,
+                        ImpactMaterial::Flesh,
+                        0.72,
+                        seed ^ 0x4154_5441_434B,
                     );
                 }
                 1 => audio_events.weapon_impact(
