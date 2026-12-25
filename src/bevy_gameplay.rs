@@ -48,6 +48,7 @@ struct GameplayMenuOverlayRoot;
 struct GameplayMenuOverlayAssets<'w> {
     images: ResMut<'w, Assets<Image>>,
     geography_map_cache: ResMut<'w, WorldGeographyMapTextureCache>,
+    spatial_state: Res<'w, SpatialExplorationState>,
 }
 
 #[derive(Resource, Default)]
@@ -309,7 +310,6 @@ fn sync_gameplay_menu_overlay(
     lifecycle: Res<LifecycleState>,
     navigation: Res<NavigationState>,
     gameplay: Res<GameplayMenuState>,
-    spatial_state: Res<SpatialExplorationState>,
     mut presentation: ResMut<GameplayMenuOverlayPresentation>,
     mut assets: GameplayMenuOverlayAssets,
     mut roots: Query<(Entity, &mut Visibility), With<GameplayMenuOverlayRoot>>,
@@ -383,7 +383,7 @@ fn sync_gameplay_menu_overlay(
         GameplayMenuScreen::WorldMap => {
             let view = world_map::build_view_with_player_position(
                 &game_session.state,
-                spatial_state.current_global_surface_position_mm(),
+                assets.spatial_state.current_global_surface_position_mm(),
             );
             render_spatial_world_map_overlay(
                 &mut commands,
