@@ -32,7 +32,7 @@ Tracked quests do not create a separate brass destination marker. When a tracked
 
 Location anchors, route identities, route paths, generated surface-region coordinates, and player global position are authoritative inputs. Pixel positions, label offsets, noise, baked texture pixels, pan, and zoom remain transient presentation data. The renderer never writes them to campaign data or uses them to determine reachability or discovery.
 
-The map texture is cached by geography seed/ruleset, region bounds, known anchors, and discovered route geometry. The current player marker and viewport camera are projected separately. The texture cache does not persist across saves.
+The map texture is cached by geography seed/ruleset, region bounds, known anchors, discovered route geometry, and the current player position used to establish its projection bounds. The current player marker and viewport camera are projected separately. The texture cache does not persist across saves.
 
 ## Remaining work
 
