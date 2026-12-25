@@ -109,6 +109,7 @@ struct WorldGeographyMapCacheKey {
     geography_ruleset_version: u32,
     regions: Vec<(u64, i64, i64)>,
     anchors: Vec<(u64, i64, i64)>,
+    player_position_mm: Option<(i64, i64)>,
     routes: Vec<WorldGeographyMapRouteCacheKey>,
 }
 
@@ -379,6 +380,7 @@ fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
         geography_ruleset_version: view.geography_ruleset_version,
         regions,
         anchors,
+        player_position_mm: view.player_position_mm,
         routes,
     }
 }
