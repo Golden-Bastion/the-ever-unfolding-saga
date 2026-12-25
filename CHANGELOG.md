@@ -4,6 +4,13 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.112: Connect spatial environmental ambience and weapon-swing audio
+
+- Connect Verdandi's continuous environmental ambience profiles to authoritative active spatial-area environment, biome, and nearby surface-water classification. Surface areas select shoreline, woodland, or meadow beds where supported; underground areas select cave ambience; authored settlement interiors select settlement ambience. Keep the existing outdoor wind loop separate. Do not infer active fires, rainfall, or distinctions between streams/rivers/waterfalls that the current world state does not represent.
+- Add a distinct fast-slash non-contact weapon-swing cue to attack actions while retaining the existing weapon-contact impact cue.
+- Bump Rust and Android version metadata to 0.53.112 / 5300112. No local builds, Rust tests, or application test suites were run; physical-device verification remains with the owner.
+
+
 ### v0.53.111: Stabilize gameplay overlays and repair Gothic scrollbar assets
 
 - Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.
