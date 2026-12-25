@@ -8,6 +8,7 @@ use bevy::prelude::*;
 
 use crate::bevy_lifecycle::{LifecyclePhase, LifecycleState};
 use crate::bevy_presentation::{self, GameplayInputQueue, NavigationState, ScreenId};
+use crate::bevy_spatial::SpatialExplorationState;
 use crate::bevy_world_geography_map::{self, WorldGeographyMapTextureCache};
 use crate::game::{actions, world_map};
 use crate::input::InputEvent;
@@ -308,6 +309,7 @@ fn sync_gameplay_menu_overlay(
     lifecycle: Res<LifecycleState>,
     navigation: Res<NavigationState>,
     gameplay: Res<GameplayMenuState>,
+    spatial_state: Res<SpatialExplorationState>,
     mut presentation: ResMut<GameplayMenuOverlayPresentation>,
     mut assets: GameplayMenuOverlayAssets,
     mut roots: Query<(Entity, &mut Visibility), With<GameplayMenuOverlayRoot>>,
