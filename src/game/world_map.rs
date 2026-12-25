@@ -9,6 +9,19 @@ use crate::presentation::{
 };
 
 pub(crate) fn build_view(state: &GameState) -> WorldMapView {
+    build_view_with_player_position(
+        state,
+        state
+            .character
+            .global_spatial_position
+            .map(|position| (position.x_mm, position.z_mm)),
+    )
+}
+
+pub(crate) fn build_view_with_player_position(
+    state: &GameState,
+    runtime_player_position_mm: Option<(i64, i64)>,
+) -> WorldMapView {
     let Some(current) = state.world.location_by_id(state.character.location_id) else {
         return WorldMapView::default();
     };
@@ -99,10 +112,13 @@ pub(crate) fn build_view(state: &GameState) -> WorldMapView {
     routes.sort_by(|left, right| left.id.cmp(&right.id));
 
     let player_position_mm = if current_stratum == 0 {
-        state
-            .character
-            .global_spatial_position
-            .map(|position| (position.x_mm, position.z_mm))
+        runtime_player_position_mm
+            .or_else(|| {
+                state
+                    .character
+                    .global_spatial_position
+                    .map(|position| (position.x_mm, position.z_mm))
+            })
             .or_else(|| {
                 location_anchor(state, current.id).and_then(|(x, y)| {
                     crate::geography::MacroCoordinate::new(x, y)
