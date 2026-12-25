@@ -4,6 +4,15 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
+### v0.53.113: Rework World Map navigation and procedural ground presentation
+
+- Center the World Map on the character's exact continuous global surface position and add a distinct YOU marker. Keep a compact current-location line above the cartography.
+- Replace location cards and destination nodes with direct outlined names at persistent geographic anchors. Only visited, learned, tracked-objective-identified, or discovered-route endpoint locations are named; fully unknown locations have no marker or label. Draw only physically discovered routes.
+- Remove the map's destination selection, graph-layout fallback, quest destination marker, and the temporary known-route fast-travel action/pathfinder. The World Map is informational; physical passage travel remains authoritative. No current game action skips physical travel.
+- Add deterministic multi-scale noise to cartographic terrain and cached 48×24 biome/material ground textures for generic outdoor floor, sand, and water tiles. Preserve authored geology, ash, rubble, bridge, and wall art.
+- Update canonical design, system, asset, and roadmap documentation. Bump Rust and Android metadata to 0.53.113 / 5300113. No save schema or local-map generator version changes are required; no local builds or automated test suites were run. Android readability and gameplay verification remain with the owner.
+
+
 ### v0.53.112: Connect spatial environmental ambience and weapon-swing audio
 
 - Connect Verdandi's continuous environmental ambience profiles to authoritative active spatial-area environment, biome, and nearby surface-water classification. Surface areas select shoreline, woodland, or meadow beds where supported; underground areas select cave ambience; authored settlement interiors select settlement ambience. Keep the existing outdoor wind loop separate. Do not infer active fires, rainfall, or distinctions between streams/rivers/waterfalls that the current world state does not represent.
