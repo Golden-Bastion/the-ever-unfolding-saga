@@ -522,19 +522,17 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
     if assets.is_dir() {
         collect_files(&assets, &assets, &mut asset_files)?;
         for relative in &asset_files {
-            match relative
+            if relative
                 .extension()
                 .and_then(|extension| extension.to_str())
+                != Some("png")
             {
-                Some("png") => validate_png_header(&assets.join(relative))?,
-                Some("glb") => validate_glb_header(&assets.join(relative))?,
-                _ => {
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        format!("unsupported mod asset format: {}", relative.display()),
-                    ));
-                }
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("unsupported mod asset format: {}", relative.display()),
+                ));
             }
+            validate_png_header(&assets.join(relative))?;
         }
         has_payload |= !asset_files.is_empty();
     }
@@ -542,28 +540,11 @@ fn validate_staged_mod(staging: &Path) -> io::Result<ModManifest> {
     if !has_payload {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "mod must include content_file or at least one supported PNG/GLB asset in assets/",
+            "mod must include content_file or at least one PNG in assets/",
         ));
     }
 
     Ok(manifest)
-}
-
-fn validate_glb_header(path: &Path) -> io::Result<()> {
-    const MAX_GLB_BYTES: u64 = 64 * 1024 * 1024;
-    let metadata = fs::metadata(path)?;
-    if !(12..=MAX_GLB_BYTES).contains(&metadata.len()) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!(
-                "GLB size must be between 12 bytes and {MAX_GLB_BYTES} bytes: {}",
-                path.display()
-            ),
-        ));
-    }
-    let bytes = fs::read(path)?;
-    crate::asset_loading::validate_gltf_binary(&bytes, &path.display().to_string())
-        .map_err(|message| io::Error::new(io::ErrorKind::InvalidData, message))
 }
 
 fn validate_png_header(path: &Path) -> io::Result<()> {

@@ -4,42 +4,6 @@ This file records completed work in the current unreleased development line. Old
 
 ## Unreleased — v0.53.x
 
-### v0.53.114: Align the 3D player model with legacy presentation
-
-- Drive the imported model's ground-contact X/Z from the same projected player transform as the compatibility sprite, avoiding a second position path that can visibly separate during movement or presentation-origin rebases. Keep vertical elevation sourced from authoritative global physics state.
-- Calibrate the provisional 1.900226 m model's visual height to the existing 24 px player sprite at the default camera scale. This is presentation-only; world scale, movement, and collision remain unchanged.
-- Update the spatial-exploration system reference and roadmap. Bump Rust and Android metadata to 0.53.114 / 5300114. No local build or Rust/application tests were run; CI and owner device verification remain the validation path.
-
-### v0.53.113: Fix Android startup panic in spatial camera synchronization
-
-- Make the legacy 2D camera and dedicated 3D camera queries explicitly disjoint with reciprocal `Without` filters. Both queries access `Camera` and `Transform`, and Bevy 0.20 correctly rejected their previous potentially overlapping access with runtime error B0001 on Android startup.
-- Bump Rust and Android version metadata to 0.53.113 / 5300113. No local build or Rust/application tests were run; CI and owner device verification remain the validation path.
-
-### Character pipeline headless rendering runtime fix
-
-- Install the Mesa EGL, OpenGL, and GBM runtime libraries alongside Blender on the GitHub Actions runner. The first render-enabled dispatch exposed the missing `libEGL.so.1` runtime; the later Blender 4.0.2 run then exposed an unavailable `build_options.ffmpeg` property. Detect FFmpeg support defensively, isolate preview failures from the mandatory GLB export, export only the selected character rig, and make Blender Python exceptions fail the workflow step instead of silently uploading partial output.
-- Add a default-enabled workflow option that commits a successfully validated GLB and its provenance/docs directly to main using SYNC_PUSH_TOKEN. Main-branch license checks validate the bundled asset without requiring the token to have pull-request creation permission.
-- Upgrade the workflow's checkout and artifact-upload actions to actions/checkout@v7.0.1 and actions/upload-artifact@v7.0.2.
-
-### Character pipeline visual review outputs
-
-- Extend the headless Blender character workflow to render a material-lit 640 × 640 idle-pose JPEG and, when FFmpeg is available, a short 24 fps H.264 MP4 of the generated Walk clip. Include both previews with the existing GLB, editable `.blend`, and JSON report in the same downloadable Actions artifact.
-- Add preview metadata to the report and document that rendered previews are review aids only; visual deformation and production suitability still require review.
-
-### Bundled provisional 3D player model
-
-- Add the processed Meshy-derived humanoid GLB at the bundled runtime path. The existing 3D player loader now resolves it from base game assets while retaining higher-priority mod overrides and the sprite fallback.
-- Record the source, CC BY 4.0 attribution, and processing details beside the model. The generated rig and Idle/Walk clips remain provisional pending in-game deformation and movement review.
-
-### v0.53.112: Establish the production 3D rendering and GLB asset foundation
-
-- Enable Bevy's native 3D PBR and glTF animation features. Add a dedicated three-quarter orthographic 3D world camera while retaining the existing camera viewport, user interface, and renderer-independent movement/collision model.
-- Render active streamed outdoor heightfield chunks as native 3D PBR land, water, and backing meshes. Keep prefetch geometry CPU-side and rebuild rendered chunks from their existing world-modification signatures. Suppress the legacy projected terrain/floor presentation when the 3D surface renderer owns an active outdoor scene.
-- Add self-contained GLB 2.0 validation and staging through the existing mod asset system. Reject malformed GLB headers/JSON, external resource URIs, unsupported formats, and models larger than 64 MiB. Add an optional rigged player scene with named Idle/Walk animation playback; missing or invalid model content keeps the existing sprite fallback.
-- Establish the fully 3D world-art standard: retain the three-quarter camera, use deliberate low-to-mid-poly models and physically based materials, drive visual LOD from projected screen contribution rather than player distance, and keep simulation fidelity and streaming decisions independent. Mark the previous pixel-art world direction as historical.
-- Add a manually dispatched GitHub Actions character-preparation workflow using headless Blender on a standard CPU runner. It reduces mesh geometry, generates normals/UVs, applies a proportion-derived humanoid skeleton and skin weights, and exports blockout Idle/Walk clips as a downloadable artifact. The first successful run produced an artifact, but inspection exposed a Blender Z-up/glTF Y-up coordinate mismatch between the exported mesh and rig. The pipeline correction processes geometry and bones in Blender's native Z-up space and validates exported GLB height and ground pivot; the corrected output still requires visual deformation review. This is a constrained humanoid template, not a general AI auto-rigger.
-- Update architecture, asset/mod documentation, spatial system references, roadmap, and Android/Rust version metadata to 0.53.112 / 5300112. The broader migration of characters, creatures, equipment, buildings, interiors, vegetation, route scenes, animation, lighting, effects, graphics settings, and screen-space LOD remains unfinished. No local builds, Rust tests, application test suites, or character-workflow runs were executed; repository CI and owner device verification remain the validation path.
-
 ### v0.53.111: Stabilize gameplay overlays and repair Gothic scrollbar assets
 
 - Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.

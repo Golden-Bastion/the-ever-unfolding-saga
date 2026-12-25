@@ -336,20 +336,6 @@ impl Default for PlayerAnimation {
 }
 
 impl PlayerAnimation {
-    pub(crate) fn is_moving(&self) -> bool {
-        self.moving
-    }
-
-    /// World-space yaw for a model whose forward axis is local +Z.
-    pub(crate) fn facing_yaw_radians(&self) -> f32 {
-        match self.facing {
-            PlayerFacing::North => -3.0 * std::f32::consts::FRAC_PI_4,
-            PlayerFacing::East => 3.0 * std::f32::consts::FRAC_PI_4,
-            PlayerFacing::South => std::f32::consts::FRAC_PI_4,
-            PlayerFacing::West => -std::f32::consts::FRAC_PI_4,
-        }
-    }
-
     pub(crate) fn new(config: PlayerAnimationConfig) -> Self {
         Self {
             facing: PlayerFacing::South,

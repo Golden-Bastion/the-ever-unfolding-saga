@@ -5,9 +5,6 @@
 
 #[cfg(not(target_os = "android"))]
 use crate::desktop_window;
-use bevy::asset::io::AssetSourceBuilder;
-use bevy::asset::AssetApp;
-use bevy::asset::AssetPlugin;
 use bevy::camera::visibility::RenderLayers;
 use bevy::input_focus::tab_navigation::TabNavigationPlugin;
 use bevy::log::LogPlugin;
@@ -28,22 +25,12 @@ pub fn run() {
     let window_resolution = (1280, 720);
 
     let mut app = App::new();
-    let staged_asset_root = crate::game_paths::GamePaths::get().asset_server_dir.clone();
-    app.register_asset_source(
-        "mod_assets",
-        AssetSourceBuilder::new(move || {
-            Box::new(crate::asset_loading::StagedModAssetReader::new(
-                staged_asset_root.clone(),
-            )) as Box<dyn bevy::asset::io::ErasedAssetReader>
-        }),
-    );
     // EditableText reads PointerRelease even when no input-picking backend is
     // available. Register its message storage explicitly; touch gestures are
     // resolved by our adapter and suppressed before widget activation.
     app.add_message::<PointerRelease>();
     app.add_plugins(
         DefaultPlugins
-            .set(AssetPlugin::default())
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: WINDOW_TITLE.to_owned(),
@@ -89,20 +76,11 @@ pub fn run() {
 }
 
 fn setup(mut commands: Commands) {
-    bevy_spatial::render_3d::spawn_camera(&mut commands);
+    commands.spawn((Camera2d, bevy_spatial::SpatialWorldCamera));
     commands.spawn((
         Camera2d,
         Camera {
             order: 1,
-            clear_color: ClearColorConfig::None,
-            ..default()
-        },
-        bevy_spatial::SpatialWorldCamera,
-    ));
-    commands.spawn((
-        Camera2d,
-        Camera {
-            order: 2,
             clear_color: ClearColorConfig::None,
             ..default()
         },

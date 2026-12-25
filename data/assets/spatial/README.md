@@ -1,7 +1,5 @@
 # Bundled spatial exploration art
 
-> **Transitional assets:** this folder contains the existing 2D spatial fallback artwork. It is retained for compatibility while production world presentation migrates to fully 3D models and environments. These sprites are not the final visual target; see [3D Visual Direction](../../../docs/design/3d-visual-direction.md). The production game does not yet bundle a 3D player GLB.
-
 These are first-pass original pixel-art assets packaged as protected base-game defaults. They are loaded at runtime through the same mod-aware asset resolver used for UI icons and other mod art.
 
 - `terrain_floor.png`: worn wooden floor.
@@ -49,8 +47,4 @@ Layer ordering uses the part's stable `layer`, then slot, then stable ID. Alpha 
 
 Until authored spatial layers are supplied, the runtime generates flat-colour geometric placeholder shapes by slot. These placeholders are deliberately temporary and must not be treated as final character art. `spatial_placeholder_color` may override the slot's default placeholder colour. The `selection` mode is `appearance` by default, `condition` for overlays driven by exact authoritative condition names, or `explicit` for layers supplied by a gameplay-owned selection source. Explicit layers are never randomized; this is the future integration point for equipped items. `requires_conditions` and `excludes_conditions` are valid only for condition-selected overlays. The visual pipeline never determines injuries or death outcomes.
 
-All authored artwork must be original, carry recorded provenance, and comply with `LICENSE-CONTENT`. See the [production 3D asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) for the eventual character, equipment, condition, corpse, and aftermath production work.
-
-## 3D model integration
-
-The initial runtime contract accepts an optional mod-provided player model at assets/spatial/models/characters/player.glb. Use a self-contained GLB 2.0 file up to 64 MiB, with +Y up, local +Z forward, a ground-contact origin at the feet, and named Idle and Walk animation clips. The game stages validated GLB content into its private Bevy asset root. The bundled base-game model is a provisional Meshy 6 Lite derivative at spatial/models/characters/player.glb; its source, CC BY 4.0 licence, required attribution, and processing history are recorded in the adjacent model README. The generated template rig and blockout clips still require in-game deformation review. Enabled mods can override the same relative path by normal priority.
+All authored artwork must be original, carry recorded provenance, and comply with `LICENSE-CONTENT`. See the [non-blocking visual asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) for the eventual character, equipment, condition, corpse, and aftermath production work.

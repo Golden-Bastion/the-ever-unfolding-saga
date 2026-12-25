@@ -11,11 +11,7 @@ example_mod.zip
     ├── content.json
     └── assets/
         └── locations/
-            ├── ruined_keep.png
-        └── spatial/
-            └── models/
-                └── characters/
-                    └── player.glb
+            └── ruined_keep.png
 ```
 
 The manifest identifies the package and may include campaign content:
@@ -74,14 +70,7 @@ To explicitly reference an asset from a particular mod, use its stable manifest 
 
 This explicit form bypasses overlay precedence and resolves only inside the named enabled mod. Do not use the ZIP's outer directory name or the installed folder name as identity.
 
-Only safe relative paths are accepted. The runtime supports PNG images and self-contained binary glTF 2.0 (.glb) models up to 64 MiB. GLB JSON may not reference external files; buffers and textures must be embedded in the GLB. Absolute paths, traversal, symbolic links, malformed GLB files, unsupported formats, and external resource URIs are rejected by the installer/resolver. Mod ZIPs are staged and validated before installation; malformed or unsafe archives must not replace an installed mod.
-
-
-### 3D model assets
-
-The initial 3D player model is loaded from the mod-relative path spatial/models/characters/player.glb. It must be a self-contained GLB 2.0 file no larger than 64 MiB. Use the world scale of one metre per world unit, +Y up, local +Z forward, and place the model origin at the feet/ground-contact point. The player scene must contain named animation clips Idle and Walk (case-sensitive). If the file or either required clip is unavailable, the game retains the transitional player sprite.
-
-Every imported model must have a compatible licence and recorded provenance. Include the creator/provider, source, acquisition or generation date, licence and attribution conditions, and modifications in the asset documentation supplied with the mod. The initial player contract does not imply that arbitrary provider formats, external texture files, or desktop project files can be loaded directly.
+Only safe relative paths are accepted, and the current runtime supports PNG assets. Absolute paths, traversal, and symbolic links are rejected by the installer/resolver. Mod ZIPs are staged and validated before installation; malformed or unsafe archives must not replace an installed mod.
 
 ## Mod settings and load timing
 
