@@ -355,7 +355,7 @@ fn stop_environmental_ambience(
 fn ambience_seed(seed: u64, profile: EnvironmentalAmbienceProfile) -> u64 {
     let profile_seed = match profile {
         EnvironmentalAmbienceProfile::Stream => 0x5354_5245_414D,
-        EnvironmentalAmbienceProfile::River => 0x5249_5645_52,
+        EnvironmentalAmbienceProfile::River => 0x0052_4956_4552,
         EnvironmentalAmbienceProfile::Waterfall => 0x5741_5445_5246_414C,
         EnvironmentalAmbienceProfile::Shoreline => 0x5348_4F52_454C_494E,
         EnvironmentalAmbienceProfile::Hearth => 0x4845_4152_5448,
