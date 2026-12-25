@@ -1,7 +1,4 @@
-use super::{
-    fast_travel_to, find_known_travel_path, has_location_travel_route, travel_to, travel_via_route,
-    MEDITATION_TARGETS,
-};
+use super::{has_location_travel_route, travel_to, travel_via_route, MEDITATION_TARGETS};
 use crate::model::{GameState, Location, RouteDirection, WorldRoute};
 use crate::spatial::{GridPosition, LocalMap, Terrain};
 
@@ -92,13 +89,13 @@ fn travel_requires_reciprocal_world_graph_connections() {
 }
 
 #[test]
-fn unsupported_route_crossings_block_direct_and_fast_travel() {
+fn unsupported_route_crossings_block_physical_travel() {
     use crate::geography::routes::{
         RouteCrossing, RouteCrossingKind, RouteGeography, RouteInfrastructure, RoutePlanningStatus,
         RouteProfile,
     };
 
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
+    let (mut game, middle_id, _destination_id) = route_travel_fixture(false, true, true);
     let source_id = game.character.location_id;
     let route = game
         .world
@@ -128,20 +125,19 @@ fn unsupported_route_crossings_block_direct_and_fast_travel() {
     let time = game.world.time_points;
     assert!(!has_location_travel_route(&game, middle_id, None));
     assert!(travel_to(&mut game, middle_id).is_err());
-    assert!(find_known_travel_path(&game, destination_id).is_none());
     assert_eq!(game.character.location_id, source_id);
     assert_eq!(game.character.turn, turn);
     assert_eq!(game.world.time_points, time);
 }
 
 #[test]
-fn route_infrastructure_access_is_shared_by_direct_and_fast_travel() {
+fn route_infrastructure_access_is_shared_by_physical_travel() {
     use crate::model::{
         InfrastructureAccess, InfrastructureCondition, InfrastructureConstruction,
         InfrastructureKind, RouteInfrastructureRecord,
     };
 
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
+    let (mut game, middle_id, _destination_id) = route_travel_fixture(false, true, true);
     let source_id = game.character.location_id;
     let route_id = game
         .world
@@ -175,7 +171,6 @@ fn route_infrastructure_access_is_shared_by_direct_and_fast_travel() {
         .world
         .can_travel_via_route(&route_id, source_id, middle_id));
     assert!(!game.world.can_travel_between(source_id, middle_id));
-    assert!(find_known_travel_path(&game, destination_id).is_none());
 
     game.world.route_infrastructure[0].access = InfrastructureAccess::Public;
     assert!(has_location_travel_route(&game, middle_id, Some(&route_id)));
@@ -183,19 +178,15 @@ fn route_infrastructure_access_is_shared_by_direct_and_fast_travel() {
         .world
         .can_travel_via_route(&route_id, source_id, middle_id));
     assert!(game.world.can_travel_between(source_id, middle_id));
-    assert_eq!(
-        find_known_travel_path(&game, destination_id),
-        Some(vec![middle_id, destination_id])
-    );
 }
 
-fn fast_travel_fixture(
+fn route_travel_fixture(
     dangerous_middle: bool,
     destination_known: bool,
     bidirectional_first_route: bool,
 ) -> (GameState, u64, u64) {
     let mut game = crate::model::create_new_state(
-        "Fast Travel Test",
+        "Route Travel Test",
         crate::model::WorldMode::New,
         "Ash".into(),
         "Wanderer".into(),
@@ -304,25 +295,8 @@ fn known_map(location_id: u64) -> LocalMap {
 }
 
 #[test]
-fn fast_travel_does_not_use_an_undiscovered_parallel_route() {
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
-    let source_id = game.character.location_id;
-    assert!(game.world.add_route(WorldRoute::new(
-        "route.aaa.undiscovered",
-        source_id,
-        middle_id,
-        RouteDirection::Bidirectional,
-    )));
-    assert!(!game.world.is_route_discovered("route.aaa.undiscovered"));
-
-    fast_travel_to(&mut game, destination_id).unwrap();
-
-    assert!(!game.world.is_route_discovered("route.aaa.undiscovered"));
-}
-
-#[test]
 fn physical_route_use_records_route_and_regional_discovery() {
-    let (mut game, middle_id, _) = fast_travel_fixture(false, false, true);
+    let (mut game, middle_id, _) = route_travel_fixture(false, false, true);
     game.world.discovered_route_ids.clear();
     let source_id = game.character.location_id;
     let route_id = game
@@ -344,7 +318,7 @@ fn physical_route_travel_uses_persisted_distance_and_terrain_cost() {
     use crate::geography::routes::{RouteGeography, RoutePlanningStatus, RouteProfile};
     use crate::geography::MacroCoordinate;
 
-    let (mut game, middle_id, _) = fast_travel_fixture(false, false, true);
+    let (mut game, middle_id, _) = route_travel_fixture(false, false, true);
     game.world.geography_seed = None;
     game.world.generation = None;
     let route_id = game
@@ -375,203 +349,3 @@ fn physical_route_travel_uses_persisted_distance_and_terrain_cost() {
     assert_eq!(game.character.turn, initial_turn + 1);
 }
 
-#[test]
-fn fast_travel_prefers_a_longer_hop_count_when_its_total_time_is_lower() {
-    use crate::geography::routes::{RouteGeography, RoutePlanningStatus, RouteProfile};
-    use crate::geography::MacroCoordinate;
-
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
-    game.world.geography_seed = None;
-    game.world.generation = None;
-    let source_id = game.character.location_id;
-    assert!(game.world.add_route(WorldRoute::new(
-        "route.direct.slow",
-        source_id,
-        destination_id,
-        RouteDirection::Bidirectional,
-    )));
-    game.world.mark_route_discovered("route.direct.slow");
-    let direct_route = game
-        .world
-        .routes
-        .iter_mut()
-        .find(|route| route.id == "route.direct.slow")
-        .unwrap();
-    direct_route.geography = Some(RouteGeography {
-        status: RoutePlanningStatus::Planned,
-        profile: RouteProfile::Trail,
-        path: vec![MacroCoordinate::new(0, 0), MacroCoordinate::new(160, 0)],
-        crossings: Vec::new(),
-        total_cost: 500,
-    });
-
-    assert_eq!(
-        find_known_travel_path(&game, destination_id),
-        Some(vec![middle_id, destination_id])
-    );
-    let before = game.world.day * 12 + game.world.time_points;
-    let traveled = fast_travel_to(&mut game, destination_id).unwrap();
-
-    assert_eq!(traveled, vec![middle_id, destination_id]);
-    assert_eq!(game.world.day * 12 + game.world.time_points, before + 4);
-}
-
-#[test]
-fn least_time_fast_travel_selects_the_exact_cheapest_parallel_route() {
-    use crate::geography::routes::{RouteGeography, RoutePlanningStatus, RouteProfile};
-    use crate::geography::MacroCoordinate;
-
-    let (mut game, middle_id, _) = fast_travel_fixture(false, true, true);
-    game.world.geography_seed = None;
-    game.world.generation = None;
-    let source_id = game.character.location_id;
-    let slower_route_id = game
-        .world
-        .routes_from(source_id)
-        .find(|(_, destination)| *destination == middle_id)
-        .map(|(route, _)| route.id.clone())
-        .expect("fixture route");
-    let slower_route = game
-        .world
-        .routes
-        .iter_mut()
-        .find(|route| route.id == slower_route_id)
-        .unwrap();
-    slower_route.geography = Some(RouteGeography {
-        status: RoutePlanningStatus::Planned,
-        profile: RouteProfile::Trail,
-        path: vec![MacroCoordinate::new(0, 0), MacroCoordinate::new(160, 0)],
-        crossings: Vec::new(),
-        total_cost: 500,
-    });
-    assert!(game.world.add_route(WorldRoute::new(
-        "route.zzz.fast",
-        source_id,
-        middle_id,
-        RouteDirection::Bidirectional,
-    )));
-    game.world.mark_route_discovered("route.zzz.fast");
-
-    let path = super::find_known_travel_route_path(&game, middle_id)
-        .expect("the known parallel route should be available");
-    assert_eq!(path.len(), 1);
-    assert_eq!(path[0].route_id, "route.zzz.fast");
-    assert_eq!(path[0].time_points, 2);
-
-    let before = game.world.day * 12 + game.world.time_points;
-    assert_eq!(
-        fast_travel_to(&mut game, middle_id).unwrap(),
-        vec![middle_id]
-    );
-    assert_eq!(game.world.day * 12 + game.world.time_points, before + 2);
-}
-
-#[test]
-fn fast_travel_requires_each_route_to_be_discovered() {
-    let (mut game, _, destination_id) = fast_travel_fixture(false, true, true);
-    game.world.discovered_route_ids.clear();
-
-    assert!(find_known_travel_path(&game, destination_id).is_none());
-    assert!(fast_travel_to(&mut game, destination_id).is_err());
-}
-
-#[test]
-fn fast_travel_follows_the_least_time_known_route_and_applies_normal_travel_per_hop() {
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
-    let initial_turn = game.character.turn;
-    let initial_time = game.world.time_points;
-
-    assert_eq!(
-        find_known_travel_path(&game, destination_id),
-        Some(vec![middle_id, destination_id])
-    );
-
-    let traveled = fast_travel_to(&mut game, destination_id).unwrap();
-
-    assert_eq!(traveled, vec![middle_id, destination_id]);
-    assert_eq!(game.character.location_id, destination_id);
-    assert_eq!(game.character.turn, initial_turn + 2);
-    assert_eq!(game.world.time_points, initial_time + 4);
-    assert_eq!(
-        game.world
-            .history
-            .iter()
-            .filter(|entry| entry.text.contains("traveled to"))
-            .count(),
-        2
-    );
-}
-
-#[test]
-fn fast_travel_rejects_unvisited_destinations_without_changing_world_state() {
-    let (mut game, _, destination_id) = fast_travel_fixture(false, false, true);
-    let initial_location = game.character.location_id;
-    let initial_turn = game.character.turn;
-    let initial_time = game.world.time_points;
-    let initial_history = game.world.history.len();
-
-    assert!(find_known_travel_path(&game, destination_id).is_none());
-    assert!(fast_travel_to(&mut game, destination_id).is_err());
-    assert_eq!(game.character.location_id, initial_location);
-    assert_eq!(game.character.turn, initial_turn);
-    assert_eq!(game.world.time_points, initial_time);
-    assert_eq!(game.world.history.len(), initial_history);
-}
-
-#[test]
-fn fast_travel_follows_one_way_routes_only_in_the_allowed_direction() {
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, false);
-    let source_id = game.character.location_id;
-
-    assert_eq!(
-        find_known_travel_path(&game, destination_id),
-        Some(vec![middle_id, destination_id])
-    );
-    game.character.location_id = middle_id;
-    assert!(!has_location_travel_route(&game, source_id, None));
-    assert!(travel_to(&mut game, source_id).is_err());
-}
-
-#[test]
-fn fast_travel_pauses_at_a_consequential_arrival_event() {
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(false, true, true);
-    game.campaign_content
-        .as_mut()
-        .expect("campaign content should exist")
-        .events
-        .push(crate::content::definitions::EventContent {
-            id: "test.fast_travel_arrival".into(),
-            trigger: "travel_arrival".into(),
-            weight: 1,
-            chance_percent: Some(100),
-            cooldown_turns: None,
-            conditions: None,
-            effects: vec![crate::content::definitions::EventEffectContent::Message {
-                text: "A traveller calls from the roadside.".into(),
-            }],
-        });
-    let initial_turn = game.character.turn;
-
-    let traveled = fast_travel_to(&mut game, destination_id).unwrap();
-
-    assert_eq!(traveled, vec![middle_id]);
-    assert_eq!(game.character.location_id, middle_id);
-    assert!(game.world.history.iter().any(|entry| {
-        entry.turn > initial_turn && entry.entry_type == crate::model::HistoryEntryType::Event
-    }));
-}
-
-#[test]
-fn fast_travel_stops_at_an_intermediate_threat_instead_of_bypassing_it() {
-    let (mut game, middle_id, destination_id) = fast_travel_fixture(true, true, true);
-    let initial_turn = game.character.turn;
-    let initial_time = game.world.time_points;
-
-    let traveled = fast_travel_to(&mut game, destination_id).unwrap();
-
-    assert_eq!(traveled, vec![middle_id]);
-    assert_eq!(game.character.location_id, middle_id);
-    assert!(game.threat.active);
-    assert_eq!(game.character.turn, initial_turn + 1);
-    assert_eq!(game.world.time_points, initial_time + 2);
-}
