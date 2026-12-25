@@ -1,4 +1,4 @@
-use super::{has_location_travel_route, travel_to, travel_via_route, MEDITATION_TARGETS};
+use super::{has_location_travel_route, travel_via_route, MEDITATION_TARGETS};
 use crate::model::{GameState, Location, RouteDirection, WorldRoute};
 use crate::spatial::{GridPosition, LocalMap, Terrain};
 
@@ -66,7 +66,7 @@ fn travel_requires_reciprocal_world_graph_connections() {
     let initial_time = game.world.time_points;
     let initial_history = game.world.history.len();
     assert!(!has_location_travel_route(&game, destination_id, None));
-    assert!(travel_to(&mut game, destination_id).is_err());
+    assert!(travel_via_route(&mut game, destination_id, "route.test.valid").is_err());
     assert_eq!(game.character.location_id, source_id);
     assert_eq!(game.character.turn, initial_turn);
     assert_eq!(game.world.time_points, initial_time);
@@ -83,7 +83,7 @@ fn travel_requires_reciprocal_world_graph_connections() {
         destination_id,
         Some("route.test.valid")
     ));
-    travel_to(&mut game, destination_id).unwrap();
+    travel_via_route(&mut game, destination_id, "route.test.valid").unwrap();
     assert_eq!(game.character.location_id, destination_id);
     assert_eq!(game.character.turn, initial_turn + 1);
 }
@@ -121,10 +121,16 @@ fn unsupported_route_crossings_block_physical_travel() {
         total_cost: 0,
     });
 
+    let route_id = game
+        .world
+        .routes_from(source_id)
+        .find(|(_, destination)| *destination == middle_id)
+        .map(|(route, _)| route.id.clone())
+        .expect("fixture route should exist");
     let turn = game.character.turn;
     let time = game.world.time_points;
     assert!(!has_location_travel_route(&game, middle_id, None));
-    assert!(travel_to(&mut game, middle_id).is_err());
+    assert!(travel_via_route(&mut game, middle_id, &route_id).is_err());
     assert_eq!(game.character.location_id, source_id);
     assert_eq!(game.character.turn, turn);
     assert_eq!(game.world.time_points, time);
