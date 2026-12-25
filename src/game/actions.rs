@@ -164,28 +164,6 @@ fn travel_via_route_with_duration(
     Ok(())
 }
 
-/// Select the least-time permitted route when a caller does not supply a passage identity.
-#[cfg(test)]
-pub(crate) fn travel_to(state: &mut GameState, target_id: EntityId) -> std::io::Result<()> {
-    let source_id = state.character.location_id;
-    let selected_route = state
-        .world
-        .routes_from(source_id)
-        .filter(|(route, destination)| {
-            *destination == target_id
-                && has_location_travel_route(state, target_id, Some(&route.id))
-        })
-        .map(|(route, _)| (route.id.clone(), route_travel_time_points(state, route)))
-        .min_by(|left, right| left.1.cmp(&right.1).then_with(|| left.0.cmp(&right.0)))
-        .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "Travel requires a world route that permits travel to the destination.",
-            )
-        })?;
-    apply_route_travel(state, target_id, selected_route.1)
-}
-
 fn apply_route_travel(
     state: &mut GameState,
     target_id: EntityId,
