@@ -551,7 +551,7 @@ pub struct Character {
     /// Explicit equipment references; equipped items remain in inventory.
     #[serde(default)]
     pub equipped_items: Vec<EquippedItem>,
-    /// The active quest this character has chosen to follow on the World Map.
+    /// The active quest this character has chosen to follow.
     #[serde(default)]
     pub tracked_quest_id: Option<EntityId>,
     pub hp: i32,
