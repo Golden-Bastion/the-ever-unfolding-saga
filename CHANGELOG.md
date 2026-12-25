@@ -8,7 +8,9 @@ This file records completed work in the current unreleased development line. Old
 
 - Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.
 - Replace the malformed Gothic scrollbar track and thumb PNGs with valid RGBA artwork. The previous track had no IDAT/IEND chunks, and the previous thumb contained an invalid chunk, so Bevy's PNG decoder could not load either image and the themed fallback remained visible.
-- Update architecture, World Map, UI presentation, roadmap, and asset-manifest documentation. Bump Rust and Android version metadata to 0.53.111 / 5300111. No local builds, Rust tests, or application test suites were run; physical-device verification remains with the owner.
+- Update architecture, World Map, UI presentation, roadmap, and asset-manifest documentation. Bump Rust and Android version metadata to 0.53.111 / 5300111.
+- Revert the unaccepted production 3D player-character presentation to the pre-integration 2D implementation. Preserve the experimental GLB pipeline and its investigation notes on work/3d-player-character-rework; do not treat the 3D prototype as shipped or accepted. The rollback is recorded in [PR #654](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/654).
+- No local builds, Rust tests, or application test suites were run; physical-device verification remains with the owner.
 
 ### v0.53.110: Preserve World Map camera state and align Gothic scrollbars
 
