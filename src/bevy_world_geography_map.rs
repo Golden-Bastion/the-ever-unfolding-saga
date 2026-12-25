@@ -14,8 +14,8 @@ use std::collections::HashSet;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
-use bevy::text::{Justify, LineBreak, TextLayout};
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::text::{Justify, LineBreak, TextLayout};
 use bevy::ui::widget::NodeImageMode;
 
 use crate::bevy_presentation;
