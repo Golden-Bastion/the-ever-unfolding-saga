@@ -48,3 +48,8 @@ Layer ordering uses the part's stable `layer`, then slot, then stable ID. Alpha 
 Until authored spatial layers are supplied, the runtime generates flat-colour geometric placeholder shapes by slot. These placeholders are deliberately temporary and must not be treated as final character art. `spatial_placeholder_color` may override the slot's default placeholder colour. The `selection` mode is `appearance` by default, `condition` for overlays driven by exact authoritative condition names, or `explicit` for layers supplied by a gameplay-owned selection source. Explicit layers are never randomized; this is the future integration point for equipped items. `requires_conditions` and `excludes_conditions` are valid only for condition-selected overlays. The visual pipeline never determines injuries or death outcomes.
 
 All authored artwork must be original, carry recorded provenance, and comply with `LICENSE-CONTENT`. See the [non-blocking visual asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) for the eventual character, equipment, condition, corpse, and aftermath production work.
+
+
+## Runtime-generated outdoor ground artwork
+
+Generic outdoor Floor, Sand, and Water tiles use deterministic runtime-generated 48×24 isometric textures when no fitting authored tile asset exists. Biome and material palettes provide grassland, woodland, taiga, tundra, alpine, desert/coastal sand, and ocean/lake water treatments. Stable global tile coordinates select among cached variants, so adjacent ground does not collapse into a flat colour fill. These generated textures are presentation fallbacks, not packaged source assets. Authored geology, ash, rubble, bridge, and wall textures continue to use their dedicated assets.
