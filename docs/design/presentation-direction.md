@@ -23,7 +23,7 @@ The following layouts describe intended information hierarchy, not a claim that 
 ## Exploration HUD
 
 - Keep essential character status visible without covering the view: a portrait or clear character marker with health and other currently relevant vitals.
-- Keep quest titles, objective lists, and progress in Character Hub → Quests rather than a persistent exploration-HUD panel. Let the player explicitly track one active quest there, then use a small World Map destination marker for its next resolvable objective. Keep contextual interaction prompts near the person, object, exit, or point of interest they refer to.
+- Keep quest titles, objective lists, and progress in Character Hub → Quests rather than a persistent exploration-HUD panel. Let the player explicitly track one active quest there; if its next resolvable objective identifies a location, show that location's normal outlined name on the World Map. Do not add a separate quest marker. Keep contextual interaction prompts near the person, object, exit, or point of interest they refer to.
 - Make local orientation and time context available with a compact compass/minimap and a readable time-of-day cue where useful.
 - Keep secondary shortcuts compact and contextual. Avoid permanent panels for systems that are not relevant to the current activity.
 - Use in-world markers and visual feedback to distinguish nearby opportunities from background scenery without turning every object into a labelled icon.
@@ -53,11 +53,11 @@ The current turn-based encounter interface is transitional and is not a target f
 
 ## World map, exploration map, and travel
 
-The World Map is a complete, geography-first cartographic representation of the selected world or region. It shows natural geography and ordinary locations at their real anchors regardless of whether the character has visited them; it is not covered by exploration fog. Discovery enriches annotations and character-known details, while deliberately secret content remains gated by its own discovery rules.
+The World Map is a geography-first atlas of the selected world or region. Generated terrain may remain visible beyond the character's knowledge, but location annotations are knowledge-gated: show only the outlined name of a visited, learned, or concretely quest-identified location at its real anchor. Fully unknown locations have no marker or label. Draw only physically discovered routes. Keep the current player position unmistakable and center the opening view on it.
 
 A separate Exploration Map is derived from the same geography and applies the character's fog of war. It may be presented as a compact HUD minimap, an expanded navigation screen, or both. These presentations share the same exploration state and must not become independent geography sources.
 
-The World Map supports deliberate travel decisions and provides regional context; neither map replaces spatial exploration or becomes a remote grand-strategy control surface. The detailed data, knowledge, and presentation boundaries are defined in [World Map and Exploration Map](world-map-and-exploration-map.md).
+The World Map supports orientation and geographical understanding; it is not a travel selector. There are no location cards, destination buttons, or fast-travel actions on the map. Physical route passages remain the current travel method. Any future skip-travel mechanic must be designed as a separate in-world system. The detailed data, knowledge, and presentation boundaries are defined in [World Map and Exploration Map](world-map-and-exploration-map.md).
 
 ## Shared feedback and mobile adaptation
 
@@ -75,4 +75,7 @@ Spatial exploration uses an 88-logical-pixel header with a 64-pixel primary row.
 
 ## Boundaries
 
-These are information-hierarchy and visual-direction goals, not a specification for the current screen layout or a claim that every listed control already exists. Current screen behavior is described in [system documentation](../systems/); future gameplay mechanics are described in their respective design specifications. The World Map's implemented behavior and survey/discovery information boundary remain documented in [World Map](../systems/world-map.md).
+These are information-hierarchy and visual-direction goals, not a specification for the current screen layout or a claim that every listed control already exists. Current screen behavior is described in [system documentation](../systems/); future gameplay mechanics are described in their respective design specifications. The World Map's current knowledge, position, and presentation rules are documented in [World Map](../systems/world-map.md).
+
+
+For generic outdoor surfaces without a fitting authored ground asset, prefer deterministic procedural ground artwork derived from biome, terrain, and world position over a flat colour fill. Preserve authored tile art where it is appropriate; procedural material is the fallback, not a replacement for authored content.
