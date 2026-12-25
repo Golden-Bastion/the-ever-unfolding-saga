@@ -354,4 +354,3 @@ fn physical_route_travel_uses_persisted_distance_and_terrain_cost() {
     assert_eq!(game.world.day * 12 + game.world.time_points, before + 6);
     assert_eq!(game.character.turn, initial_turn + 1);
 }
-

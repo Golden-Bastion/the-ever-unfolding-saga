@@ -655,8 +655,7 @@ fn render_world_map_content(
         .id();
     commands.entity(header).add_child(title);
 
-    let close_button =
-        bevy_presentation::spawn_compact_action_button(commands, header, 0, "Close");
+    let close_button = bevy_presentation::spawn_compact_action_button(commands, header, 0, "Close");
     commands.entity(close_button).insert(GameplayMenuChoice {
         screen: GameplayMenuScreen::WorldMap,
         index: 0,
@@ -671,7 +670,10 @@ fn render_world_map_content(
         bevy_presentation::spawn_muted_label(
             commands,
             panel,
-            format!("YOU ARE HERE  |  {}  ·  {}", current.name, current.region_name),
+            format!(
+                "YOU ARE HERE  |  {}  ·  {}",
+                current.name, current.region_name
+            ),
         );
     } else {
         bevy_presentation::spawn_muted_label(

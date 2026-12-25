@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::model::{GameState, Location, QuestObjectiveKind, WorldRoute};
 use crate::presentation::{
-    LocationView, WorldMapCrossingKind, WorldMapCrossingView, WorldMapNodeView,
-    WorldMapRegionView, WorldMapRouteView, WorldMapView,
+    LocationView, WorldMapCrossingKind, WorldMapCrossingView, WorldMapNodeView, WorldMapRegionView,
+    WorldMapRouteView, WorldMapView,
 };
 
 pub(crate) fn build_view(state: &GameState) -> WorldMapView {
@@ -160,9 +160,7 @@ fn location_anchor(state: &GameState, location_id: u64) -> Option<(i64, i64)> {
         .map(|record| (record.anchor.x, record.anchor.y))
 }
 
-fn route_geometry(
-    route: &WorldRoute,
-) -> (Vec<(i64, i64)>, Vec<WorldMapCrossingView>) {
+fn route_geometry(route: &WorldRoute) -> (Vec<(i64, i64)>, Vec<WorldMapCrossingView>) {
     let Some(geography) = route.geography.as_ref() else {
         return (Vec::new(), Vec::new());
     };

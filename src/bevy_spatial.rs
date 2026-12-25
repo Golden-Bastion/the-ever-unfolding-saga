@@ -6064,8 +6064,8 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
             let generated_ground_image = if underground_material.is_none() {
                 surface_sample.and_then(|sample| {
                     let surface = state.surface.as_ref()?;
-                    let (x_mm, z_mm) =
-                        surface.global_horizontal_position_at_tile_center(position.x, position.y)?;
+                    let (x_mm, z_mm) = surface
+                        .global_horizontal_position_at_tile_center(position.x, position.y)?;
                     let variant = ground_art_variant(surface.world_seed(), x_mm, z_mm);
                     let kind = match terrain {
                         Terrain::Floor if sample.water() == SurfaceWaterFeature::Land => 0,
@@ -8987,9 +8987,8 @@ fn ground_art_variant(world_seed: u64, x_mm: i64, z_mm: i64) -> u8 {
 }
 
 fn ground_art_hash(seed: u64, x: u64, y: u64) -> u64 {
-    let mut value = seed
-        ^ x.wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ y.wrapping_mul(0xD1B5_4A32_D192_ED03);
+    let mut value =
+        seed ^ x.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ y.wrapping_mul(0xD1B5_4A32_D192_ED03);
     value ^= value >> 30;
     value = value.wrapping_mul(0xBF58_476D_1CE4_E5B9);
     value ^= value >> 27;
@@ -9004,7 +9003,11 @@ fn procedural_ground_art_image(
     kind: u8,
     variant: u8,
 ) -> Handle<Image> {
-    let key = GroundArtKey { biome, kind, variant };
+    let key = GroundArtKey {
+        biome,
+        kind,
+        variant,
+    };
     if let Some(image) = cache.images.get(&key) {
         return image.clone();
     }
@@ -9021,10 +9024,8 @@ fn procedural_ground_art_image(
 
     for y in 0..HEIGHT {
         for x in 0..WIDTH {
-            let nx =
-                (x as f32 + 0.5 - WIDTH as f32 * 0.5) / (WIDTH as f32 * 0.5);
-            let ny =
-                (y as f32 + 0.5 - HEIGHT as f32 * 0.5) / (HEIGHT as f32 * 0.5);
+            let nx = (x as f32 + 0.5 - WIDTH as f32 * 0.5) / (WIDTH as f32 * 0.5);
+            let ny = (y as f32 + 0.5 - HEIGHT as f32 * 0.5) / (HEIGHT as f32 * 0.5);
             let diamond_distance = nx.abs() + ny.abs();
             if diamond_distance > 1.0 {
                 continue;
@@ -9087,13 +9088,33 @@ fn ground_art_palette(biome: Biome, kind: u8) -> [[u8; 3]; 4] {
         2 => [[13, 29, 40], [20, 43, 55], [27, 55, 67], [48, 79, 91]],
         3 => [[20, 38, 45], [29, 52, 59], [39, 67, 72], [63, 91, 93]],
         1 => match biome {
-            Biome::Desert => [[112, 83, 48], [139, 105, 61], [158, 124, 77], [184, 148, 96]],
-            _ => [[105, 91, 67], [128, 110, 79], [148, 130, 96], [174, 151, 111]],
+            Biome::Desert => [
+                [112, 83, 48],
+                [139, 105, 61],
+                [158, 124, 77],
+                [184, 148, 96],
+            ],
+            _ => [
+                [105, 91, 67],
+                [128, 110, 79],
+                [148, 130, 96],
+                [174, 151, 111],
+            ],
         },
         _ => match biome {
             Biome::Ocean => [[22, 42, 48], [31, 55, 60], [42, 69, 71], [60, 87, 85]],
-            Biome::Coast => [[91, 83, 62], [111, 100, 72], [132, 119, 87], [153, 139, 105]],
-            Biome::Desert => [[105, 82, 50], [127, 100, 60], [149, 119, 74], [168, 139, 91]],
+            Biome::Coast => [
+                [91, 83, 62],
+                [111, 100, 72],
+                [132, 119, 87],
+                [153, 139, 105],
+            ],
+            Biome::Desert => [
+                [105, 82, 50],
+                [127, 100, 60],
+                [149, 119, 74],
+                [168, 139, 91],
+            ],
             Biome::Grassland => [[43, 57, 34], [54, 70, 39], [68, 83, 47], [88, 101, 58]],
             Biome::TemperateForest => [[31, 47, 32], [40, 58, 37], [52, 69, 43], [70, 83, 52]],
             Biome::Taiga => [[31, 45, 43], [40, 56, 52], [52, 68, 62], [70, 83, 75]],

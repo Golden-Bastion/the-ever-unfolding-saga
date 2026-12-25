@@ -30,9 +30,24 @@ fn test_state() -> GameState {
         location(14, "Far Ruin"),
     ];
     state.world.routes = vec![
-        WorldRoute::new("route.compat.legacy.10.11", 10, 11, RouteDirection::Bidirectional),
-        WorldRoute::new("route.compat.legacy.10.12", 10, 12, RouteDirection::Bidirectional),
-        WorldRoute::new("route.compat.legacy.11.13", 11, 13, RouteDirection::Bidirectional),
+        WorldRoute::new(
+            "route.compat.legacy.10.11",
+            10,
+            11,
+            RouteDirection::Bidirectional,
+        ),
+        WorldRoute::new(
+            "route.compat.legacy.10.12",
+            10,
+            12,
+            RouteDirection::Bidirectional,
+        ),
+        WorldRoute::new(
+            "route.compat.legacy.11.13",
+            11,
+            13,
+            RouteDirection::Bidirectional,
+        ),
     ];
     state.world.rebuild_location_exit_cache();
     state.world.spatial_areas.clear();
@@ -106,7 +121,10 @@ fn tracked_quest_destination_is_included_among_known_location_labels() {
 
     assert!(view.nodes.iter().any(|node| node.location.id == 14));
     assert!(!view.nodes.iter().any(|node| node.location.id == 11));
-    assert!(view.routes.iter().all(|route| route.from_id != 14 && route.to_id != 14));
+    assert!(view
+        .routes
+        .iter()
+        .all(|route| route.from_id != 14 && route.to_id != 14));
 }
 
 #[test]
@@ -199,7 +217,10 @@ fn undiscovered_routes_and_locations_are_absent_from_the_map_view() {
     let view = build_view(&state);
 
     assert_eq!(
-        view.nodes.iter().map(|node| node.location.id).collect::<Vec<_>>(),
+        view.nodes
+            .iter()
+            .map(|node| node.location.id)
+            .collect::<Vec<_>>(),
         vec![10]
     );
     assert!(view.routes.is_empty());
@@ -227,7 +248,11 @@ fn discovering_a_local_passage_reveals_its_route_and_known_endpoint() {
 
     let hidden = build_view(&state);
     assert_eq!(
-        hidden.nodes.iter().map(|node| node.location.id).collect::<Vec<_>>(),
+        hidden
+            .nodes
+            .iter()
+            .map(|node| node.location.id)
+            .collect::<Vec<_>>(),
         vec![10]
     );
 
@@ -235,11 +260,18 @@ fn discovering_a_local_passage_reveals_its_route_and_known_endpoint() {
     state.world.spatial_areas[0].geometry = map;
     let revealed = build_view(&state);
     assert_eq!(
-        revealed.nodes.iter().map(|node| node.location.id).collect::<Vec<_>>(),
+        revealed
+            .nodes
+            .iter()
+            .map(|node| node.location.id)
+            .collect::<Vec<_>>(),
         vec![10, 11]
     );
     assert_eq!(revealed.routes.len(), 1);
-    assert_eq!((revealed.routes[0].from_id, revealed.routes[0].to_id), (10, 11));
+    assert_eq!(
+        (revealed.routes[0].from_id, revealed.routes[0].to_id),
+        (10, 11)
+    );
 }
 
 #[test]
@@ -255,7 +287,11 @@ fn discovered_routes_reveal_their_endpoints_but_not_the_next_unknown_place() {
     ];
 
     let view = build_view(&state);
-    let ids = view.nodes.iter().map(|node| node.location.id).collect::<Vec<_>>();
+    let ids = view
+        .nodes
+        .iter()
+        .map(|node| node.location.id)
+        .collect::<Vec<_>>();
 
     assert_eq!(ids, vec![10, 11, 13]);
     assert!(!ids.contains(&14));

@@ -262,7 +262,8 @@ fn world_map_viewport_input(
     if viewport_state.viewport != Some(viewport_entity)
         || viewport_state.canvas != Some(canvas_entity)
     {
-        let had_previous_view = viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
+        let had_previous_view =
+            viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
         let was_at_previous_default = had_previous_view
             && (viewport_state.zoom - viewport_state.default_zoom).abs() <= 0.001
             && viewport_state.pan.distance(viewport_state.default_pan) <= 0.5;
@@ -346,8 +347,7 @@ fn world_map_viewport_input(
     }
 
     if let Some(cursor) = window.cursor_position() {
-        let physical =
-            bevy_presentation::physical_touch_position(cursor, window.scale_factor());
+        let physical = bevy_presentation::physical_touch_position(cursor, window.scale_factor());
         if viewport_node.contains_point(*viewport_transform, physical) {
             if let Some(anchor) = world_map_viewport_anchor(
                 viewport_node,
@@ -416,10 +416,9 @@ fn world_map_viewport_input(
         let physical =
             bevy_presentation::physical_touch_position(touch.position(), window.scale_factor());
         if viewport_node.contains_point(*viewport_transform, physical) {
-            viewport_state.touches.insert(
-                touch.id(),
-                ActiveWorldMapGesture::begin(touch.position()),
-            );
+            viewport_state
+                .touches
+                .insert(touch.id(), ActiveWorldMapGesture::begin(touch.position()));
         }
     }
 

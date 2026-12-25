@@ -165,7 +165,11 @@ pub(crate) fn render_world_geography_map(
         .or_else(|| {
             view.current_location
                 .as_ref()
-                .and_then(|current| view.nodes.iter().find(|node| node.location.id == current.id))
+                .and_then(|current| {
+                    view.nodes
+                        .iter()
+                        .find(|node| node.location.id == current.id)
+                })
                 .and_then(|node| node.anchor)
                 .map(project)
         })
@@ -203,7 +207,9 @@ pub(crate) fn render_world_geography_map(
             .anchor
             .map(project)
             .or_else(|| (Some(node.location.id) == current_id).then(|| current_location_center));
-        let Some(position) = position else { continue; };
+        let Some(position) = position else {
+            continue;
+        };
         spawn_world_map_location_label(
             commands,
             canvas,
