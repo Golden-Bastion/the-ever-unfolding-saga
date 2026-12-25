@@ -6,7 +6,7 @@ The World Map is an informational, geography-first atlas opened from the spatial
 
 The renderer samples deterministic macro-geography using the world's persisted geography seed and ruleset. Surface regions define the bounded cartographic canvas. Elevation, biome, mountain-barrier relief, ocean, lake, river, and unresolved-water data provide the base terrain. Multi-scale deterministic value noise adds broad and fine material variation so the map is not a flat field of uniform colours. This is presentation-only and does not alter world state.
 
-The opening viewport is centered on the character's exact global surface position in millimetres. If an older or incomplete session has no global position, the current location's persistent macro anchor supplies a safe fallback. A distinct YOU marker identifies the player's position; the current location name and region are also shown in a compact line above the map.
+The opening viewport is centered on the active spatial runtime's exact global surface position in millimetres. The persisted character position is the next fallback for older/incomplete runtime state; if neither exists, the current location's persistent macro anchor supplies a safe fallback. A distinct YOU marker identifies the player's position; the current location name and region are also shown in a compact line above the map.
 
 Location labels are direct outlined text positioned at persistent geographical anchors. The view includes only:
 - the current location;
