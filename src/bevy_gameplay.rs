@@ -379,7 +379,10 @@ fn sync_gameplay_menu_overlay(
             );
         }
         GameplayMenuScreen::WorldMap => {
-            let view = world_map::build_view(&game_session.state);
+            let view = world_map::build_view_with_player_position(
+                &game_session.state,
+                spatial_state.current_global_surface_position_mm(),
+            );
             render_spatial_world_map_overlay(
                 &mut commands,
                 root,
