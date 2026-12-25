@@ -8983,7 +8983,7 @@ fn update_spatial_control_feedback(
 }
 
 fn ground_art_variant(world_seed: u64, x_mm: i64, z_mm: i64) -> u8 {
-    (ground_art_hash(world_seed, x_mm as u64, z_mm as u64) & 3) as u8
+    (ground_art_hash(world_seed, x_mm as u64, z_mm as u64) & 7) as u8
 }
 
 fn ground_art_hash(seed: u64, x: u64, y: u64) -> u64 {
@@ -9016,7 +9016,7 @@ fn procedural_ground_art_image(
     let seed = ground_art_hash(
         0x5445_5553_4752_4E44,
         biome as u64,
-        u64::from(kind) * 4 + u64::from(variant),
+        u64::from(kind) * 8 + u64::from(variant),
     );
 
     for y in 0..HEIGHT {
