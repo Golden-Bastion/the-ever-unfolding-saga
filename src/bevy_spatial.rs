@@ -621,6 +621,13 @@ pub(crate) struct SpatialExplorationState {
 }
 
 impl SpatialExplorationState {
+    /// Current continuous global position used by the live spatial simulation.
+    /// This is more precise than the persisted character snapshot while moving.
+    pub(crate) fn current_global_surface_position_mm(&self) -> Option<(i64, i64)> {
+        self.physics_global_position
+            .map(|position| (position.x_mm, position.z_mm))
+    }
+
     pub(crate) fn request_presentation_refresh(&mut self) {
         self.dirty = true;
     }
