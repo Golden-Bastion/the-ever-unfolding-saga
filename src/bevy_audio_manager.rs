@@ -62,7 +62,7 @@ impl Default for AudioRuntimeState {
     }
 }
 
-struct RetiredWindClip {
+struct RetiredAmbienceClip {
     _clip: Arc<AudioClip>,
     remaining_seconds: f32,
 }
@@ -72,7 +72,7 @@ struct WindAmbienceRuntime {
     active_seed: Option<u64>,
     prepared_seed: Option<u64>,
     clip: Option<Arc<AudioClip>>,
-    retired_clips: Vec<RetiredWindClip>,
+    retired_clips: Vec<RetiredAmbienceClip>,
 }
 
 #[derive(Resource, Default)]
@@ -80,7 +80,7 @@ struct EnvironmentalAmbienceRuntime {
     active: Option<(EnvironmentalAmbienceProfile, u64)>,
     prepared: Option<(EnvironmentalAmbienceProfile, u64)>,
     clip: Option<Arc<AudioClip>>,
-    retired_clips: Vec<RetiredWindClip>,
+    retired_clips: Vec<RetiredAmbienceClip>,
 }
 
 const WIND_LOOP_KEY: LoopKey = LoopKey(0x5445_5553_5749_4E44);
@@ -233,7 +233,7 @@ fn sync_outdoor_wind_ambience(
             return;
         };
         if let Some(previous) = runtime.clip.replace(clip) {
-            runtime.retired_clips.push(RetiredWindClip {
+            runtime.retired_clips.push(RetiredAmbienceClip {
                 _clip: previous,
                 remaining_seconds: 2.5,
             });
@@ -307,7 +307,7 @@ fn sync_environmental_ambience(
             return;
         };
         if let Some(previous) = runtime.clip.replace(clip) {
-            runtime.retired_clips.push(RetiredWindClip {
+            runtime.retired_clips.push(RetiredAmbienceClip {
                 _clip: previous,
                 remaining_seconds: 2.5,
             });
