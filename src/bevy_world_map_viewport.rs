@@ -259,7 +259,9 @@ fn world_map_viewport_input(
         return;
     }
 
-    if viewport_state.viewport != Some(viewport_entity) || viewport_state.canvas != Some(canvas_entity) {
+    if viewport_state.viewport != Some(viewport_entity)
+        || viewport_state.canvas != Some(canvas_entity)
+    {
         let had_previous_view = viewport_state.viewport.is_some() || viewport_state.canvas.is_some();
         let was_at_previous_default = had_previous_view
             && (viewport_state.zoom - viewport_state.default_zoom).abs() <= 0.001
