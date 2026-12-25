@@ -234,7 +234,7 @@ fn spawn_world_map_location_label(
     anchor: Vec2,
     current: bool,
 ) {
-    let width = (name.chars().count() as f32 * 8.0 + 12.0).clamp(54.0, 220.0);
+    let width = (name.chars().count() as f32 * 8.0 + 12.0).clamp(54.0, 300.0);
     let label = commands
         .spawn((
             Text::new(name),
