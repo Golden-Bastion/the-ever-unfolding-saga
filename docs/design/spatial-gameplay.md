@@ -16,7 +16,7 @@ The existing world model and gameplay rules remain authoritative. Text-based dia
 
 ## Core interaction model
 
-Spatial gameplay is the normal player-facing context for the continuous world, including settlements, interiors, wilderness, and underground spaces. There is no separate dashboard or location-level `Explore` action. The player inhabits the world directly and moves through connected 3D space; logical location and region boundaries do not require a map transition. Eligible known-route fast travel remains optional.
+Spatial gameplay is the normal player-facing context for the continuous world, including settlements, interiors, wilderness, and underground spaces. There is no separate dashboard or location-level `Explore` action. The player inhabits the world directly and moves through connected 3D space; logical location and region boundaries do not require a map transition. The current game uses physical movement and passage transitions; no fast-travel action is implemented.
 
 Ordinary world interactions are contextual and proximity-driven. Nearby eligible NPCs expose Talk through the spatial interaction wheel; searching remains, examining points of interest, and physically traversing doors, gates, stairs, ladders, tunnels, and other connections use the same in-world interaction model. Trade, when implemented, should be added to this contextual NPC interaction flow rather than as a detached dashboard or location-level button.
 
