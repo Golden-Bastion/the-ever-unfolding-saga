@@ -2,6 +2,8 @@
 
 > Approved production direction. This document supersedes the historical [pixel-art visual direction](pixel-art-direction.md). It defines the target for world-space art and does not imply that all listed systems or assets are already implemented.
 
+> **Current player-character status:** the prototype is not accepted for gameplay. On-device review found it too small relative to the scene and inconsistent in movement/positioning. The renderer and asset work are retained on `work/3d-player-character-rework`, outside the v0.53.x release line. See [3D Player Character Integration](3d-player-character-acceptance.md) for the observed gaps and acceptance criteria.
+
 ## Visual goal
 
 TEUS is a fully 3D dark-fantasy adventure. Its world should feel authored, tangible, atmospheric, and worth exploring. The target is not a 2D game with 3D collision, nor a 2D scene decorated with a few 3D models. Characters, creatures, equipment, props, architecture, vegetation, terrain features, and environmental effects are ultimately three-dimensional assets operating in one coherent world.
