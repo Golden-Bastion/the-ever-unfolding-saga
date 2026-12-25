@@ -81,6 +81,8 @@ struct EnvironmentalAmbienceRuntime {
     prepared: Option<(EnvironmentalAmbienceProfile, u64)>,
     clip: Option<Arc<AudioClip>>,
     retired_clips: Vec<RetiredAmbienceClip>,
+    profile_check_elapsed_seconds: f32,
+    has_checked_profile: bool,
 }
 
 const WIND_LOOP_KEY: LoopKey = LoopKey(0x5445_5553_5749_4E44);
@@ -274,16 +276,25 @@ fn sync_environmental_ambience(
 
     let Some(session) = lifecycle.session.as_ref() else {
         stop_environmental_ambience(&controller, &mut runtime);
+        runtime.has_checked_profile = false;
         return;
     };
     let should_play = navigation.current_screen == Some(ScreenId::SpatialExploration)
         && !gameplay.is_paused();
-    let profile = if should_play {
-        spatial.environmental_ambience_profile(&session.state)
-    } else {
-        None
-    };
-    let Some(profile) = profile else {
+    if !should_play {
+        stop_environmental_ambience(&controller, &mut runtime);
+        runtime.has_checked_profile = false;
+        return;
+    }
+
+    runtime.profile_check_elapsed_seconds += delta;
+    if runtime.has_checked_profile && runtime.profile_check_elapsed_seconds < 0.5 {
+        return;
+    }
+    runtime.profile_check_elapsed_seconds = 0.0;
+    runtime.has_checked_profile = true;
+
+    let Some(profile) = spatial.environmental_ambience_profile(&session.state) else {
         stop_environmental_ambience(&controller, &mut runtime);
         return;
     };
