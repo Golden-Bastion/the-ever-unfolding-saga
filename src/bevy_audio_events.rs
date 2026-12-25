@@ -11,7 +11,7 @@ use verdandi::prelude::{
     realistic::{
         DamageEffectConfig, DamageEffectGenerator, FootstepConfig, FootstepGenerator,
         FootstepSurface, WeaponHandlingConfig, WeaponHandlingGenerator, WeaponImpactConfig,
-        WeaponImpactGenerator,
+        WeaponImpactGenerator, WeaponSwingConfig, WeaponSwingGenerator, WeaponSwingProfile,
     },
     AudioClip, AudioController, DamageEffectKind, ImpactMaterial, ProceduralGenerator,
     SoundCategory, WeaponHandlingKind, WeaponHandlingMaterial, WeaponImpactKind,
@@ -54,6 +54,7 @@ enum AudioEvent {
         material: WeaponHandlingMaterial,
         seed: u64,
     },
+    WeaponSwing { seed: u64 },
 }
 
 /// Bounded queue shared by gameplay event producers and the Verdandi adapter.
@@ -106,6 +107,10 @@ impl AudioEventQueue {
             material,
             seed,
         });
+    }
+
+    pub(crate) fn weapon_swing(&mut self, seed: u64) {
+        self.push(AudioEvent::WeaponSwing { seed });
     }
 
     fn push(&mut self, event: AudioEvent) {
@@ -202,6 +207,19 @@ fn process_audio_events(
                 match WeaponHandlingGenerator::new(config, seed) {
                     Ok(generator) => play_generated(generator, &controller, &mut retention),
                     Err(error) => warn!("Could not prepare realistic weapon handling: {error}"),
+                }
+            }
+            AudioEvent::WeaponSwing { seed } => {
+                let config = WeaponSwingConfig {
+                    sample_rate: OUTPUT_SAMPLE_RATE,
+                    intensity: 0.66,
+                    mass: 0.42,
+                    speed: 0.72,
+                    profile: WeaponSwingProfile::FastSlash,
+                };
+                match WeaponSwingGenerator::new(config, seed) {
+                    Ok(generator) => play_generated(generator, &controller, &mut retention),
+                    Err(error) => warn!("Could not prepare realistic weapon swing: {error}"),
                 }
             }
         }
