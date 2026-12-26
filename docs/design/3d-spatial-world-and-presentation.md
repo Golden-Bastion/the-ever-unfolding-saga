@@ -35,9 +35,9 @@ The geographical adjacency graph and travel connectivity remain distinct:
 - **Geographical adjacency** describes which natural regions share boundaries and how their geography relates.
 - **Travel connectivity** describes established roads, paths, bridges, ferries, passes, transport services, and other route-level relationships.
 - **Spatial traversability** is determined by the actual geometry, barriers, actor capabilities, and current world state.
-- **Fast travel** remains an optional convenience for known, usable routes. It does not replace or define physical movement.
+- No fast-travel action is part of the current game contract. Physical movement and passage use remain authoritative; any future journey-skipping feature must be a separately designed in-world mechanic.
 
-A travel graph may support route discovery, journey estimation, navigation guidance, faction logistics, and fast travel. It must not be treated as a substitute for the continuous spatial world or as proof that an actor can physically pass through blocked geometry.
+A travel graph may support route discovery, journey estimation, navigation guidance, and faction logistics. It must not be treated as a substitute for the continuous spatial world or as proof that an actor can physically pass through blocked geometry.
 
 ### Authored area connectors
 

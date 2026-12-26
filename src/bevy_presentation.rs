@@ -2288,19 +2288,6 @@ pub fn spawn_action_button_with_detail(
     spawn_action_button_with_detail_layout(commands, parent, index, icon, label, detail, true)
 }
 
-/// Creates a detail button whose position is owned by its containing canvas.
-/// It is not enrolled in the shared vertical action-button group.
-pub(crate) fn spawn_positioned_action_button_with_detail(
-    commands: &mut Commands,
-    parent: Entity,
-    index: usize,
-    icon: impl Into<String>,
-    label: impl Into<String>,
-    detail: impl Into<String>,
-) -> Entity {
-    spawn_action_button_with_detail_layout(commands, parent, index, icon, label, detail, false)
-}
-
 fn spawn_action_button_with_detail_layout(
     commands: &mut Commands,
     parent: Entity,

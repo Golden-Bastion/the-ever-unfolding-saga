@@ -416,6 +416,18 @@ struct SurfaceTerrainMeshCache {
     modification_signatures: HashMap<SurfaceChunkCoordinate, u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct GroundArtKey {
+    biome: Biome,
+    kind: u8,
+    variant: u8,
+}
+
+#[derive(Resource, Default)]
+struct ProceduralGroundArtCache {
+    images: HashMap<GroundArtKey, Handle<Image>>,
+}
+
 #[derive(Default)]
 struct SpatialCharacterCompositionProfile {
     composition_requests: u64,
@@ -609,6 +621,13 @@ pub(crate) struct SpatialExplorationState {
 }
 
 impl SpatialExplorationState {
+    /// Current continuous global position used by the live spatial simulation.
+    /// This is more precise than the persisted character snapshot while moving.
+    pub(crate) fn current_global_surface_position_mm(&self) -> Option<(i64, i64)> {
+        self.physics_global_position
+            .map(|position| (position.x_mm, position.z_mm))
+    }
+
     pub(crate) fn request_presentation_refresh(&mut self) {
         self.dirty = true;
     }
@@ -1330,6 +1349,7 @@ pub(crate) fn install(app: &mut App) {
         .init_resource::<SpatialControlTouchState>()
         .init_resource::<SpatialCharacterCompositionCache>()
         .init_resource::<SurfaceTerrainMeshCache>()
+        .init_resource::<ProceduralGroundArtCache>()
         .init_resource::<CelestialArtAssets>()
         .add_systems(
             Startup,
@@ -5314,76 +5334,6 @@ fn use_map_exit(
     }
 }
 
-pub(crate) fn fast_travel_to_known_location(
-    state: &mut SpatialExplorationState,
-    lifecycle: &mut LifecycleState,
-    navigation: &mut NavigationState,
-    target_location_id: EntityId,
-) -> Result<(), &'static str> {
-    sync_spatial_to_game(state, lifecycle);
-    let Some(old_turn) = lifecycle
-        .session
-        .as_ref()
-        .map(|session| session.state.character.turn)
-    else {
-        return Err("The current world session is unavailable.");
-    };
-
-    let traveled = lifecycle
-        .session
-        .as_mut()
-        .map(|session| crate::game::actions::fast_travel_to(&mut session.state, target_location_id))
-        .ok_or("The current world session is unavailable.")?
-        .map_err(|_| "That location is not reachable through known routes.")?;
-    if traveled.is_empty() {
-        return Err("That location is not reachable through known routes.");
-    }
-
-    let Some(game_state) = lifecycle.session.as_ref().map(|session| &session.state) else {
-        return Err("The current world session is unavailable.");
-    };
-    let current_location_id = game_state.character.location_id;
-    let reached_destination = current_location_id == target_location_id;
-    let arrival_outcome = game_state
-        .world
-        .history
-        .iter()
-        .rev()
-        .find(|entry| entry.turn > old_turn && entry.outcome.is_some())
-        .and_then(|entry| entry.outcome.clone());
-    let alive = game_state.character.alive;
-    let interrupted_location = if !reached_destination {
-        game_state
-            .world
-            .location_by_id(current_location_id)
-            .map(|location| location.name.clone())
-    } else {
-        None
-    };
-
-    if !alive {
-        lifecycle.phase = LifecyclePhase::Death;
-        lifecycle.selected = 0;
-        lifecycle.mark_dirty();
-        exit_spatial(state, navigation);
-        return Ok(());
-    }
-
-    enter(state, game_state, navigation);
-    if let Some(location) = interrupted_location {
-        state.message = Some(format!(
-            "Fast travel paused at {location}; an encounter or danger interrupted the journey."
-        ));
-        state.dirty = true;
-    } else if let Some(outcome) = arrival_outcome {
-        state.message = Some(outcome);
-        state.dirty = true;
-    }
-    lifecycle.mark_dirty();
-    sync_spatial_to_game(state, lifecycle);
-    Ok(())
-}
-
 fn travel_to_location(
     state: &mut SpatialExplorationState,
     lifecycle: &mut LifecycleState,
@@ -5828,6 +5778,7 @@ struct SpatialRenderScreenParams<'w, 's> {
     meshes: ResMut<'w, Assets<Mesh>>,
     composition_cache: ResMut<'w, SpatialCharacterCompositionCache>,
     terrain_mesh_cache: ResMut<'w, SurfaceTerrainMeshCache>,
+    ground_art_cache: ResMut<'w, ProceduralGroundArtCache>,
     state: ResMut<'w, SpatialExplorationState>,
     roots: Query<'w, 's, (Entity, Option<&'static SpatialSceneRoot>), With<BevyScreenRoot>>,
     joystick_roots: Query<'w, 's, Entity, With<SpatialJoystickRoot>>,
@@ -5849,6 +5800,7 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
         mut meshes,
         mut composition_cache,
         mut terrain_mesh_cache,
+        mut ground_art_cache,
         mut state,
         roots,
         joystick_roots,
@@ -6116,7 +6068,36 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
             } else {
                 terrain_image_index(terrain)
             };
-            if let Some(image) = assets.tile_images[image_index].clone() {
+            let generated_ground_image = if underground_material.is_none() {
+                surface_sample.and_then(|sample| {
+                    let surface = state.surface.as_ref()?;
+                    let (x_mm, z_mm) = surface
+                        .global_horizontal_position_at_tile_center(position.x, position.y)?;
+                    let variant = ground_art_variant(surface.world_seed(), x_mm, z_mm);
+                    let kind = match terrain {
+                        Terrain::Floor if sample.water() == SurfaceWaterFeature::Land => 0,
+                        Terrain::Sand if sample.water() == SurfaceWaterFeature::Land => 1,
+                        Terrain::Water => match sample.water() {
+                            SurfaceWaterFeature::Ocean => 2,
+                            SurfaceWaterFeature::Land | SurfaceWaterFeature::Lake => 3,
+                        },
+                        _ => return None,
+                    };
+                    Some(procedural_ground_art_image(
+                        &mut images,
+                        &mut ground_art_cache,
+                        sample.biome(),
+                        kind,
+                        variant,
+                    ))
+                })
+            } else {
+                None
+            };
+            let image = generated_ground_image
+                .clone()
+                .or_else(|| assets.tile_images[image_index].clone());
+            if let Some(image) = image {
                 let mut tile_sprite = Sprite::from_image(image);
                 tile_sprite.custom_size =
                     Some(Vec2::new(TILE_HALF_WIDTH * 2.0, TILE_HALF_HEIGHT * 2.0));
@@ -6124,12 +6105,16 @@ fn render_spatial_screen(mut commands: Commands, params: SpatialRenderScreenPara
                     .filter(|sample| sample.water() == SurfaceWaterFeature::Land)
                     .map(|sample| sample.biome())
                     .or(state.biome);
-                tile_sprite.color = underground_material
-                    .map(|material| geological_terrain_tint(terrain, material, discovered))
-                    .unwrap_or_else(|| {
-                        surface_terrain_tint(terrain, discovered, surface_sample)
-                            .unwrap_or_else(|| terrain_tint(terrain, discovered, biome))
-                    });
+                tile_sprite.color = if generated_ground_image.is_some() {
+                    procedural_ground_art_tint(discovered, surface_sample)
+                } else {
+                    underground_material
+                        .map(|material| geological_terrain_tint(terrain, material, discovered))
+                        .unwrap_or_else(|| {
+                            surface_terrain_tint(terrain, discovered, surface_sample)
+                                .unwrap_or_else(|| terrain_tint(terrain, discovered, biome))
+                        })
+                };
                 commands.spawn((
                     SpatialWorldEntity,
                     SpatialTile(position),
@@ -9002,6 +8987,165 @@ fn update_spatial_control_feedback(
             bevy_presentation::THEME_BORDER
         });
     }
+}
+
+fn ground_art_variant(world_seed: u64, x_mm: i64, z_mm: i64) -> u8 {
+    (ground_art_hash(
+        world_seed,
+        u64::from_le_bytes(x_mm.to_le_bytes()),
+        u64::from_le_bytes(z_mm.to_le_bytes()),
+    ) & 7) as u8
+}
+
+fn ground_art_hash(seed: u64, x: u64, y: u64) -> u64 {
+    let mut value =
+        seed ^ x.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ y.wrapping_mul(0xD1B5_4A32_D192_ED03);
+    value ^= value >> 30;
+    value = value.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value ^= value >> 27;
+    value = value.wrapping_mul(0x94D0_49BB_1331_11EB);
+    value ^ (value >> 31)
+}
+
+fn procedural_ground_art_image(
+    images: &mut Assets<Image>,
+    cache: &mut ProceduralGroundArtCache,
+    biome: Biome,
+    kind: u8,
+    variant: u8,
+) -> Handle<Image> {
+    let key = GroundArtKey {
+        biome,
+        kind,
+        variant,
+    };
+    if let Some(image) = cache.images.get(&key) {
+        return image.clone();
+    }
+
+    const WIDTH: u32 = 48;
+    const HEIGHT: u32 = 24;
+    let mut pixels = vec![0_u8; WIDTH as usize * HEIGHT as usize * 4];
+    let palette = ground_art_palette(biome, kind);
+    let seed = ground_art_hash(
+        0x5445_5553_4752_4E44,
+        biome as u64,
+        u64::from(kind) * 8 + u64::from(variant),
+    );
+
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let nx = (x as f32 + 0.5 - WIDTH as f32 * 0.5) / (WIDTH as f32 * 0.5);
+            let ny = (y as f32 + 0.5 - HEIGHT as f32 * 0.5) / (HEIGHT as f32 * 0.5);
+            let diamond_distance = nx.abs() + ny.abs();
+            if diamond_distance > 1.0 {
+                continue;
+            }
+
+            let broad = ground_art_hash(seed, u64::from(x / 6), u64::from(y / 4));
+            let grain = ground_art_hash(seed ^ 0xA17C_9E31, u64::from(x), u64::from(y));
+            let mut color = palette[(broad & 3) as usize];
+            let textured_accent = match kind {
+                2 | 3 => {
+                    let wave = (y + (x / 8) + u32::from(variant) * 2) % 7 == 0;
+                    wave && grain % 3 == 0
+                }
+                1 => {
+                    let ripple_y = (broad as u32 % 5) + (x / 12);
+                    y % 6 == ripple_y % 6 && grain % 2 == 0
+                }
+                _ => match biome {
+                    Biome::Grassland | Biome::TemperateForest => grain % 17 == 0,
+                    Biome::Taiga => grain % 13 == 0 && (x + y) % 3 == 0,
+                    Biome::Desert | Biome::Coast => y % 5 == (broad as u32 % 5) && grain % 2 == 0,
+                    Biome::Tundra | Biome::Alpine => grain % 11 == 0,
+                    Biome::Ocean => grain % 19 == 0,
+                },
+            };
+            if textured_accent {
+                color = palette[3];
+            }
+
+            let edge_shade = 0.84 + (1.0 - diamond_distance) * 0.12;
+            let grain_shade = 0.91 + ((grain >> 8) & 0xFF) as f32 / 255.0 * 0.16;
+            let shade = edge_shade * grain_shade;
+            let index = (y as usize * WIDTH as usize + x as usize) * 4;
+            pixels[index] = (f32::from(color[0]) * shade).clamp(0.0, 255.0) as u8;
+            pixels[index + 1] = (f32::from(color[1]) * shade).clamp(0.0, 255.0) as u8;
+            pixels[index + 2] = (f32::from(color[2]) * shade).clamp(0.0, 255.0) as u8;
+            pixels[index + 3] = 255;
+        }
+    }
+
+    let mut image = Image::new(
+        Extent3d {
+            width: WIDTH,
+            height: HEIGHT,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    );
+    image.sampler = bevy::image::ImageSampler::nearest();
+    let handle = images.add(image);
+    cache.images.insert(key, handle.clone());
+    handle
+}
+
+fn ground_art_palette(biome: Biome, kind: u8) -> [[u8; 3]; 4] {
+    match kind {
+        2 => [[13, 29, 40], [20, 43, 55], [27, 55, 67], [48, 79, 91]],
+        3 => [[20, 38, 45], [29, 52, 59], [39, 67, 72], [63, 91, 93]],
+        1 => match biome {
+            Biome::Desert => [
+                [112, 83, 48],
+                [139, 105, 61],
+                [158, 124, 77],
+                [184, 148, 96],
+            ],
+            _ => [
+                [105, 91, 67],
+                [128, 110, 79],
+                [148, 130, 96],
+                [174, 151, 111],
+            ],
+        },
+        _ => match biome {
+            Biome::Ocean => [[22, 42, 48], [31, 55, 60], [42, 69, 71], [60, 87, 85]],
+            Biome::Coast => [
+                [91, 83, 62],
+                [111, 100, 72],
+                [132, 119, 87],
+                [153, 139, 105],
+            ],
+            Biome::Desert => [
+                [105, 82, 50],
+                [127, 100, 60],
+                [149, 119, 74],
+                [168, 139, 91],
+            ],
+            Biome::Grassland => [[43, 57, 34], [54, 70, 39], [68, 83, 47], [88, 101, 58]],
+            Biome::TemperateForest => [[31, 47, 32], [40, 58, 37], [52, 69, 43], [70, 83, 52]],
+            Biome::Taiga => [[31, 45, 43], [40, 56, 52], [52, 68, 62], [70, 83, 75]],
+            Biome::Tundra => [[75, 84, 78], [91, 98, 88], [108, 112, 100], [128, 129, 115]],
+            Biome::Alpine => [[70, 72, 75], [87, 87, 89], [105, 103, 102], [126, 121, 115]],
+        },
+    }
+}
+
+fn procedural_ground_art_tint(discovered: bool, sample: Option<LocalSurfaceSample>) -> Color {
+    let Some(sample) = sample else {
+        return Color::WHITE;
+    };
+    let elevation = (sample.elevation_q16() as f32 / 65_536.0).clamp(-1.0, 1.0);
+    let ridge = sample.mountain_ridge_strength_q16() as f32 / 65_536.0;
+    let shoreline = f32::from(sample.shoreline_strength_q16()) / f32::from(u16::MAX);
+    let visibility = if discovered { 1.0 } else { 0.68 };
+    let shade = ((0.91 + elevation * 0.055 - ridge * 0.07 + shoreline * 0.025) * visibility)
+        .clamp(0.38, 1.0);
+    Color::srgb(shade, shade, shade)
 }
 
 fn terrain_image_index(terrain: Terrain) -> usize {

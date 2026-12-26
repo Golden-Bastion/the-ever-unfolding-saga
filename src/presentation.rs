@@ -216,31 +216,8 @@ pub(crate) struct HistoryView {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapNodeView {
     pub location: LocationView,
-    /// This node is the next destination for the character's tracked quest.
-    pub tracked_objective: bool,
-    /// The character has visited this place, learned of it through a known route, or tracked a quest here.
-    pub known: bool,
-    pub region_id: u64,
-    pub explored: bool,
-    pub current: bool,
-    pub reachable: bool,
-    pub fast_travel_index: Option<usize>,
-    pub fast_travel_steps: Option<usize>,
-    /// Estimated journey duration in two-hour world-time points.
-    pub fast_travel_time_points: Option<u32>,
-    /// Persistent global macro-geography anchor (`MacroCoordinate.x, .y`), when
-    /// this location's geography has already been embedded. Presentation-only
-    /// placement data derived from the authoritative anchor; never a second
-    /// source of position truth.
+    /// Persistent macro-geography anchor for this character-known location.
     pub anchor: Option<(i64, i64)>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct WorldMapDestinationView {
-    pub location: LocationView,
-    pub route_steps: usize,
-    /// Total estimated journey duration in two-hour world-time points.
-    pub travel_time_points: u32,
 }
 
 /// Broad physical feature an authoritative route crosses, for map iconography only.
@@ -264,17 +241,12 @@ pub(crate) struct WorldMapCrossingView {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapRouteView {
-    /// Stable identity of the authoritative route record.
+    /// Stable identity of the authoritative, character-discovered route.
     pub id: String,
     pub from_id: u64,
     pub to_id: u64,
-    pub bidirectional: bool,
-    /// Persisted macro-geography path for this route, as global
-    /// `(MacroCoordinate.x, .y)` pairs in travel order. Empty when the route
-    /// has no planned geometry yet; presentation falls back to a straight
-    /// line between the two endpoint anchors.
+    /// Persisted macro-geography path, in route-record order.
     pub path: Vec<(i64, i64)>,
-    /// Physical crossings along this route's persisted path, for map markers.
     pub crossings: Vec<WorldMapCrossingView>,
 }
 
@@ -291,17 +263,14 @@ pub(crate) struct WorldMapRegionView {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WorldMapView {
     pub current_location: Option<LocationView>,
-    /// Broad geography learned by surveying the current region.
-    pub current_region_overview: Vec<String>,
+    /// Exact continuous player position in global surface millimetres (X, Z).
+    pub player_position_mm: Option<(i64, i64)>,
+    /// Locations the character has visited, learned about, or been directed to.
+    /// Unknown locations are absent rather than represented by anonymous pins.
     pub nodes: Vec<WorldMapNodeView>,
+    /// Only physically discovered routes are exposed to cartographic presentation.
     pub routes: Vec<WorldMapRouteView>,
-    /// Previously visited destinations reachable through the explored reciprocal route graph.
-    pub fast_travel_destinations: Vec<WorldMapDestinationView>,
-    /// Generated surface-region extents used to bound cartographic terrain sampling.
-    /// This is independent of the character's persisted survey state.
     pub surface_regions: Vec<WorldMapRegionView>,
-    /// World generation seed/ruleset for sampling generated surface geography.
-    /// `None` when no world generation seed is available yet.
     pub geography_seed: Option<u64>,
     pub geography_ruleset_version: u32,
 }

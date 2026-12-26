@@ -2,24 +2,23 @@
 //!
 //! The background is a bounded, deterministic cartographic rendering of the
 //! world's generated terrain, climate, elevation, and surface water. It projects
-//! persisted location anchors and authoritative route geometry into a transient
-//! canvas, independently of player exploration and route discovery.
+//! the player's continuous position, known location anchors, and discovered
+//! route geometry into a transient canvas.
 //!
-//! This is presentation only. It never computes topology, travel eligibility,
-//! or character knowledge. The view model controls which ordinary locations
-//! receive markers; ordinary geography is not hidden behind exploration fog.
-//!
-//! If any visible location lacks a resolved geography anchor, the gameplay
-//! adapter chooses the graph-style fallback; this module does not decide that.
+//! The terrain base may show generated geography beyond character knowledge;
+//! labels and route strokes are strictly knowledge-gated by the view model.
+//! This module never computes topology, travel eligibility, or discovery, and
+//! it has no graph-layout or destination-card fallback.
 
 use std::collections::HashSet;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::text::{Justify, LineBreak, TextLayout};
 use bevy::ui::widget::NodeImageMode;
 
-use crate::bevy_gameplay::{self, WORLD_MAP_NODE_HEIGHT, WORLD_MAP_NODE_WIDTH};
+use crate::bevy_presentation;
 use crate::bevy_world_map_viewport;
 use crate::geography;
 use crate::presentation::{WorldMapCrossingKind, WorldMapView};
@@ -100,7 +99,6 @@ struct WorldGeographyMapRouteCacheKey {
     id: String,
     from_id: u64,
     to_id: u64,
-    bidirectional: bool,
     path: Vec<(i64, i64)>,
     crossings: Vec<(i64, i64, u8)>,
 }
@@ -111,6 +109,7 @@ struct WorldGeographyMapCacheKey {
     geography_ruleset_version: u32,
     regions: Vec<(u64, i64, i64)>,
     anchors: Vec<(u64, i64, i64)>,
+    player_position_mm: Option<(i64, i64)>,
     routes: Vec<WorldGeographyMapRouteCacheKey>,
 }
 
@@ -126,25 +125,22 @@ struct GeographyMapFrame {
     height: u32,
 }
 
-/// Render the complete geography-backed World/Region Map with generated
-/// terrain, surface water, authoritative route strokes, and location markers.
-///
-/// Callers must provide a non-empty set of nodes with resolved `anchor` values;
-/// the gameplay adapter falls back to the graph presentation when any are missing.
+/// Render a bounded geography map with direct labels for known locations.
+/// The player marker is projected from the continuous global position. Unknown
+/// locations and undiscovered routes are omitted; no graph or destination-card
+/// fallback is provided.
 pub(crate) fn render_world_geography_map(
     commands: &mut Commands,
     parent: Entity,
     view: &WorldMapView,
-    selected: usize,
     images: &mut Assets<Image>,
     texture_cache: &mut WorldGeographyMapTextureCache,
 ) {
     bevy_world_map_viewport::spawn_world_map_view_controls(commands, parent);
 
     let Some(frame) = cached_or_built_frame(view, images, texture_cache) else {
-        // Defensive only: the caller's anchor check should make this
-        // unreachable. Present an empty but functional viewport rather than
-        // skipping the screen entirely.
+        // Geography can be absent in legacy or incomplete world data. Keep
+        // the modal functional without inventing a graph of destination cards.
         bevy_world_map_viewport::spawn_world_map_viewport(
             commands,
             parent,
@@ -166,20 +162,18 @@ pub(crate) fn render_world_geography_map(
     };
 
     let current_location_center = view
-        .current_location
-        .as_ref()
-        .and_then(|current| {
-            view.nodes
-                .iter()
-                .find(|node| node.location.id == current.id)
-        })
-        .and_then(|node| node.anchor)
-        .map(|anchor| {
-            let center = project(anchor);
-            Vec2::new(
-                center.x + WORLD_MAP_NODE_WIDTH * 0.5,
-                center.y + WORLD_MAP_NODE_HEIGHT * 0.5,
-            )
+        .player_position_mm
+        .map(|position| project_global_position(&frame, position))
+        .or_else(|| {
+            view.current_location
+                .as_ref()
+                .and_then(|current| {
+                    view.nodes
+                        .iter()
+                        .find(|node| node.location.id == current.id)
+                })
+                .and_then(|node| node.anchor)
+                .map(project)
         })
         .unwrap_or_else(|| canvas_size * 0.5);
 
@@ -209,20 +203,121 @@ pub(crate) fn render_world_geography_map(
         .id();
     commands.entity(canvas).add_child(background);
 
+    let current_id = view.current_location.as_ref().map(|location| location.id);
     for node in &view.nodes {
-        let Some(anchor) = node.anchor else {
+        let position = node
+            .anchor
+            .map(project)
+            .or_else(|| (Some(node.location.id) == current_id).then_some(current_location_center));
+        let Some(position) = position else {
             continue;
         };
-        let center = project(anchor);
-        bevy_gameplay::spawn_world_map_node_card(
+        spawn_world_map_location_label(
             commands,
             canvas,
-            node,
-            selected,
-            center.x - WORLD_MAP_NODE_WIDTH * 0.5,
-            center.y - WORLD_MAP_NODE_HEIGHT * 0.5,
+            &node.location.name,
+            position,
+            Some(node.location.id) == current_id,
         );
     }
+    if let Some(position) = view.player_position_mm {
+        spawn_world_map_player_marker(commands, canvas, project_global_position(&frame, position));
+    }
+}
+
+fn project_global_position(frame: &GeographyMapFrame, position_mm: (i64, i64)) -> Vec2 {
+    let spacing = geography::MACRO_SAMPLE_SPACING_MM as f64;
+    let sample_x = (position_mm.0 as f64 - spacing * 0.5) / spacing;
+    let sample_y = (position_mm.1 as f64 - spacing * 0.5) / spacing;
+    Vec2::new(
+        ((sample_x - frame.min_x as f64) / frame.stride as f64) as f32 * MAP_DISPLAY_SCALE,
+        ((sample_y - frame.min_y as f64) / frame.stride as f64) as f32 * MAP_DISPLAY_SCALE,
+    )
+}
+
+fn spawn_world_map_location_label(
+    commands: &mut Commands,
+    canvas: Entity,
+    name: &str,
+    anchor: Vec2,
+    current: bool,
+) {
+    let width = (name.chars().count() as f32 * 8.0 + 12.0).clamp(54.0, 300.0);
+    let label = commands
+        .spawn((
+            Text::new(name),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(anchor.x - width * 0.5),
+                top: px(anchor.y - if current { 32.0 } else { 24.0 }),
+                width: px(width),
+                height: px(22.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            TextLayout::new(Justify::Center, LineBreak::NoWrap),
+            bevy_presentation::TextContent,
+            TextFont::from_font_size(if current { 17.0 } else { 14.0 }),
+            TextColor(if current {
+                bevy_presentation::THEME_ACCENT
+            } else {
+                bevy_presentation::THEME_TEXT
+            }),
+        ))
+        .id();
+    commands.entity(canvas).add_child(label);
+}
+
+fn spawn_world_map_player_marker(commands: &mut Commands, canvas: Entity, position: Vec2) {
+    let marker = commands
+        .spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(position.x - 9.0),
+                top: px(position.y - 9.0),
+                width: px(18.0),
+                height: px(18.0),
+                border: UiRect::all(px(2.0)),
+                border_radius: BorderRadius::MAX,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BorderColor::all(bevy_presentation::THEME_ACCENT),
+            BackgroundColor(bevy_presentation::THEME_SURFACE_STRONG),
+        ))
+        .id();
+    commands.entity(canvas).add_child(marker);
+    let center = commands
+        .spawn((
+            Node {
+                width: px(6.0),
+                height: px(6.0),
+                border_radius: BorderRadius::MAX,
+                ..default()
+            },
+            BackgroundColor(bevy_presentation::THEME_ACCENT),
+        ))
+        .id();
+    commands.entity(marker).add_child(center);
+    let label = commands
+        .spawn((
+            Text::new("YOU"),
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(position.x + 10.0),
+                top: px(position.y - 8.0),
+                width: px(36.0),
+                height: px(16.0),
+                ..default()
+            },
+            bevy_presentation::TextContent,
+            TextFont::from_font_size(12.0),
+            TextColor(bevy_presentation::THEME_ACCENT),
+        ))
+        .id();
+    commands.entity(canvas).add_child(label);
 }
 
 fn cached_or_built_frame(
@@ -273,7 +368,6 @@ fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
                 id: route.id.clone(),
                 from_id: route.from_id,
                 to_id: route.to_id,
-                bidirectional: route.bidirectional,
                 path: route.path.clone(),
                 crossings,
             }
@@ -286,6 +380,7 @@ fn build_cache_key(view: &WorldMapView) -> WorldGeographyMapCacheKey {
         geography_ruleset_version: view.geography_ruleset_version,
         regions,
         anchors,
+        player_position_mm: view.player_position_mm,
         routes,
     }
 }
@@ -301,13 +396,13 @@ fn crossing_kind_discriminant(kind: WorldMapCrossingKind) -> u8 {
 }
 
 /// Bake a bounded sample of the complete generated surface geography and routes.
-/// Returns `None` only when no surface location has an anchor to project around.
+/// Returns `None` only when no generated surface region or usable position exists.
 fn build_geography_texture(
     view: &WorldMapView,
     images: &mut Assets<Image>,
 ) -> Option<GeographyMapFrame> {
     let anchors: Vec<(i64, i64)> = view.nodes.iter().filter_map(|node| node.anchor).collect();
-    if anchors.is_empty() {
+    if anchors.is_empty() && view.surface_regions.is_empty() && view.player_position_mm.is_none() {
         return None;
     }
 
@@ -323,6 +418,13 @@ fn build_geography_texture(
     };
     for &(x, y) in &anchors {
         extend(x, y);
+    }
+    if let Some((x_mm, z_mm)) = view.player_position_mm {
+        let spacing = geography::MACRO_SAMPLE_SPACING_MM;
+        extend(
+            (x_mm - spacing / 2).div_euclid(spacing),
+            (z_mm - spacing / 2).div_euclid(spacing),
+        );
     }
     for route in &view.routes {
         for &(x, y) in &route.path {
@@ -478,13 +580,15 @@ fn sample_pixel_color(
         return OUTSIDE_MAP_COLOR;
     };
 
+    let noise = map_noise_factor(seed, ruleset, coordinate);
     if let Some(water) = geography::hydrology::sample_surface(seed, ruleset, coordinate) {
-        return match water.kind() {
+        let base = match water.kind() {
             geography::hydrology::SurfaceWaterKind::Ocean => OCEAN_COLOR,
             geography::hydrology::SurfaceWaterKind::Lake(_) => LAKE_COLOR,
             geography::hydrology::SurfaceWaterKind::River(_) => RIVER_COLOR,
             geography::hydrology::SurfaceWaterKind::UnresolvedRiver(_) => UNRESOLVED_WATER_COLOR,
         };
+        return apply_color_noise(base, noise);
     }
 
     let Some(climate_sample) = geography::climate::sample_surface(seed, ruleset, coordinate) else {
@@ -503,11 +607,32 @@ fn sample_pixel_color(
 
     let elevation_fraction = terrain_sample.elevation().clamp(0.0, 1.0);
     let shaded = scale_color(base, 0.85 + 0.3 * elevation_fraction);
-    if terrain_sample.is_mountain_barrier() {
+    let shaded = if terrain_sample.is_mountain_barrier() {
         scale_color(shaded, MOUNTAIN_SHADE_FACTOR)
     } else {
         shaded
-    }
+    };
+    apply_color_noise(shaded, noise)
+}
+
+fn map_noise_factor(seed: u64, ruleset: u32, coordinate: geography::MacroCoordinate) -> f32 {
+    let noise = |cell_size, channel| {
+        geography::terrain::value_noise(seed, ruleset, coordinate, cell_size, channel) as f32
+            / 65_536.0
+    };
+    let broad = noise(24, 0x4D41_5001);
+    let medium = noise(7, 0x4D41_5002);
+    let fine = noise(2, 0x4D41_5003);
+    (1.0 + broad * 0.09 + medium * 0.055 + fine * 0.025).clamp(0.78, 1.22)
+}
+
+fn apply_color_noise(color: [u8; 4], factor: f32) -> [u8; 4] {
+    [
+        (f32::from(color[0]) * factor).clamp(0.0, 255.0) as u8,
+        (f32::from(color[1]) * factor).clamp(0.0, 255.0) as u8,
+        (f32::from(color[2]) * factor).clamp(0.0, 255.0) as u8,
+        color[3],
+    ]
 }
 
 fn crossing_color(kind: WorldMapCrossingKind) -> [u8; 4] {

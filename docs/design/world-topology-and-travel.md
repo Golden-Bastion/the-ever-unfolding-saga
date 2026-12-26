@@ -4,6 +4,8 @@
 
 The prior graph/local-map design and its implementation history are retained below for migration context. They no longer define the target player experience. The approved target is a continuous, progressively generated 3D spatial world, as described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md).
 
+**Current v0.53.113 decision:** the temporary known-route fast-travel action and map destination selection have been removed. The route graph remains authoritative for physical passage validation, route discovery, journey estimates, and logistics. Any future journey-skipping mechanic must be separately designed as an in-world system; the World Map remains informational. Historical fast-travel references in the transitional implementation record below describe superseded behavior.
+
 ## Scope
 
 This document owns world connectivity and topology: geographical adjacency, route connectivity, frontier expansion, and the relationship between logical locations and physical traversal. It does not own metre-scale movement values, travel-time expectations, or the detailed geometry/streaming representation; those belong to [World Scale and Travel](world-scale-and-travel.md) and [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md), respectively.
@@ -18,7 +20,7 @@ The approved target is a seamless, physically traversable 3D world. Outdoor terr
 
 The world model exists independently of loaded geometry, spatial chunks, and rendering. Regions are stable, variable-sized geographical units with boundaries derived primarily from natural geography. Generate broad geography first, then progressively derive regional detail, locations, and detailed spatial geometry. The regular coordinate/sample partition used by the current macro-geography implementation is a technical indexing/generation structure, not the definition of natural region boundaries.
 
-Keep geographical adjacency, travel connectivity, and physical traversability distinct. Geographical adjacency records which regions meet. Travel connectivity records roads, paths, passes, bridges, ferries, and other journey-level infrastructure. Physical traversability is determined by 3D geometry, current barriers, and actor capabilities. The travel graph remains useful for route knowledge, journey estimates, logistics, and optional fast travel; it does not replace continuous movement.
+Keep geographical adjacency, travel connectivity, and physical traversability distinct. Geographical adjacency records which regions meet. Travel connectivity records roads, paths, passes, bridges, ferries, and other journey-level infrastructure. Physical traversability is determined by 3D geometry, current barriers, and actor capabilities. The travel graph remains useful for route knowledge, physical passage validation, journey estimates, and logistics; it does not replace continuous movement or provide a current fast-travel action.
 
 Regions organize natural geography, world locations, and connections. They do not own all simulation state. Settlements, factions, NPCs, resources, ecosystems, and historical events retain their own identities and domain ownership, and may span multiple regions.
 

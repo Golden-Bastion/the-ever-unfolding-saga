@@ -227,7 +227,7 @@ fn spawn_button_grouping_fixture(mut commands: Commands) {
         0,
         "travel",
         "Old Shrine",
-        "FAST TRAVEL | 1 route step",
+        "OPEN JOURNAL",
     );
     commands.entity(positioned).insert((
         UiManualActivation,
@@ -250,7 +250,7 @@ fn spawn_button_grouping_fixture(mut commands: Commands) {
         1,
         "travel",
         "Cinder Hamlet",
-        "FAST TRAVEL | 1 route step",
+        "OPEN JOURNAL",
     );
     commands.entity(absolute_stacked).insert((
         UiManualActivation,

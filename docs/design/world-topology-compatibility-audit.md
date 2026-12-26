@@ -1,5 +1,7 @@
 # World Topology Compatibility Audit
 
+> **Historical implementation record:** the known-route fast-travel behavior described in this audit was removed in v0.53.113, along with map destination selection and its route-skipping action. The persistent route graph remains for physical passage validation, discovery, and journey estimates. Do not treat the older fast-travel notes below as current gameplay behavior.
+
 > **Baseline note:** implementation observations below describe the pre-route v0.52.70 state. The v0.53.0 route-record implementation and its remaining boundaries are recorded in [Implementation follow-up](#implementation-follow-up--v0530) at the end of this document.
 
 
