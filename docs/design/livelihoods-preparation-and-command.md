@@ -1,6 +1,6 @@
 # Integrated Livelihoods, Preparation, and Tactical Command
 
-> Design record migrated from [GitHub issue #370](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/370). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #370](https://github.com/Irondahl/Irondahl/issues/370). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 The Ever-Unfolding Saga should support different ways of living in and influencing its persistent world without becoming a collection of separate simulation games.
 
