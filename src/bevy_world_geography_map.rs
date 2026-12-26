@@ -208,7 +208,7 @@ pub(crate) fn render_world_geography_map(
         let position = node
             .anchor
             .map(project)
-            .or_else(|| (Some(node.location.id) == current_id).then(|| current_location_center));
+            .or_else(|| (Some(node.location.id) == current_id).then_some(current_location_center));
         let Some(position) = position else {
             continue;
         };
