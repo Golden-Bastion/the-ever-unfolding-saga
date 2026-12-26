@@ -1,6 +1,6 @@
 # 3D Spatial World and Presentation Architecture
 
-> Status: approved target design. This document records the intended spatial foundation for TEUS. It does not claim that the production game already implements it. The private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
+> Status: approved target design. This document records the intended spatial foundation for TEUS. It does not claim that the production game already implements it. The private [TEUS Lab repository](https://github.com/Irondahl/teus-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
 
 ## Purpose
 

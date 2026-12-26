@@ -1,6 +1,6 @@
 # Character Lives, Progression, Retirement, Death, and Inheritance
 
-> Design record migrated from [GitHub issue #368](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/368). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #368](https://github.com/Irondahl/Irondahl/issues/368). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 This design extends the existing character progression, death, corpse recovery, world persistence, and character-inheritance systems. It should coordinate with #364 and #367, rather than introduce a separate campaign or simulation model.
 

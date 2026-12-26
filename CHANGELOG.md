@@ -25,7 +25,7 @@ This file records completed work in the current unreleased development line. Old
 - Move the Pause and World Map overlays into an independent top-level presentation root rather than parenting them to the spatial scene root that is destroyed during dirty refreshes. Keep the live viewport/canvas, camera transform, menu controls, and scroll state mounted through spatial-world rebuilds; hide and restore the overlay across dedicated-screen navigation and remove it when the gameplay menu closes.
 - Replace the malformed Gothic scrollbar track and thumb PNGs with valid RGBA artwork. The previous track had no IDAT/IEND chunks, and the previous thumb contained an invalid chunk, so Bevy's PNG decoder could not load either image and the themed fallback remained visible.
 - Update architecture, World Map, UI presentation, roadmap, and asset-manifest documentation. Bump Rust and Android version metadata to 0.53.111 / 5300111.
-- Revert the unaccepted production 3D player-character presentation to the pre-integration 2D implementation. Preserve the experimental GLB pipeline and its investigation notes on work/3d-player-character-rework; do not treat the 3D prototype as shipped or accepted. The rollback is recorded in [PR #654](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/654).
+- Revert the unaccepted production 3D player-character presentation to the pre-integration 2D implementation. Preserve the experimental GLB pipeline and its investigation notes on work/3d-player-character-rework; do not treat the 3D prototype as shipped or accepted. The rollback is recorded in [PR #654](https://github.com/Irondahl/Irondahl/pull/654).
 - No local builds, Rust tests, or application test suites were run; physical-device verification remains with the owner.
 
 ### v0.53.110: Preserve World Map camera state and align Gothic scrollbars
@@ -582,7 +582,7 @@ This file records completed work in the current unreleased development line. Old
 - Added deterministic NPC anatomy selection on a separate seed stream, preserving existing portrait choices; player anatomy IDs are explicit and persisted through character creation.
 - Kept all anatomy layers on the shared 32×48 directional idle/walk atlas, common ground baseline, mod-aware asset contract, and generated placeholder fallback.
 - Added validation and tests for portrait isolation, stable player/NPC selection, layer ordering, anatomy geometry, and creation-screen selection.
-- Implemented in [PR #564](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/564).
+- Implemented in [PR #564](https://github.com/Irondahl/Irondahl/pull/564).
 - Bumped Rust and Android metadata to 0.53.42.
 
 ### v0.53.41: Modular animated character foundation
@@ -593,7 +593,7 @@ This file records completed work in the current unreleased development line. Old
 - Added bounded composed-atlas caching, mod-aware spatial asset loading, dimension/format fallback, and retained whole-character sprite fallbacks.
 - Documented the placeholder-first visual-development policy and moved authored environmental/character art into the non-blocking backlog (#561). Equipment-state and corpse-snapshot integration is tracked separately in #562.
 - Added tests for deterministic layer selection, explicit/condition modes, alpha composition, atlas alignment, placeholder generation, mod overrides, and invalid references.
-- Implemented in [PR #563](https://github.com/Golden-Bastion/the-ever-unfolding-saga/pull/563); equipment/corpse state follow-up is #562.
+- Implemented in [PR #563](https://github.com/Irondahl/Irondahl/pull/563); equipment/corpse state follow-up is #562.
 - Bumped Rust and Android metadata to 0.53.41.
 
 ### v0.53.40: Realistic gameplay audio integration
@@ -867,7 +867,7 @@ This file records completed work in the current unreleased development line. Old
 - New ordinary route and frontier passages now prefer the middle of their selected map edge, expanding outward for additional connections instead of starting at a corner. Existing saved passage positions and IDs are never moved.
 - Route allocation remains deterministic and continues to honor macro-geography heading preferences, authored gate thresholds, and fallback compass sides.
 - Added renderer-neutral semantic categories for frontiers, trails, mountain passes, river/water crossings, mixed or uncertain routes, unclassified legacy routes, cave entrances, vertical shafts, and horizontal cave passages.
-- The spatial renderer now applies restrained provisional tints to those categories. These are interim distinctions, not substitutes for dedicated assets; the remaining art requirements are recorded in [#491](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/491).
+- The spatial renderer now applies restrained provisional tints to those categories. These are interim distinctions, not substitutes for dedicated assets; the remaining art requirements are recorded in [#491](https://github.com/Irondahl/Irondahl/issues/491).
 - Advanced the local-map generator version to 7. This does not regenerate established maps; newly introduced passages use the improved placement while old passage identities and positions remain intact.
 - Added automated coverage for centered route/frontier placement and semantic presentation classification.
 - Bumped Rust and Android metadata to 0.53.20.

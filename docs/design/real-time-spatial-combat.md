@@ -1,6 +1,6 @@
 # Real-Time Spatial Combat
 
-> Design record migrated from [GitHub issue #252](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/252). This document preserves the settled direction and constraints. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #252](https://github.com/Irondahl/Irondahl/issues/252). This document preserves the settled direction and constraints. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 This is the settled design contract for the real-time spatial combat replacement path. It records the agreed player-facing rules, simulation boundaries, and implementation sequence. Exact balance values and content breadth remain implementation-time tuning decisions; they must not be used to defer foundational architecture.
 

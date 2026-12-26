@@ -1,6 +1,6 @@
 # Procedural Content Generation: Regions, Locations, and Opportunities
 
-> Design record migrated from [GitHub issue #366](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/366). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #366](https://github.com/Irondahl/Irondahl/issues/366). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 The existing generators and content pipeline are the foundation to extend, not replace. Implementation should be staged and coordinated with #365.
 

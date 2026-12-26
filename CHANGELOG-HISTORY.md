@@ -758,7 +758,7 @@ These notes cover the complete v0.52.x development line through its final packag
 
 ### v0.52.67: Move 3D rendering experiments into TEUS Lab
 
-- Moved the standalone Bevy 0.20 rendering experiment into the separate private Golden-Bastion/teus-lab repository, including its own crate, image-loading path, Android scaffold, desktop/Android build workflows, and copied spatial reference assets.
+- Moved the standalone Bevy 0.20 rendering experiment into the separate private Irondahl/teus-lab repository, including its own crate, image-loading path, Android scaffold, desktop/Android build workflows, and copied spatial reference assets.
 - Removed the prototype application entry point, optional PBR/shadow features, and experimental build switches from TEUS. The production game now always launches its existing 2D renderer.
 - Retained a high-level hybrid-rendering architecture reference in TEUS documentation; active experiment implementation, tracking, validation, and decisions are maintained exclusively in TEUS Lab. No production renderer migration or integration decision has been made.
 - Bumped Rust and Android fallback version metadata to 0.52.67.

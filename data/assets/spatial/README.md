@@ -47,7 +47,7 @@ Layer ordering uses the part's stable `layer`, then slot, then stable ID. Alpha 
 
 Until authored spatial layers are supplied, the runtime generates flat-colour geometric placeholder shapes by slot. These placeholders are deliberately temporary and must not be treated as final character art. `spatial_placeholder_color` may override the slot's default placeholder colour. The `selection` mode is `appearance` by default, `condition` for overlays driven by exact authoritative condition names, or `explicit` for layers supplied by a gameplay-owned selection source. Explicit layers are never randomized; this is the future integration point for equipped items. `requires_conditions` and `excludes_conditions` are valid only for condition-selected overlays. The visual pipeline never determines injuries or death outcomes.
 
-All authored artwork must be original, carry recorded provenance, and comply with `LICENSE-CONTENT`. See the [non-blocking visual asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561) for the eventual character, equipment, condition, corpse, and aftermath production work.
+All authored artwork must be original, carry recorded provenance, and comply with `LICENSE-CONTENT`. See the [non-blocking visual asset backlog](https://github.com/Irondahl/Irondahl/issues/561) for the eventual character, equipment, condition, corpse, and aftermath production work.
 
 
 ## Runtime-generated outdoor ground artwork
