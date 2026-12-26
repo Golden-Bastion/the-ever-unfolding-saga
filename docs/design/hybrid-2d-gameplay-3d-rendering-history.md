@@ -1,10 +1,10 @@
 # Historical Proposal: 2D Gameplay and 3D Rendering
 
-> Status: superseded historical proposal. This document records an earlier direction in which gameplay remained 2D and 3D was used only for presentation. It is retained to explain the evolution of the design, not as an active specification. The approved target is now the authoritative 3D spatial world described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md). Prototype implementation and validation remain in the private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab).
+> Status: superseded historical proposal. This document records an earlier direction in which gameplay remained 2D and 3D was used only for presentation. It is retained to explain the evolution of the design, not as an active specification. The approved target is now the authoritative 3D spatial world described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md). Prototype implementation and validation remain in the private [TEUS Lab repository](https://github.com/Irondahl/teus-lab).
 
 ## Separate implementation and tracking
 
-The standalone experiment and all active work around it—including source code, build configuration, assets, platform workflows, test cases, validation results, issues, and any recommendation about production integration—are maintained exclusively in the private [TEUS Lab repository](https://github.com/Golden-Bastion/teus-lab).
+The standalone experiment and all active work around it—including source code, build configuration, assets, platform workflows, test cases, validation results, issues, and any recommendation about production integration—are maintained exclusively in the private [TEUS Lab repository](https://github.com/Irondahl/teus-lab).
 
 TEUS Lab is the source of truth for the experiment's current state and next steps. This document intentionally does not duplicate that task tracking or attempt to keep experimental implementation details synchronized. The production game remains on its existing 2D renderer; no production renderer migration has been approved.
 
