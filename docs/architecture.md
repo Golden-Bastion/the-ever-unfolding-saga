@@ -1,4 +1,4 @@
-# The Ever-Unfolding Saga — Architecture
+# Irondahl — Architecture
 
 ## Purpose
 
@@ -141,7 +141,7 @@ The exact module list may evolve, but new modules should represent meaningful re
 
 ## Target spatial architecture
 
-The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. TEUS Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
+The approved target design is an authoritative, continuous 3D spatial world with a primarily 2D pixel-art presentation. This is a design direction, not a claim that the current production implementation has completed the migration. Irondahl Lab contains isolated 3D prototypes and validation work; production implementation should follow the evidence and a deliberate integration plan.
 
 The current `spatial.rs` local-map model, `spatial_chunks.rs` coordinate contract, `spatial_streaming.rs` surface geometry and bounded residency cache, `bevy_spatial.rs` 2D presentation adapter, and `bevy_spatial/physics.rs` Rapier adapter describe the current transitional production implementation. Rapier 0.37 is the production player-collision backend for the current outdoor terrain window and local-map interiors; its types remain confined to the Bevy adapter. The renderer-neutral world model, global millimetre coordinates, local-map data, and persistence do not depend on Rapier. The integration does not claim that all 3D world traversal and simulation requirements are complete. The target architecture separates:
 
