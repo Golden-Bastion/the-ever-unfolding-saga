@@ -1425,12 +1425,32 @@ fn render(
     let root = if lifecycle.phase == LifecyclePhase::Start {
         bevy_presentation::spawn_screen_with_right_detail(
             commands,
-            "Irondahl",
+            "",
             display_version_label(),
         )
     } else {
         bevy_presentation::spawn_screen(commands, "Irondahl")
     };
+    if lifecycle.phase == LifecyclePhase::Start {
+        match crate::asset_loading::load_image_from_data(images, "branding/irondahl-emblem.png") {
+            Ok(image) => {
+                let emblem = commands
+                    .spawn((
+                        ImageNode::new(image),
+                        Node {
+                            width: px(220.0),
+                            height: px(220.0),
+                            align_self: AlignSelf::Center,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ))
+                    .id();
+                commands.entity(root).add_child(emblem);
+            }
+            Err(error) => warn!("Could not load the Irondahl splash emblem: {error}"),
+        }
+    }
     let panel = match lifecycle.phase {
         LifecyclePhase::Start => bevy_presentation::spawn_fixed_panel(commands, root),
         LifecyclePhase::CreateCharacter => {
