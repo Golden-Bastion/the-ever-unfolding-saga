@@ -11,7 +11,7 @@ The Ever-Unfolding Saga is built in the open. These notes follow the work behind
 
 TEUS is an active work in progress. Posts distinguish implemented changes from ideas and future plans; a design direction is not a promise that the corresponding feature is already playable.
 
-Subscribe with the <a href="{{ '/feed.xml' | relative_url }}">Atom feed</a>, or [follow development on GitHub](https://github.com/Golden-Bastion/the-ever-unfolding-saga).
+Subscribe with the <a href="{{ '/feed.xml' | relative_url }}">Atom feed</a>, or [follow development on GitHub](https://github.com/Irondahl/Irondahl).
 
 {% assign blog_posts = site.posts %}
 {% if blog_posts.size > 0 %}
