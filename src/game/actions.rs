@@ -124,6 +124,29 @@ pub(crate) fn has_visited_location(state: &GameState, location_id: EntityId) -> 
     })
 }
 
+/// Estimate one route hop from its persisted route plan. Legacy and non-geographic
+/// routes retain the original four-hour minimum until they gain route geometry.
+pub(crate) fn route_travel_time_points(state: &GameState, route: &crate::model::WorldRoute) -> u32 {
+    let Some(geography) = route.geography.as_ref() else {
+        return 2;
+    };
+    let world_seed = state
+        .world
+        .geography_seed
+        .or_else(|| state.world.generation.map(|generation| generation.seed));
+    let ruleset_version = if state.world.geography_ruleset_version == 0 {
+        state
+            .world
+            .generation
+            .map_or(0, |generation| generation.geography_ruleset_version)
+    } else {
+        state.world.geography_ruleset_version
+    };
+    geography
+        .travel_estimate(world_seed, ruleset_version)
+        .time_points
+}
+
 pub(crate) fn travel_via_route(
     state: &mut GameState,
     target_id: EntityId,
