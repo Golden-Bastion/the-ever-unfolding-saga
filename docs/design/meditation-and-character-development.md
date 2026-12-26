@@ -81,7 +81,7 @@ Do not add hunger, thirst, fatigue maintenance, or other survival loops merely t
 - Make available progression choices visually prominent without turning the screen into a generic spreadsheet or skill-tree catalogue.
 - Provide concise explanations, clear costs where applicable, and explicit confirmation for consequential actions.
 - Preserve readable typography, touch-sized controls, and equivalent gameplay capability on Android and desktop. Adapt composition rather than shrinking a desktop layout.
-- Use TEUS's established Gothic stonework, dark materials, restrained bronze/gold accents, and crafted visual language. Avoid bright, clean, cartoon-like UI treatments.
+- Use Irondahl's established Gothic stonework, dark materials, restrained bronze/gold accents, and crafted visual language. Avoid bright, clean, cartoon-like UI treatments.
 - Animation should communicate entering, remaining in, and leaving meditation or the passage of time. It must not add arbitrary delays to ordinary interaction.
 
 ## 8. Boundaries
