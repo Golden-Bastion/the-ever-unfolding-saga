@@ -54,14 +54,14 @@ mod ui_text_outline;
 
 pub fn run() {
     let crashview_config =
-        crashview::Config::new("The Ever-Unfolding Saga", env!("CARGO_PKG_VERSION"));
+        crashview::Config::new("Irondahl", env!("CARGO_PKG_VERSION"));
     if let Some(report) = crashview::init(crashview_config) {
         crashview::viewer::run(report);
         return;
     }
 
     if let Err(error) = game_paths::GamePaths::initialize() {
-        panic!("failed to initialize The Ever-Unfolding Saga game storage: {error}");
+        panic!("failed to initialize Irondahl game storage: {error}");
     }
     mod_manager::initialize_active_mods();
 
