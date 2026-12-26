@@ -8,7 +8,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 const SAVE_FILE_VERSION: u32 = 11;
-pub const SAVE_BASE_NAME: &str = "ever_unfolding_saga_save";
+pub const SAVE_BASE_NAME: &str = "irondahl_save";
 const SAVE_EXTENSION: &str = "json.gz";
 const GENERATED_EVENT_PREFIXES: &[&str] = &["generated.event.", "generated.evolution.event."];
 
