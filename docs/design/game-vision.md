@@ -4,7 +4,7 @@
 
 ## Vision
 
-**The Ever-Unfolding Saga is a personal saga set in a living world, experienced through adventure.**
+**Irondahl is a personal saga set in a living world, experienced through adventure.**
 
 The world exists before the player arrives and continues beyond the character's immediate attention. It has its own people, places, histories, conflicts, and opportunities. The player is not assigned a predetermined identity or grand destiny; they shape a life by choosing which possibilities to pursue and living with the outcomes.
 
@@ -18,7 +18,7 @@ The world is progressively generated, geographically coherent, and populated wit
 
 ### 2. A life the player shapes
 
-The player chooses what matters to their character. The world shapes which opportunities exist, what pursuing them requires, and how people respond. TEUS supports a focused set of interconnected activities with meaningful depth; it is not a full life simulator or an exhaustive catalogue of careers.
+The player chooses what matters to their character. The world shapes which opportunities exist, what pursuing them requires, and how people respond. Irondahl supports a focused set of interconnected activities with meaningful depth; it is not a full life simulator or an exhaustive catalogue of careers.
 
 ### 3. A world that remembers
 
