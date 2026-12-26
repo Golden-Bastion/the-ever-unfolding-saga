@@ -45,4 +45,4 @@ The game is built with Rust and Bevy and targets desktop and Android. It has a g
 
 There is still substantial work ahead: persistent world topology and geography, richer procedural content, deeper world simulation, character-life systems, the real-time combat transition, expanded modular character visuals, and audio. The roadmap describes the intended sequencing and distinguishes current implementation from future design.
 
-[Get the latest public release](https://github.com/Golden-Bastion/the-ever-unfolding-saga/releases/latest) · [Read the devlog]({{ '/blog/' | relative_url }}) · [Visit the source repository](https://github.com/Golden-Bastion/the-ever-unfolding-saga)
+[Get the latest public release](https://github.com/Irondahl/Irondahl/releases/latest) · [Read the devlog]({{ '/blog/' | relative_url }}) · [Visit the source repository](https://github.com/Irondahl/Irondahl)
