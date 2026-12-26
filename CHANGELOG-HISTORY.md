@@ -229,8 +229,8 @@ This file preserves detailed completed work from older development lines and rel
 ## v0.19.1 Save compression and character-specific filenames
 
 - save files are gzip-compressed while retaining the existing JSON payload format
-- save filenames now include a sanitized character name (`ever_unfolding_saga_save_<character>.json.gz`)
-- legacy uncompressed `ever_unfolding_saga_save.json` files remain loadable
+- save filenames now include a sanitized character name (`irondahl_save_<character>.json.gz`)
+- legacy uncompressed `irondahl_save.json` files remain loadable
 - startup discovers character-specific saves and preserves the selected save path
 - added tests for compressed round-tripping, legacy loading, invalid gzip data, filename sanitization, and character-specific paths
 
@@ -497,7 +497,7 @@ src/
 - Preserved existing combat rules, history recording, rewards, quest updates, and threat cleanup behavior.
 
 ## v0.45.0: World presentation
-- add Dedicated World / The Ever-Unfolding Saga screen
+- add Dedicated World / Irondahl screen
 - add dedicated History screen
 - preserve World screen parent navigation
 - give Talk flow a dedicated screen state
@@ -756,11 +756,11 @@ These notes cover the complete v0.52.x development line through its final packag
 - Documented the fixed, two-hour-slot presentation schedule for both celestial paths.
 - Bumped Rust and Android version metadata to 0.52.68.
 
-### v0.52.67: Move 3D rendering experiments into TEUS Lab
+### v0.52.67: Move 3D rendering experiments into Irondahl Lab
 
-- Moved the standalone Bevy 0.20 rendering experiment into the separate private Irondahl/teus-lab repository, including its own crate, image-loading path, Android scaffold, desktop/Android build workflows, and copied spatial reference assets.
-- Removed the prototype application entry point, optional PBR/shadow features, and experimental build switches from TEUS. The production game now always launches its existing 2D renderer.
-- Retained a high-level hybrid-rendering architecture reference in TEUS documentation; active experiment implementation, tracking, validation, and decisions are maintained exclusively in TEUS Lab. No production renderer migration or integration decision has been made.
+- Moved the standalone Bevy 0.20 rendering experiment into the separate private Irondahl/Irondahl-lab repository, including its own crate, image-loading path, Android scaffold, desktop/Android build workflows, and copied spatial reference assets.
+- Removed the prototype application entry point, optional PBR/shadow features, and experimental build switches from Irondahl. The production game now always launches its existing 2D renderer.
+- Retained a high-level hybrid-rendering architecture reference in Irondahl documentation; active experiment implementation, tracking, validation, and decisions are maintained exclusively in Irondahl Lab. No production renderer migration or integration decision has been made.
 - Bumped Rust and Android fallback version metadata to 0.52.67.
 
 ### v0.52.66: Correct 3D prototype magenta rendering
@@ -778,7 +778,7 @@ These notes cover the complete v0.52.x development line through its final packag
 ### v0.52.64: Isolated 3D spatial-renderer prototype
 
 - Added an opt-in Bevy 0.20 3D scene as an alternate application entry point. The normal game remains the default; enabling `spatial-3d-prototype` selects the isolated scene on desktop or Android.
-- Reused the existing spatial pixel-art assets through TEUS's mod-aware asset resolver, with foot-anchored atlas meshes, two animated crossing actors, textured ground, separate wall top/faces, an overhanging prop proxy, and a directional-light shadow toggle.
+- Reused the existing spatial pixel-art assets through Irondahl's mod-aware asset resolver, with foot-anchored atlas meshes, two animated crossing actors, textured ground, separate wall top/faces, an overhanging prop proxy, and a directional-light shadow toggle.
 - Added desktop CI/CD and Android APK workflow options to package the prototype as a distinct build artifact, including a `disable_shadow_maps` switch for Android/desktop GPU compatibility experiments. The PBR dependency remains optional and the production renderer/gameplay model is untouched.
 - Added focused tests for atlas UV selection and the orthogonal grid-to-ground mapping. Android compilation is now supported by the workflow, but runtime/GPU compatibility and sustained performance still require device validation.
 
@@ -814,7 +814,7 @@ These notes cover the complete v0.52.x development line through its final packag
 - Added character, world/progression, save-format, and saved mod-dependency metadata to save rows in Options and Load, with filename fallback when metadata is unavailable.
 - Split New Game setup into World, Character, and Start tabs. The Start tab reviews the chosen names before Begin Life; data-driven character backgrounds remain deferred to #368.
 - Replaced lifecycle button glyphs with bundled icons.
-- Rebranded the game as **The Ever-Unfolding Saga**, updated the Android app name to TEUS, and added a version label to the start screen.
+- Rebranded the game as **Irondahl**, updated the Android app name to Irondahl, and added a version label to the start screen.
 - Added optional GitHub Release mirroring to itch.io through Butler. Android release publishing waits for the full set of APK assets before uploading each platform/architecture build.
 
 ### v0.52.4: Character record hub (#401)
