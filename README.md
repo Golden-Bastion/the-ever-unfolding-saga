@@ -1,5 +1,7 @@
 # Irondahl
 
+![Irondahl emblem](data/assets/branding/irondahl-emblem.png)
+
 A dark-fantasy RPG built in Rust: a personal saga set in a living world, experienced through adventure. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
 
 The game is inspired by the atmosphere and themes of dark fantasy: dangerous roads, forgotten places, strange characters, difficult choices, and a world that does not simply reset when a character dies.
