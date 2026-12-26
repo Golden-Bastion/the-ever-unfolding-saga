@@ -142,6 +142,18 @@ fn explicit_none_choices_remove_optional_player_slots_and_legacy_saves_still_def
             .collect::<Vec<_>>(),
         vec!["body.one", "headgear.hood"]
     );
+
+    let previously_saved_none = resolve_character_portrait(
+        &parts,
+        &["body.one".to_string(), "__legacy_none__:headgear".to_string()],
+    );
+    assert_eq!(
+        previously_saved_none
+            .iter()
+            .map(|layer| layer.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["body.one"]
+    );
 }
 
 #[test]
