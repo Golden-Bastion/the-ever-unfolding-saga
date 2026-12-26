@@ -1,14 +1,14 @@
-# The Ever-Unfolding Saga — Trademark and Branding Notice
+# Irondahl — Trademark and Branding Notice
 
 Copyright 2026 right-ward
 
-The name **The Ever-Unfolding Saga**, the project's logos, official icons, and
+The name **Irondahl**, the project's logos, official icons, and
 other branding used to identify the official project are reserved by right-ward.
 
 The software and Game Content licenses do not grant a general license to use
 these marks.
 
-You may refer to The Ever-Unfolding Saga when accurately describing the origin,
+You may refer to Irondahl when accurately describing the origin,
 compatibility, history, or relationship of your work. Such references must
 not falsely imply that your work is an official release, endorsed by, or
 affiliated with the official project.
