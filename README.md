@@ -75,7 +75,7 @@ irondahl
 
 ## Saves
 
-Save files are stored as gzip-compressed JSON using a character-specific filename such as `irondahl_save_Ash Walker.json.gz`. The rebranded application uses a new private data directory, so existing installation data is not discovered automatically. Export important saves from the previous installation and import them into the new one before removing the old installation.
+Save files are stored as gzip-compressed JSON using a character-specific filename such as `irondahl_save_Ash Walker.json.gz`. The rebrand changes the desktop data directory and Android application identity, so existing installation data is not discovered automatically. Back up the old desktop data before copying needed files into the new `Irondahl` directory. On Android, export important saves from the previous installation and import them into the new app before uninstalling the old one; Android treats the new application ID as a separate app.
 
 ## Building
 
