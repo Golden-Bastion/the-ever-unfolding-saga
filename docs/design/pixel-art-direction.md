@@ -1,6 +1,6 @@
 # Pixel-Art Visual Direction and Asset Migration
 
-> Design record migrated from [GitHub issue #229](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/229). This document defines the approved visual direction and production principles. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #229](https://github.com/Irondahl/Irondahl/issues/229). This document defines the approved visual direction and production principles. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 Long-term art-direction foundation. This is not a single bulk art-replacement task. Product-level direction follows the canonical [The Ever-Unfolding Saga design principles](../design-principles.md). The direction below is approved visual intent, not a claim that all visuals or spatial systems are already implemented.
 
@@ -101,7 +101,7 @@ The existing 32×48 player frame and 6×8 directional idle/walk atlas remain the
 
 ## Migration approach
 
-Artwork production is a separate, non-blocking track. Gameplay and systems milestones must establish their content and presentation contracts and remain usable with flat-colour, labelled, geometric, procedural, or generic placeholders. Missing final art is never a reason to delay system implementation or release-readiness work. The deferred production inventory is maintained in [the visual asset backlog](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/561); replace placeholders incrementally as original, properly licensed assets become available.
+Artwork production is a separate, non-blocking track. Gameplay and systems milestones must establish their content and presentation contracts and remain usable with flat-colour, labelled, geometric, procedural, or generic placeholders. Missing final art is never a reason to delay system implementation or release-readiness work. The deferred production inventory is maintained in [the visual asset backlog](https://github.com/Irondahl/Irondahl/issues/561); replace placeholders incrementally as original, properly licensed assets become available.
 
 - Keep visual assets optional during the transition where practical.
 - Replace ASCII pieces incrementally rather than requiring a complete art set before visual improvements can ship.
