@@ -1,4 +1,4 @@
-package com.rightward.everunfoldingsaga;
+package com.irondahl.game;
 
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -32,8 +32,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 public class MainActivity extends GameActivity {
-    private static final String TAG = "EverUnfoldingSaga";
-    private static final String GAME_DIRECTORY_NAME = "The Ever-Unfolding Saga";
+    private static final String TAG = "irondahl";
+    private static final String GAME_DIRECTORY_NAME = "Irondahl";
     private static final int REQUEST_CODE_IMPORT_DOCUMENT = 1001;
     private static final int REQUEST_CODE_EXPORT_DOCUMENT = 1002;
     private static final int ANDROID_TEXT_INPUT_TARGET_NONE = -1;
@@ -45,7 +45,7 @@ public class MainActivity extends GameActivity {
     private String pendingExportPath;
 
     static {
-        System.loadLibrary("ever_unfolding_saga");
+        System.loadLibrary("irondahl");
     }
 
     @Override

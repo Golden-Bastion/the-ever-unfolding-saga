@@ -1,6 +1,6 @@
 # Documentation
 
-This directory is the maintained reference library for TEUS. Each document has one primary responsibility; other documents should link to it instead of copying its rules.
+This directory is the maintained reference library for Irondahl. Each document has one primary responsibility; other documents should link to it instead of copying its rules.
 
 ## Authority and document ownership
 

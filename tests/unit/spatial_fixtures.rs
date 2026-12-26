@@ -13,7 +13,7 @@ fn temporary_directory(label: &str) -> PathBuf {
         .expect("system clock should be after the Unix epoch")
         .as_nanos();
     std::env::temp_dir().join(format!(
-        "teus-spatial-fixture-{label}-{}-{unique}",
+        "Irondahl-spatial-fixture-{label}-{}-{unique}",
         std::process::id()
     ))
 }

@@ -1,6 +1,6 @@
 # Simulation Domains and Shared Infrastructure
 
-> This specification records the agreed gameplay scope and responsibility boundaries for TEUS world simulation. It describes intended capabilities and architecture; it does not claim that these systems are implemented. It supplements [World Simulation and Evolution](world-simulation.md) and [World Simulation Architecture](world-simulation-architecture.md).
+> This specification records the agreed gameplay scope and responsibility boundaries for Irondahl world simulation. It describes intended capabilities and architecture; it does not claim that these systems are implemented. It supplements [World Simulation and Evolution](world-simulation.md) and [World Simulation Architecture](world-simulation-architecture.md).
 
 ## Design approach
 

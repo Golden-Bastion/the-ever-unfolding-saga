@@ -1304,7 +1304,7 @@ fn render_dialogue_scene_content(
         .id();
     commands.entity(parent).add_child(header);
     bevy_presentation::spawn_label(commands, header, "CONVERSATION");
-    bevy_presentation::spawn_muted_label(commands, header, "THE EVER-UNFOLDING SAGA");
+    bevy_presentation::spawn_muted_label(commands, header, "Irondahl");
     bevy_presentation::spawn_gothic_divider(
         commands,
         parent,

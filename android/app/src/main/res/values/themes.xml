@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.EverUnfoldingSaga" parent="Theme.AppCompat.NoActionBar">
+    <style name="Theme.Irondahl" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
     </style>

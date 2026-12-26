@@ -57,7 +57,7 @@ pub fn save_spatial_fixture(directory: &Path, name: &str, map: &LocalMap) -> io:
         } else {
             format!("{file_stem}-{suffix}")
         };
-        let path = directory.join(format!("{unique_stem}.teus-map.json"));
+        let path = directory.join(format!("{unique_stem}.Irondahl-map.json"));
         if path.exists() {
             continue;
         }

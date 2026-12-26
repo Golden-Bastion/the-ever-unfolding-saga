@@ -1,6 +1,6 @@
 //! Renderer-neutral benchmark plans and measurement aggregation.
 //!
-//! The Bevy developer-tools adapter executes real TEUS workloads. This module
+//! The Bevy developer-tools adapter executes real Irondahl workloads. This module
 //! owns the repeatable profile shape and statistical summaries only.
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

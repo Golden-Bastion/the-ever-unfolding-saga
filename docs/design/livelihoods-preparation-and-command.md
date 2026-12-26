@@ -2,7 +2,7 @@
 
 > Design record migrated from [GitHub issue #370](https://github.com/Irondahl/Irondahl/issues/370). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
-The Ever-Unfolding Saga should support different ways of living in and influencing its persistent world without becoming a collection of separate simulation games.
+Irondahl should support different ways of living in and influencing its persistent world without becoming a collection of separate simulation games.
 
 Gathering, crafting, alchemy, trade, expedition preparation, and commanding groups in battle should build upon shared systems for resources, inventory, world time, NPCs, assignments, organizations, combat, and persistence.
 
@@ -117,7 +117,7 @@ Absence should limit direct intervention, not necessarily all strategic influenc
 
 ## 4. Scope boundaries
 
-These systems should remain extensions of The Ever-Unfolding Saga's shared world and character experience, not obligations to reproduce entire genres.
+These systems should remain extensions of Irondahl's shared world and character experience, not obligations to reproduce entire genres.
 
 **Not currently intended as separate full simulators:**
 

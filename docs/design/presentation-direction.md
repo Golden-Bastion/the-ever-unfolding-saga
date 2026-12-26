@@ -16,7 +16,7 @@ The approved visual references apply to interface work as well as world art, but
 - **Kingdom Come: Deliverance:** practical clarity, believable object and equipment presentation, and interfaces that feel grounded rather than ornamental.
 - **Dark Souls Remastered:** restraint, strong contrast, gothic atmosphere, and deliberate use of visual emphasis.
 
-These references are not instructions to copy layouts, icons, typography, or exact visual treatments. TEUS should use their principles to build a consistent interface of its own. Baldur's Gate II is not an approved visual reference for this project.
+These references are not instructions to copy layouts, icons, typography, or exact visual treatments. Irondahl should use their principles to build a consistent interface of its own. Baldur's Gate II is not an approved visual reference for this project.
 
 The following layouts describe intended information hierarchy, not a claim that every element already exists in the current build. Exact labels, numbers, icons, and key bindings may change as systems and usability tests mature.
 

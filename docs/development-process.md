@@ -30,7 +30,7 @@ Avoid copying complete rules or status summaries between these sources. Link to 
 
 ## CI dependency caching
 
-Rust CI caches are shared only between jobs that use the same toolchain, target, and compatible Cargo feature graph. The Clippy warm-up workflow and PR check must use the same versioned cache key and equivalent feature coverage; the warm-up runs on `main` so pull requests can restore its dependency artifacts without writing to the trusted cache. Android matrix jobs use a distinct cache key for each target triple. TEUS Lab additionally separates Android caches by physics backend and shadow-map configuration. Bump the cache-key namespace when the cached configuration or layout changes. The Rust cache retains dependency artifacts, not the changing workspace crate, so Clippy still recompiles and analyzes the PR's own source; do not create per-commit caches expecting to eliminate that work.
+Rust CI caches are shared only between jobs that use the same toolchain, target, and compatible Cargo feature graph. The Clippy warm-up workflow and PR check must use the same versioned cache key and equivalent feature coverage; the warm-up runs on `main` so pull requests can restore its dependency artifacts without writing to the trusted cache. Android matrix jobs use a distinct cache key for each target triple. Irondahl Lab additionally separates Android caches by physics backend and shadow-map configuration. Bump the cache-key namespace when the cached configuration or layout changes. The Rust cache retains dependency artifacts, not the changing workspace crate, so Clippy still recompiles and analyzes the PR's own source; do not create per-commit caches expecting to eliminate that work.
 
 ## Development and review workflow
 

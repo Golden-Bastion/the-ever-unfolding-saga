@@ -1,8 +1,8 @@
-# The Ever-Unfolding Saga — Canonical Design Principles
+# Irondahl — Canonical Design Principles
 
 This document is the canonical home for cross-project product principles and constraints. It describes intended direction, not implementation status. Detailed specifications define how individual systems should realise these principles; the roadmap records what is implemented and what remains.
 
-Older descriptions of TEUS as fundamentally text-first, a survival game, a full life simulator, or a death-and-legacy simulator are superseded. The intended experience is a personal saga in a living world, experienced through adventure. See [Narrative Direction](design/narrative-direction.md) for the complete creative direction.
+Older descriptions of Irondahl as fundamentally text-first, a survival game, a full life simulator, or a death-and-legacy simulator are superseded. The intended experience is a personal saga in a living world, experienced through adventure. See [Narrative Direction](design/narrative-direction.md) for the complete creative direction.
 
 ## 1. Identity and player agency
 
@@ -53,7 +53,7 @@ See [NPC Behaviour](design/npc-behavior.md), [Social Influence and Organizations
 
 ## 5. Scope, challenge, and player understanding
 
-- **Focused depth over exhaustive simulation.** TEUS is not a full life simulator, an exhaustive career catalogue, a full crafting or business-management simulator, a survival-maintenance game, or a grand-strategy game.
+- **Focused depth over exhaustive simulation.** Irondahl is not a full life simulator, an exhaustive career catalogue, a full crafting or business-management simulator, a survival-maintenance game, or a grand-strategy game.
 - **Supporting activities connect to shared systems.** Gathering, crafting, alchemy, trade, livelihoods, preparation, and command should reinforce exploration and adventure through shared resources, time, people, and organizations.
 - **No selectable or adaptive difficulty.** Challenge follows coherent world rules. Accessibility options remove interaction and presentation barriers; they do not secretly rebalance threats.
 - **Preparation is progression.** Knowledge, equipment, supplies, allies, relationships, tactics, and experience provide ways to meet demanding situations.

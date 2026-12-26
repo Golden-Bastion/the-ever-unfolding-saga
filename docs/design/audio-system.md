@@ -2,7 +2,7 @@
 
 > Design record migrated from [GitHub issue #230](https://github.com/Irondahl/Irondahl/issues/230). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
-Define and implement a proper audio/music system for The Ever-Unfolding Saga.
+Define and implement a proper audio/music system for Irondahl.
 
 The initial audio-system implementation is part of the current v0.53.x development line; see the root roadmap for its remaining scope and sequencing. This document defines the intended boundaries and acceptance criteria. Keep the first implementation small and state/event-driven; soundtrack breadth can grow as gameplay states and atmosphere become more stable.
 
@@ -17,11 +17,11 @@ The initial audio-system implementation is part of the current v0.53.x developme
 
 ## Implementation boundary
 
-Verdandi is the single audio engine for TEUS. It owns seeded procedural composition, musical layers and stingers, procedural sound generation, PCM playback, mixing, looping, fades, and independent music/effects/ambience buses. Its Bevy 0.20 plugin supplies the application's audio output and exposes one unified controller.
+Verdandi is the single audio engine for Irondahl. It owns seeded procedural composition, musical layers and stingers, procedural sound generation, PCM playback, mixing, looping, fades, and independent music/effects/ambience buses. Its Bevy 0.20 plugin supplies the application's audio output and exposes one unified controller.
 
-TEUS owns authoritative state resolution and maps gameplay contexts and semantic gameplay events to Verdandi controls and generators. It does not maintain a parallel Bevy audio player, cue queue, or mixer. Host-owned recordings, if introduced later, must be decoded to PCM off the audio callback and supplied as Verdandi clips.
+Irondahl owns authoritative state resolution and maps gameplay contexts and semantic gameplay events to Verdandi controls and generators. It does not maintain a parallel Bevy audio player, cue queue, or mixer. Host-owned recordings, if introduced later, must be decoded to PCM off the audio callback and supplied as Verdandi clips.
 
-Current integration and remaining event wiring are documented in [the audio system reference](../systems/audio.md). Verdandi issues [#19](https://github.com/Irondahl/verdandi/issues/19) (transport and gain controls) and [#20](https://github.com/Irondahl/verdandi/issues/20) (non-musical playback) are complete. TEUS connects Realistic footsteps, combat contact/handling cues, outdoor wind ambience, and the distinct defeat/retreat music stingers. Remaining Verdandi work is tracked in [#45](https://github.com/Irondahl/verdandi/issues/45) (additional environmental ambience generators) and [#46](https://github.com/Irondahl/verdandi/issues/46) (non-contact weapon swings).
+Current integration and remaining event wiring are documented in [the audio system reference](../systems/audio.md). Verdandi issues [#19](https://github.com/Irondahl/verdandi/issues/19) (transport and gain controls) and [#20](https://github.com/Irondahl/verdandi/issues/20) (non-musical playback) are complete. Irondahl connects Realistic footsteps, combat contact/handling cues, outdoor wind ambience, and the distinct defeat/retreat music stingers. Remaining Verdandi work is tracked in [#45](https://github.com/Irondahl/verdandi/issues/45) (additional environmental ambience generators) and [#46](https://github.com/Irondahl/verdandi/issues/46) (non-contact weapon swings).
 
 ## Initial soundtrack candidates
 - Main/title theme

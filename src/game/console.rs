@@ -17,9 +17,7 @@ pub(crate) struct ConsoleSession {
 impl Default for ConsoleSession {
     fn default() -> Self {
         let mut state = console_ui::ConsoleState::default();
-        state
-            .output
-            .push("The Ever-Unfolding Saga developer console".into());
+        state.output.push("Irondahl developer console".into());
         state
             .output
             .push("help for commands | Tab completion | Esc closes".into());

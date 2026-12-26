@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Benchmark Lab is an on-device developer tool available from Developer Tools on desktop and Android. It runs controlled workloads through TEUS's existing production code paths without modifying campaign state or saves. It is a benchmark suite, not a continuous general-purpose profiler.
+Benchmark Lab is an on-device developer tool available from Developer Tools on desktop and Android. It runs controlled workloads through Irondahl's existing production code paths without modifying campaign state or saves. It is a benchmark suite, not a continuous general-purpose profiler.
 
 Each workload advances one sample per application frame. Warm-up samples are discarded; measured samples are summarized when a stage completes. This bounds synchronous work and gives rendering workloads time to settle before frame-pacing samples are collected.
 
@@ -24,7 +24,7 @@ Each workload advances one sample per application frame. Warm-up samples are dis
 
 Spatial-scene rendering adds one extra warm-up frame per stage so the production renderer can build the scene before frame-pacing measurements begin.
 
-Seeds advance deterministically within a run. Profile dimensions and sample counts are fixed so runs can be repeated and compared. For cross-device comparisons, use the same TEUS version, build configuration, workload, profile, display resolution, and thermal/power conditions. Record the device model and OS version separately; in-tool target metadata reports OS, CPU architecture, and debug/release build.
+Seeds advance deterministically within a run. Profile dimensions and sample counts are fixed so runs can be repeated and compared. For cross-device comparisons, use the same Irondahl version, build configuration, workload, profile, display resolution, and thermal/power conditions. Record the device model and OS version separately; in-tool target metadata reports OS, CPU architecture, and debug/release build.
 
 Leaving Benchmark Lab stops an active run. Spatial-scene fixtures and their temporary surface projection are transient and are removed after a run, stop, or screen exit. The spatial camera scale, previous exploration position, and previous surface projection are restored. The Benchmark Lab UI remains static during sampling and refreshes when the run completes, avoiding repeated screen-tree rebuilds in the measured workload.
 

@@ -19,7 +19,7 @@ pub(crate) fn appearance_slot_has_none_choice(slot: &str) -> bool {
 /// Stable save marker for an explicit empty choice. Missing markers retain the
 /// legacy behavior of resolving to the slot's first available part.
 pub(crate) fn appearance_slot_none_id(slot: &str) -> String {
-    format!("__teus_none__:{slot}")
+    format!("none:irondahl:{slot}")
 }
 
 pub(crate) fn appearance_slot_choice_count(slot: &str, part_count: usize) -> usize {
@@ -72,7 +72,13 @@ pub(crate) fn resolve_character_portrait(
     let mut selected = Vec::new();
     for (slot, candidates) in selectable_player_parts(parts) {
         let none_id = appearance_slot_none_id(&slot);
-        if selected_ids.contains(none_id.as_str()) {
+        let has_none_choice = selected_ids.contains(none_id.as_str())
+            || selected_ids.iter().any(|id| {
+                id.strip_prefix("__")
+                    .and_then(|value| value.strip_suffix(&format!("_none__:{slot}")))
+                    .is_some_and(|prefix| !prefix.is_empty())
+            });
+        if has_none_choice {
             continue;
         }
         let chosen = candidates

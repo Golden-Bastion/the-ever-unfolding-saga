@@ -1,10 +1,10 @@
 # Narrative Direction: A Personal Saga in a Living World
 
-This document defines the intended identity and narrative philosophy of The Ever-Unfolding Saga. It complements the [game vision](game-vision.md), [primary player experience](primary-player-experience.md), and [canonical design principles](../design-principles.md). It records product direction, not implementation status.
+This document defines the intended identity and narrative philosophy of Irondahl. It complements the [game vision](game-vision.md), [primary player experience](primary-player-experience.md), and [canonical design principles](../design-principles.md). It records product direction, not implementation status.
 
 ## Identity
 
-**The Ever-Unfolding Saga is a personal saga set in a living world, experienced through adventure.**
+**Irondahl is a personal saga set in a living world, experienced through adventure.**
 
 The three parts have a deliberate hierarchy:
 
@@ -32,13 +32,13 @@ The world has its own history, people, rules, conflicts, and momentum before the
 
 Within that world, the player has substantial agency to decide what matters to their character. They may pursue an authored adventure, follow a personal ambition, explore without a fixed goal, build relationships, trade, fight, investigate, or walk away from an opportunity. The world shapes which possibilities are available and what they cost; the player decides which possibilities to pursue.
 
-This is not a full life simulator. TEUS should not attempt to provide hundreds of shallow careers, professions, or unrelated occupation-management loops. It should provide a focused set of meaningful activities with depth and systemic connections. Trade, for example, can be a substantial pursuit without requiring a standalone business-management game. A character's life should emerge from choices and interactions among shared systems, not from selecting one of an enormous catalogue of simulated jobs.
+This is not a full life simulator. Irondahl should not attempt to provide hundreds of shallow careers, professions, or unrelated occupation-management loops. It should provide a focused set of meaningful activities with depth and systemic connections. Trade, for example, can be a substantial pursuit without requiring a standalone business-management game. A character's life should emerge from choices and interactions among shared systems, not from selecting one of an enormous catalogue of simulated jobs.
 
 There is no mandatory grand destiny, prescribed protagonist identity, or required main storyline that defines a successful life. Authored stories are meaningful opportunities, not compulsory routes. A player may ignore a major plot, pursue a smaller personal goal, or allow an unexpected situation to become the defining experience of a character's life.
 
 ## Narrative model: authored quality with procedural breadth
 
-TEUS uses a deliberate hybrid model, leaning toward authored quality rather than maximising authored or generated content volume.
+Irondahl uses a deliberate hybrid model, leaning toward authored quality rather than maximising authored or generated content volume.
 
 **Procedural systems establish circumstances and possibilities.** They create and evolve geography, populations, local conditions, conflicts, opportunities, discoveries, and consequences within the limits of supported simulation. They make the world varied and capable of producing situations the player did not plan.
 
@@ -110,7 +110,7 @@ This is world reactivity, not a hidden difficulty system. The game must not secr
 
 ## Design boundaries
 
-- Do not turn TEUS into a full life, career, or occupation simulator.
+- Do not turn Irondahl into a full life, career, or occupation simulator.
 - Do not equate an enormous quantity of generated content with meaningful narrative depth.
 - Do not make a single authored main storyline mandatory for a successful character life.
 - Do not require every adventure to be emotionally intense, relationship-driven, or world-shaking.
@@ -125,6 +125,6 @@ This is world reactivity, not a hidden difficulty system. The game must not secr
 
 ## Governing test
 
-A feature, story, or system belongs in TEUS when it helps create a more meaningful personal saga: it gives the character a worthwhile possibility, creates a coherent challenge or decision, deepens the world they inhabit, or leaves an outcome that makes the adventure feel earned and complete.
+A feature, story, or system belongs in Irondahl when it helps create a more meaningful personal saga: it gives the character a worthwhile possibility, creates a coherent challenge or decision, deepens the world they inhabit, or leaves an outcome that makes the adventure feel earned and complete.
 
 The central question is not how much content the game can generate. It is whether the player's experiences can become a life and a saga worth remembering.

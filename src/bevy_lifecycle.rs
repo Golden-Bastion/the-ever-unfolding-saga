@@ -983,7 +983,7 @@ fn import_save(lifecycle: &mut LifecycleState) {
     {
         let Some(source) = rfd::FileDialog::new()
             .set_title("Import a save")
-            .add_filter("The Ever-Unfolding Saga saves", &["gz", "json", "save"])
+            .add_filter("Irondahl saves", &["gz", "json", "save"])
             .pick_file()
         else {
             lifecycle.message = Some("Save import cancelled.".to_string());
@@ -1028,7 +1028,7 @@ fn export_save(lifecycle: &mut LifecycleState, source: &Path) {
     let file_name = source
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "ever_unfolding_saga_save.json.gz".to_string());
+        .unwrap_or_else(|| "irondahl_save.json.gz".to_string());
 
     #[cfg(not(target_os = "android"))]
     {
@@ -1403,7 +1403,7 @@ fn should_render_lifecycle(current_screen: Option<ScreenId>) -> bool {
 fn display_version_label() -> String {
     format_display_version(
         env!("CARGO_PKG_VERSION"),
-        option_env!("EVER_UNFOLDING_SAGA_VERSION_SUFFIX"),
+        option_env!("IRONDAHL_VERSION_SUFFIX"),
     )
 }
 
@@ -1423,14 +1423,30 @@ fn render(
     portrait_images: &mut PortraitImageCache,
 ) {
     let root = if lifecycle.phase == LifecyclePhase::Start {
-        bevy_presentation::spawn_screen_with_right_detail(
-            commands,
-            "THE EVER-UNFOLDING SAGA",
-            display_version_label(),
-        )
+        bevy_presentation::spawn_screen_with_right_detail(commands, "", display_version_label())
     } else {
-        bevy_presentation::spawn_screen(commands, "THE EVER-UNFOLDING SAGA")
+        bevy_presentation::spawn_screen(commands, "Irondahl")
     };
+    if lifecycle.phase == LifecyclePhase::Start {
+        match crate::asset_loading::load_image_from_data(images, "branding/irondahl-emblem.png") {
+            Ok(image) => {
+                let emblem = commands
+                    .spawn((
+                        ImageNode::new(image),
+                        Node {
+                            width: px(220.0),
+                            height: px(220.0),
+                            align_self: AlignSelf::Center,
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    ))
+                    .id();
+                commands.entity(root).add_child(emblem);
+            }
+            Err(error) => bevy::log::warn!("Could not load the Irondahl splash emblem: {error}"),
+        }
+    }
     let panel = match lifecycle.phase {
         LifecyclePhase::Start => bevy_presentation::spawn_fixed_panel(commands, root),
         LifecyclePhase::CreateCharacter => {

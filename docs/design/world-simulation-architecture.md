@@ -4,7 +4,7 @@
 
 ## Architectural direction
 
-TEUS will use a **centralized authoritative world-state model with modular domain processors**.
+Irondahl will use a **centralized authoritative world-state model with modular domain processors**.
 
 The central model is the coherent authoritative representation of world state. It is not a single monolithic simulator, and it does not mean every system may freely mutate every field. Specialized domain processors own the rules and controlled write access for the state within their responsibility.
 

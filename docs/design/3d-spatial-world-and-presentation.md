@@ -1,6 +1,6 @@
 # 3D Spatial World and Presentation Architecture
 
-> Status: approved target design. This document records the intended spatial foundation for TEUS. It does not claim that the production game already implements it. The private [TEUS Lab repository](https://github.com/Irondahl/teus-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
+> Status: approved target design. This document records the intended spatial foundation for Irondahl. It does not claim that the production game already implements it. The private [Irondahl Lab repository](https://github.com/Irondahl/Irondahl-lab) remains the place for isolated 3D prototypes, technical experiments, and validation evidence.
 
 ## Purpose
 
@@ -51,7 +51,7 @@ The source area remains the active narrative/spatial area while the character is
 
 Gameplay uses actual three-dimensional positions and geometry. At minimum, authoritative spatial rules account for all three spatial axes.
 
-This does not require realistic 3D artwork or a conventional first-person/third-person 3D presentation. TEUS may retain:
+This does not require realistic 3D artwork or a conventional first-person/third-person 3D presentation. Irondahl may retain:
 
 - 2D pixel-art characters, creatures, props, effects, and environmental textures.
 - Sprite sheets and authored frame-based animation.
@@ -111,7 +111,7 @@ Persistent changes must be stored as authoritative world changes or stable modif
 
 ## 7. Gameplay-driven physical simulation
 
-TEUS is a game, not a scientific simulator. Simulate physical processes when they produce meaningful gameplay, believable consequences, or useful systemic interactions. Choose an abstraction appropriate to the experience rather than pursuing physical accuracy for its own sake.
+Irondahl is a game, not a scientific simulator. Simulate physical processes when they produce meaningful gameplay, believable consequences, or useful systemic interactions. Choose an abstraction appropriate to the experience rather than pursuing physical accuracy for its own sake.
 
 Examples include fire spreading among suitable materials, smoke affecting visibility, water following terrain and interacting with passages, falling objects, structural collapse, and damage propagation. These are examples of possible capabilities, not a commitment to implement all of them at once.
 
@@ -150,7 +150,7 @@ World-owned NPC and corpse records retain an optional absolute `GlobalSpatialPos
 
 ## 9. Spatial chunks and streaming
 
-Use uniform 16 × 16 × 16 metre base spatial chunks (16,000 mm per axis) as the common technical loading unit. This cubic layout is the initial production coordinate contract, versioned independently from macro-geography. It is a deliberately simple baseline informed by TEUS Lab's one-metre ground grid and small traversable scene; it is not yet a measured streaming-performance optimum. Desktop and representative Android profiling must validate active-chunk memory, generation/loading latency, frame pacing, and boundary prefetch before broad environments are expanded. Any later dimension/layout change must be explicit rather than silently reinterpreting persisted chunk identities. Large locations and environments are composed of more chunks, not special map types with unrelated streaming rules.
+Use uniform 16 × 16 × 16 metre base spatial chunks (16,000 mm per axis) as the common technical loading unit. This cubic layout is the initial production coordinate contract, versioned independently from macro-geography. It is a deliberately simple baseline informed by Irondahl Lab's one-metre ground grid and small traversable scene; it is not yet a measured streaming-performance optimum. Desktop and representative Android profiling must validate active-chunk memory, generation/loading latency, frame pacing, and boundary prefetch before broad environments are expanded. Any later dimension/layout change must be explicit rather than silently reinterpreting persisted chunk identities. Large locations and environments are composed of more chunks, not special map types with unrelated streaming rules.
 
 The first outdoor surface-geometry increment reconstructs each 16 × 16 m horizontal chunk footprint as a 17 × 17 heightfield sampled at one-metre intervals. Its horizontal address is aligned with the X/Z axes of the cubic chunk grid; vertex elevations remain absolute global Y values. This is a geometry sampling grid over the existing 4 m local-surface projection and 32 m macro-geography lattice, not newly generated one-metre source detail. Ocean bathymetry remains unknown and is not fabricated. The v0.53.60 implementation added a bounded active/prefetch candidate planner. The v0.53.61 runtime increment adds a viewport-derived horizontal surface window for the transitional outdoor renderer, with a minimum 7 × 7 active / 9 × 9 resident window and a hard 17 × 17 residency cap. It caches and reuses heightfields, evicts derived geometry outside the window, culls non-active local scene entities, and selects NPC/corpse presentation by global chunk position where available. Prefetch is CPU geometry only, and a changed window currently rebuilds the active scene subset as a group. The v0.53.63 increment adds sparse world-owned elevation deltas on the same global one-metre vertex lattice; resident geometry and active render meshes invalidate only for chunks intersecting changed vertices, including both sides of shared edges. This remains bounded streaming within the transitional local-area representation; roaming hostile encounters can now cross authored connections between already-materialized areas, but this does not provide continuous multi-area player traversal, general NPC simulation, full environmental modification, or modification-aware collision/navigation. The viewport-derived radii are camera-coverage bounds, not performance budgets. The one-metre sampling resolution is also an initial reconstruction choice, not a validated performance target.
 
@@ -210,7 +210,7 @@ The following are not settled by this specification:
 - Rendering projection, camera controls, sprite-plane conventions, lighting, and shadow implementation details.
 - The integration of additional geometry types and gameplay systems beyond the current outdoor terrain and local-map collision window.
 
-These should be resolved through focused design and representative prototypes, not guessed in this document. Real-time shadows remain deferred while the TEUS Lab mobile shadow issue is unresolved.
+These should be resolved through focused design and representative prototypes, not guessed in this document. Real-time shadows remain deferred while the Irondahl Lab mobile shadow issue is unresolved.
 
 ## Related specifications
 

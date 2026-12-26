@@ -18,12 +18,12 @@ def hasReleaseSigning = [
 ].every { value -> value != null && !value.isEmpty() }
 
 android {
-    namespace 'com.rightward.everunfoldingsaga'
+    namespace 'com.irondahl.game'
     compileSdk 34
     ndkVersion "28.2.13676358"
 
     defaultConfig {
-        applicationId "com.rightward.everunfoldingsaga"
+        applicationId "com.irondahl.game"
         minSdk 31
         targetSdk 33
         versionCode androidVersionCode

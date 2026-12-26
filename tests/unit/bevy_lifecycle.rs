@@ -51,7 +51,7 @@ fn load_save_action_indices_reserve_footer_and_confirmation_actions() {
 #[test]
 fn deleting_a_save_requires_confirmation_before_removing_the_file() {
     let directory = std::env::temp_dir().join(format!(
-        "teus-save-delete-test-{}-{}",
+        "Irondahl-save-delete-test-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -107,7 +107,7 @@ fn deleting_a_save_requires_confirmation_before_removing_the_file() {
 #[test]
 fn cancelling_save_deletion_keeps_the_file_and_restores_the_row_action() {
     let directory = std::env::temp_dir().join(format!(
-        "teus-save-delete-cancel-test-{}-{}",
+        "Irondahl-save-delete-cancel-test-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -453,7 +453,7 @@ fn character_save_paths_use_the_dedicated_saves_directory() {
     assert_eq!(path.parent(), Some(saves_dir.as_path()));
     assert_eq!(
         path.file_name().and_then(|name| name.to_str()),
-        Some("ever_unfolding_saga_save_Ash Walker.json.gz")
+        Some("irondahl_save_Ash Walker.json.gz")
     );
 }
 

@@ -1,4 +1,6 @@
-# The Ever-Unfolding Saga
+# Irondahl
+
+![Irondahl emblem](data/assets/branding/irondahl-emblem.png)
 
 A dark-fantasy RPG built in Rust: a personal saga set in a living world, experienced through adventure. The shipped game uses a Bevy graphical frontend while keeping gameplay and presentation models independent of the engine.
 
@@ -23,14 +25,14 @@ The game is inspired by the atmosphere and themes of dark fantasy: dangerous roa
 
 ## Core Concept
 
-TEUS is a personal saga set in a living dark-fantasy world, experienced through adventure. The player shapes a character's life within a world that exists independently of them; procedural systems provide breadth while authored content creates distinctive experiences. The game focuses on meaningful interconnected pursuits rather than a full life simulator. Important actions may leave consequences beyond a single character's life.
+Irondahl is a personal saga set in a living dark-fantasy world, experienced through adventure. The player shapes a character's life within a world that exists independently of them; procedural systems provide breadth while authored content creates distinctive experiences. The game focuses on meaningful interconnected pursuits rather than a full life simulator. Important actions may leave consequences beyond a single character's life.
 
 See [Narrative Direction](docs/design/narrative-direction.md) for the creative vision and emotional priorities, [Game Vision](docs/design/game-vision.md) for the product pillars, and [Design Principles](docs/design-principles.md) for the canonical cross-project constraints.
 
 ## Project Structure
 
 ```text
-ever_unfolding_saga
+irondahl
 ├── data
 │   ├── assets
 │   ├── mods
@@ -73,7 +75,7 @@ ever_unfolding_saga
 
 ## Saves
 
-Save files are stored as gzip-compressed JSON using a character-specific filename such as `ever_unfolding_saga_save_Ash Walker.json.gz`. The rebranded application uses a new private data directory, so existing installation data is not discovered automatically. Export important saves from the previous installation and import them into the new one before removing the old installation.
+Save files are stored as gzip-compressed JSON using a character-specific filename such as `irondahl_save_Ash Walker.json.gz`. The rebrand changes the desktop data directory and Android application identity, so existing installation data is not discovered automatically. Back up the old desktop data before copying needed files into the new `Irondahl` directory. On Android, export important saves from the previous installation and import them into the new app before uninstalling the old one; Android treats the new application ID as a separate app.
 
 ## Building
 
@@ -94,7 +96,7 @@ cargo run -r
 or run the built release directly:
 
 ```sh
-./ever_unfolding_saga
+./irondahl
 ```
 
 ### Release targets

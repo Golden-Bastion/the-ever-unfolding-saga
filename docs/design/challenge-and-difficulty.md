@@ -1,6 +1,6 @@
 # Challenge and Difficulty Philosophy
 
-This document defines the intended challenge model for The Ever-Unfolding Saga. It supersedes any older design wording that promises selectable difficulty presets or gameplay difficulty sliders. It describes intended design, not a claim that every supporting system is implemented.
+This document defines the intended challenge model for Irondahl. It supersedes any older design wording that promises selectable difficulty presets or gameplay difficulty sliders. It describes intended design, not a claim that every supporting system is implemented.
 
 ## Goal
 

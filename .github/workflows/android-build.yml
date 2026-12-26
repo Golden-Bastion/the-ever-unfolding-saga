@@ -257,17 +257,17 @@ jobs:
               exit 1
             fi
 
-            keystore_file="$RUNNER_TEMP/ever-unfolding-saga-release.keystore"
+            keystore_file="$RUNNER_TEMP/irondahl-release.keystore"
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_file"
           else
             if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
-              keystore_file="$RUNNER_TEMP/ever-unfolding-saga-release.keystore"
+              keystore_file="$RUNNER_TEMP/irondahl-release.keystore"
               printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_file"
             else
-              keystore_file="$RUNNER_TEMP/ever-unfolding-saga-ci.keystore"
+              keystore_file="$RUNNER_TEMP/irondahl-ci.keystore"
               store_password="$(openssl rand -hex 24)"
               key_password="$(openssl rand -hex 24)"
-              key_alias="ever-unfolding-saga-ci"
+              key_alias="irondahl-ci"
               keytool -genkeypair -noprompt \
                 -keystore "$keystore_file" \
                 -storepass "$store_password" \
@@ -276,7 +276,7 @@ jobs:
                 -keyalg RSA \
                 -keysize 2048 \
                 -validity 1 \
-                -dname "CN=The Ever-Unfolding Saga CI,O=Right Ward,C=XX"
+                -dname "CN=Irondahl CI,O=Right Ward,C=XX"
 
               echo "ANDROID_KEYSTORE_PASSWORD=$store_password" >> "$GITHUB_ENV"
               echo "ANDROID_KEY_ALIAS=$key_alias" >> "$GITHUB_ENV"
@@ -293,7 +293,7 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
-          EVER_UNFOLDING_SAGA_VERSION_SUFFIX: ${{ inputs.version_suffix }}
+          IRONDAHL_VERSION_SUFFIX: ${{ inputs.version_suffix }}
         run: |
           set -o pipefail
 
@@ -340,7 +340,7 @@ jobs:
           cargo_args=(build --release --target "$TARGET")
           cargo "${cargo_args[@]}"
 
-          so_file="target/$TARGET/release/libever_unfolding_saga.so"
+          so_file="target/$TARGET/release/libirondahl.so"
           if [[ ! -s "$so_file" ]]; then
             echo "Android native library was not produced: $so_file"
             exit 1
@@ -360,17 +360,17 @@ jobs:
 
           echo "=== existing android_main export gate ==="
           if ! "$llvm_nm" -D "$so_file" | grep -qE ' [Tt] android_main$'; then
-            echo "libever_unfolding_saga.so does not export android_main; GameActivity cannot start it."
+            echo "libirondahl.so does not export android_main; GameActivity cannot start it."
             exit 1
           fi
 
           mkdir -p "android/app/src/main/jniLibs/${{ matrix.abi }}"
-          cp "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libever_unfolding_saga.so"
+          cp "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libirondahl.so"
 
           echo "=== Native library staged for Gradle ==="
-          stat "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libever_unfolding_saga.so"
-          file "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libever_unfolding_saga.so"
-          sha256sum "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libever_unfolding_saga.so"
+          stat "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libirondahl.so"
+          file "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libirondahl.so"
+          sha256sum "$so_file" "android/app/src/main/jniLibs/${{ matrix.abi }}/libirondahl.so"
 
       - name: Stage legal notices as APK assets
         shell: bash
@@ -434,7 +434,7 @@ jobs:
 
           safe_ref="${{ needs.prepare.outputs.artifact_ref }}"
           safe_ref="${safe_ref//\//-}"
-          apk_name="teus-${safe_ref}-android-${{ matrix.arch }}.apk"
+          apk_name="Irondahl-${safe_ref}-android-${{ matrix.arch }}.apk"
           cp "$apk" "../$apk_name"
           echo "APK_NAME=$apk_name" >> "$GITHUB_ENV"
           echo "Created $apk_name"
@@ -450,7 +450,7 @@ jobs:
 
           {
             echo "=== Gradle native-library intermediates ==="
-            find app/build/intermediates -type f -name 'libever_unfolding_saga.so' -printf '%s bytes %p\n' | sort -n || true
+            find app/build/intermediates -type f -name 'libirondahl.so' -printf '%s bytes %p\n' | sort -n || true
 
             echo "=== APK metadata ==="
             stat "$apk"
@@ -555,7 +555,7 @@ jobs:
       - name: Download Android APK artifacts
         uses: actions/download-artifact@v8.0.1
         with:
-          pattern: teus-*-android-*.apk
+          pattern: Irondahl-*-android-*.apk
           path: dist
           merge-multiple: true
 
@@ -647,14 +647,14 @@ jobs:
           set -euo pipefail
 
           expected_assets=(
-            "teus-$TAG_NAME-linux-x86_64.tar.xz"
-            "teus-$TAG_NAME-linux-aarch64.tar.xz"
-            "teus-$TAG_NAME-macos-aarch64.tar.xz"
-            "teus-$TAG_NAME-windows-x86_64.zip"
-            "teus-$TAG_NAME-windows-aarch64.zip"
-            "teus-$TAG_NAME-android-x86_64.apk"
-            "teus-$TAG_NAME-android-aarch64.apk"
-            "teus-$TAG_NAME-android-armv7.apk"
+            "Irondahl-$TAG_NAME-linux-x86_64.tar.xz"
+            "Irondahl-$TAG_NAME-linux-aarch64.tar.xz"
+            "Irondahl-$TAG_NAME-macos-aarch64.tar.xz"
+            "Irondahl-$TAG_NAME-windows-x86_64.zip"
+            "Irondahl-$TAG_NAME-windows-aarch64.zip"
+            "Irondahl-$TAG_NAME-android-x86_64.apk"
+            "Irondahl-$TAG_NAME-android-aarch64.apk"
+            "Irondahl-$TAG_NAME-android-armv7.apk"
           )
 
           missing=()
@@ -687,7 +687,7 @@ jobs:
           gh release download "$TAG_NAME" \
             --repo "$GITHUB_REPOSITORY" \
             --dir dist \
-            --pattern 'teus-*'
+            --pattern 'Irondahl-*'
 
           for asset in "${expected_assets[@]}"; do
             if [[ ! -s "dist/$asset" ]]; then
@@ -708,21 +708,21 @@ jobs:
           mkdir -p "$build_root"
 
           for channel in linux-x86_64 linux-aarch64 macos-aarch64; do
-            archive="dist/teus-$TAG_NAME-$channel.tar.xz"
+            archive="dist/Irondahl-$TAG_NAME-$channel.tar.xz"
             destination="$build_root/$channel"
             mkdir -p "$destination"
             tar -xJf "$archive" --strip-components=1 -C "$destination"
 
-            if [[ ! -d "$destination/data" || ! -f "$destination/ever_unfolding_saga" ]]; then
+            if [[ ! -d "$destination/data" || ! -f "$destination/irondahl" ]]; then
               echo "Unexpected desktop package contents in $archive."
               exit 1
             fi
-            chmod +x "$destination/ever_unfolding_saga"
+            chmod +x "$destination/irondahl"
           done
 
           for channel in windows-x86_64 windows-aarch64; do
-            archive="dist/teus-$TAG_NAME-$channel.zip"
-            archive_root="teus-$TAG_NAME-$channel"
+            archive="dist/Irondahl-$TAG_NAME-$channel.zip"
+            archive_root="Irondahl-$TAG_NAME-$channel"
             extract_dir="$RUNNER_TEMP/itch-extract-$channel"
             destination="$build_root/$channel"
             mkdir -p "$extract_dir" "$destination"
@@ -734,7 +734,7 @@ jobs:
             fi
             cp -a "$extract_dir/$archive_root/." "$destination/"
 
-            if [[ ! -d "$destination/data" || ! -f "$destination/ever_unfolding_saga.exe" ]]; then
+            if [[ ! -d "$destination/data" || ! -f "$destination/irondahl.exe" ]]; then
               echo "Unexpected desktop package contents in $archive."
               exit 1
             fi
@@ -756,7 +756,7 @@ jobs:
           done
 
           for arch in x86_64 aarch64 armv7; do
-            apk="dist/teus-$TAG_NAME-android-$arch.apk"
+            apk="dist/Irondahl-$TAG_NAME-android-$arch.apk"
             channel="android-$arch"
             echo "Publishing $channel"
             butler push "$apk" "$ITCHIO_TARGET:$channel" --userversion "$TAG_NAME"

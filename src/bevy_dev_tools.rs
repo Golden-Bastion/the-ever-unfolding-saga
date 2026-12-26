@@ -1859,14 +1859,14 @@ fn export_world_lab_fixture(state: &mut DeveloperToolsState, spatial: &SpatialEx
     let file_name = saved
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "world-lab-fixture.teus-map.json".to_string());
+        .unwrap_or_else(|| "world-lab-fixture.Irondahl-map.json".to_string());
 
     #[cfg(not(target_os = "android"))]
     {
         let Some(destination) = rfd::FileDialog::new()
             .set_title("Export World Lab fixture")
             .set_file_name(&file_name)
-            .add_filter("TEUS spatial map fixtures", &["json"])
+            .add_filter("Irondahl spatial map fixtures", &["json"])
             .save_file()
         else {
             state.world_lab_status = Some(format!(
@@ -1917,7 +1917,7 @@ fn import_world_lab_fixture(
     {
         let Some(source) = rfd::FileDialog::new()
             .set_title("Import a World Lab fixture")
-            .add_filter("TEUS spatial map fixtures", &["json"])
+            .add_filter("Irondahl spatial map fixtures", &["json"])
             .pick_file()
         else {
             state.world_lab_status = Some("Fixture import cancelled.".into());

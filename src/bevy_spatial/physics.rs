@@ -1,4 +1,4 @@
-//! Production Rapier collision and movement for TEUS spatial exploration.
+//! Production Rapier collision and movement for Irondahl spatial exploration.
 //!
 //! Physics runs in a bounded local frame. Global signed-millimetre positions remain
 //! authoritative; the 2D sprite renderer consumes the resolved gameplay position.
@@ -384,9 +384,9 @@ pub(super) fn prepare_physics_world(
                 .spawn((
                     SpatialPhysicsCollider,
                     Name::new(if index == 0 {
-                        "TEUS spatial terrain collider"
+                        "Irondahl spatial terrain collider"
                     } else {
-                        "TEUS spatial obstacle compound"
+                        "Irondahl spatial obstacle compound"
                     }),
                     RigidBody::Fixed,
                     collider,
@@ -406,7 +406,7 @@ pub(super) fn prepare_physics_world(
         let entity = commands
             .spawn((
                 SpatialPhysicsCharacter,
-                Name::new("TEUS spatial character controller"),
+                Name::new("Irondahl spatial character controller"),
                 RigidBody::KinematicPositionBased,
                 TransformInterpolation::default(),
                 Collider::capsule_y(PHYSICS_CAPSULE_HALF_SEGMENT_M, PHYSICS_CAPSULE_RADIUS_M),
