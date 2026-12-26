@@ -230,7 +230,7 @@ This file records completed work in the current unreleased development line. Old
 - Added chunk-centred, sea-level physics origins. The kinematic body and stitched collider rebase on chunk changes while the authoritative global signed-millimetre position remains unchanged. Physics entities and transient velocity are reconstructed after save/load; they are not serialized.
 - Ordered Rapier writeback before camera, sprite, interaction, and save synchronization. The existing pixel-art 2D renderer remains in place.
 - Kept the existing location-centred presentation cap at approximately 7.85 km per horizontal axis. Local physics rebasing is in place, but full map/sprite presentation-origin rebasing and multi-area authored content streaming remain separate work.
-- Did not enable PBR, debug-renderer, lighting, or shadow features. Real-time shadows remain deferred pending the TEUS Lab mobile shadow investigation.
+- Did not enable PBR, debug-renderer, lighting, or shadow features. Real-time shadows remain deferred pending the Irondahl Lab mobile shadow investigation.
 - Updated spatial system references, architecture/design documents, roadmap, Cargo dependency lock, and Rust/Android version metadata to 0.53.84. Automated and physical-device validation remain subject to the repository's normal CI and owner playtest process.
 
 ### v0.53.83: Continuous outdoor traversal beyond local-map bounds
@@ -241,7 +241,7 @@ This file records completed work in the current unreleased development line. Old
 - Restored and saved the active character's absolute global position beyond the local map. The legacy local grid position remains clamped for map-owned systems.
 - Preserved local-map ownership of authored props, doors, rooms, encounters, exits, actors, and discoveries. These are not generated or duplicated outside their persisted map.
 - Bounded anchor-relative projection to approximately 7.85 km per horizontal axis, leaving room for the full maximum chunk window inside the existing f32 precision limit. Global-origin rebasing and authored multi-area streaming remain future work.
-- Reused TEUS's global surface sampler and active/prefetch chunk streamer. TEUS Lab's rolling-window and connected-collider experiment informed the bounded streaming review; its synthetic terrain and Rapier physics were not imported.
+- Reused Irondahl's global surface sampler and active/prefetch chunk streamer. Irondahl Lab's rolling-window and connected-collider experiment informed the bounded streaming review; its synthetic terrain and Rapier physics were not imported.
 - Updated spatial system references, roadmap, changelog, and Rust/Android version metadata to 0.53.83.
 
 ### v0.53.82: Gothic scrollbars and Start-screen framing
@@ -478,7 +478,7 @@ This file records completed work in the current unreleased development line. Old
 
 - Added a renderer-independent 3D global-position contract using signed integer millimetres, with X/Z horizontal axes and Y vertical.
 - Added fixed 16-metre cubic chunk coordinates and lossless position/address conversion using Euclidean division, including negative coordinates, exact boundaries, and checked overflow behavior.
-- Calibrated the initial chunk dimension against TEUS Lab's one-metre grid and 8×8-metre scene scale. This is a coordinate/layout baseline, not a claim of measured desktop or Android streaming performance.
+- Calibrated the initial chunk dimension against Irondahl Lab's one-metre grid and 8×8-metre scene scale. This is a coordinate/layout baseline, not a claim of measured desktop or Android streaming performance.
 - Kept chunk addresses separate from macro-geography regions, named locations, renderer state, and persistence ownership. No parallel chunk save store or save-format migration was added.
 - Clarified that legacy local maps are migration inputs only; preserve consequential world state without making their container or one-map-per-location model a target constraint.
 - Added focused tests for metric scale, three-axis addressing, positive/negative boundaries, extreme signed coordinates, checked neighbors, malformed offsets, and serialization round-trips.
@@ -599,7 +599,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.40: Realistic gameplay audio integration
 
 - Connected spatial movement to Verdandi's Realistic footstep generator. Footsteps are paced by distance travelled and selected from local terrain/biome, including shallow-water splashes.
-- Added semantic combat audio requests for weapon draw, strike contact, guard/block contact, player damage, and weapon sheathing on victory or retreat. The Realistic family is selected exclusively; TEUS does not use Verdandi's Retro family.
+- Added semantic combat audio requests for weapon draw, strike contact, guard/block contact, player damage, and weapon sheathing on victory or retreat. The Realistic family is selected exclusively; Irondahl does not use Verdandi's Retro family.
 - Added a bounded gameplay-event queue and retained generated PCM clips for their playback lifetime, keeping gameplay rules separate from Verdandi playback and mixing.
 - Added a world-seeded, crossfaded Realistic wind loop for active outdoor exploration. The prepared clip is cached per world and uses Verdandi's keyed ambience loop/fade controls.
 - Did not connect rain: the current climate model exposes precipitation potential, not dynamic weather. Rain playback awaits dynamic weather; additional water/fire/cave/wildlife/settlement ambience generators are tracked in Verdandi issue #45; non-contact weapon swings are tracked in #46. Defeat/retreat musical stingers remain missing from the 0.9.0 API; follow-up work is tracked in issue #47 (after #21 was closed without those variants).
@@ -609,7 +609,7 @@ This file records completed work in the current unreleased development line. Old
 ### v0.53.39: Verdandi 0.9.0 unified audio integration
 
 - Updated the Verdandi dependency from 0.6.0 to the released 0.9.0 commit.
-- Removed TEUS's separate Bevy one-shot/loop cue queue, AudioPlayer spawning, AudioSink gain routing, and custom ambience lifecycle. Verdandi now owns music, effects, ambience, procedural generation, mixing, and playback through its unified Bevy controller.
+- Removed Irondahl's separate Bevy one-shot/loop cue queue, AudioPlayer spawning, AudioSink gain routing, and custom ambience lifecycle. Verdandi now owns music, effects, ambience, procedural generation, mixing, and playback through its unified Bevy controller.
 - Routed independent music, effects, and ambience preferences to Verdandi's three audio buses. Existing two-value settings files remain compatible; ambience defaults to 80%.
 - Kept game-state-to-music-context mapping and the existing combat-start/victory stingers. Procedural sound families are available, while gameplay event and location-ambience triggers remain to be connected.
 - Kept defeat/retreat and extensible event stingers tracked in Verdandi issue #21 at the time; the missing API follow-up is now tracked in issue #47. Issues #19 and #20 are complete.
