@@ -1,7 +1,7 @@
-title: "The Ever-Unfolding Saga"
-description: "A graphics-first, character-centred dark fantasy RPG about exploration, relationships, and adventures in a persistent world."
-url: "https://golden-bastion.github.io"
-baseurl: "/the-ever-unfolding-saga"
+title: "Irondahl"
+description: "A first-person, character-centred dark fantasy RPG about exploration, relationships, and adventures in a persistent world."
+url: "https://irondahl.github.io"
+baseurl: "/Irondahl"
 lang: "en"
 markdown: kramdown
 permalink: /blog/:year/:month/:day/:title/
@@ -18,7 +18,7 @@ header_pages:
 style: dark
 listen_for_clients_preferred_style: true
 disable_google_fonts: true
-footer: '© Golden Bastion · <a href="https://github.com/Golden-Bastion">GitHub</a> · <a href="https://golden-bastion.github.io/the-ever-unfolding-saga/feed.xml">Atom feed</a>'
+footer: '© Irondahl · <a href="https://github.com/Irondahl">GitHub</a> · <a href="https://irondahl.github.io/Irondahl/feed.xml">Atom feed</a>'
 
 feed:
   posts_limit: 20
