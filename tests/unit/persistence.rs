@@ -8,7 +8,7 @@ fn temp_dir() -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .expect("system clock should be valid")
         .as_nanos();
-    let path = std::env::temp_dir().join(format!("ever_unfolding_saga_save_tests_{}", stamp));
+    let path = std::env::temp_dir().join(format!("irondahl_save_tests_{}", stamp));
     fs::create_dir_all(&path).expect("temporary directory should be created");
     path
 }
@@ -339,7 +339,7 @@ fn character_save_path_appends_character_name() {
     let path = character_save_path(Path::new("."), "Ash Walker");
     assert_eq!(
         path,
-        PathBuf::from("./ever_unfolding_saga_save_Ash Walker.json.gz")
+        PathBuf::from("./irondahl_save_Ash Walker.json.gz")
     );
 }
 
