@@ -1,4 +1,4 @@
-The Ever-Unfolding Saga - Android (Java/Gradle) dependencies
+Irondahl - Android (Java/Gradle) dependencies
 
 The Android app wrapper links the following libraries directly (versions from
 android/gradle/libs.versions.toml at the time of writing):
