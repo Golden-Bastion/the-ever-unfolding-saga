@@ -1,6 +1,6 @@
 # Design specifications
 
-This directory contains the detailed design contracts for TEUS. These documents describe intended behavior, scope, boundaries, and acceptance criteria; they are not implementation-status reports. The canonical high-level principles live in [../design-principles.md](../design-principles.md). The authoritative list and sequencing of unfinished work live in [../../ROADMAP.md](../../ROADMAP.md).
+This directory contains the detailed design contracts for Irondahl. These documents describe intended behavior, scope, boundaries, and acceptance criteria; they are not implementation-status reports. The canonical high-level principles live in [../design-principles.md](../design-principles.md). The authoritative list and sequencing of unfinished work live in [../../ROADMAP.md](../../ROADMAP.md).
 
 ## Product and player experience
 
