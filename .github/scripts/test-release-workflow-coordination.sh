@@ -38,11 +38,11 @@ require "$ci_workflow" 'retention-days: 7' \
     "desktop workflow artifacts must retain their independent recovery window"
 require "$ci_workflow" 'needs: [prep_build_matrix, build, prepare_release]' \
     "final publication must wait for both desktop builds and draft creation"
-require "$ci_workflow" 'teus-$TAG_NAME-android-x86_64.apk' \
+require "$ci_workflow" 'Irondahl-$TAG_NAME-android-x86_64.apk' \
     "final publication must require the Android x86_64 APK"
-require "$ci_workflow" 'teus-$TAG_NAME-android-aarch64.apk' \
+require "$ci_workflow" 'Irondahl-$TAG_NAME-android-aarch64.apk' \
     "final publication must require the Android AArch64 APK"
-require "$ci_workflow" 'teus-$TAG_NAME-android-armv7.apk' \
+require "$ci_workflow" 'Irondahl-$TAG_NAME-android-armv7.apk' \
     "final publication must require the Android ARMv7 APK"
 require "$ci_workflow" '-F draft=false' \
     "the release must only be published after asset verification"
