@@ -7,8 +7,8 @@ The audio manager is a Bevy presentation adapter. It consumes authoritative life
 The ownership boundary is now:
 
 - **Verdandi** owns procedural music, procedural sound generation, the sound mixer, one-shots, keyed loops, fades, and the independent music/effects/ambience buses.
-- **Bevy** supplies application audio output through Verdandi's Bevy 0.20 plugin. TEUS does not create separate Bevy audio players, maintain a parallel cue queue, or implement its own sound mixer.
-- **TEUS** resolves game context, decides when gameplay events should produce audio, owns persistent player preferences, and supplies any future decoded PCM clips to Verdandi.
+- **Bevy** supplies application audio output through Verdandi's Bevy 0.20 plugin. Irondahl does not create separate Bevy audio players, maintain a parallel cue queue, or implement its own sound mixer.
+- **Irondahl** resolves game context, decides when gameplay events should produce audio, owns persistent player preferences, and supplies any future decoded PCM clips to Verdandi.
 
 The integrated dependency is Verdandi **0.10.0** from crates.io and is licensed under Apache-2.0. The plugin exposes one `AudioController` for music, effects, and ambience. Verdandi's procedural generators are engine-independent and do not require recorded sound assets.
 
@@ -32,20 +32,20 @@ Combat start plays Verdandi's `CombatStart` stinger. Combat results map independ
 
 Verdandi 0.10.0 supplies Retro and Realistic procedural sound families, including footsteps, impacts, breakage, weapon/equipment handling, object/tool/mechanical actions, wind, and rain. Its `AudioClip`, `AudioController`, and `SoundCategory` APIs provide resident one-shots, keyed loops, fades, and bounded voice management. Environmental acoustics can add distance, occlusion, and room reflections.
 
-TEUS no longer owns Bevy audio players, direct `AudioSink` routing, or an independent playback engine. It retains only a small context adapter for deciding when its keyed outdoor-wind loop should be active; Verdandi owns loop replacement, playback, fades, voice management, and mixing. Gameplay producers enqueue bounded semantic requests in `AudioEventQueue`; the audio adapter selects Realistic generators and submits prepared PCM through Verdandi. This queue carries gameplay meaning only—it does not implement playback, voice management, or mixing.
+Irondahl no longer owns Bevy audio players, direct `AudioSink` routing, or an independent playback engine. It retains only a small context adapter for deciding when its keyed outdoor-wind loop should be active; Verdandi owns loop replacement, playback, fades, voice management, and mixing. Gameplay producers enqueue bounded semantic requests in `AudioEventQueue`; the audio adapter selects Realistic generators and submits prepared PCM through Verdandi. This queue carries gameplay meaning only—it does not implement playback, voice management, or mixing.
 
-TEUS selects the Realistic family exclusively. Retro generators remain available in Verdandi but are not selected by the game.
+Irondahl selects the Realistic family exclusively. Retro generators remain available in Verdandi but are not selected by the game.
 
 Connected cues currently include:
 - Distance-paced footsteps selected from the current terrain and biome. Grass, dirt/sand, gravel/rubble, stone, wood bridges, snow, and shallow-water splash profiles are distinguished.
 - Weapon draw on combat entry, weapon-contact cues for attacks, block/shield contact, and a body-contact cue when the player takes damage. Victory/retreat sheathing uses the realistic weapon-handling generator.
 - A keyed, crossfaded Realistic wind loop while an outdoor spatial location is active. The generated loop is cached per world and fades out when leaving active outdoor exploration.
 
-The current world model does not yet expose dynamic weather. Climate precipitation potential is not actual weather, so TEUS does not infer rain from it or play rain as though a storm were occurring. Rain playback must wait for an authoritative dynamic-weather state.
+The current world model does not yet expose dynamic weather. Climate precipitation potential is not actual weather, so Irondahl does not infer rain from it or play rain as though a storm were occurring. Rain playback must wait for an authoritative dynamic-weather state.
 
-Verdandi 0.10.0 provides deterministic continuous environmental profiles for streams, rivers, waterfalls, shorelines, hearths, campfires, caves, woodland, meadows, and settlements, plus a dedicated non-contact weapon-swing generator. TEUS now selects a restrained area ambience from authoritative active-area environment, biome, and nearby surface-water data: shoreline wash near mapped water, woodland/meadow beds for matching biomes, cave ambience underground, and settlement ambience in authored settlement interiors. The existing seeded wind loop remains separate. Attack actions schedule a fast-slash air-slice cue alongside the existing contact sound; the two cues remain distinct. Fire and campfire profiles are intentionally not selected because the current spatial content model does not identify active fire sources. Stream/river/waterfall distinctions are likewise not inferred from the generic local water classification. Defeat and retreat stingers are mapped from authoritative combat outcomes to Verdandi's distinct MusicStinger variants.
+Verdandi 0.10.0 provides deterministic continuous environmental profiles for streams, rivers, waterfalls, shorelines, hearths, campfires, caves, woodland, meadows, and settlements, plus a dedicated non-contact weapon-swing generator. Irondahl now selects a restrained area ambience from authoritative active-area environment, biome, and nearby surface-water data: shoreline wash near mapped water, woodland/meadow beds for matching biomes, cave ambience underground, and settlement ambience in authored settlement interiors. The existing seeded wind loop remains separate. Attack actions schedule a fast-slash air-slice cue alongside the existing contact sound; the two cues remain distinct. Fire and campfire profiles are intentionally not selected because the current spatial content model does not identify active fire sources. Stream/river/waterfall distinctions are likewise not inferred from the generic local water classification. Defeat and retreat stingers are mapped from authoritative combat outcomes to Verdandi's distinct MusicStinger variants.
 
-Short one-shot PCM is prepared outside the audio callback. TEUS retains each generated clip for its playback lifetime, as required by Verdandi's ownership contract. Do not reintroduce direct Bevy audio playback into gameplay systems.
+Short one-shot PCM is prepared outside the audio callback. Irondahl retains each generated clip for its playback lifetime, as required by Verdandi's ownership contract. Do not reintroduce direct Bevy audio playback into gameplay systems.
 
 For authored audio in the future, the host remains responsible for loading/decoding source files off the audio callback, constructing Verdandi `AudioClip` values, and retaining their `Arc` ownership while queued or playing. No recorded audio assets or external sample libraries are bundled.
 
@@ -61,4 +61,4 @@ Existing settings files containing only music and SFX values remain valid. The n
 
 ## Build environment
 
-Verdandi's Bevy plugin uses Bevy's audio output backend. Linux CI therefore still needs ALSA development headers even though TEUS no longer owns Bevy one-shot/loop playback. The cache-warmup workflow installs the same native headers as PR validation; this is a platform build prerequisite, not a second audio implementation.
+Verdandi's Bevy plugin uses Bevy's audio output backend. Linux CI therefore still needs ALSA development headers even though Irondahl no longer owns Bevy one-shot/loop playback. The cache-warmup workflow installs the same native headers as PR validation; this is a platform build prerequisite, not a second audio implementation.
