@@ -1,6 +1,6 @@
 # Spatial-first function map
 
-This document records the function audit of the former Gameplay dashboard and pause/navigation flow, and the final homes of those functions in the spatial-first experience. It records the function audit originally tracked under [#421](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/421); the migration is complete.
+This document records the function audit of the former Gameplay dashboard and pause/navigation flow, and the final homes of those functions in the spatial-first experience. It records the function audit originally tracked under [#421](https://github.com/Irondahl/Irondahl/issues/421); the migration is complete.
 
 **Status:** complete. The Gameplay dashboard renderer and route are retired. The World Map is now informational only: current position plus knowledge-gated location names and discovered routes, with no destination selection or fast travel. Historical map-fast-travel milestones below are superseded by v0.53.113. The pause menu and geography-backed World Map remain as spatial overlays; meditation, investigation, character records, Options, console, travel, and contextual interactions are available through their spatial or dedicated-screen entry points.
 
