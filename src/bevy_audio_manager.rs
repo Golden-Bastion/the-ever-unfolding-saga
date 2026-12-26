@@ -1,5 +1,5 @@
 //! State-driven audio integration. Verdandi owns music, effects, ambience,
-//! procedural generation, mixing, and playback; TEUS maps game state to controls.
+//! procedural generation, mixing, and playback; Irondahl maps game state to controls.
 
 use std::sync::Arc;
 use std::time::Duration;
