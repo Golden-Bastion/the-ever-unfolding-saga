@@ -14,7 +14,7 @@
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
-            android:theme="@style/Theme.irondahl">
+            android:theme="@style/Theme.Irondahl">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="irondahl" />
