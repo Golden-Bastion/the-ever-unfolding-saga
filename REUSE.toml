@@ -1,5 +1,5 @@
 version = 1
-SPDX-PackageName = "The Ever-Unfolding Saga"
+SPDX-PackageName = "Irondahl"
 SPDX-PackageDownloadLocation = "https://github.com/Irondahl/Irondahl"
 
 # --- Source Code and developer documentation: BUSL 1.1 ---------------------
@@ -24,7 +24,7 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = [
   "2026 right-ward",
-  "The Ever-Unfolding Saga contributors",
+  "Irondahl contributors",
 ]
 SPDX-License-Identifier = "BUSL-1.1"
 
@@ -36,6 +36,6 @@ path = ["data/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = [
   "2026 right-ward",
-  "The Ever-Unfolding Saga contributors",
+  "Irondahl contributors",
 ]
 SPDX-License-Identifier = "CC-BY-NC-ND-4.0"
