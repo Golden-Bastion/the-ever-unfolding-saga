@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 #[cfg(not(target_os = "android"))]
-pub const GAME_DIRECTORY_NAME: &str = "The Ever-Unfolding Saga";
+pub const GAME_DIRECTORY_NAME: &str = "Irondahl";
 pub const SAVES_DIRECTORY_NAME: &str = "saves";
 pub const MODS_DIRECTORY_NAME: &str = "mods";
 pub const IMPORTS_DIRECTORY_NAME: &str = "imports";
