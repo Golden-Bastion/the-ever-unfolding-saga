@@ -1448,7 +1448,7 @@ fn render(
                     .id();
                 commands.entity(root).add_child(emblem);
             }
-            Err(error) => warn!("Could not load the Irondahl splash emblem: {error}"),
+            Err(error) => bevy::log::warn!("Could not load the Irondahl splash emblem: {error}"),
         }
     }
     let panel = match lifecycle.phase {
