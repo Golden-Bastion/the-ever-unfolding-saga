@@ -2,7 +2,7 @@
 
 > Design record migrated from [GitHub issue #229](https://github.com/Irondahl/Irondahl/issues/229). This document defines the approved visual direction and production principles. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
-Long-term art-direction foundation. This is not a single bulk art-replacement task. Product-level direction follows the canonical [The Ever-Unfolding Saga design principles](../design-principles.md). The direction below is approved visual intent, not a claim that all visuals or spatial systems are already implemented.
+Long-term art-direction foundation. This is not a single bulk art-replacement task. Product-level direction follows the canonical [Irondahl design principles](../design-principles.md). The direction below is approved visual intent, not a claim that all visuals or spatial systems are already implemented.
 
 ## Vision
 
@@ -22,7 +22,7 @@ The project's visual references are:
 - **Kingdom Come: Deliverance** — grounded human proportions, believable equipment and materials, practical construction, historical weight, and visual clarity in interfaces and objects.
 - **Dark Souls Remastered** — gothic architecture, strong silhouettes, atmospheric composition, restrained visual storytelling, and a sense of age and scale.
 
-These are sources of principles, not templates to reproduce. TEUS must develop its own coherent identity. Do not imitate a game's exact UI, asset designs, characters, locations, or distinctive compositions.
+These are sources of principles, not templates to reproduce. Irondahl must develop its own coherent identity. Do not imitate a game's exact UI, asset designs, characters, locations, or distinctive compositions.
 
 Baldur's Gate II is not part of the approved visual reference set.
 
