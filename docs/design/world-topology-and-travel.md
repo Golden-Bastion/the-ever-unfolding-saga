@@ -1,6 +1,6 @@
 # World Topology and Seamless Spatial Traversal
 
-> Design record migrated from [GitHub issue #365](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/365). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #365](https://github.com/Irondahl/Irondahl/issues/365). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 The prior graph/local-map design and its implementation history are retained below for migration context. They no longer define the target player experience. The approved target is a continuous, progressively generated 3D spatial world, as described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md).
 
