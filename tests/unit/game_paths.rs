@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn bundled_mod_seeding_does_not_overwrite_user_files() {
     let root = std::env::temp_dir().join(format!(
-        "ever_unfolding_saga_seed_test_{}",
+        "irondahl_seed_test_{}",
         std::process::id()
     ));
     let source = root.join("source");
