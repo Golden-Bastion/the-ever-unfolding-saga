@@ -53,8 +53,7 @@ mod ui_settings;
 mod ui_text_outline;
 
 pub fn run() {
-    let crashview_config =
-        crashview::Config::new("Irondahl", env!("CARGO_PKG_VERSION"));
+    let crashview_config = crashview::Config::new("Irondahl", env!("CARGO_PKG_VERSION"));
     if let Some(report) = crashview::init(crashview_config) {
         crashview::viewer::run(report);
         return;

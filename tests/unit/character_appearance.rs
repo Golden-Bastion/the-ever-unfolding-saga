@@ -145,7 +145,10 @@ fn explicit_none_choices_remove_optional_player_slots_and_legacy_saves_still_def
 
     let previously_saved_none = resolve_character_portrait(
         &parts,
-        &["body.one".to_string(), "__legacy_none__:headgear".to_string()],
+        &[
+            "body.one".to_string(),
+            "__legacy_none__:headgear".to_string(),
+        ],
     );
     assert_eq!(
         previously_saved_none

@@ -1423,11 +1423,7 @@ fn render(
     portrait_images: &mut PortraitImageCache,
 ) {
     let root = if lifecycle.phase == LifecyclePhase::Start {
-        bevy_presentation::spawn_screen_with_right_detail(
-            commands,
-            "",
-            display_version_label(),
-        )
+        bevy_presentation::spawn_screen_with_right_detail(commands, "", display_version_label())
     } else {
         bevy_presentation::spawn_screen(commands, "Irondahl")
     };

@@ -337,10 +337,7 @@ fn sanitize_filename_component_is_filesystem_safe() {
 #[test]
 fn character_save_path_appends_character_name() {
     let path = character_save_path(Path::new("."), "Ash Walker");
-    assert_eq!(
-        path,
-        PathBuf::from("./irondahl_save_Ash Walker.json.gz")
-    );
+    assert_eq!(path, PathBuf::from("./irondahl_save_Ash Walker.json.gz"));
 }
 
 #[test]
