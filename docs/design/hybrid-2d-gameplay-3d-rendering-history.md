@@ -1,12 +1,12 @@
 # Historical Proposal: 2D Gameplay and 3D Rendering
 
-> Status: superseded historical proposal. This document records an earlier direction in which gameplay remained 2D and 3D was used only for presentation. It is retained to explain the evolution of the design, not as an active specification. The approved target is now the authoritative 3D spatial world described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md). Prototype implementation and validation remain in the private [TEUS Lab repository](https://github.com/Irondahl/teus-lab).
+> Status: superseded historical proposal. This document records an earlier direction in which gameplay remained 2D and 3D was used only for presentation. It is retained to explain the evolution of the design, not as an active specification. The approved target is now the authoritative 3D spatial world described in [3D Spatial World and Presentation Architecture](3d-spatial-world-and-presentation.md). Prototype implementation and validation remain in the private [Irondahl Lab repository](https://github.com/Irondahl/Irondahl-lab).
 
 ## Separate implementation and tracking
 
-The standalone experiment and all active work around it—including source code, build configuration, assets, platform workflows, test cases, validation results, issues, and any recommendation about production integration—are maintained exclusively in the private [TEUS Lab repository](https://github.com/Irondahl/teus-lab).
+The standalone experiment and all active work around it—including source code, build configuration, assets, platform workflows, test cases, validation results, issues, and any recommendation about production integration—are maintained exclusively in the private [Irondahl Lab repository](https://github.com/Irondahl/Irondahl-lab).
 
-TEUS Lab is the source of truth for the experiment's current state and next steps. This document intentionally does not duplicate that task tracking or attempt to keep experimental implementation details synchronized. The production game remains on its existing 2D renderer; no production renderer migration has been approved.
+Irondahl Lab is the source of truth for the experiment's current state and next steps. This document intentionally does not duplicate that task tracking or attempt to keep experimental implementation details synchronized. The production game remains on its existing 2D renderer; no production renderer migration has been approved.
 
 ## Purpose
 
@@ -14,7 +14,7 @@ Evolve spatial presentation away from increasingly bespoke 2D draw-order rules w
 
 The target is a **2D gameplay world presented through a 3D rendering scene**. The game should continue to reason about movement, collision, navigation, map generation, interactions, and persistence in the existing two-dimensional grid/world coordinate system. A 3D scene should provide a more general rendering space for positioning sprite-based objects, resolving visibility, and eventually supporting coherent lighting and shadows.
 
-This is not a proposal to turn TEUS into a conventional 3D game. It does not require 3D character or environment models, freely variable gameplay elevation, or a third gameplay movement axis.
+This is not a proposal to turn Irondahl into a conventional 3D game. It does not require 3D character or environment models, freely variable gameplay elevation, or a third gameplay movement axis.
 
 ## Goals
 
@@ -46,7 +46,7 @@ The current spatial model already has a useful separation:
 
 The current renderer uses a fixed three-quarter projection and explicit depth constants/biases for terrain, wall tops, wall faces, and actors. It sorts or separates some geometry according to ground-contact positions and uses tie-breaking rules to handle edge cases. Those rules are understandable for the current prototype, but each new prop shape, overhang, tall sprite, or environmental feature can introduce another special case.
 
-The objective is not to label the existing implementation as inherently wrong. A 2D renderer can support sophisticated sorting. The question is whether a 3D scene and depth buffer provide a simpler, more extensible foundation for the visual relationships TEUS intends to support.
+The objective is not to label the existing implementation as inherently wrong. A 2D renderer can support sophisticated sorting. The question is whether a 3D scene and depth buffer provide a simpler, more extensible foundation for the visual relationships Irondahl intends to support.
 
 ## Core architectural decision
 
@@ -170,9 +170,9 @@ The prototype must verify that:
 
 ## Production integration boundary
 
-The hybrid approach is a possible future presentation direction, not a selected production architecture. Prototype work and feasibility investigation belong in TEUS Lab, not in the TEUS application repository.
+The hybrid approach is a possible future presentation direction, not a selected production architecture. Prototype work and feasibility investigation belong in Irondahl Lab, not in the Irondahl application repository.
 
-A recommendation to change the production renderer must return to TEUS as a separate, owner-approved task. That proposal should include the lab's relevant evidence, a clear proceed/defer/reject recommendation, the expected benefits and costs, platform implications, and a bounded integration plan. The TEUS roadmap should only gain integration work after that proposal is accepted.
+A recommendation to change the production renderer must return to Irondahl as a separate, owner-approved task. That proposal should include the lab's relevant evidence, a clear proceed/defer/reject recommendation, the expected benefits and costs, platform implications, and a bounded integration plan. The Irondahl roadmap should only gain integration work after that proposal is accepted.
 
 If integration is approved, replace the current spatial renderer behind its existing gameplay/presentation boundary. Do not duplicate world simulation or create a second map model. Keep the existing renderer available during the transition until feature parity and validation are established.
 
@@ -196,7 +196,7 @@ A 2D fallback renderer is not a permanent requirement, but the current renderer 
 
 ## Requirements for a future production integration proposal
 
-TEUS Lab defines and tracks acceptance for its experiments. The following are not TEUS roadmap tasks; they describe the evidence a future production-integration proposal should bring back:
+Irondahl Lab defines and tracks acceptance for its experiments. The following are not Irondahl roadmap tasks; they describe the evidence a future production-integration proposal should bring back:
 
 1. The relevant renderer limitations and representative visual cases are documented.
 2. The proposed approach demonstrates its handling of ground anchors, depth/occlusion, sprite animation, and difficult object relationships.
@@ -204,7 +204,7 @@ TEUS Lab defines and tracks acceptance for its experiments. The following are no
 4. Desktop and Android feasibility, including Bevy feature requirements, device compatibility, and performance risks, is supported by evidence.
 5. The proposal states whether production integration is recommended, deferred, or rejected, and explains why.
 
-Completing the lab investigation would not itself migrate the production spatial renderer. Production integration remains a separate decision and must be represented as such in the TEUS roadmap only after approval.
+Completing the lab investigation would not itself migrate the production spatial renderer. Production integration remains a separate decision and must be represented as such in the Irondahl roadmap only after approval.
 
 ## Related specifications
 
