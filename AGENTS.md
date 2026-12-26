@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI agents and automated contributors working on **The Ever-Unfolding Saga (TEUS)**.
+Instructions for AI agents and automated contributors working on **Irondahl (Irondahl)**.
 
 ## 1. Start with the repository's sources of truth
 
