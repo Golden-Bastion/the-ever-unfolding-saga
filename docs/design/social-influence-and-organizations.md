@@ -1,6 +1,6 @@
 # Social Influence, Recruitment, Assignments, and Organizations
 
-> Design record migrated from [GitHub issue #369](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/369). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #369](https://github.com/Irondahl/Irondahl/issues/369). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 Approved design direction for future implementation. The loyalty/trust model is the agreed foundation. This issue is a long-term system specification, not a commitment to implement the full system in one milestone.
 
