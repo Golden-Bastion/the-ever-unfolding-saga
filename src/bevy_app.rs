@@ -19,7 +19,7 @@ use crate::{
     ui_text_outline,
 };
 
-const WINDOW_TITLE: &str = "The Ever-Unfolding Saga";
+const WINDOW_TITLE: &str = "Irondahl";
 
 pub fn run() {
     let window_resolution = (1280, 720);
