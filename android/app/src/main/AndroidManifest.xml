@@ -2,9 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
-        android:label="TEUS"
+        android:label="Irondahl"
         android:icon="@drawable/icon"
-        android:theme="@style/Theme.EverUnfoldingSaga"
+        android:theme="@style/Theme.irondahl"
         android:resizeableActivity="true"
         android:enableOnBackInvokedCallback="true"
         android:appCategory="game">
@@ -14,10 +14,10 @@
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="layoutDirection|locale|orientation|keyboardHidden|screenSize|smallestScreenSize|density|keyboard|navigation|screenLayout|uiMode"
-            android:theme="@style/Theme.EverUnfoldingSaga">
+            android:theme="@style/Theme.irondahl">
             <meta-data
                 android:name="android.app.lib_name"
-                android:value="ever_unfolding_saga" />
+                android:value="irondahl" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
