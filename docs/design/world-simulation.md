@@ -1,6 +1,6 @@
 # World Simulation and Evolution
 
-> Design record migrated from [GitHub issue #367](https://github.com/Golden-Bastion/the-ever-unfolding-saga/issues/367). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
+> Design record migrated from [GitHub issue #367](https://github.com/Irondahl/Irondahl/issues/367). This document preserves the settled direction, constraints, and intentionally open design choices. Implementation status and sequencing belong in the root [roadmap](../../ROADMAP.md); this document is not a progress log.
 
 The design follows #364 and the world model in #365. It should integrate with existing time, event, quest, faction, location, spatial-state, persistence, and inheritance systems rather than create an unrelated simulation engine.
 
