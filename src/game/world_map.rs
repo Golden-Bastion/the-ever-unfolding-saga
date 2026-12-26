@@ -8,16 +8,6 @@ use crate::presentation::{
     WorldMapRouteView, WorldMapView,
 };
 
-pub(crate) fn build_view(state: &GameState) -> WorldMapView {
-    build_view_with_player_position(
-        state,
-        state
-            .character
-            .global_spatial_position
-            .map(|position| (position.x_mm, position.z_mm)),
-    )
-}
-
 pub(crate) fn build_view_with_player_position(
     state: &GameState,
     runtime_player_position_mm: Option<(i64, i64)>,
